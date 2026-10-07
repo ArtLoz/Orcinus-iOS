@@ -28,40 +28,44 @@ iOS-сборке этот код собран; работу на устройс�
 
 ## Модули
 
-Каждый модуль Android — target в локальных Swift-пакетах; приложение — Xcode-проект
-(`OrcinusApp`), который их собирает.
+Каждый модуль Android — модуль (target) Swift в локальном пакете своей группы,
+по тем же путям: `:core:model` — модуль `CoreModel` в `core/model` пакета `core`,
+`:slicing:api` — `SlicingAPI` в `slicing/api` пакета `slicing`, и так далее.
+Приложение — проект Xcode (`project.yml`, его генерирует XcodeGen), который их
+собирает. Сейчас есть `CoreModel`, `SlicingAPI`, `NativeBridge` и `SlicingNative`
+с тем, что нужно первому этапу; остальные появляются по мере переноса.
 
 | Android | iOS | Примечание |
 | --- | --- | --- |
 | `:app` | `OrcinusApp` | Composition root (`AppContainer`), оболочка с вкладками Orca, сцены iPhone и iPad |
-| `:feature:home`, `prepare`, `preview`, `device`, `project`, `sidebar`, `settings`, `setup`, `preferences`, `objecttable`, `about` | `Features/<Name>` | По экрану на модуль, фичи не зависят друг от друга |
-| `:core:model` | `Core/Model` | Чистые value-типы Swift (`Sendable`), без UIKit и C++ |
-| `:core:designsystem` | `Core/DesignSystem` | Цвета, шрифт Inter, иконки и компоненты Orca |
-| `:core:ui` | `Core/UI` | Общие куски экранов, вкладки настроек, каталог переводов Orca, поиск настроек |
+| `:feature:home`, `prepare`, `preview`, `device`, `project`, `sidebar`, `settings`, `setup`, `preferences`, `objecttable`, `about` | `Feature<Name>` | По экрану на модуль, фичи не зависят друг от друга |
+| `:core:model` | `CoreModel` | Чистые value-типы Swift (`Sendable`), без UIKit и C++ |
+| `:core:designsystem` | `CoreDesignSystem` | Цвета, шрифт Inter, иконки и компоненты Orca |
+| `:core:ui` | `CoreUI` | Общие куски экранов, вкладки настроек, каталог переводов Orca, поиск настроек |
 | `:domain` | `Domain` | Use cases и порт `PlateRepository` |
-| `:data:plate`, `:data:notices` | `Data/Plate`, `Data/Notices` | |
-| `:render:scene` | `Render/Scene` | 3D-вид стола на OpenGL ES |
-| `:render:gcode` | `Render/GCode` | `libvgcode` через C++ interop |
-| `:slicing:api` | `Slicing/API` | Порты ядра: `SlicerEngine`, `PlateInspector`, `PresetManager`, … |
-| `:slicing:native` | `Slicing/Native` | Мост к фасаду ядра; C++ видит только он и `Render/GCode` |
-| `:slicing:service` | — | Его работу (одна задача за раз, прогресс, отмена, фон) делает `EngineRuntime` в `Slicing/Native` |
-| `:storage:api`, `:storage:android` | `Storage/API`, `Storage/Apple` | |
-| `:network:printhost` | `Network/PrintHost` | |
+| `:data:plate`, `:data:notices` | `DataPlate`, `DataNotices` | |
+| `:render:scene` | `RenderScene` | 3D-вид стола на OpenGL ES |
+| `:render:gcode` | `RenderGCode` | `libvgcode` через C++ interop |
+| `:slicing:api` | `SlicingAPI` | Порты ядра: `SlicerEngine`, `PlateInspector`, `PresetManager`, … |
+| `:slicing:native` | `NativeBridge`, `SlicingNative` | Как два слоя Android: `NativeBridge` — вызовы фасада со значениями Swift (`NativeBindings.kt` с JNI), единственный модуль с C++ (потом и `RenderGCode`); `SlicingNative` — `NativeSlicerEngine` |
+| `:slicing:service` | — | Его работу (одна задача за раз, прогресс, отмена, фон) делает `EngineRuntime` в `SlicingNative` |
+| `:storage:api`, `:storage:android` | `StorageAPI`, `StorageApple` | |
+| `:network:printhost` | `NetworkPrintHost` | |
 
 ```text
-OrcinusApp ─┬─> Features/* ─┬─> Core/DesignSystem, Core/UI
-            │               ├─> Render/Scene, Render/GCode
-            │               └─> Domain ─> Slicing/API, Storage/API ─> Core/Model
-            ├─> Data/Plate, Data/Notices ─> Domain
-            └─> адаптеры: Slicing/Native ─> OrcaEngine.xcframework (C++)
-                          Storage/Apple, Network/PrintHost
+OrcinusApp ─┬─> Feature* ─┬─> CoreDesignSystem, CoreUI
+            │             ├─> RenderScene, RenderGCode
+            │             └─> Domain ─> SlicingAPI, StorageAPI ─> CoreModel
+            ├─> DataPlate, DataNotices ─> Domain
+            └─> адаптеры: SlicingNative ─> NativeBridge ─> OrcaEngine.xcframework (C++)
+                          StorageApple, NetworkPrintHost
 ```
 
 Правила зависимостей — те же семь, что у Android: domain и модели не знают
 UIKit, SwiftUI и C++; фичи вызывают use cases и не зависят друг от друга;
 `OrcinusApp` — единственный composition root; адаптеры реализуют порты API- и
 domain-модулей; облик — только из design system; исходники Orca не меняются;
-между модулями ходят типы `Core/Model`, платформенные типы (`URL` с
+между модулями ходят типы `CoreModel`, платформенные типы (`URL` с
 security scope и т. п.) переводятся на границе адаптера.
 
 ## Ядро в процессе приложения
@@ -91,12 +95,16 @@ iOS не даёт приложению запустить свой процес�
 
 ## Мост Swift ↔ C++
 
-- C++ interop включён только в `Slicing/Native` и `Render/GCode`. Наружу они
-  отдают чистый Swift: `internal import` и library evolution (проверено: без
-  обоих C++ просачивается в модули-клиенты).
+- C++ interop включён только в `NativeBridge` (позже и в `RenderGCode`). Наружу
+  он отдаёт чистый Swift: `internal import` и library evolution (проверено: без
+  обоих C++ просачивается в модули-клиенты). Library evolution не годится для
+  модулей, которые экспортируют типы `CoreModel`, поэтому мост, как у Android,
+  разделён на два слоя: `NativeBridge` возвращает зеркала структур фасада
+  (`NativeSliceResult`, `NativePresetState`), а `SlicingNative` переводит их в
+  модель приложения.
 - `orca_engine_adapter.hpp` — около 180 функций, 126 структур и 38 enum на STL — Swift
   импортирует напрямую (проверено компиляцией под симулятор). Слоя
-  маршалинга, как JNI, не нужно; остаётся перевод в типы `Core/Model`, как в
+  маршалинга, как JNI, не нужно; остаётся перевод в типы `CoreModel`, как в
   `NativeBindings.kt`.
 - Ограничения interop: `std::vector<T>` — через `using` в своём заголовке;
   аргументы по умолчанию C++ не импортируются, вызов передаёт все; `std::function`,
@@ -105,12 +113,14 @@ iOS не даёт приложению запустить свой процес�
 
 ## Сборка ядра для Xcode
 
-`engine/` уже собирает статические библиотеки ядра, зависимостей, `libvgcode` и
-фасада для симулятора и устройства. Следующий шаг — скрипт упаковки: он сведёт
-их в одну статическую библиотеку на платформу и сделает `OrcaEngine.xcframework`
-с заголовками фасада и module map, а Swift-пакет подключит его как `binaryTarget`.
-Xcode не компилирует C++ Orca сам: так сборка ядра остаётся одной для тестов,
-сравнения с desktop и приложения.
+`engine/` собирает `OrcaEngine.framework` — динамический фреймворк, как
+`liborcinus_engine.so` у Android: ядро, зависимости, `libvgcode` и фасад, наружу
+только API фасада (512 символов), остальное вырезано при линковке; около 40 МБ.
+`scripts/package-engine.sh` собирает его для симулятора и устройства и делает
+`slicing/Frameworks/OrcaEngine.xcframework`, который пакет `slicing` подключает
+как `binaryTarget`, а Xcode встраивает в приложение. Xcode не компилирует C++
+Orca сам: так сборка ядра остаётся одной для тестов, сравнения с desktop и
+приложения.
 
 ## Ресурсы и данные
 
@@ -131,7 +141,7 @@ Xcode не компилирует C++ Orca сам: так сборка ядра 
   но есть в SDK iOS 26. Контекст спрятан за своей абстракцией, чтобы при
   необходимости заменить EAGL на ANGLE (тот же API GLES поверх Metal), не трогая
   код рисования.
-- `Render/Scene` — порт `render/scene` Android (`OrcaCamera`, `PlateView`, гизмо,
+- `RenderScene` — порт `render/scene` Android (`OrcaCamera`, `PlateView`, гизмо,
   проходы теней, SSAO и FXAA), шейдеры Orca `resources/shaders/140` переводятся в
   GLSL ES 3.00 при сборке, как на Android.
 - Что Android выяснил про OpenGL ES 3.0 на устройстве и что действует и здесь:

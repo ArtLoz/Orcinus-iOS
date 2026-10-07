@@ -3,6 +3,10 @@
 # Engine build trees: dependency prefixes, downloads, engine and test binaries.
 engine/build/
 
+# The engine packaged for the app (scripts/package-engine.sh) and the Xcode
+# project XcodeGen generates from project.yml.
+/slicing/Frameworks/
+/Orcinus.xcodeproj/
 # Xcode and Swift Package Manager.
 build/
 DerivedData/

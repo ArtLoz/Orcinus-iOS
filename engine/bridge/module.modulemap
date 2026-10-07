@@ -1,0 +1,6 @@
+framework module OrcaEngine {
+    header "orca_engine_adapter.hpp"
+    header "orcinus_bridge.hpp"
+    requires cplusplus
+    export *
+}

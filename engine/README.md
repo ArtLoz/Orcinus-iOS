@@ -25,6 +25,7 @@ Android-версией код в `upstream/android` (копия на комми�
 | `CMakePresets.json` | Пресеты `ios-simulator` и `ios-device`. |
 | `compat/ios/libproc.h` | Единственная несовместимость `libslic3r` с iOS, см. ниже. |
 | `compat/ios/EGL/egl.h`, `patches/` | Сборка `libvgcode`, просмотрщика G-code из Orca, под OpenGL ES на iOS, см. ниже. |
+| `bridge/` | `OrcaEngine.framework` — то, что линкует приложение, как `liborcinus_engine.so` у Android: ядро, зависимости и фасад в одном динамическом фреймворке. Наружу видны только фасад и Swift-хелперы (`OrcaEngine.exports`), остальное вырезается при линковке. `orcinus_bridge.hpp` закрывает пробелы C++ interop Swift: псевдонимы шаблонов и колбэк прогресса функцией C с контекстом (`std::function` из замыкания Swift падает). `module.modulemap` даёт Swift модуль `OrcaEngine`. |
 | `adapter/os_log_sink.cpp` | Фасад ядра (`orca_engine_adapter`, ~40 тыс. строк C++) общий с Android-версией: исходники и их список сборка берёт из `upstream/android/slicing/native/src/main/cpp` без изменений. JNI-мост в копию не входит, а вывод логов Orca в logcat заменён этим файлом — вывод в `os_log`. |
 
 Результаты сборки лежат в `engine/build/` (не в git): `deps-ios-<platform>/prefix`
@@ -52,6 +53,9 @@ scripts/engine-test.sh orca_engine_adapter_tests
 
 # То же для устройства (тесты запускаются только в симуляторе)
 scripts/engine.sh --stage all --platform device --target libslic3r,libvgcode,orca_engine_adapter
+
+# OrcaEngine.framework обеих платформ в slicing/Frameworks/OrcaEngine.xcframework для приложения
+scripts/package-engine.sh
 
 # Проверка закреплённых Orca и общего с Android кода, обновление Orca
 scripts/verify-upstream.sh

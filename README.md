@@ -20,15 +20,20 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
       собирается под iOS без изменений; его интеграционные тесты проходят в
       симуляторе: 151 сценарий (5 176 проверок), кроме трёх, которым нужен
       системный шрифт Android
-- [ ] Связка фасада со Swift
-- [ ] Приложение на SwiftUI для iPhone и iPad
+- [x] Ядро упаковано в `OrcaEngine.xcframework`, мост Swift ↔ фасад работает:
+      в симуляторе первый запуск ставит принтер Orca по умолчанию и режет
+      встроенный кубик 20 мм с прогрессом и отменой (тесты Swift и временный
+      экран проверки в приложении); приложение собирается и для iPhone
+- [ ] Приложение на SwiftUI для iPhone и iPad: модули Android-версии, экраны
 
 ## Устройство репозитория
 
 | Путь | Что там |
 | --- | --- |
 | [`upstream/`](upstream) | Закреплённый submodule OrcaSlicer (`orca.lock.json`) и общий с Android-версией код (`android/`, `android.lock.json`): фасад ядра, его тесты, формат toolpaths |
-| [`engine/`](engine) | Сборка ядра и зависимостей под iOS, см. [`engine/README.md`](engine/README.md) |
+| [`engine/`](engine) | Сборка ядра, зависимостей и `OrcaEngine.framework` под iOS, см. [`engine/README.md`](engine/README.md) |
+| [`core/`](core), [`slicing/`](slicing) | Swift-пакеты с модулями Android-версии: `core/model` — `CoreModel`; `slicing/api` — `SlicingAPI`; `slicing/native` — `NativeBridge` (единственный модуль с C++) и `SlicingNative` |
+| [`app/`](app), [`project.yml`](project.yml) | Приложение; проект Xcode генерирует XcodeGen |
 | [`scripts/`](scripts) | Сборка, тесты в симуляторе, проверка и обновление Orca и общего с Android кода |
 | [`docs/`](docs) | [Архитектура](docs/architecture.md): модули, соответствие Android-версии, отличия iOS |
 
@@ -47,6 +52,23 @@ scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_
 scripts/engine-test.sh fff_print_tests
 scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
 scripts/engine-test.sh orca_engine_adapter_tests
+```
+
+Приложение:
+
+```sh
+brew install xcodegen
+
+# Ядро обеих платформ в slicing/Frameworks/OrcaEngine.xcframework
+# (нужны зависимости и для устройства: scripts/engine.sh --stage deps --platform device)
+scripts/package-engine.sh
+
+# Тесты Swift-моста в симуляторе
+(cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro')
+
+# Проект Xcode, затем сборка в Xcode или так
+xcodegen generate
+xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 ```
 
 Общий с Android-версией код обновляется скриптом `scripts/update-android.sh`,

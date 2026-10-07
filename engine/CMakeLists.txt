@@ -300,6 +300,45 @@ target_link_libraries(
 )
 
 # ---------------------------------------------------------------------------
+# OrcaEngine.framework: what the app links, as the Android version's
+# liborcinus_engine.so. The engine, its dependencies and the facade go into
+# one dynamic framework that exports only the facade and the Swift helpers of
+# bridge/ (bridge/OrcaEngine.exports); everything they do not reach is
+# stripped. Swift imports it as a C++ module (bridge/module.modulemap).
+# scripts/package-engine.sh makes the XCFramework of both platforms.
+# ---------------------------------------------------------------------------
+set(ORCA_ENGINE_HEADERS "${ADAPTER_DIR}/orca_engine_adapter.hpp" "${CMAKE_CURRENT_LIST_DIR}/bridge/orcinus_bridge.hpp")
+add_library(OrcaEngine SHARED "${CMAKE_CURRENT_LIST_DIR}/bridge/orcinus_bridge.cpp" ${ORCA_ENGINE_HEADERS})
+target_link_libraries(OrcaEngine PRIVATE orca_engine_adapter)
+if(ORCINUS_IOS_SDK STREQUAL "iphoneos")
+    set(ORCINUS_BUNDLE_PLATFORM iPhoneOS)
+else()
+    set(ORCINUS_BUNDLE_PLATFORM iPhoneSimulator)
+endif()
+configure_file("${CMAKE_CURRENT_LIST_DIR}/bridge/Info.plist.in" "${CMAKE_CURRENT_BINARY_DIR}/OrcaEngine-Info.plist" @ONLY)
+set_target_properties(
+    OrcaEngine
+    PROPERTIES
+        FRAMEWORK TRUE
+        PUBLIC_HEADER "${ORCA_ENGINE_HEADERS}"
+        MACOSX_FRAMEWORK_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/OrcaEngine-Info.plist"
+        INSTALL_NAME_DIR "@rpath"
+        BUILD_WITH_INSTALL_NAME_DIR TRUE
+)
+target_link_options(
+    OrcaEngine
+    PRIVATE
+        "LINKER:-exported_symbols_list,${CMAKE_CURRENT_LIST_DIR}/bridge/OrcaEngine.exports"
+        "LINKER:-dead_strip"
+)
+set_property(TARGET OrcaEngine APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bridge/OrcaEngine.exports")
+add_custom_command(
+    TARGET OrcaEngine POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_DIR:OrcaEngine>/Modules"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_LIST_DIR}/bridge/module.modulemap" "$<TARGET_BUNDLE_DIR:OrcaEngine>/Modules/module.modulemap"
+)
+
+# ---------------------------------------------------------------------------
 # Upstream Catch2 suites, run in the iOS Simulator through scripts/engine-test.sh.
 # ---------------------------------------------------------------------------
 if(ENGINE_BUILD_TESTS)
