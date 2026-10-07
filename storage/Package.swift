@@ -3,7 +3,8 @@
 // ports of the files and documents the app keeps: the scene's geometry, the
 // G-code, the project's backup and information, and the documents the user
 // picks. Like the other ports it knows only CoreModel, so it builds and tests
-// on the Mac (swift test). :storage:android's adapters come as StorageApple.
+// on the Mac (swift test). StorageApple is :storage:android, its adapters on
+// Foundation, without UIKit, so they build and test on the Mac as well.
 import PackageDescription
 
 let package = Package(
@@ -11,6 +12,7 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "StorageAPI", targets: ["StorageAPI"]),
+        .library(name: "StorageApple", targets: ["StorageApple"]),
     ],
     dependencies: [
         .package(path: "../core"),
@@ -20,6 +22,16 @@ let package = Package(
             name: "StorageAPI",
             dependencies: [.product(name: "CoreModel", package: "core")],
             path: "api/Sources"
+        ),
+        .target(
+            name: "StorageApple",
+            dependencies: ["StorageAPI", .product(name: "CoreModel", package: "core")],
+            path: "apple/Sources"
+        ),
+        .testTarget(
+            name: "StorageAppleTests",
+            dependencies: ["StorageApple", "StorageAPI", .product(name: "CoreModel", package: "core")],
+            path: "apple/Tests"
         ),
     ]
 )
