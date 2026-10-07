@@ -24,9 +24,16 @@ public enum OrcaMenuElement {
     case separator
 }
 
+/// A composable of the Android version that adds items to a menu, such as
+/// ObjectMenuItems: its items, which a menu takes as it takes an item.
+public protocol OrcaMenuComponent {
+    @MainActor var elements: [OrcaMenuElement] { get }
+}
+
 /// Collects the items of a menu, written as the Android version's composable
 /// content writes them.
 @resultBuilder
+@MainActor
 public enum OrcaMenuBuilder {
     public static func buildExpression(_ item: OrcaMenuItem) -> [OrcaMenuElement] { [.item(item)] }
     public static func buildExpression(_ item: OrcaMenuCheckItem) -> [OrcaMenuElement] { [.check(item)] }
@@ -34,6 +41,7 @@ public enum OrcaMenuBuilder {
     public static func buildExpression(_: OrcaMenuSeparator) -> [OrcaMenuElement] { [.separator] }
     /// The items of another builder, as one composable calls another inside a menu.
     public static func buildExpression(_ elements: [OrcaMenuElement]) -> [OrcaMenuElement] { elements }
+    public static func buildExpression(_ component: some OrcaMenuComponent) -> [OrcaMenuElement] { component.elements }
     public static func buildBlock(_ parts: [OrcaMenuElement]...) -> [OrcaMenuElement] { parts.flatMap { $0 } }
     public static func buildOptional(_ part: [OrcaMenuElement]?) -> [OrcaMenuElement] { part ?? [] }
     public static func buildEither(first part: [OrcaMenuElement]) -> [OrcaMenuElement] { part }
