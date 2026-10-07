@@ -18,7 +18,7 @@ public struct PlateLabel: Hashable, Sendable {
 }
 
 /// Where a copy's label stands: the projection of the centre of the copy's box, in pixels from the view's top left.
-final class LabelPlacement: @unchecked Sendable {
+final class LabelPlacement: Hashable, @unchecked Sendable {
     let index: Int
     let x: Float
     let y: Float
@@ -30,6 +30,11 @@ final class LabelPlacement: @unchecked Sendable {
         self.y = y
         self.selected = selected
     }
+
+    // A class of Kotlin compares by reference, as the view's StateFlow of the placements does.
+    static func == (lhs: LabelPlacement, rhs: LabelPlacement) -> Bool { lhs === rhs }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 }
 
 /// GLCanvas3D::Labels::render(): a small window centred on every labelled copy,
