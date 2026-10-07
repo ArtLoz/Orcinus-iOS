@@ -1,0 +1,87 @@
+# Перенос Kotlin → Swift
+
+Правила, по которым код Android-версии переносится в iOS-версию. Цель — чтобы
+файл Swift читался рядом с файлом Kotlin строка к строке: те же имена, тот же
+порядок, те же комментарии. Тогда следующие изменения Android переносятся
+сравнением, а не разбором заново.
+
+## Общее
+
+- Один файл Kotlin — один файл Swift с тем же именем, в модуле с тем же
+  назначением (`core/model/.../SlicingModels.kt` → `core/model/Sources/SlicingModels.swift`).
+- Порядок объявлений, полей, параметров и случаев enum — как в Kotlin.
+- Имена типов, свойств, функций и параметров — как в Kotlin. Случаи enum из
+  `UPPER_SNAKE` — в `lowerCamel`: `CALIBRATION_CUBE_20_MM` → `calibrationCube20Mm`,
+  `ENGINE_BUSY` → `engineBusy`.
+- Комментарии KDoc (`/** … */`) становятся `///` с тем же текстом, по-английски.
+  Ссылки на функции Orca (`Plater::priv::load_model_objects()`) сохраняются.
+- Видимость та же: `internal`/`private` остаются, остальное — `public`.
+- Логика не «улучшается» при переносе. Если в Kotlin есть ошибка, она переносится
+  как есть и записывается в журнал переноса, чтобы её исправили в Android.
+
+## Типы
+
+| Kotlin | Swift |
+| --- | --- |
+| `data class X(val a: A = d)` | `public struct X: Hashable, Sendable { public var a: A; public init(a: A = d) }` — свойства `var` (копия с правкой — `var y = x; y.a = …` вместо `copy`), инициализатор с метками в порядке полей и с теми же значениями по умолчанию |
+| `@JvmInline value class X(val value: T)` | `public struct X: Hashable, Sendable { public var value: T; public init(_ value: T) }`; проверки из `init {}` — `precondition` |
+| `class X` (не data) | `public final class X: @unchecked Sendable` с `let`-свойствами; сравнение по ссылке, как в Kotlin |
+| `enum class E { A, B }` | `public enum E: Hashable, Sendable, CaseIterable { case a, b }` — порядок случаев тот же: на него опираются `ordinal` и мосты к ядру |
+| `enum class E(val x: Int)` | enum, `x` — вычисляемое свойство через `switch` |
+| `sealed interface S` с `data class A(…) : S` и `data object B : S` | `public enum S: Hashable, Sendable { case a(A); case b }`; классы-варианты — вложенные структуры `S.A`. Общие свойства интерфейса (`val jobId`) — вычисляемые свойства через `switch` |
+| `object X` | `public enum X` со `static`-членами |
+| `companion object { const val C = 1 }` | `public static let C = 1` у типа |
+| Функции верхнего уровня, extension-функции | `public func` / `extension` в том же файле |
+| `operator fun plus` | `static func +` |
+| `List<T>` | `[T]` |
+| `Map<K, V>` | `OrderedDictionary<K, V>` (swift-collections): `Map` Kotlin хранит порядок вставки |
+| `Set<T>` | `OrderedSet<T>`, если порядок обхода важен; `Set<T>`, если только проверка вхождения |
+| `Int` | `Int` |
+| `Long` | `Int64` |
+| `Float`, `Double`, `Boolean`, `String` | `Float`, `Double`, `Bool`, `String` |
+| `FloatArray`, `DoubleArray`, `IntArray` | `[Float]`, `[Double]`, `[Int]` (в Swift сравниваются по значению, в Kotlin — по ссылке; это отличие допустимо) |
+| `T?` | `T?` |
+| `Any` | `AnyHashable` или конкретный протокол — по месту |
+| `fun interface L { fun on(x: X) }` | `public typealias L = @Sendable (X) -> Void` |
+| `interface` порта с `suspend fun` | `public protocol P: Sendable` с `async`-методами; методы с телом по умолчанию — расширение протокола |
+| `Flow<T>` | `AsyncStream<T>` |
+| `StateFlow<T>` | `StateFlow<T>` из `CoreConcurrency` |
+
+## Выражения
+
+| Kotlin | Swift |
+| --- | --- |
+| `require(c) { "m" }`, `check(c) { "m" }` | `precondition(c, "m")` |
+| `x.copy(a = 1)` | `var y = x; y.a = 1` |
+| `E.entries` | `E.allCases` |
+| `e.ordinal` | индекс в `allCases`; если нужен — свойство `ordinal` у enum |
+| `0f`, `1L`, `2.0` | `0`, `1`, `2.0` с типом из контекста |
+| `String.format(Locale.ROOT, …)` | `String(format: …, locale: Locale(identifier: "en_US_POSIX"))` |
+| `String.format(…)` без локали | `String(format: …, locale: .current)` — Kotlin берёт локаль устройства |
+| `Regex("…")` | `Regex` Swift (или `NSRegularExpression`), с тем же шаблоном |
+| `sortedBy`, `sortedWith` | стабильная сортировка (`stableSorted`): сортировки Kotlin стабильны, `sort` Swift — не гарантированно |
+| `groupBy`, `associate` | `OrderedDictionary(grouping:)` и т. п. — с сохранением порядка |
+| `===` | сравнение `ObjectIdentifier` или явный id |
+| `kotlin.math.*` | `Foundation`: `sqrt`, `atan2`, `abs`… |
+
+Осторожно:
+- `Int` Kotlin 32-битный и переполняется молча, `Int` Swift 64-битный и при
+  переполнении падает. Где Kotlin рассчитывает на переполнение (хеши), нужны `&+`, `&*`.
+- Перевод `NaN` или бесконечности в `Int` в Swift — падение, в Kotlin — 0 или
+  предел. Проверять там, где значение может быть таким.
+- Индексы строк в Kotlin — UTF-16. Где код считает позиции символов (поиск,
+  подсветка), использовать `utf16`.
+
+## Модули и зависимости
+
+- `CoreModel` — только `Foundation` и `OrderedCollections`; ни UIKit, ни SwiftUI,
+  ни C++.
+- Порты (`SlicingAPI`, `StorageAPI`) зависят только от `CoreModel`.
+- Чистые модули (`CoreModel`, `CoreConcurrency`, `Domain`, порты, `NetworkPrintHost`)
+  собираются и тестируются на Mac (`swift test`).
+
+## Проверка переноса
+
+- Модуль собирается; тесты Kotlin перенесены и проходят, их столько же.
+- Журнал `docs/port-ledger.json`: файл — `done`, путь Swift, коммит Android, число тестов.
+- В восьми больших файлах журнал ведёт объявления по отдельности.

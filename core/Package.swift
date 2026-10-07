@@ -14,8 +14,16 @@ let package = Package(
         .library(name: "CoreConcurrency", targets: ["CoreConcurrency"]),
         .library(name: "CoreDesignSystem", targets: ["CoreDesignSystem"]),
     ],
+    dependencies: [
+        // OrderedDictionary and OrderedSet: Kotlin's Map and Set keep their insertion order.
+        .package(url: "https://github.com/apple/swift-collections", from: "1.1.0"),
+    ],
     targets: [
-        .target(name: "CoreModel", path: "model/Sources"),
+        .target(
+            name: "CoreModel",
+            dependencies: [.product(name: "OrderedCollections", package: "swift-collections")],
+            path: "model/Sources"
+        ),
         .target(name: "CoreConcurrency", path: "concurrency/Sources"),
         .testTarget(name: "CoreConcurrencyTests", dependencies: ["CoreConcurrency"], path: "concurrency/Tests"),
         // :core:designsystem: OrcaSlicer's look in SwiftUI. Its icons are an
