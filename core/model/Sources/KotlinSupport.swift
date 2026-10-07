@@ -51,9 +51,9 @@ extension CaseIterable where Self: Equatable {
 }
 
 extension String {
-    /// Kotlin's isBlank(): empty or whitespace only.
+    /// Kotlin's isBlank(): empty or whitespace only, as Kotlin's Char.isWhitespace() tells it.
     public var isBlank: Bool {
-        allSatisfy(\.isWhitespace)
+        unicodeScalars.allSatisfy(\.isKotlinWhitespace)
     }
 
     /// Kotlin's ifBlank { }: `defaultValue` for a blank string.

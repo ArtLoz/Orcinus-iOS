@@ -113,6 +113,8 @@ import Testing
 
     @Test func blankStringsAndMissingElementsGetTheirDefaults() {
         #expect(" \n".isBlank && "".isBlank && !" a ".isBlank)
+        // Kotlin counts U+001F and the no-break space as whitespace, U+0085 not.
+        #expect("\u{1F}\u{A0}".isBlank && !"\u{85}".isBlank)
         #expect(" ".ifBlank("x") == "x" && "a".ifBlank("x") == "a")
         #expect("".ifEmpty("x") == "x" && " ".ifEmpty("x") == " ")
         #expect([1, 2].getOrNull(1) == 2 && [1, 2].getOrNull(2) == nil && [1, 2].getOrNull(-1) == nil)

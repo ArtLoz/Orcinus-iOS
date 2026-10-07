@@ -1084,21 +1084,33 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/ui/Sources/settings/FullCompareDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "declarations": {
+        "FullCompare": "done",
+        "FullCompareDialog": "todo",
+        "FullValue": "todo"
+      }
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FuzzyMatch.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/FuzzyMatch.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: запрос понижается целиком (String.lowercase: İ → i с точкой), текст — по символу, поэтому турецкая İ не находится никогда; нет свёртки акцентов fold_to_ascii десктопа; рекурсия ограничена по глубине, но не по числу вызовов — длинный повторяющийся запрос зависает (как в Orca)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/GcodePlaceholderTree.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/GcodePlaceholderTree.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PresetBundleDialog.kt": {
       "module": "core/ui",
@@ -1132,9 +1144,11 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/RammingChart.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/RammingChart.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/RammingDialog.kt": {
       "module": "core/ui",
@@ -1156,15 +1170,18 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearch.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/SettingsSearch.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearchSheet.kt": {
       "module": "core/ui",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Для правки в Android: строка результата выделяет matches как индексы UTF-16, а FuzzyMatch отдаёт индексы кодовых точек — выделение сдвигается после эмодзи. Учесть при переносе экрана (M4)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsTabPages.kt": {
       "module": "core/ui",
@@ -1174,9 +1191,11 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsView.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/SettingsView.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/UnsavedChangesDialog.kt": {
       "module": "core/ui",
@@ -1420,52 +1439,62 @@
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/settings/FullCompareTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 7,
-        "swift": 0
+        "swift": 7
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/GcodePlaceholderTreeTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/settings/GcodePlaceholderTreeTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/RammingChartTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/settings/RammingChartTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearchTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/settings/SettingsSearchTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/SettingsViewTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/settings/SettingsViewTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 9,
-        "swift": 0
+        "swift": 9
       }
     },
     "data/notices/build.gradle.kts": {
