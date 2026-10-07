@@ -50,9 +50,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/di/AppContainer.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "app/Sources/AppContainer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Растёт по этапам вместе с use case."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
@@ -1497,9 +1500,11 @@
     },
     "data/plate/src/main/kotlin/app/orcinus/shadow/data/plate/InMemoryPlateRepository.kt": {
       "module": "data/plate",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "data/plate/Sources/InMemoryPlateRepository.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/build.gradle.kts": {
       "module": "domain/build.gradle.kts",
@@ -1786,9 +1791,12 @@
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateRepository.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PlateRepository.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "update принимает inout-состояние: update { it.copy(a = b) } — update { $0.a = b }."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateThumbnails.kt": {
       "module": "domain/src",
