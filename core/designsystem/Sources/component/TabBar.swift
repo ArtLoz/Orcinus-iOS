@@ -72,12 +72,16 @@ public struct OrcaTabBar<Actions: View>: View {
                 .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
             }
             if !fillWidth {
+                // Compose's weight(1f): the actions take what the tabs leave, the
+                // tabs being laid out first, and shrink when it is little.
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
                     actions
                 }
                 .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .layoutPriority(-1)
             }
         }
         .frame(maxWidth: .infinity)

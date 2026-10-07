@@ -301,7 +301,7 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Buttons.kt": {
       "module": "core/designsystem",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/designsystem/Sources/component/Buttons.swift"
       ],
@@ -312,41 +312,48 @@
         "OrcaButton": "done",
         "OrcaIconButton": "done",
         "OrcaOutlinedButton": "done",
-        "OrcaSplitButton": "todo"
-      }
+        "OrcaSplitButton": "done"
+      },
+      "note": "Стрелка OrcaSplitButton открывает системное меню."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Canvas.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Canvas.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
       "module": "core/designsystem",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/designsystem/Sources/component/ComponentPreviews.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
         "ChromeAndButtonsPreview": "done",
-        "SidebarPreview": "todo",
-        "CanvasPreview": "todo",
-        "SlidersPreview": "todo",
-        "LegendSheetPreview": "todo"
+        "SidebarPreview": "done",
+        "CanvasPreview": "done",
+        "SlidersPreview": "done",
+        "LegendSheetPreview": "done"
       }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Formatting.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Formatting.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Inputs.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Inputs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Interaction.kt": {
       "module": "core/designsystem",
@@ -359,60 +366,74 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Legend.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Legend.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "OrcaSheetHandle просит у листа системный индикатор. Для правки в Android: OrcaLegendItem (Role.Checkbox) и OrcaChoiceChips (Role.RadioButton) — clickable без состояния, TalkBack не скажет, какая линия показана и какой чип выбран."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Menus.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Menus.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Меню — системные iOS (Menu, contextMenu): решение владельца; expanded, position и onDismissRequest берёт на себя iOS."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Pages.kt": {
       "module": "core/designsystem",
-      "status": "partial",
+      "status": "done",
       "ios": [
+        "core/designsystem/Sources/component/Pages.swift",
         "app/Sources/ui/OrcinusApp.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "note": "OrcaPageTopBar заменён системной навигационной панелью в цветах панели вкладок (OrcaPage в app).",
       "declarations": {
         "OrcaPageTopBar": "done",
-        "OrcaListRow": "todo",
-        "OrcaLink": "todo"
+        "OrcaListRow": "done",
+        "OrcaLink": "done"
       }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Panels.kt": {
       "module": "core/designsystem",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/designsystem/Sources/component/Panels.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
         "OrcaSidebarToggle": "done",
-        "OrcaInfoItem": "todo",
-        "OrcaInfoPanel": "todo"
+        "OrcaInfoItem": "done",
+        "OrcaInfoPanel": "done"
       }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Selection.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Selection.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sidebar.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Sidebar.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sliders.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Sliders.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: низ дорожки для таблеток вычитает ControlGap * 3 при двух зазорах под дорожкой — таблетки выше ручек до 8 dp, перетаскивание быстрее на ~3 %; pointerInput(thumb, layerCount) запоминает travel, после смены высоты перетаскивание идёт по старой. Первое перенесено как есть."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/TabBar.kt": {
       "module": "core/designsystem",
@@ -424,9 +445,11 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/icon/OrcaGlyphs.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/icon/OrcaGlyphs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/SidebarLayout.kt": {
       "module": "core/designsystem",
