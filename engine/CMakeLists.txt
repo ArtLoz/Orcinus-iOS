@@ -302,13 +302,16 @@ target_link_libraries(
 # ---------------------------------------------------------------------------
 # OrcaEngine.framework: what the app links, as the Android version's
 # liborcinus_engine.so. The engine, its dependencies and the facade go into
-# one dynamic framework that exports only the facade and the Swift helpers of
-# bridge/ (bridge/OrcaEngine.exports); everything they do not reach is
-# stripped. Swift imports it as a C++ module (bridge/module.modulemap).
-# scripts/package-engine.sh makes the XCFramework of both platforms.
+# one dynamic framework that exports only the facade and the calls of
+# bridge/generated (bridge/OrcaEngine.exports); everything they do not reach
+# is stripped. scripts/generate-native-bridge.py writes those calls from the
+# facade's header: each catches the C++ exceptions that escape the facade and
+# takes callbacks as C functions. Swift imports the framework as a C++ module
+# (bridge/module.modulemap). scripts/package-engine.sh makes the XCFramework
+# of both platforms.
 # ---------------------------------------------------------------------------
-set(ORCA_ENGINE_HEADERS "${ADAPTER_DIR}/orca_engine_adapter.hpp" "${CMAKE_CURRENT_LIST_DIR}/bridge/orcinus_bridge.hpp")
-add_library(OrcaEngine SHARED "${CMAKE_CURRENT_LIST_DIR}/bridge/orcinus_bridge.cpp" ${ORCA_ENGINE_HEADERS})
+set(ORCA_ENGINE_HEADERS "${ADAPTER_DIR}/orca_engine_adapter.hpp" "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp")
+add_library(OrcaEngine SHARED "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.cpp" ${ORCA_ENGINE_HEADERS})
 target_link_libraries(OrcaEngine PRIVATE orca_engine_adapter)
 if(ORCINUS_IOS_SDK STREQUAL "iphoneos")
     set(ORCINUS_BUNDLE_PLATFORM iPhoneOS)

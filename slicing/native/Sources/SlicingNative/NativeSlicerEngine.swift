@@ -10,6 +10,8 @@ import SlicingAPI
 ///
 /// Every engine call runs on one `EngineThread`, in the order it was made.
 /// Cancellation does not queue: the facade's cancel() is safe from any thread.
+/// A C++ exception that escaped the facade becomes a failure of its request,
+/// as a remote exception does in the Android version's RemoteSlicerEngine.
 public actor NativeSlicerEngine: SlicerEngine, PresetManager {
     /// What the facade reports as the slice's percentage when the G-code
     /// export begins; the Android version's GCODE_EXPORT_PERCENT.
@@ -29,14 +31,7 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
         }
         let directories = directories
         // The facade starts the engine once per process; a second call returns the first answer.
-        let status = await thread.perform {
-            let error = NativeBindings.initialize(
-                dataDir: Self.fileSystemPath(directories.data),
-                resourcesDir: Self.fileSystemPath(directories.resources),
-                temporaryDir: Self.fileSystemPath(directories.temporary)
-            )
-            return EngineStatus(version: EngineVersion(NativeBindings.engineVersion()), ready: error == nil, message: error)
-        }
+        let status = await thread.perform { Self.start(directories) }
         started = status
         return status
     }
@@ -54,27 +49,29 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
                 if cancellation.isSet {
                     return .cancelled(request.jobId)
                 }
-                let result = NativeBindings.slice(
-                    jobId: request.jobId.value,
-                    plate: request.objects.map(Self.nativeObject),
-                    outputPath: request.output.value,
-                    toolpathsPath: request.toolpaths?.value,
-                    printerProfile: request.printerProfile.value,
-                    filamentProfile: request.filamentProfile.value,
-                    filamentProfiles: request.filamentProfiles.map(\.value),
-                    processProfile: request.processProfile.value,
-                    progressListener: { percent, message in progress(Self.progress(request.jobId, percent, message)) }
-                )
-                return Self.outcome(request, result)
+                do throws(NativeEngineError) {
+                    let result = try NativeBindings.slice(
+                        jobId: request.jobId.value,
+                        objects: request.objects.map(Self.nativeObject),
+                        outputPath: request.output.value,
+                        toolpathsPath: request.toolpaths?.value ?? "",
+                        profiles: Self.nativeProfiles(request),
+                        plateSettings: NativeModelSettings(),
+                        onProgress: { percent, message in progress(Self.progress(request.jobId, Int(percent), message)) }
+                    )
+                    return Self.outcome(request, result)
+                } catch {
+                    return Self.failure(request, .slicingFailed, error.message, recoverable: false)
+                }
             }
         } onCancel: {
             cancellation.set()
-            _ = NativeBindings.cancel(jobId: request.jobId.value)
+            _ = try? NativeBindings.cancel(jobId: request.jobId.value)
         }
     }
 
     public func cancel(_ jobId: SliceJobId) async -> Bool {
-        NativeBindings.cancel(jobId: jobId.value)
+        (try? NativeBindings.cancel(jobId: jobId.value)) ?? false
     }
 
     public func presets() async -> PresetsOutcome {
@@ -82,7 +79,7 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
         guard engine.ready else {
             return .failure(message: engine.message ?? "OrcaSlicer engine is not ready")
         }
-        return await thread.perform { Self.presetsOutcome(NativeBindings.describePresets()) }
+        return await thread.perform { Self.presetsOutcome { () throws(NativeEngineError) in try NativeBindings.describePresets() } }
     }
 
     public func applyDefaultSetup() async -> PresetsOutcome {
@@ -90,14 +87,40 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
         guard engine.ready else {
             return .failure(message: engine.message ?? "OrcaSlicer engine is not ready")
         }
-        return await thread.perform { Self.presetsOutcome(NativeBindings.applyDefaultSetup()) }
+        return await thread.perform { Self.presetsOutcome { () throws(NativeEngineError) in try NativeBindings.applyDefaultSetup() } }
+    }
+
+    private static func start(_ directories: EngineDirectories) -> EngineStatus {
+        let version = EngineVersion((try? NativeBindings.engineVersion()) ?? "")
+        var native = NativeEngineDirectories()
+        native.dataDir = fileSystemPath(directories.data)
+        native.resourcesDir = fileSystemPath(directories.resources)
+        native.temporaryDir = fileSystemPath(directories.temporary)
+        do throws(NativeEngineError) {
+            let initialization = try NativeBindings.initialize(directories: native)
+            return EngineStatus(version: version, ready: initialization.ready, message: initialization.ready ? nil : initialization.message)
+        } catch {
+            return EngineStatus(version: version, ready: false, message: error.message)
+        }
     }
 
     private static func nativeObject(_ object: PlacedModel) -> NativePlateObject {
+        var native = NativePlateObject()
         switch object.model {
-        case .localFile(let path): NativePlateObject(modelPath: path.value)
-        case .builtIn(.calibrationCube20Mm): NativePlateObject(modelPath: "")
+        case .localFile(let path): native.modelPath = path.value
+        // An empty path is the engine's built-in 20 mm calibration cube.
+        case .builtIn(.calibrationCube20Mm): native.modelPath = ""
         }
+        return native
+    }
+
+    private static func nativeProfiles(_ request: SliceRequest) -> NativeProfileSelection {
+        var profiles = NativeProfileSelection()
+        profiles.printer = request.printerProfile.value
+        profiles.filament = request.filamentProfile.value
+        profiles.process = request.processProfile.value
+        profiles.filaments = request.filamentProfiles.map(\.value)
+        return profiles
     }
 
     private static func progress(_ jobId: SliceJobId, _ percent: Int, _ message: String) -> SliceProgress {
@@ -117,7 +140,7 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
                 jobId: request.jobId,
                 gcodePath: request.output,
                 statistics: SliceStatistics(
-                    layerCount: result.layerCount,
+                    layerCount: Int(result.layerCount),
                     estimatedPrintTimeSeconds: result.estimatedPrintTimeSeconds,
                     filamentMillimeters: Double(result.filamentMicrometers) / 1_000,
                     cost: result.totalCost,
@@ -136,7 +159,7 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
         case .invalidPrint: failure(request, .invalidPrint, result.message, recoverable: true)
         case .engineNotReady: failure(request, .engineUnavailable, result.message, recoverable: false)
         case .slicingError:
-            failure(request, .slicingError, result.message, recoverable: true, objectIndices: result.errorObjects)
+            failure(request, .slicingError, result.message, recoverable: true, objectIndices: result.errorObjects.map(Int.init))
         case .slicingFailed: failure(request, .slicingFailed, result.message, recoverable: false)
         }
     }
@@ -151,16 +174,22 @@ public actor NativeSlicerEngine: SlicerEngine, PresetManager {
         .failure(.init(jobId: request.jobId, code: code, message: message, recoverable: recoverable, objectIndices: objectIndices))
     }
 
-    private static func presetsOutcome(_ state: NativePresetState) -> PresetsOutcome {
+    private static func presetsOutcome(_ call: () throws(NativeEngineError) -> NativePresetState) -> PresetsOutcome {
+        let state: NativePresetState
+        do throws(NativeEngineError) {
+            state = try call()
+        } catch {
+            return .failure(message: error.message)
+        }
         guard state.status == .success else {
             return .failure(message: state.message)
         }
         return .success(Presets(
             selection: SlicingProfileSelection(
-                printer: ProfileId(state.printer),
-                filament: ProfileId(state.filament),
-                process: ProfileId(state.process),
-                filaments: state.filaments.map(ProfileId.init)
+                printer: ProfileId(state.selection.printer),
+                filament: ProfileId(state.selection.filament),
+                process: ProfileId(state.selection.process),
+                filaments: state.selection.filaments.map(ProfileId.init)
             ),
             setupRequired: state.setupRequired
         ))

@@ -101,4 +101,7 @@ with open(lock_path, "w") as f:
 EOF
 
 echo "upstream/android updated to $commit ($(/usr/bin/python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["files"]))' "$lock") files)"
-echo "Rebuild the engine and run orca_engine_adapter_tests, then stage upstream/android and its lock file."
+# The bridge follows the facade's header.
+/usr/bin/python3 -I "$repo/scripts/generate-native-bridge.py"
+echo "Rebuild the engine (scripts/package-engine.sh), run orca_engine_adapter_tests and the Swift tests,"
+echo "check scripts/port-status.sh, then stage upstream/android, its lock file and the generated bridge."
