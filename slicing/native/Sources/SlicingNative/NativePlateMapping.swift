@@ -7,20 +7,6 @@ import NativeBridge
 // arrays, the helpers here fill the facade's structures the way
 // native_bridge.cpp fills them from those arrays.
 
-/// The profiles a request names with every filament of the plate
-/// (SlicingProfileSelection.allFilaments), as the Kotlin class passes them to
-/// every call but thumbnailSizes().
-func nativeProfilesWithAllFilaments(_ profiles: SlicingProfileSelection) -> NativeProfileSelection {
-    nativeProfiles(printer: profiles.printer, filament: profiles.filament, filaments: profiles.allFilaments, process: profiles.process)
-}
-
-/// The answers to the questions of a load or an edit, by dialog id in their
-/// order (Kotlin's answerIds and answers, which to_answers() of
-/// native_bridge.cpp pairs).
-func nativeDialogAnswers(_ answers: LinkedHashMap<String, Bool>) -> [(String, Bool)] {
-    answers.map { ($0.key, $0.value) }
-}
-
 /// StepMeshDialog's answer as the bridge passes it (to_step_mesh() of
 /// native_bridge.cpp): not chosen and zeros for none.
 func nativeStepMesh(_ options: StepMeshOptions?) -> NativeStepMeshChoice {
@@ -112,24 +98,6 @@ func nativeCut(_ cut: ObjectCut?) -> NativeObjectCut {
     return native
 }
 
-extension NativeSettingsDialog {
-    /// NativeSettingsMapping.kt's toDialog(), which NativeSettingsMapping.swift
-    /// does not have yet: a message box of a load or an edit.
-    func toLoadDialog() -> SettingsDialog {
-        SettingsDialog(
-            id: id,
-            icon: DialogIcon.allCases.getOrNull(Int(icon.rawValue)) ?? .warning,
-            title: title.map { $0.toText() },
-            text: text.map { $0.toText() },
-            question: question,
-            yes: yes.msgid.isEmpty ? nil : yes.toText(),
-            no: no.msgid.isEmpty ? nil : no.toText(),
-            checkbox: checkbox.msgid.isEmpty ? nil : checkbox.toText(),
-            checked: checked
-        )
-    }
-}
-
 extension NativeModelInspection {
     func toOutcome(_ mesh: ScenePath) -> ModelInspectionOutcome {
         if status != .success {
@@ -168,7 +136,7 @@ extension NativeModelInspection {
 extension NativeImportedModels {
     /// ImportedModels in orca_engine_adapter.hpp.
     func toOutcome() -> ModelLoadOutcome {
-        let shown = notices.map { $0.toLoadDialog() }
+        let shown = notices.map { $0.toDialog() }
         if status != .success {
             return .failure(.init(message: message.ifBlank("OrcaSlicer could not load the file"), notices: shown))
         }
@@ -176,7 +144,7 @@ extension NativeImportedModels {
             return .cancelled(.init(notices: shown))
         }
         if hasQuestion {
-            return .question(.init(question: question.toLoadDialog(), notices: shown))
+            return .question(.init(question: question.toDialog(), notices: shown))
         }
         if stepMesh {
             return .stepMesh(.init(

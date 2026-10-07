@@ -8,7 +8,7 @@ import SlicingAPI
 extension NativeSlicerEngine: PlateInspector {
     public func describePlate(profiles: SlicingProfileSelection, directory: ScenePath) async -> PlateDescriptionOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            let plate = try NativeBindings.describePlate(profiles: nativeProfilesWithAllFilaments(profiles), outputDir: directory.value)
+            let plate = try NativeBindings.describePlate(profiles: nativeProfiles(profiles), outputDir: directory.value)
             if plate.status != .success {
                 return .failure(.init(message: plate.message.ifBlank("OrcaSlicer could not describe the plate")))
             }
@@ -57,7 +57,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.inspectModel(
                 modelPath: model.nativePath,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 meshPath: mesh.value,
                 plate: nativePlate(plate)
             ).toOutcome(mesh)
@@ -90,10 +90,10 @@ extension NativeSlicerEngine: PlateInspector {
         return await onEngineThread({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.importModels(
                 sourcePaths: sources.map(\.value),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plate: nativePlate(plate),
                 outputPrefix: prefix.value,
-                answers: nativeDialogAnswers(answers),
+                answers: answers.nativeAnswers(),
                 load: NativeModelLoad(rawValue: Int64(load.ordinal)) ?? .geometry,
                 chosen: chosen,
                 stepMeshes: stepMesh.map(nativeStepMesh),
@@ -167,9 +167,9 @@ extension NativeSlicerEngine: PlateInspector {
                 plate: nativePlate(plate),
                 objects: indexes,
                 edit: NativeObjectEdit(rawValue: Int64(edit.ordinal)) ?? .splitToObjects,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
-                answers: nativeDialogAnswers(answers),
+                answers: answers.nativeAnswers(),
                 volumes: volumes.map { Int32($0) }
             ).toOutcome()
         }
@@ -191,9 +191,9 @@ extension NativeSlicerEngine: PlateInspector {
                 object: index,
                 edit: NativeObjectEdit(rawValue: Int64(edit.ordinal)) ?? .splitToObjects,
                 volume: Int32(volume ?? -1),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
-                answers: nativeDialogAnswers(answers),
+                answers: answers.nativeAnswers(),
                 cut: nativeCut(cut)
             ).toOutcome()
         }
@@ -204,7 +204,7 @@ extension NativeSlicerEngine: PlateInspector {
             let cut = try NativeBindings.beginCut(
                 object: nativeObject(plateObject),
                 instance: Int32(instance),
-                profiles: nativeProfilesWithAllFilaments(profiles)
+                profiles: nativeProfiles(profiles)
             )
             if cut.status != .success {
                 return .failure(.init(message: cut.message))
@@ -294,7 +294,7 @@ extension NativeSlicerEngine: PlateInspector {
             let saved = try NativeBindings.saveProject(
                 path: path.value,
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plates: plates.map { $0.toNative() },
                 projectInfo: projectInfo?.value ?? "",
                 currentPlate: Int32(currentPlate),
@@ -319,7 +319,7 @@ extension NativeSlicerEngine: PlateInspector {
                 plate: nativePlate(plate),
                 objectIndex: index,
                 format: NativeMeshFormat(rawValue: Int64(format.ordinal)) ?? .stl,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 path: path.value
             )
             if exported.status != .success {
@@ -343,7 +343,7 @@ extension NativeSlicerEngine: PlateInspector {
                 copies: copies.map { (Int32($0.objectIndex), Int32($0.instanceIndex)) },
                 multi: multi,
                 format: NativeMeshFormat(rawValue: Int64(format.ordinal)) ?? .stl,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 path: path.value
             )
             if exported.status != .success {
@@ -371,7 +371,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 volumeIndex: volume,
                 config: nativeSimplify(config),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 path: path.value
             )
             if simplified.status != .success {
@@ -395,7 +395,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 volumeIndex: volume,
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -415,7 +415,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 volumeIndex: volume,
                 config: nativeSimplify(config),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -436,7 +436,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 volumeIndex: volume,
                 sourcePath: source.value,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
                 stepMesh: nativeStepMesh(stepMesh)
             ).toOutcome()
@@ -461,7 +461,7 @@ extension NativeSlicerEngine: PlateInspector {
                 matrix: matrix.columns,
                 // Manipulation::move, rotate and scale of orca_engine_adapter.hpp.
                 manipulation: NativeManipulation(rawValue: Int64(manipulation.ordinal)) ?? .move,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
                 inAssembly: inAssembly
             ).toOutcome()
@@ -486,7 +486,7 @@ extension NativeSlicerEngine: PlateInspector {
                 tool: Int32(tool),
                 operation: NativeMeshBooleanOperation(rawValue: Int64(operation.ordinal)) ?? .union,
                 deleteInput: deleteInput,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -506,7 +506,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 from: Int32(from),
                 to: Int32(to),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -527,7 +527,7 @@ extension NativeSlicerEngine: PlateInspector {
                 objectIndex: index,
                 volumeIndices: volumes.map { Int32($0) },
                 sourcePath: source.value,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
                 objColor: nativeObjColor(objColor)
             ).toOutcome()
@@ -551,7 +551,7 @@ extension NativeSlicerEngine: PlateInspector {
                 sourcePath: source.value,
                 name: name,
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value,
                 stepMesh: nativeStepMesh(stepMesh)
             ).toOutcome()
@@ -601,7 +601,7 @@ extension NativeSlicerEngine: PlateInspector {
                 plate: nativePlate(plate),
                 shape: shape,
                 name: name,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -615,7 +615,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.prepareCalibration(
                 params: nativeCalibration(params),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -623,7 +623,7 @@ extension NativeSlicerEngine: PlateInspector {
 
     public func describeCalibrationPrinter(profiles: SlicingProfileSelection) async -> CalibrationPrinterOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            let printer = try NativeBindings.describeCalibrationPrinter(profiles: nativeProfilesWithAllFilaments(profiles))
+            let printer = try NativeBindings.describeCalibrationPrinter(profiles: nativeProfiles(profiles))
             if printer.status != .success {
                 return .failure(.init(message: printer.message))
             }
@@ -645,7 +645,7 @@ extension NativeSlicerEngine: PlateInspector {
                 linear: test.linear,
                 pass: Int32(test.pass),
                 topSurfacePattern: test.topSurfacePattern,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -678,7 +678,7 @@ extension NativeSlicerEngine: PlateInspector {
                 source: nativeObject(source),
                 volumes: volumes.map { Int32($0) },
                 sameInputFile: sameInputFile,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -698,7 +698,7 @@ extension NativeSlicerEngine: PlateInspector {
                 sources: nativePlate(sources),
                 count: Int32(count),
                 placement: NativeCopyPlacement(rawValue: Int64(placement.ordinal)) ?? .keep,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             ).toOutcome()
         }
@@ -734,7 +734,7 @@ extension NativeSlicerEngine: PlateInspector {
                 object: nativeObject(plateObject),
                 // native_bridge.cpp takes no copy before the first.
                 instance: max(instance, 0),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 previousPlacement: previous.columns,
                 placement: placement.columns,
                 autoDrop: autoDrop,
@@ -767,7 +767,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             let tower = try NativeBindings.describeWipeTower(
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plateSettings: nativeSettings(plateSettings)
             )
             if tower.status != .success {
@@ -801,7 +801,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.describeFlushVolumes(
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plateSettings: nativeSettings(plateSettings)
             ).toOutcome()
         }
@@ -817,7 +817,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.updateFlushVolumes(
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plateSettings: nativeSettings(plateSettings),
                 change: NativeFlushVolumesChange(rawValue: Int64(change.ordinal)) ?? .filamentAdded,
                 index: Int64(index)
@@ -829,7 +829,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             Self.painting(try NativeBindings.paintedColors(
                 object: nativeObject(plateObject),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 meshPrefix: meshPrefix.value
             ))
         }
@@ -849,7 +849,7 @@ extension NativeSlicerEngine: PlateInspector {
                 filamentCount: Int32(filamentCount),
                 deletedFilament: Int32(deletedFilament),
                 replaceFilament: Int32(replaceFilament),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: outputPrefix.value
             ))
         }
@@ -870,7 +870,7 @@ extension NativeSlicerEngine: PlateInspector {
             return Self.painting(try NativeBindings.beginPainting(
                 object: nativeObject(plateObject),
                 kind: NativePaintKind(rawValue: Int64(kind.ordinal)) ?? .supports,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 meshPrefix: meshPrefix.value,
                 placement: paintPlacement
             ))
@@ -888,7 +888,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ _ in nil }) { () throws(NativeEngineError) in
             let section = try NativeBindings.assemblySection(
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plane: [normal.x, normal.y, normal.z, offset],
                 explosionRatio: explosionRatio,
                 meshPath: meshPath.value
@@ -899,7 +899,7 @@ extension NativeSlicerEngine: PlateInspector {
 
     public func fuzzySkinDisabled(plateObject: PlacedModel, profiles: SlicingProfileSelection) async -> Bool {
         await whenReady({ _ in false }) { () throws(NativeEngineError) in
-            try NativeBindings.fuzzySkinDisabled(object: nativeObject(plateObject), profiles: nativeProfilesWithAllFilaments(profiles))
+            try NativeBindings.fuzzySkinDisabled(object: nativeObject(plateObject), profiles: nativeProfiles(profiles))
         }
     }
 
@@ -932,7 +932,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ _ in nil }) { () throws(NativeEngineError) in
             let section = try NativeBindings.paintingSection(
                 object: nativeObject(plateObject),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 placement: placement.columns,
                 plane: Optional(plane).values(),
                 meshPath: meshPath.value
@@ -1051,7 +1051,7 @@ extension NativeSlicerEngine: PlateInspector {
             let result = try NativeBindings.placeObjects(
                 plate: nativePlate(plate),
                 selected: plate.map { selected.contains($0.mesh) },
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 manipulation: NativePlateManipulation(rawValue: code) ?? .autoOrient,
                 arrangeSettings: arrangeSettings,
                 selectedInstance: Int32(selectedInstance),
@@ -1089,7 +1089,7 @@ extension NativeSlicerEngine: PlateInspector {
                 object: nativeObject(plateObject),
                 shape: shape,
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 meshPath: mesh.value
             ).toOutcome(mesh)
         }
@@ -1103,7 +1103,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             let result = try NativeBindings.describeFlatteningPlanes(
                 object: nativeObject(plateObject),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 placement: placement.columns
             )
             if result.status != .success {
@@ -1132,7 +1132,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             let result = try NativeBindings.describeVolume(
                 object: nativeObject(plateObject),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 placement: placement.columns,
                 volumeIndex: volume
             )
@@ -1160,7 +1160,7 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ _ in nil }) { () throws(NativeEngineError) in
             let result = try NativeBindings.validatePlate(
                 plate: nativePlate(plate),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plateSettings: nativeSettings(plateSettings)
             )
             if !result.read {
@@ -1192,7 +1192,7 @@ extension NativeSlicerEngine: PlateInspector {
 
     public func overhangNormalZ(profiles: SlicingProfileSelection) async -> Float? {
         await whenReady({ _ in nil }) { () throws(NativeEngineError) in
-            let normalZ = try NativeBindings.overhangNormalZ(profiles: nativeProfilesWithAllFilaments(profiles))
+            let normalZ = try NativeBindings.overhangNormalZ(profiles: nativeProfiles(profiles))
             return normalZ.isNaN ? nil : Float(normalZ)
         }
     }

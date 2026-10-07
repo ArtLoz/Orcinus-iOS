@@ -148,9 +148,11 @@ func nativeCutId(_ cutId: CutId?) -> NativeObjectCutId {
     return native
 }
 
-/// The profiles a request names.
+/// The profiles a request names, with every filament of the plate
+/// (SlicingProfileSelection.allFilaments), as the Kotlin class passes them to
+/// every call but thumbnailSizes().
 func nativeProfiles(_ profiles: SlicingProfileSelection) -> NativeProfileSelection {
-    nativeProfiles(printer: profiles.printer, filament: profiles.filament, filaments: profiles.filaments, process: profiles.process)
+    nativeProfiles(printer: profiles.printer, filament: profiles.filament, filaments: profiles.allFilaments, process: profiles.process)
 }
 
 func nativeProfiles(printer: ProfileId, filament: ProfileId, filaments: [ProfileId], process: ProfileId) -> NativeProfileSelection {

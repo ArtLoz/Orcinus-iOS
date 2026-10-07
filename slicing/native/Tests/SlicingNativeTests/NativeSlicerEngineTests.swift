@@ -40,11 +40,11 @@ struct NativeSlicerEngineTests {
         #expect(status.version.value.hasPrefix("orca-upstream/2.4.2"))
 
         // GUI_App::config_wizard_startup(): nothing is set up on the first run.
-        let first = try #require(Self.presets(await engine.presets()))
-        #expect(first.setupRequired)
+        let firstRun = await Self.firstRun.value
+        #expect(firstRun.setupRequired)
 
         // Closing the Setup Wizard then installs OrcaSlicer's default printer.
-        let presets = try #require(Self.presets(await engine.applyDefaultSetup()))
+        let presets = try #require(firstRun.presets)
         #expect(!presets.setupRequired)
         #expect(presets.selection.printer == ProfileId("MyKlipper 0.4 nozzle"))
         #expect(presets.selection.filament == ProfileId("Generic PLA @System"))
@@ -84,7 +84,7 @@ struct NativeSlicerEngineTests {
 
     @Test func aCancelledTaskCancelsItsSlice() async throws {
         let engine = Self.engine
-        let presets = try #require(Self.presets(await engine.presets()))
+        let presets = try #require(await Self.readyPresets())
         let request = SliceRequest(
             jobId: SliceJobId("cancelled"),
             objects: [Self.cube],
@@ -102,6 +102,27 @@ struct NativeSlicerEngineTests {
     /// The built-in 20 mm calibration cube, without a copy: the engine places it
     /// as the desktop app places an object added to the plate.
     static let cube = PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])
+
+    /// The engine's first run, once per process, whichever test comes first:
+    /// whether OrcaSlicer's Setup Wizard had to open, nothing being set up,
+    /// and the presets once the default setup is applied, as closing the
+    /// wizard applies it. Every test that needs presets goes through it, so
+    /// the first run is seen in any order of the tests.
+    static let firstRun = Task { () -> (setupRequired: Bool, presets: Presets?) in
+        guard let first = presets(await engine.presets()) else {
+            return (false, nil)
+        }
+        if !first.setupRequired {
+            return (false, first)
+        }
+        return (true, presets(await engine.applyDefaultSetup()))
+    }
+
+    /// The presets as they are now, once the first run has set them up.
+    static func readyPresets() async -> Presets? {
+        _ = await firstRun.value
+        return presets(await engine.presets())
+    }
 
     static func presets(_ outcome: PresetsOutcome) -> Presets? {
         if case .success(let success) = outcome {

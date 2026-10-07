@@ -10,7 +10,7 @@ extension NativeSlicerEngineTests {
     /// own preset. The test leaves the selection as it found it.
     @Test func selectingAnotherPrinterAndFilamentChangesTheSelection() async throws {
         let engine = Self.engine
-        let before = try #require(await Self.presetsOnceSetUp())
+        let before = try #require(await Self.readyPresets())
         #expect(before.nozzleDiameters.contains("0.6"))
 
         let printer = try #require(Self.presets(await engine.selectPreset(choice: .nozzleDiameter(.init(diameter: "0.6")))))
@@ -48,15 +48,5 @@ extension NativeSlicerEngineTests {
         let removed = try #require(Self.presets(await engine.removeFilament(index: 1)))
         #expect(removed.selection == before.selection)
         #expect(removed.filamentColors == before.filamentColors)
-    }
-
-    /// The presets with a printer installed. The cases after the first-run case
-    /// find OrcaSlicer's default printer it installed; one run alone installs it.
-    static func presetsOnceSetUp() async -> Presets? {
-        guard let presets = presets(await engine.presets()) else { return nil }
-        if !presets.setupRequired {
-            return presets
-        }
-        return Self.presets(await engine.applyDefaultSetup())
     }
 }

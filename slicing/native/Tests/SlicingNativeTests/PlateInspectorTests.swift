@@ -288,13 +288,6 @@ extension NativeSlicerEngineTests {
 
     /// The selected presets, with OrcaSlicer's default printer installed when
     /// nothing is set up yet, as the first test of the suite installs it.
-    static func readyPresets() async -> Presets? {
-        guard let current = Self.presets(await Self.engine.presets()) else {
-            return nil
-        }
-        return current.setupRequired ? Self.presets(await Self.engine.applyDefaultSetup()) : current
-    }
-
     /// The one object a load brought.
     static func loadedObject(_ outcome: ModelLoadOutcome) -> LoadedObject? {
         guard case .success(let success) = outcome, success.objects.count == 1 else {

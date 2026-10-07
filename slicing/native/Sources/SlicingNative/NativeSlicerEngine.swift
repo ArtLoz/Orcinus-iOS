@@ -123,7 +123,13 @@ public actor NativeSlicerEngine: SlicerEngine {
 
     public func thumbnailSizes(profiles: SlicingProfileSelection) async -> ThumbnailSizesOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            let result = try NativeBindings.thumbnailSizes(profiles: nativeProfiles(profiles))
+            // The one call of the Kotlin class that passes the selection's own filaments.
+            let result = try NativeBindings.thumbnailSizes(profiles: nativeProfiles(
+                printer: profiles.printer,
+                filament: profiles.filament,
+                filaments: profiles.filaments,
+                process: profiles.process
+            ))
             if result.status != .success {
                 return .failure(.init(message: result.message.ifBlank("OrcaSlicer could not read the thumbnails of the printer")))
             }

@@ -9,7 +9,7 @@ extension NativeSlicerEngineTests {
     /// changes (GUI_App::has_current_preset_changes()) until they are discarded.
     @Test func theProcessTabChangesASettingUntilTheChangesAreDiscarded() async throws {
         let engine = Self.engine
-        let presets = try #require(await Self.presetsOnceSetUp())
+        let presets = try #require(await Self.readyPresets())
 
         guard case .success(let tab) = await engine.settingsTab(kind: .print) else {
             Issue.record("The process tab has no definitions")
@@ -73,7 +73,7 @@ extension NativeSlicerEngineTests {
     /// searches once it has translated them.
     @Test func theSearchCatalogListsTheSettingsWhereTheTabsShowThem() async throws {
         let engine = Self.engine
-        _ = try #require(await Self.presetsOnceSetUp())
+        _ = try #require(await Self.readyPresets())
 
         guard case .success(let catalog) = await engine.searchCatalog() else {
             Issue.record("The search catalog was not listed")
