@@ -141,9 +141,34 @@ Orca сам: так сборка ядра остаётся одной для т�
   задачи `prepareOrcaAssets` Android; копирует их шаг сборки из submodule.
   Проверено: фасад только читает ресурсы — после его тестов submodule чистый.
 - Каталог данных Orca (`OrcaSlicer.conf`, `system/`, `user/`) — в Application
-  Support; `system/` исключён из резервной копии, ядро ставит его заново из ресурсов.
-- Файлы сцены (сетки, toolpaths) — в Caches; G-code и проекты — в Documents,
-  видны в «Файлах»; экспорт — через document picker и меню «Поделиться».
+  Support/orca/data; `system/` исключён из резервной копии, ядро ставит его заново
+  из ресурсов. Тексты Orca (`orca/i18n`, `web/text.js`, `data/hints.ini`) и шейдеры
+  лежат в бандле.
+- Файлы приложения — по раскладке Android (`StorageApple`, `AppDirectories`):
+  `filesDir` — Application Support/orca-app (импорт, G-code), `noBackupFilesDir` —
+  Application Support/orca-app-nobackup без резервной копии (сцена, кэш стола,
+  резервная копия проекта, конфиги, держатели документов), `cacheDir` —
+  Caches/orca-app («Поделиться», архивы).
+- Документы пользователя. Ссылка на документ (`ExternalDocumentReference`) — URL,
+  который отдала система; доступ на запуск даёт `AppDocumentAccess.reference(to:)`,
+  через перезапуск — закладка security scope, пока документ держит список
+  (`keep`/`release`, как сохраняемые разрешения URI у Android). Чтение и запись —
+  с `NSFileCoordinator`. Что делает интерфейс:
+  - открыть (модели, конфиги, столы, сертификаты, архивы, проекты, «Reload from
+    disk») — picker `forOpeningContentTypes`, `asCopy: false`, каждый URL — через
+    `reference(to:)`; «Открыть в» — `LSSupportsOpeningDocumentsInPlace` и тот же путь
+    для `onOpenURL`. `asCopy: true` нельзя: сломает «Reload from disk» и недавние проекты;
+  - сохранить (G-code, «Сохранить как», сетки) — пустой файл с предложенным именем во
+    временной папке, picker `forExporting: [файл], asCopy: true`, полученный URL —
+    через `reference(to:)`; содержимое пишет use case (`copyTo`, `copyNumberedTo`);
+  - папка (сетки по отдельности, замена из папки, экспорт конфигов) — picker
+    `[.folder]` и `reference(to:)`; файлы внутри находятся и создаются через доступ папки;
+  - «Поделиться» — URL копии в Caches/orca-app/shared для `ShareLink` или
+    `UIActivityViewController`.
+
+  Корень композиции даёт фичам замыкание `(URL) -> ExternalDocumentReference`. На
+  устройстве ещё проверить: соблюдение security scope песочницей, URL picker в режиме
+  экспорта, закладки файлов внутри выбранной папки после перезапуска.
 
 ## 3D-вид
 

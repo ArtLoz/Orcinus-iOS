@@ -7352,105 +7352,154 @@
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AndroidSystemFonts.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppleSystemFonts.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Шрифты системы через CoreText (kCTFontURLAttribute дескрипторов семейств); в симуляторе 103 файла."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppArchiveFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppArchiveFiles.swift",
+        "storage/apple/Sources/ZipArchive.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: оба метода делят одну копию cache/archive.zip — два архива одновременно мешают друг другу. ZIP читает свой ZipArchive.swift, как ZipFile Android 14+."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppBedFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppBedFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppCertificateFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppCertificateFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppConfigFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppConfigFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: copyIn оставляет частичный файл после неудачного копирования, copyOut — пустой документ в папке пользователя, если запись не удалась."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppDocumentAccess.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppDocumentAccess.swift",
+        "storage/apple/Sources/DocumentBookmarks.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Доступ — security-scoped закладки и держатели в noBackup/document_holders.json; reference(to:) берёт URL, который отдала система, и держит доступ на весь запуск."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppDocumentExport.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppDocumentExport.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Документ пишется на месте под координацией: доступ к одному файлу не даёт папки для временного файла."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppDocumentFolders.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppDocumentFolders.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Новые файлы — «имя 2.ext», как в «Файлах» iOS, а не «имя (1).ext»."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppFileShare.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppFileShare.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Без FileProvider: URL копии в Caches/orca-app/shared для листа «Поделиться»."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppGcodeOutputs.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppGcodeOutputs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppModelSources.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppModelSources.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: record() с другим документом для того же пути не отпускает старый (сейчас пути импорта уникальны)."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppPlateCache.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppPlateCache.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: кэш теряет buildVolumeShape, circle, defaultBed, bedTypeLogo, bedLogos и hotendModel — круглый стол и стол с логотипом рисуются неверно, пока не ответит ядро."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppProjectBackupFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppProjectBackupFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: commit() пишет origin.txt до переименования; пустая, но не нулевая строка origin.txt роняет проверку ExternalDocumentReference."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppProjectInfoFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppProjectInfoFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: import() — name.replace(extension, \"\") убирает расширение везде в имени; исключения записи info.json и обложек не ловятся; поиск имени документа не защищён. Обложки — ImageIO."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppSceneFiles.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppSceneFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/ContentResolverModelFileImporter.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppModelFileImporter.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: readMetadata ловит только SecurityException, IllegalArgumentException вылетает."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/DocumentCopies.kt": {
       "module": "storage/android",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/DocumentCopies.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: keepDocumentCopy не защищает поиск имени документа от SecurityException."
     },
     "storage/api/build.gradle.kts": {
       "module": "storage/api",
