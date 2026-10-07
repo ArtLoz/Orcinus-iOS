@@ -1,8 +1,9 @@
 // swift-tools-version: 6.2
 // The Android version's :render modules. RenderScene is :render:scene, the
-// plate's 3D view on OpenGL ES 3.0: so far the surface it draws on (OrcaGLView,
-// the counterpart of Android's GLSurfaceView with its GL thread). RenderGCode is
-// :render:gcode, the sliced toolpaths drawn by OrcaSlicer's libvgcode.
+// plate's 3D view on OpenGL ES 3.0: the surface it draws on (OrcaGLView, the
+// counterpart of Android's GLSurfaceView with its GL thread), the scene, the
+// camera, the gizmos and the renderer. RenderGCode is :render:gcode, the
+// sliced toolpaths drawn by OrcaSlicer's libvgcode.
 import PackageDescription
 
 let package = Package(
@@ -13,18 +14,28 @@ let package = Package(
         .library(name: "RenderGCode", targets: ["RenderGCode"]),
     ],
     dependencies: [
+        .package(path: "../core"),
         .package(path: "../slicing"),
     ],
     targets: [
         // OrcaSlicer's shaders in OpenGL ES 3.0, from scripts/convert-orca-shaders.py.
         .target(
             name: "RenderScene",
+            dependencies: [
+                .product(name: "CoreModel", package: "core"),
+                .product(name: "CoreConcurrency", package: "core"),
+                .product(name: "CoreDesignSystem", package: "core"),
+            ],
             path: "scene",
             exclude: ["Tests"],
             sources: ["Sources"],
             resources: [.copy("Resources/shaders")]
         ),
-        .testTarget(name: "RenderSceneTests", dependencies: ["RenderScene"], path: "scene/Tests"),
+        .testTarget(
+            name: "RenderSceneTests",
+            dependencies: ["RenderScene", .product(name: "CoreModel", package: "core")],
+            path: "scene/Tests"
+        ),
         .target(
             name: "RenderGCode",
             dependencies: ["RenderScene", .product(name: "NativeBridge", package: "slicing")],
