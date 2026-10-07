@@ -140,11 +140,11 @@ private struct OrcaButtonBody: ButtonStyle {
 /// The menu is iOS's own, SwiftUI's Menu of the items in Menus.swift
 /// (OrcaMenuCheckItem, OrcaMenuItem, ...): it closes itself when an item is
 /// chosen, so the items need no dismiss.
-public struct OrcaSplitButton<MenuItems: View>: View {
+public struct OrcaSplitButton: View {
     private let text: String
     private let onClick: () -> Void
     private let menuDescription: String
-    private let menu: MenuItems
+    private let menu: [OrcaMenuElement]
     private let enabled: Bool
     @Environment(\.orcaTheme) private var theme
 
@@ -152,7 +152,7 @@ public struct OrcaSplitButton<MenuItems: View>: View {
         _ text: String,
         onClick: @escaping () -> Void,
         menuDescription: String,
-        @ViewBuilder menu: () -> MenuItems,
+        @OrcaMenuBuilder menu: () -> [OrcaMenuElement],
         enabled: Bool = true
     ) {
         self.text = text
@@ -177,7 +177,7 @@ public struct OrcaSplitButton<MenuItems: View>: View {
                 .fill(theme.colors.onAccent.opacity(0.4))
                 .frame(width: 1)
             Menu {
-                menu
+                OrcaMenuContent(menu)
             } label: {
                 OrcaIcon.image(.sidebuttonDropdown)
                     .renderingMode(.template)
