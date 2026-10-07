@@ -97,7 +97,7 @@
 | `CoroutineScope` в конструкторе, `scope.launch { }` | `AppScope`, `scope.launch { }` |
 | `Job`, `job.cancel()`, `job.join()` | `Task<Void, Never>`, `task.cancel()`, `await task.value` |
 | `Mutex` (kotlinx), `withLock` | `AsyncLock` (`await lock.withLock { }`); actor не годится — он реентерабелен на `await` |
-| `CompletableDeferred` для ответа пользователя | `PromptSlot` |
+| `CompletableDeferred` для ответа пользователя | `PromptSlot`. В отличие от `CompletableDeferred`, ответ, пришедший раньше `ask()`, теряется: use case сначала выставляет вопрос в состояние, потом в той же задаче вызывает `ask()`, так что ответ пользователя всегда его застаёт. Тест отвечает после `await scope.idle()` или ожидания состояния; где Kotlin завершает `CompletableDeferred` до `await` (сигнал «началось»), в тесте нужен свой одноразовый `Deferred` |
 | `Deferred<T>`, который возвращает use case | `Task<T, Never>`, в тесте — `await task.value` |
 | `synchronized`, `@Volatile`, атомики | `Mutex` / `Atomic` (Synchronization); не держать через `await` |
 | `state.first { }` | `try await state.first { }` (`StateFlow.first(where:)`) |
