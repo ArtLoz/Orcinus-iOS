@@ -19,6 +19,8 @@ let package = Package(
     products: [
         .library(name: "SlicingAPI", targets: ["SlicingAPI"]),
         .library(name: "SlicingNative", targets: ["SlicingNative"]),
+        // The facade's calls and the G-code viewer, for render's RenderGCode.
+        .library(name: "NativeBridge", targets: ["NativeBridge"]),
     ],
     dependencies: [
         .package(path: "../core"),

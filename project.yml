@@ -21,6 +21,8 @@ packages:
     path: core
   slicing:
     path: slicing
+  render:
+    path: render
 targets:
   Orcinus:
     type: application
@@ -34,6 +36,10 @@ targets:
         product: SlicingAPI
       - package: slicing
         product: SlicingNative
+      - package: render
+        product: RenderScene
+      - package: render
+        product: RenderGCode
     settings:
       base:
         PRODUCT_NAME: Orcinus

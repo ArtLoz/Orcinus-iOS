@@ -310,9 +310,20 @@ target_link_libraries(
 # (bridge/module.modulemap). scripts/package-engine.sh makes the XCFramework
 # of both platforms.
 # ---------------------------------------------------------------------------
-set(ORCA_ENGINE_HEADERS "${ADAPTER_DIR}/orca_engine_adapter.hpp" "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp")
-add_library(OrcaEngine SHARED "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.cpp" ${ORCA_ENGINE_HEADERS})
-target_link_libraries(OrcaEngine PRIVATE orca_engine_adapter)
+set(ORCA_ENGINE_HEADERS
+    "${ADAPTER_DIR}/orca_engine_adapter.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.hpp"
+)
+add_library(
+    OrcaEngine SHARED
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.cpp"
+    # The G-code viewer: libvgcode drawing the toolpaths file the engine writes.
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.cpp"
+    ${ORCA_ENGINE_HEADERS}
+)
+find_library(OPENGLES OpenGLES REQUIRED)
+target_link_libraries(OrcaEngine PRIVATE orca_engine_adapter libvgcode orcinus_toolpaths_file ${OPENGLES})
 if(ORCINUS_IOS_SDK STREQUAL "iphoneos")
     set(ORCINUS_BUNDLE_PLATFORM iPhoneOS)
 else()

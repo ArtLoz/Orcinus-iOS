@@ -231,7 +231,14 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 ### M0 — разведка
 
 Короткие проверки, на каждую — ответ «да/нет» и выбранный путь:
-- OpenGL ES 3 в симуляторе на `CAEAGLLayer`: MSAA, трафарет, blit, libvgcode рисует траектории;
+- OpenGL ES 3 в симуляторе на `CAEAGLLayer` — **да**: контекст OpenGL ES 3.0 (в симуляторе —
+  Apple Software Renderer, `GL_MAX_SAMPLES` 9), MSAA-буфер с глубиной и 8-битным трафаретом,
+  resolve через `glBlitFramebuffer`, трафарет работает, libvgcode Orca рисует траектории
+  нарезанного кубика цветами типов линий Orca (`OrcaGLView` в `RenderScene`, `ToolpathsLayer` в
+  `RenderGCode`, просмотрщик — `engine/bridge/toolpaths_viewer`). Найдено: реализация Apple
+  отвергает `GL_DEPTH_STENCIL_ATTACHMENT` в `glInvalidateFramebuffer` (`GL_INVALID_ENUM`) —
+  глубина и трафарет передаются отдельно; в кадре, который загружает ходы, libvgcode ничего не
+  рисует — слой просит следующий кадр, как `setOnChanged` у Android;
 - генератор моста — **да, сделан сразу на весь фасад**: `scripts/generate-native-bridge.py` пишет
   обёртки 177 функций, 126 структур и 38 enum (≈8 тыс. строк C++ и Swift). Вызовы ловят
   исключения C++ и отдают их ошибкой Swift; колбэки — функцией C с контекстом. Приложение и

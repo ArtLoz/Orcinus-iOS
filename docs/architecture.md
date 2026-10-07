@@ -95,8 +95,9 @@ iOS не даёт приложению запустить свой процес�
 
 ## Мост Swift ↔ C++
 
-- C++ interop включён только в `NativeBridge` (позже и в `RenderGCode`). Наружу
-  он отдаёт чистый Swift: `internal import` и library evolution (проверено: без
+- C++ interop включён только в `NativeBridge`; `RenderGCode` рисует траектории
+  через его `NativeToolpaths` (просмотрщик libvgcode во фреймворке ядра). Наружу
+  `NativeBridge` отдаёт чистый Swift: `internal import` и library evolution (проверено: без
   обоих C++ просачивается в модули-клиенты). Library evolution не годится для
   модулей, которые экспортируют типы `CoreModel`, поэтому мост, как у Android,
   разделён на два слоя: `NativeBridge` возвращает зеркала структур фасада

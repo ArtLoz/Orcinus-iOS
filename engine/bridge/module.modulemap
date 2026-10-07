@@ -1,6 +1,7 @@
 framework module OrcaEngine {
     header "orca_engine_adapter.hpp"
     header "orca_bridge_calls.hpp"
+    header "toolpaths_viewer.hpp"
     requires cplusplus
     export *
 }

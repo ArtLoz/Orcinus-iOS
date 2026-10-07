@@ -6,7 +6,11 @@ struct OrcinusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+            if ProcessInfo.processInfo.arguments.contains("-OrcinusGLCheck") {
+                GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+            } else {
+                EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+            }
         }
     }
 }
