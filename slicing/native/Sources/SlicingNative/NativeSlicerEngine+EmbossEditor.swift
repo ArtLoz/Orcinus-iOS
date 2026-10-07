@@ -37,7 +37,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
                 text: text,
                 style: style.toNative(),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -61,7 +61,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 text: text,
                 style: style.toNative(),
                 matrix: placement?.columns ?? [],
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -81,7 +81,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 placement: nativeEmbossPlacement(placement),
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
                 svgPath: svg.value,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -107,7 +107,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 useSurface: useSurface,
                 svgPath: svg?.value ?? "",
                 matrix: placement?.columns ?? [],
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -144,7 +144,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 text: text,
                 style: style.toNative(),
                 reEmboss: reEmboss,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -165,7 +165,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 volumeIndex: volume,
                 pngPath: picture.value,
                 maxSizePx: Int32(maxSize),
-                profiles: nativeProfilesWithAllFilaments(profiles)
+                profiles: nativeProfiles(profiles)
             )
             if preview.status != .success {
                 return .failure(.init(message: preview.message.ifBlank("The SVG can't be shown")))
@@ -197,7 +197,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 volumeIndex: volume,
                 edit: NativeSvgFileEdit(rawValue: Int64(edit.ordinal)) ?? .forgetPath,
                 path: path,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -217,7 +217,7 @@ extension NativeSlicerEngine: EmbossEditor {
                 objectIndex: index,
                 oldName: oldName,
                 newName: newName,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -250,7 +250,7 @@ extension NativeSlicerEngine {
                 plate: nativePlate(plate),
                 objectIndex: index,
                 volumeIndex: volume,
-                profiles: nativeProfilesWithAllFilaments(profiles)
+                profiles: nativeProfiles(profiles)
             )
             let kind: EmbossKind? = switch described.kind {
             case embossText: .text
@@ -281,23 +281,11 @@ extension NativeSlicerEngine {
     /// A text or SVG edit, once the engine is ready.
     private func emboss(_ call: @escaping @Sendable () throws(NativeEngineError) -> NativeImportedModels) async -> ModelLoadOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try call().toEditOutcome()
+            try call().toOutcome()
         }
     }
 }
 
-/// The text or the SVG a volume was embossed from, as the bridge hands it over (EmbossKind of orca_engine_adapter.hpp).
-func embossData(_ file: String, _ kind: NativeEmbossKind) -> EmbossData? {
-    if file.isEmpty { return nil }
-    return switch kind {
-    case embossText: EmbossData(file: ScenePath(file), kind: .text)
-    case embossSvg: EmbossData(file: ScenePath(file), kind: .svg)
-    default: nil
-    }
-}
-
-private let embossText = NativeEmbossKind.text
-private let embossSvg = NativeEmbossKind.svg
 
 extension TextStyle {
     /// NativeTextStyle as native_bridge.cpp's to_text_style() reads Kotlin's,
@@ -369,243 +357,7 @@ private func nativeEmbossPlacement(_ placement: EmbossPlacement) -> NativeEmboss
     return native
 }
 
-/// The profiles of a request as the Kotlin class hands them to the bridge in
-/// every call that takes a SlicingProfileSelection but thumbnailSizes(): with
-/// every filament of the plate, at least the first
-/// (SlicingProfileSelection.allFilaments), where nativeProfiles(_:) passes
-/// SlicingProfileSelection.filaments as thumbnailSizes() does.
-func nativeProfilesWithAllFilaments(_ profiles: SlicingProfileSelection) -> NativeProfileSelection {
-    nativeProfiles(printer: profiles.printer, filament: profiles.filament, filaments: profiles.allFilaments, process: profiles.process)
-}
 
-// MARK: - ImportedModels
-
-// NativeImportedModels.toOutcome() of the Kotlin class, with the mappers it
-// uses (and NativeSettingsDialog.toDialog() of NativeSettingsMapping.kt),
-// which PlateInspector's port owns: the text, SVG and measuring tools answer
-// with the objects they wrote, as an edit of objects does. Named apart for
-// integration to replace them with PlateInspector's. `bridgeValues()`
-// flattens the cut info, the origins, the mesh errors and the cut id as
-// native_bridge.cpp's to_java_imported() does, for the model's of() to read
-// them as Kotlin does.
-
-extension NativeImportedModels {
-    /// ImportedModels in orca_engine_adapter.hpp.
-    func toEditOutcome() -> ModelLoadOutcome {
-        let shown = notices.map { $0.toEditDialog() }
-        if status != .success {
-            return .failure(.init(message: message.ifBlank("OrcaSlicer could not load the file"), notices: shown))
-        }
-        if cancelled {
-            return .cancelled(.init(notices: shown))
-        }
-        if hasQuestion {
-            return .question(.init(question: question.toEditDialog(), notices: shown))
-        }
-        if stepMesh {
-            return .stepMesh(.init(
-                options: StepMeshOptions(linearDeflection: stepLinearDeflection, angleDeflection: stepAngleDeflection, splitCompound: stepSplitCompound),
-                notices: shown,
-                file: Int(stepFile)
-            ))
-        }
-        if objColors {
-            return .objColors(.init(
-                question: ObjColorQuestion(
-                    lostMaterialName: objColor.lostMaterialName,
-                    someFaceNoColor: objColor.someFaceNoColor,
-                    clusterColors: objColor.clusterColors,
-                    recommended: Int(objColor.recommended)
-                ),
-                notices: shown,
-                file: Int(objColorFile)
-            ))
-        }
-        return .success(.init(
-            objects: objects.map { $0.toEditedObject() },
-            notices: shown,
-            appended: appended,
-            selectedVolume: selectedVolume >= 0 ? Int(selectedVolume) : nil,
-            project: project
-                ? LoadedProject(
-                    plates: plates.isEmpty ? [ProjectPlate()] : plates.map { $0.toEditedPlate() },
-                    info: projectInfo.isEmpty ? nil : ScenePath(projectInfo)
-                )
-                : nil,
-            presetsChanged: presetsChanged,
-            // native_bridge.cpp hands over no calibration for CalibrationMode::none.
-            calibration: calibration.mode == .none ? nil : calibration.toEditedCalibration(),
-            plateCount: Int(plateCount),
-            splitToObjects: splitToObjects,
-            failed: failed
-        ))
-    }
-}
-
-extension NativeCalibrationParams {
-    fileprivate func toEditedCalibration() -> CalibrationParams {
-        CalibrationParams(
-            mode: CalibrationMode.allCases[Int(mode.rawValue)],
-            start: start,
-            end: end,
-            step: step,
-            printNumbers: printNumbers,
-            freqStartX: freqStartX,
-            freqEndX: freqEndX,
-            freqStartY: freqStartY,
-            freqEndY: freqEndY,
-            testModel: Int(testModel),
-            shaperType: shaperType,
-            accelerations: accelerations,
-            speeds: speeds,
-            extruderId: Int(extruderId)
-        )
-    }
-}
-
-extension NativeProjectPlate {
-    /// The plate without its pictures and slice, as Kotlin reads it.
-    fileprivate func toEditedPlate() -> ProjectPlate {
-        ProjectPlate(
-            name: name,
-            locked: locked,
-            settings: modelSettings(settings),
-            layerGcodes: layerGcodes.map { $0.toLayerGcode() },
-            // A plate of a project of no objects with its G-code (load_gcode_files()).
-            gcode: gcodePath.isEmpty ? nil : OutputPath(gcodePath)
-        )
-    }
-}
-
-extension NativeImportedObject {
-    fileprivate func toEditedObject() -> LoadedObject {
-        let mesh = ScenePath(meshPath)
-        return LoadedObject(
-            name: name,
-            source: ModelPath(modelPath),
-            frame: Transform3(columns: matrix),
-            parts: parts.map { part in
-                ObjectPart(
-                    shape: "",
-                    type: VolumeType.allCases[Int(part.type.rawValue)],
-                    mesh: ScenePath(part.modelPath),
-                    placement: Transform3(columns: part.matrix),
-                    settings: modelSettings(part.settings),
-                    painted: PaintedFacets(part.painted),
-                    source: ModelPath(part.modelPath),
-                    name: part.name,
-                    splittable: part.splittable,
-                    convertedFromInches: part.fromInches,
-                    convertedFromMeters: part.fromMeters,
-                    inputFile: part.inputFile,
-                    cutInfo: CutInfo.of(part.cutInfo.bridgeValues()),
-                    emboss: embossData(part.emboss, part.embossKind),
-                    origin: VolumeOrigin.of(part.origin.bridgeValues()),
-                    meshErrors: MeshErrors.of(part.meshErrors.bridgeValues())
-                )
-            },
-            settings: modelSettings(settings),
-            volume: ObjectVolume(
-                name: volumeName,
-                settings: modelSettings(volumeSettings),
-                splittable: volumeSplittable,
-                convertedFromInches: volumeFromInches,
-                convertedFromMeters: volumeFromMeters,
-                inputFile: volumeInputFile,
-                cutInfo: CutInfo.of(volumeCutInfo.bridgeValues()),
-                emboss: embossData(volumeEmboss, volumeEmbossKind),
-                origin: VolumeOrigin.of(volumeOrigin.bridgeValues()),
-                meshErrors: MeshErrors.of(volumeMeshErrors.bridgeValues())
-            ),
-            instances: instances.enumerated().map { index, instance in
-                // native_bridge.cpp: a copy's place in the assembly when it has
-                // 16 numbers, and its offset to it when it has 3, zeros otherwise.
-                let assemble = assembleMatrices.getOrNull(index) ?? []
-                let offset = offsetsToAssembly.getOrNull(index) ?? []
-                let offsetToAssembly = offset.count == 3 ? Vector3(x: offset[0], y: offset[1], z: offset[2]) : Vector3(x: 0.0, y: 0.0, z: 0.0)
-                return PlateInstance(
-                    inspection: instance.toEditedInspection(mesh),
-                    autoDrop: autoDrops[index],
-                    printable: printables[index],
-                    assemble: assemble.count == 16 ? Transform3(columns: assemble) : nil,
-                    offsetToAssembly: offsetToAssembly == Vector3(x: 0.0, y: 0.0, z: 0.0) ? nil : offsetToAssembly
-                )
-            },
-            painted: PaintedFacets(painted),
-            layerRanges: layerRanges.map { range in
-                LayerRange(bottom: range.bottom, top: range.top, settings: modelSettings(range.settings))
-            },
-            cutId: CutId.of(cutId.bridgeValues()),
-            inputFile: inputFile,
-            layerHeightProfile: layerHeightProfile,
-            brimPoints: BrimPoint.of(brimPoints),
-            originTranslation: originTranslation.count == 3
-                ? Vector3(x: originTranslation[0], y: originTranslation[1], z: originTranslation[2])
-                : Vector3(x: 0.0, y: 0.0, z: 0.0)
-        )
-    }
-}
-
-extension NativeModelInspection {
-    fileprivate func toEditedInspection(_ mesh: ScenePath) -> ModelInspection {
-        let fit: BuildVolumeFit = switch volumeState {
-        case .inside: .inside
-        case .partlyOutside: .partlyOutside
-        default: .outside
-        }
-        return ModelInspection(
-            facetCount: facetCount,
-            dimensions: ModelDimensions(widthMillimeters: sizeX, depthMillimeters: sizeY, heightMillimeters: sizeZ),
-            boxCenter: vector3(boxCenter),
-            mesh: mesh,
-            placement: Transform3(columns: instanceMatrix),
-            fit: fit,
-            boundingSphere: BoundingSphere(center: vector3(sphereCenter), radius: sphereRadius),
-            rotationDegrees: vector3(rotationDegrees),
-            unscaledDimensions: ModelDimensions(widthMillimeters: unscaledSize[0], depthMillimeters: unscaledSize[1], heightMillimeters: unscaledSize[2]),
-            openEdges: openEdges,
-            volume: volume,
-            localDimensions: ModelDimensions(widthMillimeters: localSize[0], depthMillimeters: localSize[1], heightMillimeters: localSize[2])
-        )
-    }
-}
-
-extension NativeSettingsDialog {
-    fileprivate func toEditDialog() -> SettingsDialog {
-        SettingsDialog(
-            id: id,
-            icon: DialogIcon.allCases.getOrNull(Int(icon.rawValue)) ?? .warning,
-            title: title.map { $0.toText() },
-            text: text.map { $0.toText() },
-            question: question,
-            yes: yes.msgid.isEmpty ? nil : yes.toText(),
-            no: no.msgid.isEmpty ? nil : no.toText(),
-            checkbox: checkbox.msgid.isEmpty ? nil : checkbox.toText(),
-            checked: checked
-        )
-    }
-}
-
-extension NativeVolumeCutInfo {
-    fileprivate func bridgeValues() -> [Double] {
-        [fromUpper ? 1.0 : 0.0, connector ? 1.0 : 0.0, processed ? 1.0 : 0.0, Double(connectorType), radiusTolerance, heightTolerance]
-    }
-}
-
-extension NativeVolumeOrigin {
-    fileprivate func bridgeValues() -> [Double] {
-        [Double(objectIdx), Double(volumeIdx), meshOffset[0], meshOffset[1], meshOffset[2]]
-    }
-}
-
-extension NativeMeshErrors {
-    fileprivate func bridgeValues() -> [Int64] {
-        [openEdges, Int64(edgesFixed), Int64(degenerateFacets), Int64(facetsRemoved), Int64(facetsReversed), Int64(backwardsEdges)]
-    }
-}
-
-extension NativeObjectCutId {
-    fileprivate func bridgeValues() -> [Int64] {
-        [Int64(bitPattern: id), Int64(bitPattern: checkSum), Int64(bitPattern: connectorsCnt)]
-    }
-}
+/// EMBOSS_TEXT and EMBOSS_SVG of the Kotlin file: EmbossKind of orca_engine_adapter.hpp.
+private let embossText = NativeEmbossKind.text
+private let embossSvg = NativeEmbossKind.svg

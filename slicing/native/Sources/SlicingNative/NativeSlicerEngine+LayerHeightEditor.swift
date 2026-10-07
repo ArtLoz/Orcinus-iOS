@@ -9,7 +9,7 @@ extension NativeSlicerEngine: LayerHeightEditor {
             try NativeBindings.beginLayerEditing(
                 plate: nativePlate(plate),
                 objectIndex: Int32(index),
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 plateSettings: nativeSettings(plateSettings)
             )
         }

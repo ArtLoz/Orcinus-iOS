@@ -14,7 +14,7 @@ extension NativeSlicerEngine: PlateMeasurer {
             try NativeBindings.beginMeasure(
                 plate: nativePlate(plate),
                 selection: volumes.flatMap { [Int32($0.objectIndex), Int32($0.instanceIndex), Int32($0.volumeIndex ?? -1)] },
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 assemblyView: assemblyView
             ).toMeasureOutcome()
         }
@@ -60,7 +60,7 @@ extension NativeSlicerEngine: PlateMeasurer {
             try NativeBindings.scaleMeasure(
                 plate: nativePlate(plate),
                 ratio: ratio,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -78,7 +78,7 @@ extension NativeSlicerEngine: PlateMeasurer {
                 plate: nativePlate(plate),
                 action: NativeAssemblyAction(rawValue: Int64(action.ordinal)) ?? .distance,
                 values: values,
-                profiles: nativeProfilesWithAllFilaments(profiles),
+                profiles: nativeProfiles(profiles),
                 outputPrefix: prefix.value
             )
         }
@@ -93,7 +93,7 @@ extension NativeSlicerEngine: PlateMeasurer {
             case .success(let measured):
                 return .success(.init(edit: MeasureEdit(
                     measurement: measured.measurement,
-                    objects: edited.edit.toEditOutcome(),
+                    objects: edited.edit.toOutcome(),
                     objectIndexes: edited.objectIndexes.map { Int($0) }
                 )))
             }

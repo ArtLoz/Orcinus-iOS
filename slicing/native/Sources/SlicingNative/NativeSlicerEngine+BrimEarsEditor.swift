@@ -10,7 +10,7 @@ extension NativeSlicerEngine: BrimEarsEditor {
                 plate: nativePlate(plate),
                 index: Int32(index),
                 instance: Int32(instance),
-                profiles: nativeProfilesWithAllFilaments(profiles)
+                profiles: nativeProfiles(profiles)
             )
             if ears.status != .success {
                 return .failure(.init(message: ears.message.ifBlank("OrcaSlicer could not open the brim ears")))
