@@ -92,7 +92,7 @@ public struct OrcaButton: View {
         Button(action: onClick) {
             HStack(spacing: 6) {
                 if let icon { OrcaButtonIcon(icon: icon) }
-                Text(text).lineLimit(1)
+                Text(text).orcaFirstLine()
             }
         }
         .buttonStyle(OrcaButtonBody(style: style, size: size))
@@ -128,8 +128,94 @@ private struct OrcaButtonBody: ButtonStyle {
             .foregroundStyle(colors.content)
             .padding(metrics.padding)
             .frame(minWidth: metrics.minWidth, minHeight: metrics.minHeight)
-            .background(colors.background, in: RoundedRectangle(cornerRadius: metrics.cornerRadius))
+            .background(colors.background, in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .circular))
             .orcaMinimumTouchTarget()
+    }
+}
+
+/// OrcaSlicer's button with the drop-down beside it (MainFrame's slice button
+/// and its option button): the button does what its `text` says, and the
+/// arrow, which stays enabled, opens the `menu` that chooses what it does.
+///
+/// The menu is iOS's own, SwiftUI's Menu of the items in Menus.swift
+/// (OrcaMenuCheckItem, OrcaMenuItem, ...): it closes itself when an item is
+/// chosen, so the items need no dismiss.
+public struct OrcaSplitButton<MenuItems: View>: View {
+    private let text: String
+    private let onClick: () -> Void
+    private let menuDescription: String
+    private let menu: MenuItems
+    private let enabled: Bool
+    @Environment(\.orcaTheme) private var theme
+
+    public init(
+        _ text: String,
+        onClick: @escaping () -> Void,
+        menuDescription: String,
+        @ViewBuilder menu: () -> MenuItems,
+        enabled: Bool = true
+    ) {
+        self.text = text
+        self.onClick = onClick
+        self.menuDescription = menuDescription
+        self.menu = menu()
+        self.enabled = enabled
+    }
+
+    public var body: some View {
+        let metrics = OrcaButtonSize.window.metrics
+        HStack(spacing: 0) {
+            Button(action: onClick) {
+                Text(text).orcaFirstLine()
+            }
+            .buttonStyle(SplitButtonPart(padding: EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 12), minWidth: metrics.minWidth))
+            .disabled(!enabled)
+            // Compose's Row measures the button before the arrow.
+            .layoutPriority(1)
+            // The arrow's content colour, which stays the enabled one.
+            Rectangle()
+                .fill(theme.colors.onAccent.opacity(0.4))
+                .frame(width: 1)
+            Menu {
+                menu
+            } label: {
+                OrcaIcon.image(.sidebuttonDropdown)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+            }
+            .menuStyle(.button)
+            .buttonStyle(SplitButtonPart(padding: EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 12), minWidth: 0))
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel(menuDescription)
+        }
+        .frame(minHeight: metrics.minHeight)
+        // Height(IntrinsicSize.Min): both parts and the line between them as tall as the taller.
+        .fixedSize(horizontal: false, vertical: true)
+        .clipShape(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .circular))
+        .orcaMinimumTouchTarget()
+    }
+}
+
+/// A part of OrcaSplitButton: the confirm colours of the part as it is pressed.
+private struct SplitButtonPart: ButtonStyle {
+    let padding: EdgeInsets
+    let minWidth: CGFloat
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.orcaTheme) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let colors = theme.colors.buttonColors(.confirm, enabled: enabled, pressed: configuration.isPressed)
+        configuration.label
+            .font(OrcaButtonSize.window.textStyle(theme.typography))
+            .foregroundStyle(colors.content)
+            .padding(padding)
+            .frame(minWidth: minWidth)
+            .frame(maxHeight: .infinity)
+            .background(colors.background)
+            .contentShape(Rectangle())
     }
 }
 
@@ -139,27 +225,45 @@ public struct OrcaIconButton: View {
     private let contentDescription: String
     private let onClick: () -> Void
     private let enabled: Bool
-    private let tint: Color?
+    private let tint: IconTint
+    @Environment(\.isEnabled) private var enabledAbove
 
-    /// `tint` nil is the theme's textSide.
+    /// The icon in the theme's textSide, the Android version's default tint.
     public init(
         _ icon: OrcaIconName,
         contentDescription: String,
         onClick: @escaping () -> Void,
-        enabled: Bool = true,
-        tint: Color? = nil
+        enabled: Bool = true
     ) {
         self.icon = icon
         self.contentDescription = contentDescription
         self.onClick = onClick
         self.enabled = enabled
-        self.tint = tint
+        self.tint = .textSide
+    }
+
+    /// The icon in `tint`; nil draws it in its own colours, as Compose's
+    /// Color.Unspecified does.
+    public init(
+        _ icon: OrcaIconName,
+        contentDescription: String,
+        onClick: @escaping () -> Void,
+        enabled: Bool = true,
+        tint: Color?
+    ) {
+        self.icon = icon
+        self.contentDescription = contentDescription
+        self.onClick = onClick
+        self.enabled = enabled
+        self.tint = tint.map(IconTint.color) ?? .unspecified
     }
 
     public var body: some View {
+        // A disabled button tints even an icon in its own colours.
+        let ownColours = tint == .unspecified && enabled && enabledAbove
         Button(action: onClick) {
             OrcaIcon.image(icon)
-                .renderingMode(.template)
+                .renderingMode(ownColours ? .original : .template)
                 .resizable()
                 .scaledToFit()
         }
@@ -169,15 +273,26 @@ public struct OrcaIconButton: View {
     }
 }
 
+/// The tint of an OrcaIconButton: Compose's default, a colour, or Color.Unspecified.
+private enum IconTint: Equatable {
+    case textSide
+    case color(Color)
+    case unspecified
+}
+
 private struct OrcaIconButtonBody: ButtonStyle {
-    let tint: Color?
+    let tint: IconTint
     @Environment(\.isEnabled) private var enabled
     @Environment(\.orcaTheme) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
         let colors = theme.colors
+        let color: Color = switch tint {
+        case .color(let color): color
+        default: colors.textSide
+        }
         configuration.label
-            .foregroundStyle(enabled ? tint ?? colors.textSide : colors.textDisabledOnBox)
+            .foregroundStyle(enabled ? color : colors.textDisabledOnBox)
             .frame(width: theme.dimensions.icon, height: theme.dimensions.icon)
             .frame(width: 26, height: 26)
             .background(configuration.isPressed ? colors.buttonBackground : Color.clear, in: theme.shapes.control)
@@ -199,7 +314,7 @@ public struct OrcaOutlinedButton: View {
 
     public var body: some View {
         Button(action: onClick) {
-            Text(text).lineLimit(1)
+            Text(text).orcaFirstLine()
         }
         .buttonStyle(OrcaOutlinedButtonBody())
         .disabled(!enabled)

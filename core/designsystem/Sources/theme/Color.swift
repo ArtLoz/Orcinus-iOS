@@ -82,7 +82,8 @@ private func rgba(_ red: Double, _ green: Double, _ blue: Double, _ alpha: Doubl
     Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
 }
 
-private extension Color {
+// Internal: the components write Compose's colour literals the same way.
+extension Color {
     /// Compose's Color(0xAARRGGBB).
     init(_ argb: UInt32) {
         self.init(

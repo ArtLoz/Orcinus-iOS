@@ -33,3 +33,45 @@ private struct MinimumTouchTarget: ViewModifier {
             .contentShape(Rectangle())
     }
 }
+
+/// Compose's toggleable and triStateToggleable for the controls drawn here (the
+/// check box, the switch, a line of the legend): a SwiftUI Toggle, so VoiceOver
+/// reads its state, around `label` as the control draws it. A tap, or
+/// VoiceOver's activation, calls `onToggle`, which decides the new state as the
+/// Android version's callbacks do. A nil `isOn` is the mixed state, which iOS
+/// reads as mixed too (Toggle(sources:isOn:)).
+struct OrcaToggle<Label: View>: View {
+    let isOn: Bool?
+    let onToggle: () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Toggle(sources: sources, isOn: \.self) { label }
+            .toggleStyle(OrcaToggleStyle())
+    }
+
+    private var sources: [Binding<Bool>] {
+        let state = Binding(get: { isOn ?? true }, set: { _ in onToggle() })
+        // A second source that stays off makes the toggle mixed.
+        return isOn == nil ? [state, .constant(false)] : [state]
+    }
+}
+
+/// A toggle drawn by its label alone, without the system's switch or highlight.
+private struct OrcaToggleStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if enabled { configuration.isOn.toggle() }
+            }
+    }
+}
+
+extension Animation {
+    /// Compose's spring(), which animate*AsState uses by default: no bounce,
+    /// stiffness Spring.StiffnessMedium.
+    static let composeSpring = Animation.interpolatingSpring(mass: 1, stiffness: 1500, damping: 2 * 1500.0.squareRoot())
+}

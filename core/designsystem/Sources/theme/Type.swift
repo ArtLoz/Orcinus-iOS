@@ -61,3 +61,22 @@ public struct OrcaTypography: Hashable, Sendable {
 }
 
 let DefaultOrcaTypography = OrcaTypography()
+
+extension View {
+    /// Compose's `maxLines = 1` with its default overflow, Clip, for a text: the
+    /// first line of the text as it wraps in the width it is given, the words
+    /// that do not fit left out, where `lineLimit(1)` would end the line with an
+    /// ellipsis. `alignment` places that line, as the text's TextAlign does.
+    /// Compose's `maxLines = 1` with `overflow = TextOverflow.Ellipsis` is
+    /// SwiftUI's `lineLimit(1)`.
+    public func orcaFirstLine(alignment: HorizontalAlignment = .leading) -> some View {
+        lineLimit(1)
+            .hidden()
+            .accessibilityHidden(true)
+            .overlay(alignment: Alignment(horizontal: alignment, vertical: .top)) {
+                lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .clipped()
+    }
+}
