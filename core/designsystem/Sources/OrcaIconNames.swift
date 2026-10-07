@@ -466,3 +466,15 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case pellets = "pellets"
     case tipsArrow = "tips_arrow"
 }
+
+/// A picture of OrcaSlicer the app shows at its size, as the Android version's
+/// drawable orca_<name>: `bed_pei` is `.bedPei`.
+public enum OrcaPictureName: String, CaseIterable, Sendable {
+    case printerPlaceholder = "printer_placeholder"
+    case bedCool = "bed_cool"
+    case bedEngineering = "bed_engineering"
+    case bedHighTempl = "bed_high_templ"
+    case bedPei = "bed_pei"
+    case bedPeiCool = "bed_pei_cool"
+    case bedCoolSupertack = "bed_cool_supertack"
+}

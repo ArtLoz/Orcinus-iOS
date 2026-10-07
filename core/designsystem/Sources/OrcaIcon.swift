@@ -16,6 +16,11 @@ public enum OrcaIcon {
     public static func image(_ icon: OrcaIconName) -> Image {
         Image("orca/\(icon.rawValue)", bundle: .module)
     }
+
+    /// A PNG picture of OrcaSlicer, as R.drawable.orca_<name>.
+    public static func picture(_ picture: OrcaPictureName) -> Image {
+        Image("orca/\(picture.rawValue)", bundle: .module)
+    }
 }
 
 /// An OrcaSlicer icon in a square: in its own colours as Compose's Image of it,

@@ -297,7 +297,7 @@
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "Сборка Android; задачи генерации повторяют скрипты iOS"
+      "note": "Задачи convertOrcaIcons, generateOrcaIconLookup и copyOrcaImages — scripts/generate-orca-icons.py (OrcaIconName, OrcaPictureName)."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Buttons.kt": {
       "module": "core/designsystem",
