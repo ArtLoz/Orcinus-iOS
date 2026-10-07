@@ -9,11 +9,16 @@ public struct EngineDirectories: Hashable, Sendable {
     /// OrcaSlicer's resources the app ships, read only.
     public let resources: URL
     public let temporary: URL
+    /// OrcaSlicer's gettext catalogues the app ships, <catalog>.po each, which
+    /// the engine translates its own messages with (the Android version's
+    /// orca/i18n assets).
+    public let translations: URL
 
-    public init(data: URL, resources: URL, temporary: URL) {
+    public init(data: URL, resources: URL, temporary: URL, translations: URL) {
         self.data = data
         self.resources = resources
         self.temporary = temporary
+        self.translations = translations
     }
 }
 
@@ -35,10 +40,15 @@ public enum OrcaAssets {
         values.isExcludedFromBackup = true
         try system.setResourceValues(values)
 
-        guard let resources = bundle.resourceURL?.appending(path: "orca/resources", directoryHint: .isDirectory) else {
+        guard let bundled = bundle.resourceURL?.appending(path: "orca", directoryHint: .isDirectory) else {
             throw CocoaError(.fileNoSuchFile)
         }
         let temporary = FileManager.default.temporaryDirectory.appending(path: "orca", directoryHint: .isDirectory)
-        return EngineDirectories(data: data, resources: resources, temporary: temporary)
+        return EngineDirectories(
+            data: data,
+            resources: bundled.appending(path: "resources", directoryHint: .isDirectory),
+            temporary: temporary,
+            translations: bundled.appending(path: "i18n", directoryHint: .isDirectory)
+        )
     }
 }

@@ -1,7 +1,6 @@
 // Port of :core:model SlicingModels.kt of the Android version.
 
 import Foundation
-import OrderedCollections
 
 public struct EngineVersion: Hashable, Sendable {
     public var value: String
@@ -196,11 +195,11 @@ public enum ModelInspectionOutcome: Hashable, Sendable {
     case success(Success)
     public struct Success: Hashable, Sendable {
         public var inspection: ModelInspection
-        public var synchronized: OrderedDictionary<Int, ModelInspection>
+        public var synchronized: LinkedHashMap<Int, ModelInspection>
 
         public init(
             inspection: ModelInspection,
-            synchronized: OrderedDictionary<Int, ModelInspection> = [:]
+            synchronized: LinkedHashMap<Int, ModelInspection> = [:]
         ) {
             self.inspection = inspection
             self.synchronized = synchronized

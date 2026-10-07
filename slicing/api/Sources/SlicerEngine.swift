@@ -1,7 +1,6 @@
 // Port of :slicing:api SlicerEngine.kt of the Android version.
 
 import CoreModel
-import OrderedCollections
 
 public typealias SliceProgressListener = @Sendable (_ progress: SliceProgress) -> Void
 
@@ -86,14 +85,14 @@ public protocol PlateInspector: Sendable {
         profiles: SlicingProfileSelection,
         plate: [PlacedModel],
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         load: ModelLoad,
         chosen: Bool,
         /// StepMeshDialog's answers for the STEP files that asked, by their place among [sources].
-        stepMeshes: OrderedDictionary<Int, StepMeshOptions>,
+        stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
         askMulti: Bool,
         /// ObjColorDialog's answers for the OBJ files that asked, by their place among [sources].
-        objColors: OrderedDictionary<Int, ObjColorChoice>,
+        objColors: LinkedHashMap<Int, ObjColorChoice>,
         /// The load's percent and the name of the file it reads ("Loading file: %s").
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
     ) async -> ModelLoadOutcome
@@ -384,7 +383,7 @@ public protocol PlateInspector: Sendable {
         volume: Int?,
         profiles: SlicingProfileSelection,
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         /// What [ObjectEdit.CUT] cuts with.
         cut: ObjectCut?
     ) async -> ModelLoadOutcome
@@ -398,7 +397,7 @@ public protocol PlateInspector: Sendable {
         edit: ObjectEdit,
         profiles: SlicingProfileSelection,
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         volumes: [Int]
     ) async -> ModelLoadOutcome
 
@@ -646,12 +645,12 @@ public extension PlateInspector {
         profiles: SlicingProfileSelection,
         plate: [PlacedModel],
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         load: ModelLoad = ModelLoad.geometry,
         chosen: Bool = false,
-        stepMeshes: OrderedDictionary<Int, StepMeshOptions> = [:],
+        stepMeshes: LinkedHashMap<Int, StepMeshOptions> = [:],
         askMulti: Bool = false,
-        objColors: OrderedDictionary<Int, ObjColorChoice> = [:],
+        objColors: LinkedHashMap<Int, ObjColorChoice> = [:],
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void = { _, _ in }
     ) async -> ModelLoadOutcome {
         await self.load(
@@ -835,7 +834,7 @@ public extension PlateInspector {
         volume: Int?,
         profiles: SlicingProfileSelection,
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         cut: ObjectCut? = nil
     ) async -> ModelLoadOutcome {
         await self.edit(
@@ -849,7 +848,7 @@ public extension PlateInspector {
         edit: ObjectEdit,
         profiles: SlicingProfileSelection,
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         volumes: [Int]
     ) async -> ModelLoadOutcome {
         .failure(ModelLoadOutcome.Failure(message: "Editing several objects is not supported"))
@@ -876,7 +875,7 @@ public extension PlateInspector {
         edit: ObjectEdit,
         profiles: SlicingProfileSelection,
         prefix: ScenePath,
-        answers: OrderedDictionary<String, Bool>
+        answers: LinkedHashMap<String, Bool>
     ) async -> ModelLoadOutcome {
         await self.editObjects(
             plate: plate, indexes: indexes, edit: edit, profiles: profiles, prefix: prefix, answers: answers, volumes: []
@@ -1041,7 +1040,7 @@ public protocol PresetManager: Sendable {
     func createFilamentOptions(type: String, baseFilament: String) async -> CreateFilamentOptionsOutcome
 
     /// Its Create button: a filament of the user's own for every chosen preset.
-    func createFilament(request: CreateFilamentRequest, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func createFilament(request: CreateFilamentRequest, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// CreatePrinterPresetDialog: what its pages offer for what [request] fills
     /// them in with — the models of its vendor, the printer presets of its
@@ -1050,10 +1049,10 @@ public protocol PresetManager: Sendable {
 
     /// Its first page's OK: Success with no name when the second page follows,
     /// or with the name of the system printer the user switched to instead.
-    func checkPrinterPage(request: CreatePrinterRequest, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func checkPrinterPage(request: CreatePrinterRequest, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// Its Create button: a printer of the user's own with the presets it prints with.
-    func createPrinter(request: CreatePrinterRequest, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func createPrinter(request: CreatePrinterRequest, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// The filaments of the user's own (GuideFrame::update_custom_filaments).
     func customFilaments() async -> CustomFilamentsOutcome
@@ -1062,17 +1061,17 @@ public protocol PresetManager: Sendable {
     func filamentPresets(filamentId: String) async -> FilamentPresetsOutcome
 
     /// Its Delete button: the preset is deleted once the user has answered.
-    func deleteFilamentPreset(preset: String, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func deleteFilamentPreset(preset: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// Its "Delete" button: every preset of the filament with [filamentId] goes once the user has answered.
-    func deleteFilament(filamentId: String, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func deleteFilament(filamentId: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// CreatePresetForPrinterDialog, which its "+ Add Preset" opens: the printers
     /// the filament can get a preset for, each with the presets it can copy.
     func filamentPresetSources(filamentId: String) async -> FilamentPresetsOutcome
 
     /// Its OK: a preset of the filament for [printer], copied from [preset].
-    func addFilamentPreset(filamentId: String, printer: String, preset: String, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome
+    func addFilamentPreset(filamentId: String, printer: String, preset: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
     /// Sidebar::add_custom_filament(): another filament joins the plate, with [color] ("#RRGGBB") or the palette's next one.
     func addFilament(color: String?) async -> PresetsOutcome
@@ -1135,23 +1134,23 @@ public extension PresetManager {
         await self.createFilamentOptions(type: type, baseFilament: baseFilament)
     }
 
-    func createFilament(request: CreateFilamentRequest, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetCreationOutcome {
+    func createFilament(request: CreateFilamentRequest, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetCreationOutcome {
         await self.createFilament(request: request, answers: answers)
     }
 
-    func checkPrinterPage(request: CreatePrinterRequest, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetCreationOutcome {
+    func checkPrinterPage(request: CreatePrinterRequest, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetCreationOutcome {
         await self.checkPrinterPage(request: request, answers: answers)
     }
 
-    func createPrinter(request: CreatePrinterRequest, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetCreationOutcome {
+    func createPrinter(request: CreatePrinterRequest, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetCreationOutcome {
         await self.createPrinter(request: request, answers: answers)
     }
 
-    func deleteFilamentPreset(preset: String, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetCreationOutcome {
+    func deleteFilamentPreset(preset: String, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetCreationOutcome {
         await self.deleteFilamentPreset(preset: preset, answers: answers)
     }
 
-    func deleteFilament(filamentId: String, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome {
+    func deleteFilament(filamentId: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome {
         .failure(PresetCreationOutcome.Failure(message: "not supported"))
     }
 
@@ -1164,7 +1163,7 @@ public extension PresetManager {
         .failure(FilamentPresetsOutcome.Failure(message: "not supported"))
     }
 
-    func addFilamentPreset(filamentId: String, printer: String, preset: String, answers: OrderedDictionary<String, Bool>) async -> PresetCreationOutcome {
+    func addFilamentPreset(filamentId: String, printer: String, preset: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome {
         .failure(PresetCreationOutcome.Failure(message: "not supported"))
     }
 
@@ -1208,7 +1207,7 @@ public protocol PresetSettingsEditor: Sendable {
     func settings(
         kind: PresetKind,
         page: String,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         model: ModelSettingsRequest
     ) async -> PresetSettingsOutcome
 
@@ -1218,7 +1217,7 @@ public protocol PresetSettingsEditor: Sendable {
         page: String,
         id: String,
         text: String,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         model: ModelSettingsRequest
     ) async -> PresetSettingsOutcome
 
@@ -1227,7 +1226,7 @@ public protocol PresetSettingsEditor: Sendable {
         kind: PresetKind,
         page: String,
         ids: [String],
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         model: ModelSettingsRequest
     ) async -> PresetSettingsOutcome
 
@@ -1249,7 +1248,7 @@ public protocol PresetSettingsEditor: Sendable {
         page: String,
         id: String,
         enabled: Bool,
-        answers: OrderedDictionary<String, Bool>
+        answers: LinkedHashMap<String, Bool>
     ) async -> PresetSettingsOutcome
 
     /// The presets the edited preset is compatible with; empty for every preset.
@@ -1258,7 +1257,7 @@ public protocol PresetSettingsEditor: Sendable {
         page: String,
         key: String,
         presets: [String],
-        answers: OrderedDictionary<String, Bool>
+        answers: LinkedHashMap<String, Bool>
     ) async -> PresetSettingsOutcome
 
     /// The presets the list of compatible presets offers.
@@ -1273,7 +1272,7 @@ public protocol PresetSettingsEditor: Sendable {
     /// PresetBundle::import_presets(): the user presets the files hold, which
     /// are OrcaSlicer's .json, .zip, .orca_printer, .orca_bundle and
     /// .orca_filament. A preset of the same name is replaced.
-    func importPresets(paths: [String], answers: OrderedDictionary<String, ConfigOverwriteAnswer>) async -> ConfigTransferOutcome
+    func importPresets(paths: [String], answers: LinkedHashMap<String, ConfigOverwriteAnswer>) async -> ConfigTransferOutcome
 
     /// PresetBundle::export_current_configs(): the user presets of the selection, written into [directory].
     func configExportOptions(kind: ConfigExportKind) async -> ConfigExportOptionsOutcome
@@ -1310,7 +1309,7 @@ public protocol PresetSettingsEditor: Sendable {
         page: String,
         key: String,
         value: String,
-        answers: OrderedDictionary<String, Bool>
+        answers: LinkedHashMap<String, Bool>
     ) async -> PresetSettingsOutcome
 
     /// RammingDialog closed with OK: filament_ramming_parameters of the edited
@@ -1319,7 +1318,7 @@ public protocol PresetSettingsEditor: Sendable {
         kind: PresetKind,
         page: String,
         parameters: String,
-        answers: OrderedDictionary<String, Bool>
+        answers: LinkedHashMap<String, Bool>
     ) async -> PresetSettingsOutcome
 
     /// BedShapeDialog: the printable area of the edited printer, as its dialog shows it.
@@ -1327,7 +1326,7 @@ public protocol PresetSettingsEditor: Sendable {
 
     /// The shape the dialog was closed with, written into the edited printer
     /// preset; a custom shape is its points (BedShapePanel::m_loaded_shape).
-    func setBedShape(shape: BedShape, answers: OrderedDictionary<String, Bool>) async -> PresetSettingsOutcome
+    func setBedShape(shape: BedShape, answers: LinkedHashMap<String, Bool>) async -> PresetSettingsOutcome
 
     /// BedShapePanel::load_stl(): the horizontal projection of the STL file at
     /// [path] as a custom shape's points, or Orca's message why it gives none.
@@ -1349,7 +1348,7 @@ public protocol PresetSettingsEditor: Sendable {
         kind: PresetKind,
         page: String,
         variant: Int,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         model: ModelSettingsRequest
     ) async -> PresetSettingsOutcome
 
@@ -1373,14 +1372,14 @@ public protocol PresetSettingsEditor: Sendable {
     func suppressFilamentTemperatureWarning(preset: String) async
 
     /// Deletes the selected user preset, which asks first, and selects another.
-    func deletePreset(kind: PresetKind, answers: OrderedDictionary<String, Bool>) async -> PresetSettingsOutcome
+    func deletePreset(kind: PresetKind, answers: LinkedHashMap<String, Bool>) async -> PresetSettingsOutcome
 }
 
 public extension PresetSettingsEditor {
     func settings(
         kind: PresetKind,
         page: String = "",
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         model: ModelSettingsRequest = ModelSettingsRequest()
     ) async -> PresetSettingsOutcome {
         await self.settings(kind: kind, page: page, answers: answers, model: model)
@@ -1391,7 +1390,7 @@ public extension PresetSettingsEditor {
         page: String,
         id: String,
         text: String,
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         model: ModelSettingsRequest = ModelSettingsRequest()
     ) async -> PresetSettingsOutcome {
         await self.changeSetting(kind: kind, page: page, id: id, text: text, answers: answers, model: model)
@@ -1401,7 +1400,7 @@ public extension PresetSettingsEditor {
         kind: PresetKind,
         page: String,
         ids: [String],
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         model: ModelSettingsRequest = ModelSettingsRequest()
     ) async -> PresetSettingsOutcome {
         await self.resetSettings(kind: kind, page: page, ids: ids, answers: answers, model: model)
@@ -1412,7 +1411,7 @@ public extension PresetSettingsEditor {
         page: String,
         id: String,
         enabled: Bool,
-        answers: OrderedDictionary<String, Bool> = [:]
+        answers: LinkedHashMap<String, Bool> = [:]
     ) async -> PresetSettingsOutcome {
         await self.setSettingOverride(kind: kind, page: page, id: id, enabled: enabled, answers: answers)
     }
@@ -1422,12 +1421,12 @@ public extension PresetSettingsEditor {
         page: String,
         key: String,
         presets: [String],
-        answers: OrderedDictionary<String, Bool> = [:]
+        answers: LinkedHashMap<String, Bool> = [:]
     ) async -> PresetSettingsOutcome {
         await self.setCompatiblePresets(kind: kind, page: page, key: key, presets: presets, answers: answers)
     }
 
-    func importPresets(paths: [String], answers: OrderedDictionary<String, ConfigOverwriteAnswer> = [:]) async -> ConfigTransferOutcome {
+    func importPresets(paths: [String], answers: LinkedHashMap<String, ConfigOverwriteAnswer> = [:]) async -> ConfigTransferOutcome {
         await self.importPresets(paths: paths, answers: answers)
     }
 
@@ -1436,7 +1435,7 @@ public extension PresetSettingsEditor {
         page: String,
         key: String,
         value: String,
-        answers: OrderedDictionary<String, Bool> = [:]
+        answers: LinkedHashMap<String, Bool> = [:]
     ) async -> PresetSettingsOutcome {
         await self.editCustomGcode(kind: kind, page: page, key: key, value: value, answers: answers)
     }
@@ -1445,12 +1444,12 @@ public extension PresetSettingsEditor {
         kind: PresetKind,
         page: String,
         parameters: String,
-        answers: OrderedDictionary<String, Bool> = [:]
+        answers: LinkedHashMap<String, Bool> = [:]
     ) async -> PresetSettingsOutcome {
         await self.setRammingParameters(kind: kind, page: page, parameters: parameters, answers: answers)
     }
 
-    func setBedShape(shape: BedShape, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetSettingsOutcome {
+    func setBedShape(shape: BedShape, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetSettingsOutcome {
         await self.setBedShape(shape: shape, answers: answers)
     }
 
@@ -1472,7 +1471,7 @@ public extension PresetSettingsEditor {
         kind: PresetKind,
         page: String,
         variant: Int,
-        answers: OrderedDictionary<String, Bool> = [:],
+        answers: LinkedHashMap<String, Bool> = [:],
         model: ModelSettingsRequest = ModelSettingsRequest()
     ) async -> PresetSettingsOutcome {
         await self.setSettingsVariant(kind: kind, page: page, variant: variant, answers: answers, model: model)
@@ -1486,7 +1485,7 @@ public extension PresetSettingsEditor {
 
     func suppressFilamentTemperatureWarning(preset: String) async {}
 
-    func deletePreset(kind: PresetKind, answers: OrderedDictionary<String, Bool> = [:]) async -> PresetSettingsOutcome {
+    func deletePreset(kind: PresetKind, answers: LinkedHashMap<String, Bool> = [:]) async -> PresetSettingsOutcome {
         await self.deletePreset(kind: kind, answers: answers)
     }
 }

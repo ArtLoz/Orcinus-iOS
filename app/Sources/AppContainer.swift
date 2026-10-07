@@ -6,10 +6,11 @@ import SlicingNative
 @MainActor
 final class AppContainer {
     let slicerEngine: any SlicerEngine
-    let presetManager: any PresetManager
+    /// The engine itself, for the check screens of stage M0 until it offers
+    /// every port (PresetManager among them).
+    let engine: NativeSlicerEngine
 
     init() {
-        let engine: NativeSlicerEngine
         do {
             engine = NativeSlicerEngine(directories: try OrcaAssets.directories())
         } catch {
@@ -17,6 +18,5 @@ final class AppContainer {
             fatalError("OrcaSlicer's directories are unavailable: \(error)")
         }
         slicerEngine = engine
-        presetManager = engine
     }
 }

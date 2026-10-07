@@ -1,7 +1,6 @@
 // Port of :core:model PartPlates.kt of the Android version.
 
 import Foundation
-import OrderedCollections
 
 /// A plate of the project besides the objects that stand on it (PartPlate): its
 /// own settings (PartPlate::config, with the project's wipe_tower_x and

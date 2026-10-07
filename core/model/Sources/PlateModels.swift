@@ -1,7 +1,6 @@
 // Port of :core:model PlateModels.kt of the Android version.
 
 import Foundation
-import OrderedCollections
 
 /// One copy of an object on the plate (ModelInstance), as OrcaSlicer placed it.
 /// While [placing], OrcaSlicer has yet to settle the placement: the size and fit
@@ -899,7 +898,7 @@ extension PlateObject {
 /// model's, which the stack leaves alone).
 public struct PlateSnapshot: Hashable, Sendable {
     public var objects: [PlateObject]
-    public var selectedInstances: OrderedSet<PlateInstanceId>
+    public var selectedInstances: LinkedHashSet<PlateInstanceId>
     public var selectedPart: ObjectPartId?
     public var selectedRange: LayerRangeId?
     /// Every plate with its name, lock and settings alone.
@@ -919,7 +918,7 @@ public struct PlateSnapshot: Hashable, Sendable {
 
     public init(
         objects: [PlateObject],
-        selectedInstances: OrderedSet<PlateInstanceId>,
+        selectedInstances: LinkedHashSet<PlateInstanceId>,
         selectedPart: ObjectPartId?,
         selectedRange: LayerRangeId?,
         plates: [PartPlate],
@@ -1349,10 +1348,10 @@ public struct PlateProblem: Hashable, Sendable {
 public struct PendingPlateQuestion: Hashable, Sendable {
     public var request: PlateRequest
     public var question: SettingsDialog
-    public var answers: OrderedDictionary<String, Bool>
+    public var answers: LinkedHashMap<String, Bool>
     public var shown: [SettingsDialog]
 
-    public init(request: PlateRequest, question: SettingsDialog, answers: OrderedDictionary<String, Bool>, shown: [SettingsDialog]) {
+    public init(request: PlateRequest, question: SettingsDialog, answers: LinkedHashMap<String, Bool>, shown: [SettingsDialog]) {
         self.request = request
         self.question = question
         self.answers = answers
@@ -1438,9 +1437,9 @@ public enum PlateRequest: Hashable, Sendable {
 
     /// Cut of the Edit menu erasing [copies], the last copies of parts of a cut among them.
     public struct EraseCutObjects: Hashable, Sendable {
-        public var copies: OrderedSet<PlateInstanceId>
+        public var copies: LinkedHashSet<PlateInstanceId>
 
-        public init(copies: OrderedSet<PlateInstanceId>) {
+        public init(copies: LinkedHashSet<PlateInstanceId>) {
             self.copies = copies
         }
     }
@@ -1497,16 +1496,16 @@ public struct ImportFiles: Hashable, Sendable {
 /// suggestion follows.
 public struct ImportBatch: Hashable, Sendable {
     public var rest: [ImportFiles]
-    public var loaded: OrderedSet<PlateInstanceId>
+    public var loaded: LinkedHashSet<PlateInstanceId>
     public var arrange: Bool
     public var suggestTopSurface: Bool
     /// How a 3MF file of the batch loads, and whether the user chose it in ProjectDropDialog.
     public var load: ModelLoad
     public var chosen: Bool
     /// StepMeshDialog's answers for the STEP files the batch loads now, by their place among its files.
-    public var stepMeshes: OrderedDictionary<Int, StepMeshOptions>
+    public var stepMeshes: LinkedHashMap<Int, StepMeshOptions>
     /// ObjColorDialog's answers for the OBJ files with colours the batch loads now, by their place among its files.
-    public var objColors: OrderedDictionary<Int, ObjColorChoice>
+    public var objColors: LinkedHashMap<Int, ObjColorChoice>
     /// The document the user picked and the name it goes by: a project opened
     /// from it is saved into it again, and a plate without a name takes the
     /// name of the first model file it loads (Plater::add_file).
@@ -1526,13 +1525,13 @@ public struct ImportBatch: Hashable, Sendable {
 
     public init(
         rest: [ImportFiles] = [],
-        loaded: OrderedSet<PlateInstanceId> = [],
+        loaded: LinkedHashSet<PlateInstanceId> = [],
         arrange: Bool = false,
         suggestTopSurface: Bool = false,
         load: ModelLoad = .geometry,
         chosen: Bool = false,
-        stepMeshes: OrderedDictionary<Int, StepMeshOptions> = [:],
-        objColors: OrderedDictionary<Int, ObjColorChoice> = [:],
+        stepMeshes: LinkedHashMap<Int, StepMeshOptions> = [:],
+        objColors: LinkedHashMap<Int, ObjColorChoice> = [:],
         document: ExternalDocumentReference? = nil,
         displayName: String? = nil,
         restore: Bool = false,
@@ -1697,9 +1696,9 @@ public enum PresetChangesAnswer: Hashable, Sendable {
 
     /// Save: the presets that cannot be overwritten under the names given, the others under their own.
     public struct Save: Hashable, Sendable {
-        public var names: OrderedDictionary<PresetKind, PresetSave>
+        public var names: LinkedHashMap<PresetKind, PresetSave>
 
-        public init(names: OrderedDictionary<PresetKind, PresetSave>) {
+        public init(names: LinkedHashMap<PresetKind, PresetSave>) {
             self.names = names
         }
     }
@@ -2043,7 +2042,7 @@ public struct PlateState: Hashable, Sendable {
     /// A preset choice or the Setup Wizard's result is being applied.
     public var changingPresets: Bool
     /// OrcaSlicer's settings tabs for the selected presets, by the preset they edit.
-    public var settingsTabs: OrderedDictionary<PresetKind, SettingsTabState>
+    public var settingsTabs: LinkedHashMap<PresetKind, SettingsTabState>
     /// How many times PhysicalPrinterDialog saved the printer's host, which the
     /// Device tab loads its page again after (Sidebar::update_all_preset_comboboxes()).
     public var connectionSaves: Int
@@ -2120,7 +2119,7 @@ public struct PlateState: Hashable, Sendable {
     /// The objects on the plate, in the order they were added, as OrcaSlicer's object list shows them.
     public var objects: [PlateObject]
     /// The copies the user picked (GLCanvas3D's Selection); empty when none is.
-    public var selectedInstances: OrderedSet<PlateInstanceId>
+    public var selectedInstances: LinkedHashSet<PlateInstanceId>
     /// The part of an object the list has selected, whose own settings the tab
     /// then edits; null while the selection is the object itself.
     public var selectedPart: ObjectPartId?
@@ -2253,7 +2252,7 @@ public struct PlateState: Hashable, Sendable {
         engine: EngineState = EngineState(),
         presets: Presets? = nil,
         changingPresets: Bool = false,
-        settingsTabs: OrderedDictionary<PresetKind, SettingsTabState> = OrderedDictionary(uniqueKeysWithValues: PresetKind.allCases.map { ($0, SettingsTabState(kind: $0)) }),
+        settingsTabs: LinkedHashMap<PresetKind, SettingsTabState> = LinkedHashMap(uniqueKeysWithValues: PresetKind.allCases.map { ($0, SettingsTabState(kind: $0)) }),
         connectionSaves: Int = 0,
         plateFromCache: Bool = false,
         presetChange: PendingPresetChange? = nil,
@@ -2283,7 +2282,7 @@ public struct PlateState: Hashable, Sendable {
         profileUpdatesInstalled: [ProfileUpdate] = [],
         flushVolumesModified: Bool = false,
         objects: [PlateObject] = [],
-        selectedInstances: OrderedSet<PlateInstanceId> = [],
+        selectedInstances: LinkedHashSet<PlateInstanceId> = [],
         selectedPart: ObjectPartId? = nil,
         selectedPartGroup: Set<ObjectPartId> = [],
         selectedRange: LayerRangeId? = nil,

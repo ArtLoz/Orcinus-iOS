@@ -2,6 +2,7 @@ import CoreModel
 import Foundation
 import OSLog
 import SlicingAPI
+import SlicingNative
 import SwiftUI
 
 // A temporary screen of the first stage: it proves the engine works in the app
@@ -22,11 +23,11 @@ final class EngineCheckModel {
     private(set) var running = false
 
     private let slicerEngine: any SlicerEngine
-    private let presetManager: any PresetManager
+    private let presetManager: NativeSlicerEngine
     private var task: Task<Void, Never>?
     private let log = Logger(subsystem: "app.orcinus", category: "EngineCheck")
 
-    init(slicerEngine: any SlicerEngine, presetManager: any PresetManager) {
+    init(slicerEngine: any SlicerEngine, presetManager: NativeSlicerEngine) {
         self.slicerEngine = slicerEngine
         self.presetManager = presetManager
     }
@@ -48,19 +49,20 @@ final class EngineCheckModel {
             var presetsOutcome = await presetManager.presets()
             // GUI_App::config_wizard_startup(): closing the Setup Wizard on the
             // first run installs OrcaSlicer's default printer.
-            if case .success(let presets) = presetsOutcome, presets.setupRequired {
+            if case .success(let success) = presetsOutcome, success.presets.setupRequired {
                 presetsOutcome = await presetManager.applyDefaultSetup()
             }
-            guard case .success(let presets) = presetsOutcome else {
+            guard case .success(let success) = presetsOutcome else {
                 fail("Presets: \(presetsOutcome)")
                 return
             }
+            let presets = success.presets
             self.presets = presets
 
             let output = FileManager.default.temporaryDirectory.appending(path: "cube.gcode")
             let request = SliceRequest(
                 jobId: SliceJobId("cube-\(UUID().uuidString)"),
-                objects: [PlacedModel(model: .builtIn(.calibrationCube20Mm))],
+                objects: [PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])],
                 output: OutputPath(output.path(percentEncoded: false)),
                 printerProfile: presets.selection.printer,
                 filamentProfile: presets.selection.filament,
@@ -68,7 +70,7 @@ final class EngineCheckModel {
                 processProfile: presets.selection.process
             )
             let started = ContinuousClock.now
-            let outcome = await slicerEngine.slice(request) { progress in
+            let outcome = await slicerEngine.slice(request: request) { progress in
                 Task { @MainActor in self.progress = progress }
             }
             duration = ContinuousClock.now - started
@@ -100,7 +102,7 @@ final class EngineCheckModel {
 struct EngineCheckScreen: View {
     @State private var model: EngineCheckModel
 
-    init(slicerEngine: any SlicerEngine, presetManager: any PresetManager) {
+    init(slicerEngine: any SlicerEngine, presetManager: NativeSlicerEngine) {
         _model = State(initialValue: EngineCheckModel(slicerEngine: slicerEngine, presetManager: presetManager))
     }
 

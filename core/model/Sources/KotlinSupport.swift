@@ -31,3 +31,45 @@ extension Sequence {
             .map(\.element.element)
     }
 }
+
+extension CaseIterable where Self: Equatable {
+    /// Kotlin's `name` of an enum constant: the case in UPPER_SNAKE, as the
+    /// Android version writes it (`slicingFailed` is SLICING_FAILED,
+    /// `calibrationCube20Mm` CALIBRATION_CUBE_20_MM).
+    public var name: String {
+        var result = ""
+        var previous: Character?
+        for character in String(describing: self) {
+            if let previous, character.isUppercase || (character.isNumber && !previous.isNumber) {
+                result.append("_")
+            }
+            result.append(character)
+            previous = character
+        }
+        return result.uppercased()
+    }
+}
+
+extension String {
+    /// Kotlin's isBlank(): empty or whitespace only.
+    public var isBlank: Bool {
+        allSatisfy(\.isWhitespace)
+    }
+
+    /// Kotlin's ifBlank { }: `defaultValue` for a blank string.
+    public func ifBlank(_ defaultValue: @autoclosure () -> String) -> String {
+        isBlank ? defaultValue() : self
+    }
+
+    /// Kotlin's ifEmpty { }: `defaultValue` for an empty string.
+    public func ifEmpty(_ defaultValue: @autoclosure () -> String) -> String {
+        isEmpty ? defaultValue() : self
+    }
+}
+
+extension Array {
+    /// Kotlin's getOrNull(): the element at `index`, nil outside the array.
+    public func getOrNull(_ index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

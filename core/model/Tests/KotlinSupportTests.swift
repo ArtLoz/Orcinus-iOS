@@ -101,6 +101,23 @@ import Testing
         #expect(Mode.third.ordinal == 2)
     }
 
+    enum Failure: CaseIterable {
+        case slicingFailed, calibrationCube20Mm, `default`
+    }
+
+    @Test func nameIsTheConstantAsKotlinWritesIt() {
+        #expect(Failure.slicingFailed.name == "SLICING_FAILED")
+        #expect(Failure.calibrationCube20Mm.name == "CALIBRATION_CUBE_20_MM")
+        #expect(Failure.default.name == "DEFAULT")
+    }
+
+    @Test func blankStringsAndMissingElementsGetTheirDefaults() {
+        #expect(" \n".isBlank && "".isBlank && !" a ".isBlank)
+        #expect(" ".ifBlank("x") == "x" && "a".ifBlank("x") == "a")
+        #expect("".ifEmpty("x") == "x" && " ".ifEmpty("x") == " ")
+        #expect([1, 2].getOrNull(1) == 2 && [1, 2].getOrNull(2) == nil && [1, 2].getOrNull(-1) == nil)
+    }
+
     @Test func stableSortsKeepEqualElementsInTheirOrder() {
         let words = ["bb", "a", "cc", "d", "ee"]
         #expect(words.stableSorted(by: \.count) == ["a", "d", "bb", "cc", "ee"])

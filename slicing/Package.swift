@@ -15,7 +15,8 @@ import PackageDescription
 
 let package = Package(
     name: "slicing",
-    platforms: [.iOS(.v18)],
+    // macOS only for SlicingAPI, which builds and tests on the Mac like the other ports.
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "SlicingAPI", targets: ["SlicingAPI"]),
         .library(name: "SlicingNative", targets: ["SlicingNative"]),

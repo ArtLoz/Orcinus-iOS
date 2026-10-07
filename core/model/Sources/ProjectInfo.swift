@@ -1,6 +1,5 @@
 // Port of :core:model ProjectInfo.kt of the Android version.
 
-import OrderedCollections
 
 /// The folders of a project's auxiliary files (s_default_folders of
 /// Auxiliary.cpp and ProjectPanel::Reload()), as the 3MF file keeps them under
@@ -57,7 +56,7 @@ public struct ProjectInfo: Hashable, Sendable {
     public var profileAuthor: String
     public var profileDescription: String
     public var profileCover: String
-    public var files: OrderedDictionary<AuxiliaryFolder, [AuxiliaryFile]>
+    public var files: LinkedHashMap<AuxiliaryFolder, [AuxiliaryFile]>
 
     public init(
         designer: String = "",
@@ -72,7 +71,7 @@ public struct ProjectInfo: Hashable, Sendable {
         profileAuthor: String = "",
         profileDescription: String = "",
         profileCover: String = "",
-        files: OrderedDictionary<AuxiliaryFolder, [AuxiliaryFile]> = [:]
+        files: LinkedHashMap<AuxiliaryFolder, [AuxiliaryFile]> = [:]
     ) {
         self.designer = designer
         self.modelInfo = modelInfo

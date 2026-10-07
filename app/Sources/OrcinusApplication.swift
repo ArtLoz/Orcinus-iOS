@@ -20,9 +20,9 @@ struct OrcinusApplication: App {
             } else if let index = arguments.firstIndex(of: "-OrcinusComponents") {
                 OrcaComponentPreviews(dark: arguments.dropFirst(index + 1).first == "dark")
             } else if arguments.contains("-OrcinusGLCheck") {
-                GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+                GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.engine)
             } else if arguments.contains("-OrcinusEngineCheck") {
-                EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+                EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.engine)
             } else {
                 OrcinusApp(container: container)
                     .orcinusTheme()

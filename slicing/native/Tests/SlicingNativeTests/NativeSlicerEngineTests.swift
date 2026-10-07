@@ -19,7 +19,8 @@ struct NativeSlicerEngineTests {
         let directories = EngineDirectories(
             data: work.appending(path: "data", directoryHint: .isDirectory),
             resources: repository.appending(path: "upstream/OrcaSlicer/resources", directoryHint: .isDirectory),
-            temporary: work.appending(path: "tmp", directoryHint: .isDirectory)
+            temporary: work.appending(path: "tmp", directoryHint: .isDirectory),
+            translations: work.appending(path: "i18n", directoryHint: .isDirectory)
         )
         for directory in [directories.data, directories.temporary] {
             try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -46,14 +47,14 @@ struct NativeSlicerEngineTests {
         let output = Self.work.appending(path: "cube.gcode")
         let request = SliceRequest(
             jobId: SliceJobId("cube"),
-            objects: [PlacedModel(model: .builtIn(.calibrationCube20Mm))],
+            objects: [Self.cube],
             output: OutputPath(output.path(percentEncoded: false)),
             printerProfile: presets.selection.printer,
             filamentProfile: presets.selection.filament,
             processProfile: presets.selection.process
         )
         let progress = ProgressLog()
-        let outcome = await engine.slice(request) { progress.append($0) }
+        let outcome = await engine.slice(request: request) { progress.append($0) }
 
         guard case .success(let success) = outcome else {
             Issue.record("The cube did not slice: \(outcome)")
@@ -81,21 +82,25 @@ struct NativeSlicerEngineTests {
         let presets = try #require(Self.presets(await engine.presets()))
         let request = SliceRequest(
             jobId: SliceJobId("cancelled"),
-            objects: [PlacedModel(model: .builtIn(.calibrationCube20Mm))],
+            objects: [Self.cube],
             output: OutputPath(Self.work.appending(path: "cancelled.gcode").path(percentEncoded: false)),
             printerProfile: presets.selection.printer,
             filamentProfile: presets.selection.filament,
             processProfile: presets.selection.process
         )
-        let task = Task { await engine.slice(request) { _ in } }
+        let task = Task { await engine.slice(request: request) { _ in } }
         task.cancel()
         let outcome = await task.value
-        #expect(outcome == .cancelled(request.jobId))
+        #expect(outcome == .cancelled(.init(jobId: request.jobId)))
     }
 
+    /// The built-in 20 mm calibration cube, without a copy: the engine places it
+    /// as the desktop app places an object added to the plate.
+    private static let cube = PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])
+
     private static func presets(_ outcome: PresetsOutcome) -> Presets? {
-        if case .success(let presets) = outcome {
-            return presets
+        if case .success(let success) = outcome {
+            return success.presets
         }
         Issue.record("Presets failed: \(outcome)")
         return nil

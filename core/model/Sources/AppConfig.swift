@@ -1,15 +1,14 @@
 // Port of :core:model AppConfig.kt of the Android version.
 
 import Foundation
-import OrderedCollections
 
 /// Values of OrcaSlicer's app configuration ("app" section) by key, or why they could not be read or written.
 public enum AppConfigOutcome: Hashable, Sendable {
     case success(Success)
     public struct Success: Hashable, Sendable {
-        public var values: OrderedDictionary<String, String>
+        public var values: LinkedHashMap<String, String>
 
-        public init(values: OrderedDictionary<String, String>) {
+        public init(values: LinkedHashMap<String, String>) {
             self.values = values
         }
     }

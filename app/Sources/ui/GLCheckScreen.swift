@@ -5,6 +5,7 @@ import OSLog
 import RenderGCode
 import RenderScene
 import SlicingAPI
+import SlicingNative
 import SwiftUI
 import simd
 
@@ -143,7 +144,7 @@ struct GLCheckView: UIViewRepresentable {
 
 struct GLCheckScreen: View {
     let slicerEngine: any SlicerEngine
-    let presetManager: any PresetManager
+    let presetManager: NativeSlicerEngine
     @State private var renderer = GLCheckRenderer()
     @State private var glView: OrcaGLView?
     @State private var status = "Slicing the 20 mm cube…"
@@ -170,24 +171,25 @@ struct GLCheckScreen: View {
             return
         }
         var presetsOutcome = await presetManager.presets()
-        if case .success(let presets) = presetsOutcome, presets.setupRequired {
+        if case .success(let success) = presetsOutcome, success.presets.setupRequired {
             presetsOutcome = await presetManager.applyDefaultSetup()
         }
-        guard case .success(let presets) = presetsOutcome else {
+        guard case .success(let success) = presetsOutcome else {
             status = "Presets: \(presetsOutcome)"
             return
         }
+        let presets = success.presets
         let directory = FileManager.default.temporaryDirectory
         let request = SliceRequest(
             jobId: SliceJobId("gl-check"),
-            objects: [PlacedModel(model: .builtIn(.calibrationCube20Mm))],
+            objects: [PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])],
             output: OutputPath(directory.appending(path: "gl-check.gcode").path(percentEncoded: false)),
             toolpaths: ScenePath(directory.appending(path: "gl-check.toolpaths").path(percentEncoded: false)),
             printerProfile: presets.selection.printer,
             filamentProfile: presets.selection.filament,
             processProfile: presets.selection.process
         )
-        guard case .success(let success) = await slicerEngine.slice(request, progress: { _ in }), let toolpaths = success.toolpaths else {
+        guard case .success(let success) = await slicerEngine.slice(request: request, progressListener: { _ in }), let toolpaths = success.toolpaths else {
             status = "The cube did not slice with its toolpaths"
             return
         }

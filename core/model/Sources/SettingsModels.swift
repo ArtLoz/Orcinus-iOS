@@ -1,7 +1,6 @@
 // Port of :core:model SettingsModels.kt of the Android version.
 
 import Foundation
-import OrderedCollections
 
 /// What OrcaSlicer's settings tabs edit: its presets, and the settings an object
 /// or the plate overrides the process preset with.
@@ -30,9 +29,9 @@ public enum PresetKind: Hashable, Sendable, CaseIterable {
 /// OrcaSlicer keeps them in a ModelConfig: the keys the user set, with their
 /// values the way OrcaSlicer writes them into a project.
 public struct ModelSettings: Hashable, Sendable {
-    public var values: OrderedDictionary<String, String>
+    public var values: LinkedHashMap<String, String>
 
-    public init(_ values: OrderedDictionary<String, String> = [:]) {
+    public init(_ values: LinkedHashMap<String, String> = [:]) {
         self.values = values
     }
 
@@ -667,9 +666,9 @@ public struct SettingsPage: Hashable, Sendable {
 /// A settings tab: the definitions of the settings it can show, by key.
 public struct SettingsTab: Hashable, Sendable {
     public var kind: PresetKind
-    public var definitions: OrderedDictionary<String, SettingDefinition>
+    public var definitions: LinkedHashMap<String, SettingDefinition>
 
-    public init(kind: PresetKind, definitions: OrderedDictionary<String, SettingDefinition>) {
+    public init(kind: PresetKind, definitions: LinkedHashMap<String, SettingDefinition>) {
         self.kind = kind
         self.definitions = definitions
     }
@@ -1627,7 +1626,7 @@ public enum PrinterSlotsOutcome: Hashable, Sendable {
 }
 
 /// The printers of CrealityPrint::supports_multi_color_print() by their model, as model_name() names them.
-public let crealityMultiColorModels: OrderedDictionary<String, String> =
+public let crealityMultiColorModels: LinkedHashMap<String, String> =
     ["F008": "K2 Plus", "F012": "K2 Pro", "F021": "K2", "F022": "SPARKX i7"]
 
 /// What the send dialog adds for a printer with material boxes
@@ -1817,9 +1816,9 @@ public struct BonjourReply: Hashable, Sendable {
     public var port: Int
     public var serviceName: String
     public var hostname: String
-    public var txtData: OrderedDictionary<String, String>
+    public var txtData: LinkedHashMap<String, String>
 
-    public init(ip: String, port: Int, serviceName: String, hostname: String, txtData: OrderedDictionary<String, String>) {
+    public init(ip: String, port: Int, serviceName: String, hostname: String, txtData: LinkedHashMap<String, String>) {
         self.ip = ip
         self.port = port
         self.serviceName = serviceName
@@ -2695,14 +2694,14 @@ public struct FilamentTemperatureWarning: Hashable, Sendable {
 public struct PendingSettingsQuestion: Hashable, Sendable {
     public var dialog: SettingsDialog
     public var request: SettingsRequest
-    public var answers: OrderedDictionary<String, Bool>
+    public var answers: LinkedHashMap<String, Bool>
     /// The item the request edits whatever is selected (a row of the Parameter Table); null for the selection.
     public var target: SettingsItem?
 
     public init(
         dialog: SettingsDialog,
         request: SettingsRequest,
-        answers: OrderedDictionary<String, Bool>,
+        answers: LinkedHashMap<String, Bool>,
         target: SettingsItem? = nil
     ) {
         self.dialog = dialog

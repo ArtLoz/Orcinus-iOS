@@ -484,252 +484,303 @@
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/AppConfig.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/AppConfig.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ArchiveModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ArchiveModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/BrimEarsModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/BrimEarsModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/CameraView.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/CameraView.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/CloudHosts.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/CloudHosts.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/EmbossModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/EmbossModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/FlashforgeSend.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/FlashforgeSend.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/GcodeFiles.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/GcodeFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/LayerEditingModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/LayerEditingModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/MeasureModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/MeasureModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/NoticeModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/NoticeModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/NoticeNotifications.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/NoticeNotifications.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ObjColors.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ObjColors.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PartPlates.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/PartPlates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PlateModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/model/Sources/PlateModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
-        "PlateInstance": "todo",
-        "VolumeType": "todo",
-        "ObjectPart": "todo",
-        "MeshErrors": "todo",
-        "VolumeOrigin": "todo",
-        "CutInfo": "todo",
-        "CutId": "todo",
-        "ObjectVolume": "todo",
-        "LayerRange": "todo",
-        "PaintedMesh": "todo",
-        "PlateObject": "todo",
-        "withName": "todo",
-        "volumeAt": "todo",
-        "meshErrors": "todo",
-        "volumeMeshErrors": "todo",
-        "volumeInputFile": "todo",
-        "reloadableVolumes": "todo",
-        "isCut": "todo",
-        "hasConnectors": "todo",
-        "withoutCut": "todo",
-        "withCutId": "todo",
-        "withVolumeAt": "todo",
-        "withVolume": "todo",
-        "withPart": "todo",
-        "withParts": "todo",
-        "withPartAt": "todo",
-        "withLayerRanges": "todo",
-        "withLayerHeightProfile": "todo",
-        "withBrimPoints": "todo",
-        "BrimPoint": "todo",
-        "hasVariableLayerHeight": "todo",
-        "withLayerRangeAt": "todo",
-        "mesh": "todo",
-        "placing": "todo",
-        "extruderNumber": "todo",
-        "withPainted": "todo",
-        "withSettings": "todo",
-        "withInstances": "todo",
-        "withInstance": "todo",
-        "PlateSnapshot": "todo",
-        "MeshBooleanPicks": "todo",
-        "PlateHistory": "todo",
-        "PlateClipboard": "todo",
-        "PlateInstanceId": "todo",
-        "ObjectPartId": "todo",
-        "LayerRangeId": "todo",
-        "LayerRangeEditor": "todo",
-        "ListClipboard": "todo",
-        "SettingsItem": "todo",
-        "SettingsClipboard": "todo",
-        "SettingsItemKind": "todo",
-        "kind": "todo",
-        "SettingsScope": "todo",
-        "EngineAvailability": "todo",
-        "EngineState": "todo",
-        "SliceMode": "todo",
-        "PlateSlicing": "todo",
-        "PlateSliceResult": "todo",
-        "PlateProblemKind": "todo",
-        "warning": "todo",
-        "error": "todo",
-        "shownInPreview": "todo",
-        "PlateProblem": "todo",
-        "PendingPlateQuestion": "todo",
-        "PlateRequest": "todo",
-        "ImportFiles": "todo",
-        "ImportBatch": "todo",
-        "PlateProject": "todo",
-        "ProjectContent": "todo",
-        "ProjectPrompt": "todo",
-        "ReloadPrompt": "todo",
-        "PresetChangesAnswer": "todo",
-        "HandyModel": "todo",
-        "ObjectEdit": "todo",
-        "ObjectCut": "todo",
-        "CutPartSelection": "todo",
-        "CutGroove": "todo",
-        "CutConnectorType": "todo",
-        "CutConnectorStyle": "todo",
-        "CutConnectorShape": "todo",
-        "CutConnector": "todo",
-        "List": "todo",
-        "cutConnectors": "todo",
-        "LoadProgress": "todo",
-        "PlateState": "todo",
-        "currentArrangeSettings": "todo",
-        "withArrangeSettings": "todo"
-      }
+        "PlateInstance": "done",
+        "VolumeType": "done",
+        "ObjectPart": "done",
+        "MeshErrors": "done",
+        "VolumeOrigin": "done",
+        "CutInfo": "done",
+        "CutId": "done",
+        "ObjectVolume": "done",
+        "LayerRange": "done",
+        "PaintedMesh": "done",
+        "PlateObject": "done",
+        "withName": "done",
+        "volumeAt": "done",
+        "meshErrors": "done",
+        "volumeMeshErrors": "done",
+        "volumeInputFile": "done",
+        "reloadableVolumes": "done",
+        "isCut": "done",
+        "hasConnectors": "done",
+        "withoutCut": "done",
+        "withCutId": "done",
+        "withVolumeAt": "done",
+        "withVolume": "done",
+        "withPart": "done",
+        "withParts": "done",
+        "withPartAt": "done",
+        "withLayerRanges": "done",
+        "withLayerHeightProfile": "done",
+        "withBrimPoints": "done",
+        "BrimPoint": "done",
+        "hasVariableLayerHeight": "done",
+        "withLayerRangeAt": "done",
+        "mesh": "done",
+        "placing": "done",
+        "extruderNumber": "done",
+        "withPainted": "done",
+        "withSettings": "done",
+        "withInstances": "done",
+        "withInstance": "done",
+        "PlateSnapshot": "done",
+        "MeshBooleanPicks": "done",
+        "PlateHistory": "done",
+        "PlateClipboard": "done",
+        "PlateInstanceId": "done",
+        "ObjectPartId": "done",
+        "LayerRangeId": "done",
+        "LayerRangeEditor": "done",
+        "ListClipboard": "done",
+        "SettingsItem": "done",
+        "SettingsClipboard": "done",
+        "SettingsItemKind": "done",
+        "kind": "done",
+        "SettingsScope": "done",
+        "EngineAvailability": "done",
+        "EngineState": "done",
+        "SliceMode": "done",
+        "PlateSlicing": "done",
+        "PlateSliceResult": "done",
+        "PlateProblemKind": "done",
+        "warning": "done",
+        "error": "done",
+        "shownInPreview": "done",
+        "PlateProblem": "done",
+        "PendingPlateQuestion": "done",
+        "PlateRequest": "done",
+        "ImportFiles": "done",
+        "ImportBatch": "done",
+        "PlateProject": "done",
+        "ProjectContent": "done",
+        "ProjectPrompt": "done",
+        "ReloadPrompt": "done",
+        "PresetChangesAnswer": "done",
+        "HandyModel": "done",
+        "ObjectEdit": "done",
+        "ObjectCut": "done",
+        "CutPartSelection": "done",
+        "CutGroove": "done",
+        "CutConnectorType": "done",
+        "CutConnectorStyle": "done",
+        "CutConnectorShape": "done",
+        "CutConnector": "done",
+        "List": "done",
+        "cutConnectors": "done",
+        "LoadProgress": "done",
+        "PlateState": "done",
+        "currentArrangeSettings": "done",
+        "withArrangeSettings": "done"
+      },
+      "note": "Для правки в Android: KDoc VolumeOrigin стоит над MeshErrors; два KDoc подряд перед DeleteCutObject; KDoc can_undo над connectorsSelected (перенесены как есть)."
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PresetModels.kt": {
       "module": "core/model",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/model/Sources/PresetModels.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6"
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PrintHostJobs.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/PrintHostJobs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ProfileUpdates.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ProfileUpdates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ProjectInfo.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ProjectInfo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SceneModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/SceneModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: KDoc PlateValidationMessage стоит над PlateNoticeKind (перенесён как есть, отдельным блоком)."
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SelectionModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/SelectionModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SettingsModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/SettingsModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SlicingModels.kt": {
       "module": "core/model",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/model/Sources/SlicingModels.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6"
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Для правки в Android: лишние KDoc перед PlacedInstance, SimplifyConfig и SlicedPlates сливаются в Swift со следующим комментарием."
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TransformMath.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/TransformMath.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TransformScaling.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/TransformScaling.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TroubleshootModels.kt": {
       "module": "core/model",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/model/Sources/TroubleshootModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/build.gradle.kts": {
       "module": "core/ui",
@@ -5503,47 +5554,59 @@
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/BrimEarsEditor.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/BrimEarsEditor.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/EmbossEditor.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/EmbossEditor.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/LayerHeightEditor.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/LayerHeightEditor.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/PlateMeasurer.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/PlateMeasurer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/ProfileUpdater.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/ProfileUpdater.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/SlicerEngine.kt": {
       "module": "slicing/api",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "slicing/api/Sources/SlicerEngine.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6"
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/Troubleshooting.kt": {
       "module": "slicing/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/Troubleshooting.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/native/build.gradle.kts": {
       "module": "slicing/native",
@@ -6055,272 +6118,13 @@
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeBindings.kt": {
       "module": "slicing/native",
-      "status": "partial",
+      "status": "replaced",
       "ios": [
-        "slicing/native/Sources/NativeBridge/NativeBindings.swift"
+        "slicing/native/Sources/NativeBridge/Generated/NativeCalls.swift",
+        "slicing/native/Sources/NativeBridge/Generated/NativeTypes.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6",
-      "declarations": {
-        "NativeProgressListener": "todo",
-        "onProgress": "todo",
-        "NativeLoadProgressListener": "todo",
-        "NativePlacementProgressListener": "todo",
-        "NativeSliceResult": "todo",
-        "NativePlateDescription": "todo",
-        "NativeWipeTower": "todo",
-        "NativeFlushVolumes": "todo",
-        "NativePainting": "todo",
-        "NativeModelInspection": "todo",
-        "NativePlateInspection": "todo",
-        "NativeInstancePlacement": "todo",
-        "NativeVolumeDescription": "todo",
-        "NativeFlatteningPlanes": "todo",
-        "NativePresetItem": "todo",
-        "NativeSliceNotice": "todo",
-        "NativePresetState": "todo",
-        "NativeDirtyPreset": "todo",
-        "NativeDirtyPresets": "todo",
-        "NativePresetChange": "todo",
-        "NativeSetupPrinterModel": "todo",
-        "NativeSetupPrinters": "todo",
-        "NativeSetupFilament": "todo",
-        "NativeSetupFilaments": "todo",
-        "NativeUiText": "todo",
-        "NativeSettingDefinition": "todo",
-        "NativeSettingDefinitions": "todo",
-        "NativeSettingsDialog": "todo",
-        "NativeSettingsLineOption": "todo",
-        "NativeSettingsLine": "todo",
-        "NativeSettingsGroup": "todo",
-        "NativeSettingsPage": "todo",
-        "NativeSettingState": "todo",
-        "NativePresetSettings": "todo",
-        "NativePrinterConnection": "todo",
-        "NativeCreateFilamentOptions": "todo",
-        "NativeCreatePrinterOptions": "todo",
-        "NativeCreatePrinterRequest": "todo",
-        "NativePresetCreation": "todo",
-        "NativeCustomFilaments": "todo",
-        "NativeFilamentPresets": "todo",
-        "NativeConfigExportOptions": "todo",
-        "NativePresetBundle": "todo",
-        "NativePresetBundles": "todo",
-        "NativeConfigTransfer": "todo",
-        "NativePresetKindComparison": "todo",
-        "NativePresetComparison": "todo",
-        "NativeSearchOption": "todo",
-        "NativeSearchCatalog": "todo",
-        "NativePlateValidation": "todo",
-        "NativeThumbnailSizes": "todo",
-        "NativeGcodePlaceholder": "todo",
-        "NativeGcodePlaceholders": "todo",
-        "NativeGcodePlaceholderInfo": "todo",
-        "NativeBedShape": "todo",
-        "NativePresetNames": "todo",
-        "NativePresetNameValidation": "todo",
-        "NativePlate": "todo",
-        "NativeImportedObject": "todo",
-        "NativeSvgWarning": "todo",
-        "NativeSvgPreview": "todo",
-        "NativeTextStyles": "todo",
-        "NativeFontFace": "todo",
-        "NativeTextStyle": "todo",
-        "NativeEmbossVolume": "todo",
-        "NativeLayerEditing": "todo",
-        "NativeMeasureFeature": "todo",
-        "NativeMeasureItem": "todo",
-        "NativeMeasureState": "todo",
-        "NativeBrimEars": "todo",
-        "NativeMeasureEdit": "todo",
-        "NativeImportedModels": "todo",
-        "NativeProjectPlate": "todo",
-        "NativeCalibrationPrinter": "todo",
-        "NativeCutObject": "todo",
-        "NativeCutPlane": "todo",
-        "NativeCutParts": "todo",
-        "NativeCalibration": "todo",
-        "NativeSceneStatus": "todo",
-        "NativePresetGroup": "todo",
-        "NativePresetChoice": "todo",
-        "NativePresetChangeAction": "todo",
-        "NativeGcodeLoad": "todo",
-        "NativeVolumeState": "todo",
-        "NativeBindings": "todo",
-        "engineVersion": "done",
-        "initialize": "done",
-        "slice": "done",
-        "loadGcode": "todo",
-        "prepareCalibration": "todo",
-        "describeCalibrationPrinter": "todo",
-        "prepareFlowRateCalibration": "todo",
-        "thumbnailSizes": "todo",
-        "setTranslations": "todo",
-        "validatePlate": "todo",
-        "overhangNormalZ": "todo",
-        "describeWipeTower": "todo",
-        "updateFlushVolumes": "todo",
-        "describeFlushVolumes": "todo",
-        "paintedColors": "todo",
-        "renumberPaintedFilaments": "todo",
-        "beginPainting": "todo",
-        "fuzzySkinDisabled": "todo",
-        "assemblySection": "todo",
-        "paintStroke": "todo",
-        "paintingSection": "todo",
-        "undoPainting": "todo",
-        "redoPainting": "todo",
-        "clearPainting": "todo",
-        "remapPainting": "todo",
-        "setGapFill": "todo",
-        "fillGaps": "todo",
-        "endPainting": "todo",
-        "cancel": "done",
-        "describePlate": "todo",
-        "inspectModel": "todo",
-        "importModel": "todo",
-        "saveProject": "todo",
-        "exportObjectMesh": "todo",
-        "exportMeshes": "todo",
-        "pasteModelSettings": "todo",
-        "defaultLayerConfig": "todo",
-        "simplifyVolume": "todo",
-        "setVolumeType": "todo",
-        "applySimplify": "todo",
-        "replaceVolume": "todo",
-        "placeVolume": "todo",
-        "meshBoolean": "todo",
-        "moveVolume": "todo",
-        "reloadVolumes": "todo",
-        "loadVolume": "todo",
-        "stepTriangleCount": "todo",
-        "stopStepTriangleCount": "todo",
-        "releaseStepFile": "todo",
-        "objColorClusters": "todo",
-        "releaseObjColors": "todo",
-        "objColorPreview": "todo",
-        "addPrimitive": "todo",
-        "pasteVolumes": "todo",
-        "copyObjects": "todo",
-        "editObjects": "todo",
-        "editObject": "todo",
-        "beginCut": "todo",
-        "describeCutPlane": "todo",
-        "selectCutPart": "todo",
-        "endCut": "todo",
-        "describeFonts": "todo",
-        "createText": "todo",
-        "updateText": "todo",
-        "createSvg": "todo",
-        "updateSvg": "todo",
-        "describeEmboss": "todo",
-        "textStyles": "todo",
-        "transformEmboss": "todo",
-        "previewSvg": "todo",
-        "editSvgFile": "todo",
-        "renameTextStyle": "todo",
-        "storeTextStyles": "todo",
-        "beginLayerEditing": "todo",
-        "editLayerHeights": "todo",
-        "adaptiveLayerHeights": "todo",
-        "smoothLayerHeights": "todo",
-        "resetLayerHeights": "todo",
-        "acceptLayerHeights": "todo",
-        "endLayerEditing": "todo",
-        "beginMeasure": "todo",
-        "hoverMeasure": "todo",
-        "selectMeasure": "todo",
-        "resetMeasure": "todo",
-        "scaleMeasure": "todo",
-        "assembleMeasure": "todo",
-        "endMeasure": "todo",
-        "beginBrimEars": "todo",
-        "hitBrimEars": "todo",
-        "generateBrimEars": "todo",
-        "checkBrimEars": "todo",
-        "endBrimEars": "todo",
-        "placeInstance": "todo",
-        "placeObjects": "todo",
-        "cancelPlacement": "todo",
-        "addObjectPart": "todo",
-        "describeFlatteningPlanes": "todo",
-        "describeVolume": "todo",
-        "selectPlate": "todo",
-        "describePresets": "todo",
-        "selectPreset": "todo",
-        "dirtyPresets": "todo",
-        "discardPresetChanges": "todo",
-        "profileUpdateRequest": "todo",
-        "profileUpdateAnswer": "todo",
-        "cacheProfileUpdate": "todo",
-        "profileUpdates": "todo",
-        "performProfileUpdates": "todo",
-        "reloadSystemPresets": "todo",
-        "selectBedType": "todo",
-        "resetProjectPresets": "todo",
-        "updateSavedPresets": "todo",
-        "addFilament": "todo",
-        "removeFilament": "todo",
-        "selectFilament": "todo",
-        "setFilamentColor": "todo",
-        "finishFilamentEdit": "todo",
-        "takeConfigCorrupted": "todo",
-        "profilesOverview": "todo",
-        "cleanSystemProfiles": "todo",
-        "describeSetupPrinters": "todo",
-        "describeSetupFilaments": "todo",
-        "applySetup": "todo",
-        "setupChangesInstallation": "todo",
-        "applyDefaultSetup": "todo",
-        "describeSettingDefinitions": "todo",
-        "describeSettings": "todo",
-        "changeSetting": "todo",
-        "resetSettings": "todo",
-        "setSettingOverride": "todo",
-        "setCompatiblePresets": "todo",
-        "printerConnection": "todo",
-        "savePrinterConnection": "todo",
-        "importPresets": "todo",
-        "createFilamentOptions": "todo",
-        "createFilament": "todo",
-        "createPrinterOptions": "todo",
-        "checkPrinterPage": "todo",
-        "createPrinter": "todo",
-        "customFilaments": "todo",
-        "filamentPresets": "todo",
-        "deleteFilamentPreset": "todo",
-        "deleteFilament": "todo",
-        "filamentPresetSources": "todo",
-        "addFilamentPreset": "todo",
-        "configExportOptions": "todo",
-        "exportConfigs": "todo",
-        "presetBundles": "todo",
-        "deletePresetBundle": "todo",
-        "comparePresets": "todo",
-        "transferPresetOptions": "todo",
-        "searchCatalog": "todo",
-        "describeGcodePlaceholders": "todo",
-        "describeGcodePlaceholder": "todo",
-        "editCustomGcode": "todo",
-        "setRammingParameters": "todo",
-        "describeBedShape": "todo",
-        "setBedShape": "todo",
-        "loadBedShape": "todo",
-        "bedPreviewGrid": "todo",
-        "compatiblePresetChoices": "todo",
-        "setSettingsMode": "todo",
-        "setSettingsVariant": "todo",
-        "settingTooltip": "todo",
-        "checkPresetName": "todo",
-        "savePreset": "todo",
-        "filamentTemperatureWarning": "todo",
-        "suppressFilamentTemperatureWarning": "todo",
-        "deletePreset": "todo",
-        "appConfigValues": "todo",
-        "setAppConfigValue": "todo",
-        "recentProjects": "todo",
-        "setRecentProjects": "todo",
-        "NativeAppConfigValues": "todo"
-      }
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Генерируется из заголовка фасада: scripts/generate-native-bridge.py (все функции и структуры)."
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeMeasureMapping.kt": {
       "module": "slicing/native",
@@ -6330,19 +6134,23 @@
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeSettingsMapping.kt": {
       "module": "slicing/native",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "slicing/native/Sources/SlicingNative/NativeSettingsMapping.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeSlicerEngine.kt": {
       "module": "slicing/native",
       "status": "partial",
       "ios": [
-        "slicing/native/Sources/SlicingNative/NativeSlicerEngine.swift"
+        "slicing/native/Sources/SlicingNative/NativeSlicerEngine.swift",
+        "slicing/native/Sources/SlicingNative/NativeSlicerEngine+PresetManager.swift",
+        "slicing/native/Sources/SlicingNative/NativeMapping.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6",
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
-        "NativeSlicerEngine": "todo",
+        "NativeSlicerEngine": "done",
         "status": "done",
         "slice": "done",
         "cancel": "done",
@@ -6413,7 +6221,7 @@
         "prepareCalibration": "todo",
         "describeCalibrationPrinter": "todo",
         "prepareFlowRateCalibration": "todo",
-        "CalibrationParams": "todo",
+        "CalibrationParams": "done",
         "handyModel": "todo",
         "pasteVolumes": "todo",
         "copy": "todo",
@@ -6443,7 +6251,7 @@
         "addPart": "todo",
         "flatteningPlanes": "todo",
         "describeVolume": "todo",
-        "presets": "todo",
+        "presets": "done",
         "dirtyPresets": "todo",
         "discardPresetChanges": "todo",
         "profileUpdateRequest": "todo",
@@ -6505,12 +6313,12 @@
         "NativePresetComparison": "todo",
         "searchCatalog": "todo",
         "selectPlate": "todo",
-        "setLanguage": "todo",
+        "setLanguage": "done",
         "validatePlate": "todo",
         "validationMessage": "todo",
         "outlines": "todo",
         "overhangNormalZ": "todo",
-        "thumbnailSizes": "todo",
+        "thumbnailSizes": "done",
         "gcodePlaceholders": "todo",
         "gcodePlaceholder": "todo",
         "editCustomGcode": "todo",
@@ -6532,35 +6340,36 @@
         "setAppConfigValue": "todo",
         "recentProjects": "todo",
         "setRecentProjects": "todo",
-        "whenReady": "todo",
-        "NativePresetState": "todo",
-        "NativePresetItem": "todo",
+        "whenReady": "done",
+        "NativePresetState": "done",
+        "NativePresetItem": "done",
         "NativeModelInspection": "todo",
         "NativeImportedModels": "todo",
         "NativeCalibration": "todo",
         "ProjectPlate": "todo",
         "NativeProjectPlate": "todo",
         "NativeImportedObject": "todo",
-        "start": "todo",
+        "start": "done",
         "DoubleArray": "todo",
         "FloatArray": "todo",
-        "progress": "todo",
-        "outcome": "todo",
-        "failure": "todo",
-        "nativePath": "todo",
-        "nativePlate": "todo",
+        "progress": "done",
+        "outcome": "done",
+        "failure": "done",
+        "nativePath": "done",
+        "nativePlate": "done",
         "embossData": "todo",
         "toNative": "todo",
         "orNull": "todo",
         "toStyle": "todo",
         "Vector3": "todo",
         "Point2": "todo",
-        "keys": "todo",
-        "values": "todo",
+        "keys": "done",
+        "values": "done",
         "List": "todo",
         "flags": "todo",
         "toVector": "todo"
-      }
+      },
+      "note": "Ядро (запуск, нарезка, отмена, язык, миниатюры, пресеты) и общий маппинг; остальные порты — файлами NativeSlicerEngine+<Порт>.swift."
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/OrcaAssets.kt": {
       "module": "slicing/native",
@@ -6568,7 +6377,8 @@
       "ios": [
         "slicing/native/Sources/SlicingNative/OrcaAssets.swift"
       ],
-      "android_commit": "c2dc23e0bc1b54595f8c89d0f7f1af39514d70e6"
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ресурсы Orca лежат в бандле файлами (scripts/copy-orca-resources.py), распаковка не нужна."
     },
     "slicing/native/src/test/cpp/orca_engine_adapter_tests.cpp": {
       "module": "slicing/native",
@@ -7608,99 +7418,131 @@
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ArchiveFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ArchiveFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/BedFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/BedFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/CertificateFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/CertificateFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ConfigFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ConfigFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/DocumentAccess.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/DocumentAccess.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/DocumentExport.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/DocumentExport.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/DocumentFolders.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/DocumentFolders.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/FileShare.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/FileShare.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/GcodeOutputs.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/GcodeOutputs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ModelFileImporter.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ModelFileImporter.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ModelSources.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ModelSources.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/PlateCache.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/PlateCache.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ProjectBackupFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ProjectBackupFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ProjectInfoFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ProjectInfoFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/SceneFiles.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/SceneFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/SystemFonts.kt": {
       "module": "storage/api",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/SystemFonts.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     }
   }
 }
