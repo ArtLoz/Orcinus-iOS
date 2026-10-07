@@ -1567,279 +1567,379 @@
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/CancelSliceUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/CancelSliceUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/DescribeFlatteningPlanesUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/DescribeFlatteningPlanesUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/DescribeVolumeUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/DescribeVolumeUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/GetEngineStatusUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/GetEngineStatusUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/ImportModelUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/ImportModelUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/InspectModelUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/InspectModelUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/PlaceModelUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/PlaceModelUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/PlaceModelsUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/PlaceModelsUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/PlateObjectSource.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/PlateObjectSource.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/SliceModelUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/SliceModelUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/about/NetworkTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/about/NetworkTest.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/about/NoticeUseCases.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/about/NoticeUseCases.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/about/Troubleshoot.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/about/Troubleshoot.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/AssemblyView.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/AssemblyView.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin: KDoc PlaceInAssemblyUseCase стоит у AssemblySectionUseCase."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/AutoSlice.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/AutoSlice.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/BrimEars.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/BrimEars.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Calibration.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Calibration.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: importing остаётся выставленным после неудачи."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Clipboard.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Clipboard.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Cut.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Cut.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/CutInfo.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/CutInfo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/EmbossText.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/EmbossText.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Семейства шрифтов Android (Roboto, Noto Serif, Droid Sans Mono) на iOS нет: defaultStyles останется с одним стилем, пока не подобраны имена iOS (кандидаты Helvetica, Georgia/Times, Menlo)."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/EngineLanguage.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/EngineLanguage.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ExportToolpaths.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ExportToolpaths.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/FilamentRenumbering.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/FilamentRenumbering.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/FindValidationSettingUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/FindValidationSettingUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/History.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/History.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибки Kotlin перенесены: гонка UndoStackMemoryLimit, KDoc не у того объявления. reducedNoisySnapshots в Kotlin ищет снимок по ссылке (===), в Swift — по значению."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LayerGcodes.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/LayerGcodes.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LayerHeightEditing.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/LayerHeightEditing.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LoadGcode.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/LoadGcode.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LoadVolumes.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/LoadVolumes.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Measure.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Measure.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: edit() теряет assemblyView, и в виде сборки инструмент открывается заново."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/MeshBoolean.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/MeshBoolean.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: changed не сбрасывается в начале update (важно только при повторе update)."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/MeshFiles.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/MeshFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjColors.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjColors.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: отменённый drawPreview() оставляет файлы ядра."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectCopies.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectCopies.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectEdits.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectEdits.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectListColumns.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectListColumns.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectListSelection.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectListSelection.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectOrder.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectOrder.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectTable.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjectTable.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/OpenFiles.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/OpenFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/OverhangUpdates.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/OverhangUpdates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PaintObjectUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PaintObjectUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PaintedColors.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PaintedColors.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PaintingSection.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PaintingSection.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlaceVolume.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PlaceVolume.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: placeAll() не удаляет промежуточные файлы."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateRepository.kt": {
       "module": "domain/src",
@@ -1852,227 +1952,301 @@
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateThumbnails.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PlateThumbnails.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateUseCases.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PlateUseCases/AddCalibrationCubeToPlateUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/AddModelToPlateUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/AddPrimitiveUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/ApplySetupUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/ConfigUseCases.swift",
+        "domain/Sources/plate/PlateUseCases/CustomFilamentsUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/CustomPrinterUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/ExportGcodeUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/LayerRangeUseCases.swift",
+        "domain/Sources/plate/PlateUseCases/ObjectPartUseCases.swift",
+        "domain/Sources/plate/PlateUseCases/ObservePlateUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/PlacePlateObjectUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/PlacePlateObjectsUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/PlateFilamentsUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/PlateInstanceUseCases.swift",
+        "domain/Sources/plate/PlateUseCases/PlateObjectSelection.swift",
+        "domain/Sources/plate/PlateUseCases/PlatePresets.swift",
+        "domain/Sources/plate/PlateUseCases/PrintHostUseCases.swift",
+        "domain/Sources/plate/PlateUseCases/SelectPresetUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/SlicePlateUseCase.swift",
+        "domain/Sources/plate/PlateUseCases/StartEngineUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
-        "ObservePlateUseCase": "todo",
-        "StartEngineUseCase": "todo",
-        "PresetsApplier": "todo",
-        "PlatePresets": "todo",
-        "withPrinterPlates": "todo",
-        "movedBy": "todo",
-        "WIPE_TOWER_KEYS": "todo",
-        "withoutResultsOnProjectBedType": "todo",
-        "withSupportedBedTypes": "todo",
-        "PlateFilamentsUseCase": "todo",
-        "SelectPresetUseCase": "todo",
-        "CustomFilamentsUseCase": "todo",
-        "CustomPrinterUseCase": "todo",
-        "GetSetupPrintersUseCase": "todo",
-        "GetSetupFilamentsUseCase": "todo",
-        "ApplySetupUseCase": "todo",
-        "AddModelToPlateUseCase": "todo",
-        "AddPrimitiveUseCase": "todo",
-        "AddCalibrationCubeToPlateUseCase": "todo",
-        "PlateObjectLoader": "todo",
-        "PlacePlateObjectUseCase": "todo",
-        "PlacePlateObjectsUseCase": "todo",
-        "SetPlateObjectAutoDropUseCase": "todo",
-        "SetPlateObjectPrintableUseCase": "todo",
-        "SelectPlateObjectUseCase": "todo",
-        "SetExtruderUseCase": "todo",
-        "SelectObjectPartUseCase": "todo",
-        "SetGizmoOpenUseCase": "todo",
-        "SetSettingsScopeUseCase": "todo",
-        "OBJECT_PROCESS_TIP": "todo",
-        "AddObjectPartUseCase": "todo",
-        "ADD_MODIFIER_TIP": "todo",
-        "newVolumeSettings": "todo",
-        "RemoveObjectPartUseCase": "todo",
-        "withoutPart": "todo",
-        "ExportGcodeUseCase": "todo",
-        "ShareGcodeUseCase": "todo",
-        "ObservePrinterConnectionUseCase": "todo",
-        "DevicePageUseCase": "todo",
-        "TestPhysicalPrinterUseCase": "todo",
-        "CloudLoginUseCase": "todo",
-        "ListHostPrintersUseCase": "todo",
-        "BrowsePrintHostsUseCase": "todo",
-        "PrintHostDiscovery": "todo",
-        "SendGcodeUseCase": "todo",
-        "GcodeSender": "todo",
-        "ImportConfigUseCase": "todo",
-        "PresetBundlesUseCase": "todo",
-        "ExportConfigUseCase": "todo",
-        "SetBedShapeUseCase": "todo",
-        "PrintHostCertificateUseCase": "todo",
-        "BedShapeFilesUseCase": "todo",
-        "AddLayerRangeUseCase": "todo",
-        "RemoveLayerRangeUseCase": "todo",
-        "EditLayerRangeUseCase": "todo",
-        "PLATE_INFO": "todo",
-        "lockedWarning": "todo",
-        "SelectLayerRangeUseCase": "todo",
-        "CopyLayerRangesUseCase": "todo",
-        "RANGE_ORDER": "todo",
-        "AddPlateInstanceUseCase": "todo",
-        "RemoveLastPlateInstancesUseCase": "todo",
-        "SetNumberOfInstancesUseCase": "todo",
-        "RenamePlateItemUseCase": "todo",
-        "RemovePlateInstanceUseCase": "todo",
-        "DeletePlateObjectUseCase": "todo",
-        "SlicePlateUseCase": "todo",
-        "CancelPlateSlicingUseCase": "todo",
-        "DismissPlateProblemUseCase": "todo",
-        "withJob": "todo",
-        "List": "todo",
-        "with": "todo"
-      }
+        "ObservePlateUseCase": "done",
+        "StartEngineUseCase": "done",
+        "PresetsApplier": "done",
+        "PlatePresets": "done",
+        "withPrinterPlates": "done",
+        "movedBy": "done",
+        "WIPE_TOWER_KEYS": "done",
+        "withoutResultsOnProjectBedType": "done",
+        "withSupportedBedTypes": "done",
+        "PlateFilamentsUseCase": "done",
+        "SelectPresetUseCase": "done",
+        "CustomFilamentsUseCase": "done",
+        "CustomPrinterUseCase": "done",
+        "GetSetupPrintersUseCase": "done",
+        "GetSetupFilamentsUseCase": "done",
+        "ApplySetupUseCase": "done",
+        "AddModelToPlateUseCase": "done",
+        "AddPrimitiveUseCase": "done",
+        "AddCalibrationCubeToPlateUseCase": "done",
+        "PlateObjectLoader": "done",
+        "PlacePlateObjectUseCase": "done",
+        "PlacePlateObjectsUseCase": "done",
+        "SetPlateObjectAutoDropUseCase": "done",
+        "SetPlateObjectPrintableUseCase": "done",
+        "SelectPlateObjectUseCase": "done",
+        "SetExtruderUseCase": "done",
+        "SelectObjectPartUseCase": "done",
+        "SetGizmoOpenUseCase": "done",
+        "SetSettingsScopeUseCase": "done",
+        "OBJECT_PROCESS_TIP": "done",
+        "AddObjectPartUseCase": "done",
+        "ADD_MODIFIER_TIP": "done",
+        "newVolumeSettings": "done",
+        "RemoveObjectPartUseCase": "done",
+        "withoutPart": "done",
+        "ExportGcodeUseCase": "done",
+        "ShareGcodeUseCase": "done",
+        "ObservePrinterConnectionUseCase": "done",
+        "DevicePageUseCase": "done",
+        "TestPhysicalPrinterUseCase": "done",
+        "CloudLoginUseCase": "done",
+        "ListHostPrintersUseCase": "done",
+        "BrowsePrintHostsUseCase": "done",
+        "PrintHostDiscovery": "done",
+        "SendGcodeUseCase": "done",
+        "GcodeSender": "done",
+        "ImportConfigUseCase": "done",
+        "PresetBundlesUseCase": "done",
+        "ExportConfigUseCase": "done",
+        "SetBedShapeUseCase": "done",
+        "PrintHostCertificateUseCase": "done",
+        "BedShapeFilesUseCase": "done",
+        "AddLayerRangeUseCase": "done",
+        "RemoveLayerRangeUseCase": "done",
+        "EditLayerRangeUseCase": "done",
+        "PLATE_INFO": "done",
+        "lockedWarning": "done",
+        "SelectLayerRangeUseCase": "done",
+        "CopyLayerRangesUseCase": "done",
+        "RANGE_ORDER": "done",
+        "AddPlateInstanceUseCase": "done",
+        "RemoveLastPlateInstancesUseCase": "done",
+        "SetNumberOfInstancesUseCase": "done",
+        "RenamePlateItemUseCase": "done",
+        "RemovePlateInstanceUseCase": "done",
+        "DeletePlateObjectUseCase": "done",
+        "SlicePlateUseCase": "done",
+        "CancelPlateSlicingUseCase": "done",
+        "DismissPlateProblemUseCase": "done",
+        "withJob": "done",
+        "List<PlateObject>.withMesh": "done",
+        "List<PlateObject>.replaced": "done",
+        "with": "done"
+      },
+      "note": "Ошибки Kotlin перенесены: KDoc не у тех объявлений; PlacePlateObject падает на устаревшем индексе; гонка running; нарезка остаётся занятой после отмены; неиспользуемый deletePlateObject; отмена SetExtruder ничего не делает; отрицательный индекс выбирает объект; RemovePlateInstance.all считает неверно."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PlateValidationUpdates.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PlateValidationUpdates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Plates.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Plates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PresetSettingsTabs.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PresetSettingsTabs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: вопрос setBedShape теряет форму стола."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PrintHostJobQueue.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PrintHostJobQueue.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ProcessSettings.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ProcessSettings.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ProfileUpdates.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ProfileUpdates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ProjectBackup.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ProjectBackup.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ProjectInfoUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ProjectInfoUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Projects.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Projects.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/RecentProjects.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/RecentProjects.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: URLDecoder читает «+» в имени документа как пробел."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ReloadFromDisk.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ReloadFromDisk.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/SelectionMenu.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/SelectionMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Simplify.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Simplify.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/SliceAll.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/SliceAll.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/StepMesh.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/StepMesh.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/TextStyles.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/TextStyles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/VolumeMenu.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/VolumeMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/VolumeTypes.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/VolumeTypes.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/WipeTowerUpdates.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/WipeTowerUpdates.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ZipDirectory.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ZipDirectory.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/AppLanguage.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/preferences/AppLanguage.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/AppPreferences.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/preferences/AppPreferences.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/RecentSendChoicesUseCase.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "domain/Sources/preferences/RecentSendChoicesUseCase.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/ModelImportAndInspectionUseCasesTest.kt": {
       "module": "domain/src",
@@ -5261,123 +5435,164 @@
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/AssemblyView.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/AssemblyView.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/BrimEarsGizmo.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/BrimEarsGizmo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/CutGizmo.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/CutGizmo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/Gizmos.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/Gizmos.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Расхождения Kotlin с Orca перенесены: dragAngle π/2, округление, допуск 2π."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/LayerHeightBar.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/LayerHeightBar.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/LayerRangeHint.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/LayerRangeHint.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeasureDimensionsOverlay.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MeasureDimensionsOverlay.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeasureGizmo.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MeasureGizmo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeshBooleanGizmo.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MeshBooleanGizmo.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeshData.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MeshData.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MinimalSphere.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MinimalSphere.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ObjectLabels.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ObjectLabels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ObjectTransforms.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ObjectTransforms.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/OrcaCamera.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/OrcaCamera.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PaintCursor.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PaintCursor.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateLabels.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PlateLabels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateLayer.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PlateLayer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateNavigator.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PlateNavigator.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateRenderer.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PlateRenderer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateShells.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/PlateShells.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateView.kt": {
       "module": "render/scene",
@@ -5417,212 +5632,263 @@
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SceneData.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/SceneData.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SelectionBox.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/SelectionBox.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SequentialClearance.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/SequentialClearance.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SidebarHints.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/SidebarHints.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SinkingContours.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/SinkingContours.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TextSurfaceDrag.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/TextSurfaceDrag.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ThumbnailRenderer.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ThumbnailRenderer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: картинки top и pick обрезают объекты выше печатаемой высоты минус 100 мм (матрица вида копируется до applyProjection); KDoc не у тех объявлений."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ViewNavigator.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ViewNavigator.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/gl/GlResources.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/gl/GlResources.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/math/Geometry.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/math/Geometry.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/LayerRangeHintTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/LayerRangeHintTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
-        "swift": 0
+        "swift": 1
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/MeshFilesTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/MeshFilesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/MinimalSphereTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/MinimalSphereTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/MoveGizmoTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/MoveGizmoTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 7,
-        "swift": 0
+        "swift": 7
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/OrcaCameraTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/OrcaCameraTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 10,
-        "swift": 0
+        "swift": 10
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/PrintVolumeTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/PrintVolumeTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
-        "swift": 0
+        "swift": 1
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/RotateGizmoTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/RotateGizmoTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 5,
-        "swift": 0
+        "swift": 5
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/ScaleGizmoTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/ScaleGizmoTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/SceneSelectionTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/SceneSelectionTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 5,
-        "swift": 0
+        "swift": 5
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/SelectionBoxTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/SelectionBoxTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/SequentialClearanceTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/SequentialClearanceTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/SinkingContoursTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/SinkingContoursTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/TextSurfaceDragTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/TextSurfaceDragTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/ViewNavigatorTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/ViewNavigatorTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/WipeTowerTest.kt": {
       "module": "render/scene",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/WipeTowerTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
-        "swift": 0
+        "swift": 1
       }
     },
     "slicing/api/build.gradle.kts": {
