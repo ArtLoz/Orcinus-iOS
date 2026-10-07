@@ -2310,82 +2310,99 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/FilamentRenumberingTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/FilamentRenumberingTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/GizmoStacksTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/GizmoStacksTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
-      }
+        "swift": 4
+      },
+      "note": "Снимки истории в Swift — значения: случай assertSame/=== проверяется по значению, а в одном тесте аргумент изменён (currentPlate = 1), чтобы снимок не совпадал со стеком по значению."
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/LoadGcodeTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/LoadGcodeTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/NoticeNotificationsTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/NoticeNotificationsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjColorsTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ObjColorsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjectListTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ObjectListTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 12,
-        "swift": 0
+        "swift": 12
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjectTableTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ObjectTableTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PlateJobsTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/PlateJobsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PlateUseCasesTest.kt": {
@@ -2424,12 +2441,14 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PrintHostJobQueueTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/PrintHostJobQueueTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ProfileUpdatesTest.kt": {
@@ -2446,33 +2465,40 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/SupportThresholdAngleTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/SupportThresholdAngleTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
-        "swift": 0
+        "swift": 1
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/TextStylesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/TextStylesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 5,
-        "swift": 0
+        "swift": 5
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ZipDirectoryTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ZipDirectoryTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
-      }
+        "swift": 2
+      },
+      "note": "Проверка, что ZipInputStream JVM отвергает архив, опущена: в Foundation нет потокового чтения ZIP. Чтение ZipDirectory перенесено."
     },
     "feature/about/build.gradle.kts": {
       "module": "feature/about",
