@@ -6,6 +6,10 @@
 // sliced toolpaths drawn by OrcaSlicer's libvgcode.
 import PackageDescription
 
+// OpenGL ES is deprecated since iOS 12, which every call of it says; the app
+// silences it the same way (OTHER_SWIFT_FLAGS in project.yml).
+let glesSettings: [SwiftSetting] = [.unsafeFlags(["-Xcc", "-DGLES_SILENCE_DEPRECATION"])]
+
 let package = Package(
     name: "render",
     platforms: [.iOS(.v18)],
@@ -29,7 +33,8 @@ let package = Package(
             path: "scene",
             exclude: ["Tests"],
             sources: ["Sources"],
-            resources: [.copy("Resources/shaders")]
+            resources: [.copy("Resources/shaders")],
+            swiftSettings: glesSettings
         ),
         .testTarget(
             name: "RenderSceneTests",
@@ -39,7 +44,8 @@ let package = Package(
         .target(
             name: "RenderGCode",
             dependencies: ["RenderScene", .product(name: "NativeBridge", package: "slicing")],
-            path: "gcode/Sources"
+            path: "gcode/Sources",
+            swiftSettings: glesSettings
         ),
     ]
 )

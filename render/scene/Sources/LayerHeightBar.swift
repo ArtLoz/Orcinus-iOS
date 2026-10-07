@@ -135,7 +135,7 @@ public struct LayerHeightBar: View {
         let tooltip = cursor.flatMap { layerHeightAt(editing.profile, $0) }
         if let cursor, let tooltip, height > 0 {
             let y = Float(height * density) * (1 - min(max(Float(cursor / editing.objectMaxZ), 0), 1))
-            Text(String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), tooltip))
+            Text(formatFixed(tooltip, 3))
                 .font(theme.typography.body12)
                 .foregroundStyle(theme.colors.text)
                 .fixedSize()

@@ -119,10 +119,10 @@ private struct DimensionLabelWindow: View {
     var body: some View {
         let text = if label.angle {
             // format_double(Geometry::rad2deg(angle)) + "°"
-            String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), label.value) + "°"
+            formatFixed(label.value, 3) + "°"
         } else {
             // curr_value_str + " " + units
-            String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), imperial ? label.value * mmToIn : label.value) + " " + units
+            formatFixed(imperial ? label.value * mmToIn : label.value, 3) + " " + units
         }
         HStack(alignment: .center, spacing: 0) {
             Text(text)
