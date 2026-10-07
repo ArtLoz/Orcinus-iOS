@@ -13,12 +13,11 @@ final class AppContainer {
     /// Work that must outlive a screen, such as a running slice.
     let applicationScope = AppScope()
 
-    let plateRepository: any PlateRepository = InMemoryPlateRepository()
-
-    let slicerEngine: any SlicerEngine
-    /// The engine itself, for the check screens of stage M0 until it offers
-    /// every port (PresetManager among them).
+    /// The engine in the app's process, which offers every port of SlicingAPI:
+    /// the Android version's RemoteSlicerEngine, which reaches its :slicer process.
     let engine: NativeSlicerEngine
+
+    let plateRepository: any PlateRepository = InMemoryPlateRepository()
 
     init() {
         do {
@@ -27,6 +26,5 @@ final class AppContainer {
             // Without Application Support or its resources the app cannot work at all.
             fatalError("OrcaSlicer's directories are unavailable: \(error)")
         }
-        slicerEngine = engine
     }
 }

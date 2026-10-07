@@ -2,7 +2,6 @@ import CoreModel
 import Foundation
 import OSLog
 import SlicingAPI
-import SlicingNative
 import SwiftUI
 
 // A temporary screen of the first stage: it proves the engine works in the app
@@ -23,11 +22,11 @@ final class EngineCheckModel {
     private(set) var running = false
 
     private let slicerEngine: any SlicerEngine
-    private let presetManager: NativeSlicerEngine
+    private let presetManager: any PresetManager
     private var task: Task<Void, Never>?
     private let log = Logger(subsystem: "app.orcinus", category: "EngineCheck")
 
-    init(slicerEngine: any SlicerEngine, presetManager: NativeSlicerEngine) {
+    init(slicerEngine: any SlicerEngine, presetManager: any PresetManager) {
         self.slicerEngine = slicerEngine
         self.presetManager = presetManager
     }
@@ -102,7 +101,7 @@ final class EngineCheckModel {
 struct EngineCheckScreen: View {
     @State private var model: EngineCheckModel
 
-    init(slicerEngine: any SlicerEngine, presetManager: NativeSlicerEngine) {
+    init(slicerEngine: any SlicerEngine, presetManager: any PresetManager) {
         _model = State(initialValue: EngineCheckModel(slicerEngine: slicerEngine, presetManager: presetManager))
     }
 

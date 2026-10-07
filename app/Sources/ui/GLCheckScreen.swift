@@ -5,7 +5,6 @@ import OSLog
 import RenderGCode
 import RenderScene
 import SlicingAPI
-import SlicingNative
 import SwiftUI
 import simd
 
@@ -144,7 +143,7 @@ struct GLCheckView: UIViewRepresentable {
 
 struct GLCheckScreen: View {
     let slicerEngine: any SlicerEngine
-    let presetManager: NativeSlicerEngine
+    let presetManager: any PresetManager
     @State private var renderer = GLCheckRenderer()
     @State private var glView: OrcaGLView?
     @State private var status = "Slicing the 20 mm cube…"

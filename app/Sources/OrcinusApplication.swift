@@ -26,9 +26,9 @@ struct OrcinusApplication: App {
             } else if let index = arguments.firstIndex(of: "-OrcinusComponents") {
                 OrcaComponentPreviews(dark: arguments.dropFirst(index + 1).first == "dark")
             } else if arguments.contains("-OrcinusGLCheck") {
-                GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.engine)
+                GLCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
             } else if arguments.contains("-OrcinusEngineCheck") {
-                EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.engine)
+                EngineCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
             } else {
                 OrcinusApp(container: container)
                     // OrcaSlicer's own texts, such as its settings, come from its catalogue.
