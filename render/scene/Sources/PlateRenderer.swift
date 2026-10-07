@@ -749,7 +749,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         // GLCanvas3D::_render() for the preview: the G-code after the bed,
         // GCodeViewer::render() drawing its shells before the toolpaths.
         renderShells(programs.gouraudLight, frame)
-        layer?.draw(view: frame.view.toFloatArray(), projection: frame.projection)
+        layer?.draw(frame.view.toFloatArray(), frame.projection)
         renderToolMarker(programs.gouraudLight, frame)
         // GLCanvas3D::_render_objects(): "phong" in the realistic view with Phong shading, "gouraud" otherwise.
         renderObjects(frame.phong ? programs.phong : programs.gouraud, frame)
@@ -759,7 +759,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             programs.flat.use()
             programs.flat.setMatrix4("view_model_matrix", frame.view.toFloatArray())
             programs.flat.setMatrix4("projection_matrix", frame.projection)
-            drawFace(programs.flat, GizmoFace(triangles: section, color: assemblySectionColor))
+            drawFace(programs.flat, GizmoFace(section, assemblySectionColor))
             glDisable(GLenum(GL_DEPTH_TEST))
         }
         renderWireframes(programs.flat, frame)
@@ -1828,7 +1828,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         flat.use()
         flat.setMatrix4("view_model_matrix", frame.view.toFloatArray())
         flat.setMatrix4("projection_matrix", frame.projection)
-        for face in layerRangePlanes(hint, box, frame.lookingDownward) { drawFace(flat, face) }
+        for face in layerRangePlanes(hint, box, lookingDownward: frame.lookingDownward) { drawFace(flat, face) }
         glDisable(GLenum(GL_BLEND))
         glDisable(GLenum(GL_DEPTH_TEST))
     }

@@ -11,6 +11,10 @@ import Testing
         "variable_layer_height",
     ])
     func everyShaderCompilesAndLinks(name: String) throws {
+        try GLTestLock.withLock { try compileAndLink(name) }
+    }
+
+    private func compileAndLink(_ name: String) throws {
         let context = try #require(EAGLContext(api: .openGLES3))
         #expect(EAGLContext.setCurrent(context))
         defer { EAGLContext.setCurrent(nil) }

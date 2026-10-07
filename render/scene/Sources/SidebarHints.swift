@@ -49,14 +49,14 @@ internal func sidebarHintMeshes(_ hint: SidebarHint, _ center: Vec3, _ orient: A
     switch hint.field {
     case .position:
         return [
-            GizmoMesh(key: "sidebar_arrow", mesh: SidebarHintMeshes.arrow, world: base * toAxis[hint.axis], color: GizmoColors.axes[hint.axis], emission: emission),
+            GizmoMesh("sidebar_arrow", SidebarHintMeshes.arrow, base * toAxis[hint.axis], GizmoColors.axes[hint.axis], emission: emission),
         ]
     case .rotation, .absoluteRotation:
         let model = base * [rotation(y: 0.5 * Double.pi), rotation(x: -0.5 * Double.pi), Affine3()][hint.axis]
         let color = GizmoColors.axes[hint.axis]
         return [
-            GizmoMesh(key: "sidebar_curved_arrow", mesh: SidebarHintMeshes.curvedArrow, world: model, color: color, emission: emission),
-            GizmoMesh(key: "sidebar_curved_arrow", mesh: SidebarHintMeshes.curvedArrow, world: model * rotation(z: Double.pi), color: color, emission: emission),
+            GizmoMesh("sidebar_curved_arrow", SidebarHintMeshes.curvedArrow, model, color, emission: emission),
+            GizmoMesh("sidebar_curved_arrow", SidebarHintMeshes.curvedArrow, model * rotation(z: Double.pi), color, emission: emission),
         ]
     case .scale, .size:
         return (0..<3).filter { $0 == hint.axis || uniformScale }.flatMap { axis -> [GizmoMesh] in
@@ -64,17 +64,17 @@ internal func sidebarHintMeshes(_ hint: SidebarHint, _ center: Vec3, _ orient: A
             let color = uniformScale ? uniformScaleColor : GizmoColors.axes[axis]
             return [
                 GizmoMesh(
-                    key: "sidebar_arrow",
-                    mesh: SidebarHintMeshes.arrow,
-                    world: model * Affine3().withTranslation(Vec3(x: 0.0, y: scaleArrowOffset, z: 0.0)),
-                    color: color,
+                    "sidebar_arrow",
+                    SidebarHintMeshes.arrow,
+                    model * Affine3().withTranslation(Vec3(x: 0.0, y: scaleArrowOffset, z: 0.0)),
+                    color,
                     emission: emission
                 ),
                 GizmoMesh(
-                    key: "sidebar_arrow",
-                    mesh: SidebarHintMeshes.arrow,
-                    world: model * Affine3.assemble(Vec3(x: 0.0, y: -scaleArrowOffset, z: 0.0), Vec3(x: 0.0, y: 0.0, z: Double.pi), Vec3(x: 1.0, y: 1.0, z: 1.0)),
-                    color: color,
+                    "sidebar_arrow",
+                    SidebarHintMeshes.arrow,
+                    model * Affine3.assemble(Vec3(x: 0.0, y: -scaleArrowOffset, z: 0.0), Vec3(x: 0.0, y: 0.0, z: Double.pi), Vec3(x: 1.0, y: 1.0, z: 1.0)),
+                    color,
                     emission: emission
                 ),
             ]

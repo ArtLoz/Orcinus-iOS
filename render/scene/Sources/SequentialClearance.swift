@@ -46,7 +46,7 @@ internal final class SceneClearance: @unchecked Sendable {
     let fill: [Float]
     let heightLimits: [Float]
 
-    init(clearance: PlateClearance) {
+    init(_ clearance: PlateClearance) {
         renderFill = clearance.renderFill
         lines = clearance.outlines.flatMap { outline in
             outline.indices.flatMap { i -> [Float] in

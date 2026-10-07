@@ -46,11 +46,11 @@ import Testing
         let placement = Transform3(columns: Affine3().translated(Vec3(x: 175.0, y: 175.0, z: 10.0)).elements())
 
         let scaled = ObjectTransforms.scaled(
-            placement: placement,
-            factors: Vector3(x: 1.5, y: 1.5, z: 1.5),
-            unscaledSize: Vector3(x: 20.0, y: 20.0, z: 20.0),
-            size: Vector3(x: 20.0, y: 20.0, z: 20.0),
-            center: Vector3(x: 175.0, y: 175.0, z: 10.0)
+            placement,
+            Vector3(x: 1.5, y: 1.5, z: 1.5),
+            Vector3(x: 20.0, y: 20.0, z: 20.0),
+            Vector3(x: 20.0, y: 20.0, z: 20.0),
+            Vector3(x: 175.0, y: 175.0, z: 10.0)
         )
 
         #expect(abs(1.5 - scaled.columns[0]) <= 1e-9)

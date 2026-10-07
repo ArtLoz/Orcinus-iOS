@@ -31,8 +31,8 @@ internal func layerRangePlanes(_ hint: LayerRangeHint, _ box: Box3, lookingDownw
     func plane(_ height: Double, _ solid: Bool) -> GizmoFace {
         let z = Float(height)
         return GizmoFace(
-            triangles: [x1, y1, z, x2, y1, z, x2, y2, z, x2, y2, z, x1, y2, z, x1, y1, z],
-            color: solid ? solidPlaneColor : transparentPlaneColor
+            [x1, y1, z, x2, y1, z, x2, y2, z, x2, y2, z, x1, y2, z, x1, y1, z],
+            solid ? solidPlaneColor : transparentPlaneColor
         )
     }
     let bottom = plane(hint.bottom, hint.field == .minZ)

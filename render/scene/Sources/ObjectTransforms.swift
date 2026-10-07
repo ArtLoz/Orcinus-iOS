@@ -10,7 +10,7 @@ public enum ObjectTransforms {
     public static func rotated(_ placement: Transform3, _ axis: Int, _ degrees: Double, _ pivot: Vector3) -> Transform3 {
         let start = Affine3(placement.columns)
         // Math.toRadians()
-        let turned = RotateGizmo.rotated(start, axis, degrees * (Double.pi / 180), Vec3(x: pivot.x, y: pivot.y, z: pivot.z))
+        let turned = RotateGizmo.rotated(start, axis: axis, angle: degrees * (Double.pi / 180), pivot: Vec3(x: pivot.x, y: pivot.y, z: pivot.z))
         return Transform3(columns: turned.elements())
     }
 

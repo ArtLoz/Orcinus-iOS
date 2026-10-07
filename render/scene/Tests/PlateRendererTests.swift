@@ -11,11 +11,13 @@ import Testing
 import UniformTypeIdentifiers
 @testable import RenderScene
 
+// One test at a time: the thumbnail test draws in its own context, which
+// GLTestLock does not cover.
 /// PlateRenderer and ThumbnailRenderer drawing the default printer's 250 mm
 /// bed with a 20 mm cube on it, as SceneData describes them, checked where
 /// the bed and the cube are. Every picture is kept as a PNG in the test's
 /// temporary folder, whose path the test prints.
-@Suite struct PlateRendererTests {
+@Suite(.serialized) struct PlateRendererTests {
     /// The plain 3D view into a framebuffer of one sample; the realistic view
     /// (Phong shading, shadows, SSAO and FXAA, the cube selected with its
     /// outline and brackets, a second plate with the plates' names) into a
@@ -134,13 +136,13 @@ import UniformTypeIdentifiers
             .inAssembly(Affine3().withTranslation(Vec3(x: 180, y: 140, z: 10)), Vec3.zero, false, true)
         let shell = try SceneLoader.loadObject(2, cube, instance, ColorRgba(red: 0.5, green: 0.8, blue: 0.5, alpha: 0.5), meshes)
         let mesh = scene.volume.mesh
-        let face = GizmoFace(triangles: [100, 100, 5, 140, 100, 5, 140, 140, 5], color: blue)
+        let face = GizmoFace([100, 100, 5, 140, 100, 5, 140, 140, 5], blue)
         let lines = GizmoLines(segments: [0, 0, 1, 250, 250, 1], color: red, width: 3)
-        let placed = GizmoMesh(key: "gizmo", mesh: mesh, world: Affine3().withTranslation(Vec3(x: 125, y: 40, z: 10)), color: blue, emission: 0.2)
+        let placed = GizmoMesh("gizmo", mesh, Affine3().withTranslation(Vec3(x: 125, y: 40, z: 10)), blue, emission: 0.2)
         let gizmo = GizmoFrame(
             lines: [lines],
             grabbers: GrabberShape.allCases.enumerated().map { index, shape in
-                GizmoGrabber(world: Affine3().withTranslation(Vec3(x: 40 + 20 * Double(index), y: 220, z: 5)), color: red, shape: shape)
+                GizmoGrabber(Affine3().withTranslation(Vec3(x: 40 + 20 * Double(index), y: 220, z: 5)), red, shape)
             },
             faces: [face],
             overlay: [face],
@@ -398,6 +400,17 @@ private enum Fixture {
         fxaa: Bool,
         samples: Int,
         prepare: (PlateRenderer) -> Void = { _ in }
+    ) throws -> [UInt8] {
+        try GLTestLock.withLock { try drawAlone(scene, frame, plates: plates, fxaa: fxaa, samples: samples, prepare: prepare) }
+    }
+
+    private static func drawAlone(
+        _ scene: Scene,
+        _ frame: SceneFrame,
+        plates: ScenePlates?,
+        fxaa: Bool,
+        samples: Int,
+        prepare: (PlateRenderer) -> Void
     ) throws -> [UInt8] {
         let context = try #require(EAGLContext(api: .openGLES3))
         try #require(EAGLContext.setCurrent(context))
