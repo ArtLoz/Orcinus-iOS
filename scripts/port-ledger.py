@@ -2,12 +2,13 @@
 
     python3 -I scripts/port-ledger.py set <android-path>... --status done|partial|todo|n/a|replaced|ios-only
         [--ios <swift-path>]... [--commit <android-commit>] [--note <text>]
-        [--done <declaration>]... [--todo <declaration>]...
+        [--done <declaration>]... [--todo <declaration>]... [--swift-tests <count>]
     python3 -I scripts/port-ledger.py show <android-path-prefix>
 
 An Android path may be shortened to any unique suffix, such as theme/Color.kt.
 --ios replaces the iOS paths of the file; --done and --todo record single
-declarations of a file the port takes in parts.
+declarations of a file the port takes in parts; --swift-tests records how
+many Swift tests port a Kotlin test file.
 """
 
 import argparse
@@ -40,6 +41,7 @@ def main():
     record.add_argument('--note')
     record.add_argument('--done', action='append', default=[])
     record.add_argument('--todo', action='append', default=[])
+    record.add_argument('--swift-tests', type=int)
     show = commands.add_parser('show')
     show.add_argument('prefix')
     args = parser.parse_args()
@@ -66,6 +68,8 @@ def main():
             entry.setdefault('declarations', {})[declaration] = 'done'
         for declaration in args.todo:
             entry.setdefault('declarations', {})[declaration] = 'todo'
+        if args.swift_tests is not None:
+            entry.setdefault('tests', {'kotlin': 0, 'swift': 0})['swift'] = args.swift_tests
     with open(LEDGER, 'w', encoding='utf-8') as f:
         json.dump(ledger, f, ensure_ascii=False, indent=2)
         f.write('\n')

@@ -1391,7 +1391,7 @@
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaHintsTest.kt": {
@@ -1403,7 +1403,7 @@
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaWebTextsTest.kt": {
@@ -1415,7 +1415,7 @@
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
-        "swift": 0
+        "swift": 1
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareTest.kt": {

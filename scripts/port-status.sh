@@ -82,7 +82,8 @@ if added:
     print(f"\nNew in Android, not in the ledger ({len(added)} files):")
     for path in added:
         print(f"  {path}")
-removed = sorted(path for path in selected if path not in current and selected[path]['status'] != 'n/a')
+# iOS-only entries have no Android file.
+removed = sorted(path for path in selected if path not in current and selected[path]['status'] not in ('n/a', 'ios-only'))
 if removed:
     print(f"\nRemoved from Android, still in the ledger ({len(removed)} files):")
     for path in removed:
