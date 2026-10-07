@@ -27,6 +27,16 @@ let package = Package(
             ],
             path: "Sources"
         ),
-        .testTarget(name: "DomainTests", dependencies: ["Domain"], path: "Tests"),
+        .testTarget(
+            name: "DomainTests",
+            dependencies: [
+                "Domain",
+                .product(name: "CoreModel", package: "core"),
+                .product(name: "CoreConcurrency", package: "core"),
+                .product(name: "SlicingAPI", package: "slicing"),
+                .product(name: "StorageAPI", package: "storage"),
+            ],
+            path: "Tests"
+        ),
     ]
 )
