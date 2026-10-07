@@ -63,7 +63,7 @@ public final class CalibrateUseCase: Sendable {
         _ prepare: @escaping @Sendable (SlicingProfileSelection, ScenePath) async -> ModelLoadOutcome
     ) {
         applicationScope.launch {
-            if !(await self.projectLifecycle.startNewProject(test.projectName)) { return }
+            if !(await self.projectLifecycle.startNewProject(name: test.projectName)) { return }
             var profiles: SlicingProfileSelection?
             self.repository.update { state in
                 profiles = state.busy ? nil : state.profiles

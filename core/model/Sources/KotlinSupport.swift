@@ -1,6 +1,8 @@
 // What Kotlin's standard library gives the Android version's model and Swift's
 // does not, under the names docs/porting-guide.md uses.
 
+import Foundation
+
 extension CaseIterable where Self: Equatable {
     /// The position of the case among the enum's cases, as Kotlin's `ordinal`.
     public var ordinal: Int {
@@ -204,4 +206,16 @@ public func formatFixed(_ value: Double, _ decimals: Int) -> String {
         text += "." + (point..<(point + decimals)).map(digit).joined()
     }
     return text
+}
+
+/// Kotlin's IllegalStateException as a Result's failure: its `message` is what
+/// `exceptionOrNull()?.message` reads, and Swift's `localizedDescription`.
+public struct IllegalStateException: LocalizedError, Hashable, Sendable {
+    public var message: String
+
+    public init(_ message: String) {
+        self.message = message
+    }
+
+    public var errorDescription: String? { message }
 }

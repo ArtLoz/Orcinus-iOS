@@ -222,7 +222,7 @@ public final class AnswerPlateQuestionUseCase: Sendable {
     /// [checked] is the state of the question's check box, when it has one.
     public func callAsFunction(_ yes: Bool, _ checked: Bool = false) {
         switch repository.state.value.plateQuestion?.request {
-        case .import: addModelToPlate.answer(yes: yes, checked: checked)
+        case .import: addModelToPlate.answer(yes, checked)
         case .edit: editPlateObject.answer(yes)
         case .topSurfaceSuggestion: suggestion(yes)
         case .deleteCutObject: deletePlateObject.answer(yes)

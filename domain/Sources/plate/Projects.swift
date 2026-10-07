@@ -195,6 +195,8 @@ public final class SaveProjectUseCase: Sendable {
                 )
             )
         }
+        // Kotlin's cancellation of a picture ends the save before the engine writes it.
+        if Task.isCancelled { return false }
         // Kotlin turns an exception of saveProject() into a Failure; the Swift port throws none.
         let outcome = await inspector.saveProject(
             path: file, plate: state.objects.map { $0.placed() }, profiles: profiles, plates: plates, projectInfo: state.project.info,
@@ -206,8 +208,9 @@ public final class SaveProjectUseCase: Sendable {
     /// The [kind] of picture of the plate at [origin] in [state], written to [file]; null when it cannot be rendered.
     private func picture(_ state: PlateState, _ origin: Point2, _ kind: PlatePicture, _ file: ScenePath) async -> ThumbnailImage? {
         guard let plate = state.plate else { return nil }
-        // Kotlin turns an exception of render() into no picture; the Swift renderer throws none.
-        return await thumbnails(state.objects, plate, origin, state.presets?.filamentColors ?? [], [Self.pictureSize], kind) { _ in file }
+        // A picture that cannot be rendered is left out; write() checks for a
+        // cancellation, which Kotlin rethrows.
+        return (try? await thumbnails(state.objects, plate, origin, state.presets?.filamentColors ?? [], [Self.pictureSize], kind) { _ in file })?
             .first
     }
 
