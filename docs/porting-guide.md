@@ -59,7 +59,8 @@
 | `E.entries` | `E.allCases` |
 | `e.ordinal` | индекс в `allCases`; если нужен — свойство `ordinal` у enum |
 | `0f`, `1L`, `2.0` | `0`, `1`, `2.0` с типом из контекста |
-| `String.format(Locale.ROOT, …)` | `String(format: …, locale: Locale(identifier: "en_US_POSIX"))` |
+| `String.format(Locale.ROOT, "%.Nf", x)` | `formatFixed(x, N)` из `KotlinSupport.swift`: Java округляет кратчайшую десятичную запись половиной вверх (262.5 → «263»), printf — двоичное значение к чётному («262») |
+| `String.format(Locale.ROOT, …)` с другими спецификаторами | `String(format: …, locale: Locale(identifier: "en_US_POSIX"))`; дробные числа — проверить округление по строке выше |
 | `String.format(…)` без локали | `String(format: …, locale: .current)` — Kotlin берёт локаль устройства |
 | `Regex("…")` | `Regex` Swift (или `NSRegularExpression`), с тем же шаблоном |
 | `sortedBy`, `sortedWith` | стабильная сортировка (`stableSorted`): сортировки Kotlin стабильны, `sort` Swift — не гарантированно |

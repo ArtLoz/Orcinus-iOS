@@ -120,6 +120,17 @@ import Testing
         #expect([1, 2].getOrNull(1) == 2 && [1, 2].getOrNull(2) == nil && [1, 2].getOrNull(-1) == nil)
     }
 
+    @Test func fixedDecimalsRoundAsJavasFormatterDoes() {
+        // Java rounds the shortest decimal form half up; printf the binary value half to even.
+        #expect(formatFixed(262.5, 0) == "263")
+        #expect(formatFixed(0.125, 2) == "0.13")
+        #expect(formatFixed(1.005, 2) == "1.01")
+        #expect(formatFixed(-0.0, 1) == "-0.0")
+        #expect(formatFixed(9.999, 2) == "10.00")
+        #expect(formatFixed(1e-05, 3) == "0.000")
+        #expect(formatFixed(.nan, 2) == "NaN")
+    }
+
     @Test func stableSortsKeepEqualElementsInTheirOrder() {
         let words = ["bb", "a", "cc", "d", "ee"]
         #expect(words.stableSorted(by: \.count) == ["a", "d", "bb", "cc", "ee"])
