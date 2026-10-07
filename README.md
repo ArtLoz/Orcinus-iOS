@@ -24,7 +24,8 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
       в симуляторе первый запуск ставит принтер Orca по умолчанию и режет
       встроенный кубик 20 мм с прогрессом и отменой (тесты Swift и временный
       экран проверки в приложении); приложение собирается и для iPhone
-- [ ] Приложение на SwiftUI для iPhone и iPad: модули Android-версии, экраны
+- [ ] Перенос всех функций Android-версии на SwiftUI для iPhone и iPad — по этапам
+      M0–M10 из [рабочего плана](docs/work-plan.md)
 
 ## Устройство репозитория
 
@@ -35,7 +36,7 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
 | [`core/`](core), [`slicing/`](slicing) | Swift-пакеты с модулями Android-версии: `core/model` — `CoreModel`; `slicing/api` — `SlicingAPI`; `slicing/native` — `NativeBridge` (единственный модуль с C++) и `SlicingNative` |
 | [`app/`](app), [`project.yml`](project.yml) | Приложение; проект Xcode генерирует XcodeGen |
 | [`scripts/`](scripts) | Сборка, тесты в симуляторе, проверка и обновление Orca и общего с Android кода |
-| [`docs/`](docs) | [Архитектура](docs/architecture.md): модули, соответствие Android-версии, отличия iOS |
+| [`docs/`](docs) | [Рабочий план](docs/work-plan.md) со статус-таблицей переноса, [архитектура](docs/architecture.md), журнал переноса `port-ledger.json` |
 
 ## Сборка
 
