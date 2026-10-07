@@ -37,6 +37,7 @@ print(lock["release"], lock["commit"], lock["sourceDirectory"])
     echo "OrcaSlicer $release verified at $head with a clean worktree"
     # The design system's icons are generated from OrcaSlicer's resources.
     /usr/bin/python3 -I "$repo/scripts/generate-orca-icons.py" --check
+    /usr/bin/python3 -I "$repo/scripts/convert-orca-shaders.py" --check
 fi
 
 if (( check_android )); then

@@ -5205,7 +5205,7 @@
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "Сборка Android; задачи генерации повторяют скрипты iOS"
+      "note": "Задача convertOrcaShaders — scripts/convert-orca-shaders.py: шейдеры в ресурсах RenderScene, проверка verify-upstream.sh, тест компиляции в симуляторе."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/AssemblyView.kt": {
       "module": "render/scene",

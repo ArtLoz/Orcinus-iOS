@@ -1,0 +1,15 @@
+{
+  "originHash" : "3756f7a189e743803b168478d820df309f8bb24418aefa591be8f8713cf59e8c",
+  "pins" : [
+    {
+      "identity" : "swift-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-collections",
+      "state" : {
+        "revision" : "3b69cedbaa49957e97c092ae400bb57602ef941f",
+        "version" : "1.7.2"
+      }
+    }
+  ],
+  "version" : 3
+}

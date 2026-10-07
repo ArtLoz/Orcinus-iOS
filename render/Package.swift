@@ -16,7 +16,15 @@ let package = Package(
         .package(path: "../slicing"),
     ],
     targets: [
-        .target(name: "RenderScene", path: "scene/Sources"),
+        // OrcaSlicer's shaders in OpenGL ES 3.0, from scripts/convert-orca-shaders.py.
+        .target(
+            name: "RenderScene",
+            path: "scene",
+            exclude: ["Tests"],
+            sources: ["Sources"],
+            resources: [.copy("Resources/shaders")]
+        ),
+        .testTarget(name: "RenderSceneTests", dependencies: ["RenderScene"], path: "scene/Tests"),
         .target(
             name: "RenderGCode",
             dependencies: ["RenderScene", .product(name: "NativeBridge", package: "slicing")],
