@@ -285,6 +285,23 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 - строки Android на 22 языках — в модулях iOS (`scripts/generate-strings.py`); каркас
   пакета `feature` (девять модулей) и модуль `CoreUI`. Тексты самой Orca (`orcaString`)
   придут с портом `OrcaCatalog`;
+- модели: весь `CoreModel` (26 файлов Kotlin) перенесён пятью агентами и собран вместе без
+  правок; `Map` и `Set` Kotlin — `LinkedHashMap` и `LinkedHashSet` (порядок обхода как в
+  Kotlin, равенство без учёта порядка, тоже как в Kotlin); все протоколы `SlicingAPI` (7) и
+  `StorageAPI` (16); порты собираются и тестируются на Mac;
+- ядро адаптера движка: `NativeSlicerEngine` заново на полных моделях — запуск, `SlicerEngine`
+  (нарезка с полным запросом, отмена, язык, размеры миниатюр), пресеты и общий маппинг
+  структур фасада, как их заполняет `native_bridge.cpp`; кубик режется с теми же цифрами.
+  Остальные порты переносят агенты, по файлу расширения на порт;
+- `OrcaCatalog`: каталоги `.po` самой Orca (контексты, формы множественного числа, подстановки
+  `wxString::Format` и `boost::format`), языки, `cppNumber`, советы дня и тексты веб-страниц,
+  9 тестов Android; `scripts/prepare-orca-texts.py` кладёт сжатые каталоги, `text.js` и
+  `hints.ini` в бандл; вкладки Home, Device и Project — словами Orca;
+- `Domain` с `PlateRepository` и `DataPlate` с `InMemoryPlateRepository`; `AppContainer`
+  растёт по этапам;
+- шейдеры Orca в OpenGL ES 3.0 (`scripts/convert-orca-shaders.py`) в ресурсах `RenderScene`,
+  тест компиляции в симуляторе; картинки стола и принтера в каталоге иконок;
+- отчёты MetricKit о прошлых запусках (`DiagnosticReports`);
 - сценарии в симуляторе — цель `OrcinusUITests`, запуск `scripts/ui-scenarios.sh`: тесты
   ходят по экранам, в том числе с поворотом в альбомную ориентацию, и прикладывают снимки,
   скрипт выгружает их в `build/ui/<устройство>/<тема>/`. Оболочка проходит на iPhone 17 Pro

@@ -32,8 +32,12 @@ iOS-сборке этот код собран; работу на устройс�
 по тем же путям: `:core:model` — модуль `CoreModel` в `core/model` пакета `core`,
 `:slicing:api` — `SlicingAPI` в `slicing/api` пакета `slicing`, и так далее.
 Приложение — проект Xcode (`project.yml`, его генерирует XcodeGen), который их
-собирает. Сейчас есть `CoreModel`, `SlicingAPI`, `NativeBridge` и `SlicingNative`
-с тем, что нужно первому этапу; остальные появляются по мере переноса.
+собирает. Пакеты: `core` (`CoreModel`, `CoreConcurrency`, `CoreDesignSystem`,
+`CoreUI`), `domain`, `data` (`DataPlate`), `slicing` (`SlicingAPI`, `NativeBridge`,
+`SlicingNative`), `storage` (`StorageAPI`, `StorageApple`), `render` (`RenderScene`,
+`RenderGCode`), `feature` (девять модулей экранов). `network` появится с принтерами
+(M8). Модули без UIKit и C++ (`CoreModel`, `CoreConcurrency`, `CoreUI`, `Domain`,
+`DataPlate`, порты, `StorageApple`) собираются и тестируются и на Mac (`swift test`).
 
 | Android | iOS | Примечание |
 | --- | --- | --- |
@@ -48,7 +52,7 @@ iOS-сборке этот код собран; работу на устройс�
 | `:render:gcode` | `RenderGCode` | `libvgcode` через C++ interop |
 | `:slicing:api` | `SlicingAPI` | Порты ядра: `SlicerEngine`, `PlateInspector`, `PresetManager`, … |
 | `:slicing:native` | `NativeBridge`, `SlicingNative` | Как два слоя Android: `NativeBridge` — вызовы фасада со значениями Swift (`NativeBindings.kt` с JNI), единственный модуль с C++ (потом и `RenderGCode`); `SlicingNative` — `NativeSlicerEngine` |
-| `:slicing:service` | — | Его работу (одна задача за раз, прогресс, отмена, фон) делает `EngineRuntime` в `SlicingNative` |
+| `:slicing:service` | — | Его работу (одна задача за раз, прогресс, отмена) делает `EngineThread` в `SlicingNative`; фон — `beginBackgroundTask` (M2) и `BGContinuedProcessingTask` (M9) |
 | `:storage:api`, `:storage:android` | `StorageAPI`, `StorageApple` | |
 | `:network:printhost` | `NetworkPrintHost` | |
 
