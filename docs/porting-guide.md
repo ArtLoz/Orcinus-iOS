@@ -10,9 +10,12 @@
 - Один файл Kotlin — один файл Swift с тем же именем, в модуле с тем же
   назначением (`core/model/.../SlicingModels.kt` → `core/model/Sources/SlicingModels.swift`).
 - Порядок объявлений, полей, параметров и случаев enum — как в Kotlin.
-- Имена типов, свойств, функций и параметров — как в Kotlin. Случаи enum из
-  `UPPER_SNAKE` — в `lowerCamel`: `CALIBRATION_CUBE_20_MM` → `calibrationCube20Mm`,
-  `ENGINE_BUSY` → `engineBusy`.
+- Имена типов, свойств, функций и параметров — как в Kotlin. Случаи enum и
+  константы (`const val`, поля companion) из `UPPER_SNAKE` — в `lowerCamel`:
+  `CALIBRATION_CUBE_20_MM` → `calibrationCube20Mm`, `ENGINE_BUSY` → `engineBusy`,
+  `MAX_COUNT` → `maxCount`.
+- `ordinal` у enum и стабильные сортировки (`stableSorted`) уже есть в
+  `core/model/Sources/KotlinSupport.swift`; свои версии не пишутся.
 - Комментарии KDoc (`/** … */`) становятся `///` с тем же текстом, по-английски.
   Ссылки на функции Orca (`Plater::priv::load_model_objects()`) сохраняются.
 - Видимость та же: `internal`/`private` остаются, остальное — `public`.
