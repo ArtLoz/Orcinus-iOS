@@ -249,7 +249,11 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
   переживают экран, `idle()` для тестов), `AsyncLock` (очерёдность через `await`, как
   kotlinx `Mutex`), `PromptSlot` (ответ пользователя посреди операции). 11 тестов идут через
   `swift test` на Mac за 0,04 с, восемь прогонов подряд без сбоев;
-- галерея иконок Orca (SVG в asset catalog);
+- галерея иконок Orca — **да**: `scripts/generate-orca-icons.py` делает из 228 SVG Orca (список
+  Android, `core/designsystem/orca-icons.txt`) asset catalog модуля `CoreDesignSystem` с
+  вариантами для тёмной темы — свой `_dark.svg` Orca (38) или замены цветов `BitmapCache::load_svg`;
+  Xcode рисует все как векторы в светлой и тёмной теме (белые значки панелей и уведомлений Orca
+  видны на тёмном фоне, как задумано); `verify-upstream.sh` проверяет, что каталог не отстал от Orca;
 - снимок Android-версии из эмулятора на этом Mac.
 
 ### M1 — основа

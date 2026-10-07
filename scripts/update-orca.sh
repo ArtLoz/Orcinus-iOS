@@ -34,4 +34,6 @@ with open(path, "w") as f:
 EOF
 
 echo "OrcaSlicer updated to $ref at $commit"
+# The design system's icons follow OrcaSlicer's resources.
+/usr/bin/python3 -I "$repo/scripts/generate-orca-icons.py"
 echo "Rebuild the dependencies and the engine, run the test suites, then stage the lock file and the submodule pointer."

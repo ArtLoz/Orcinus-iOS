@@ -32,6 +32,8 @@ targets:
     dependencies:
       - package: core
         product: CoreModel
+      - package: core
+        product: CoreDesignSystem
       - package: slicing
         product: SlicingAPI
       - package: slicing

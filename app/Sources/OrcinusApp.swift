@@ -6,7 +6,9 @@ struct OrcinusApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if ProcessInfo.processInfo.arguments.contains("-OrcinusGLCheck") {
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-OrcinusIconGallery") {
+                IconGalleryScreen(dark: ProcessInfo.processInfo.arguments.dropFirst(index + 1).first == "dark")
+            } else if ProcessInfo.processInfo.arguments.contains("-OrcinusGLCheck") {
                 GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
             } else {
                 EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
