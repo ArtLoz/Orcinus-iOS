@@ -1,0 +1,33 @@
+import CoreDesignSystem
+import SwiftUI
+
+/// The app, as the Android version's OrcinusApplication and MainActivity: it
+/// holds the composition root for the life of the process and shows the
+/// workspace in OrcaSlicer's theme.
+///
+/// Launch arguments open the check screens of stage M0 instead:
+/// -OrcinusIconGallery light|dark, -OrcinusComponents light|dark, -OrcinusGLCheck,
+/// -OrcinusEngineCheck.
+@main
+struct OrcinusApplication: App {
+    @State private var container = AppContainer()
+
+    var body: some Scene {
+        WindowGroup {
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-OrcinusIconGallery") {
+                IconGalleryScreen(dark: arguments.dropFirst(index + 1).first == "dark")
+            } else if let index = arguments.firstIndex(of: "-OrcinusComponents") {
+                OrcaComponentPreviews(dark: arguments.dropFirst(index + 1).first == "dark")
+            } else if arguments.contains("-OrcinusGLCheck") {
+                GLCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+            } else if arguments.contains("-OrcinusEngineCheck") {
+                EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.presetManager)
+            } else {
+                OrcinusApp(container: container)
+                    .orcinusTheme()
+                    .orcaWindowLayout()
+            }
+        }
+    }
+}

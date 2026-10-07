@@ -273,6 +273,20 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 Готово: C и T (модели, хранилище, тесты UI-логики Android), P для токенов, иконок и
 оболочки; повторный запуск генераторов ничего не меняет.
 
+Ход работы:
+- дизайн-система: цвета, шрифт, размеры, тема, раскладка Compact/Wide, панель вкладок,
+  боковая панель (у стены на Wide, выдвижная на Compact), кнопки — `CoreDesignSystem`.
+  Шрифт Inter собирает `scripts/subset-fonts.sh` тем же архивом, fontTools и набором
+  символов, что Android: файлы совпадают побайтно. Иконки получили имена Swift
+  (`OrcaIconName.tab3dActive` — `R.drawable.orca_tab_3d_active`);
+- оболочка: рабочая область в корне `NavigationStack`, пять вкладок, страницы поверх с
+  системной навигационной панелью в цветах панели вкладок Orca; строка состояния светлая,
+  как `SystemBarStyle.dark` у Android;
+- сценарии в симуляторе — цель `OrcinusUITests`, запуск `scripts/ui-scenarios.sh`: тесты
+  ходят по экранам, в том числе с поворотом в альбомную ориентацию, и прикладывают снимки,
+  скрипт выгружает их в `build/ui/<устройство>/<тема>/`. Оболочка проходит на iPhone 17 Pro
+  и iPad Pro 11" (M5) в светлой и тёмной теме.
+
 ### M2 — основной цикл
 
 Модель из «Файлов» → стол в 3D → нарезка → просмотр → G-code в «Файлы».
@@ -423,6 +437,10 @@ scripts/package-engine.sh                       # OrcaEngine.xcframework
 (cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro')
 xcodegen generate && xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 scripts/port-status.sh                          # что изменилось в Android после журнала
+scripts/port-ledger.py set theme/Color.kt --status done --ios core/designsystem/Sources/theme/Color.swift --commit <android>
+scripts/ui-scenarios.sh                         # сценарии и снимки: iPhone и iPad, светлая и тёмная тема
+scripts/ui-scenarios.sh --device "iPhone 16 Pro" --only ShellUITests --appearance light
+scripts/subset-fonts.sh --check                 # шрифт Inter не отстал (fontTools: Python 3.10+, PYTHON=...)
 ```
 
 ## 8. Какие проверки запускать
@@ -433,7 +451,7 @@ scripts/port-status.sh                          # что изменилось в
 | `engine/CMakeLists.txt`, `engine/bridge` | `engine.sh --stage engine`, тесты Orca и фасада, `package-engine.sh`, тесты Swift-моста |
 | `upstream/android` (синхронизация) | `verify-upstream.sh`, перегенерация моста, тесты фасада и Swift, сборка приложения, `port-status.sh` |
 | Swift: модели, domain, порты | `swift test` / `xcodebuild test` по пакетам, сборка приложения |
-| Экраны | Сборка Debug и Release, сценарий в симуляторах iPhone и iPad, пара снимков |
+| Экраны | Сборка Debug и Release, `ui-scenarios.sh` в симуляторах iPhone и iPad, пара снимков |
 | Нарезка и ядро | `golden.py` (начиная с M2) |
 
 ## 9. Обновление OrcaSlicer и кода Android

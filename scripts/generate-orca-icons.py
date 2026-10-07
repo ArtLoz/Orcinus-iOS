@@ -14,11 +14,12 @@ convertOrcaIcons task makes vector drawables of them:
   replacements OrcaSlicer applies in dark mode (BitmapCache::load_svg).
 
 Xcode keeps the SVGs as vectors. core/designsystem/Sources/OrcaIconNames.swift
-lists the names. --check only compares the generated files with what is on disk.
+lists the names and gives each a case of OrcaIconName. --check only compares the generated files with what is on disk.
 """
 
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -82,9 +83,31 @@ def outputs():
              'extension OrcaIcon {', '    /// Every OrcaSlicer icon of the asset catalog, by its name in OrcaSlicer.',
              '    public static let names: [String] = [']
     swift += [f'        "{name}",' for name in names]
-    swift += ['    ]', '}', '']
+    swift += ['    ]', '}', '',
+              '/// An OrcaSlicer icon of the asset catalog, as the Android version\'s',
+              '/// R.drawable.orca_<name>: `tab_3d_active` is `.tab3dActive`.',
+              'public enum OrcaIconName: String, CaseIterable, Sendable {']
+    identifiers = [identifier(name) for name in names]
+    clashes = sorted({i for i in identifiers if identifiers.count(i) > 1})
+    if clashes:
+        sys.exit(f'Icons share a Swift name: {", ".join(clashes)}')
+    swift += [f'    case {i} = "{name}"' for i, name in zip(identifiers, names)]
+    swift += ['}', '']
     files[NAMES] = '\n'.join(swift)
     return files
+
+
+SWIFT_KEYWORDS = {'as', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'do', 'else', 'enum',
+                  'extension', 'fallthrough', 'false', 'for', 'func', 'guard', 'if', 'import', 'in', 'init', 'internal',
+                  'is', 'let', 'nil', 'operator', 'private', 'protocol', 'public', 'repeat', 'return', 'self', 'static',
+                  'struct', 'subscript', 'super', 'switch', 'throw', 'throws', 'true', 'try', 'var', 'where', 'while'}
+
+
+def identifier(name):
+    """The Swift case of an icon: its name in lowerCamel, `-` and `_` as word breaks."""
+    words = [word for word in re.split(r'[-_]', name) if word]
+    result = words[0].lower() + ''.join(word[0].upper() + word[1:] for word in words[1:])
+    return f'`{result}`' if result in SWIFT_KEYWORDS else result
 
 
 def main():

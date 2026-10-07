@@ -20,9 +20,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/MainActivity.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "app/Sources/OrcinusApplication.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Тема и светлая строка состояния. Заставка, открытые документы, язык ядра — по этапам."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
       "module": "app",
@@ -38,9 +41,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/OrcinusApplication.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "app/Sources/OrcinusApplication.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Контейнер живёт с процессом. Ранний старт ядра — M2."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppContainer.kt": {
       "module": "app",
@@ -68,15 +74,22 @@
     },
     "app/src/main/java/app/orcinus/shadow/ui/OrcinusApp.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "app/Sources/ui/OrcinusApp.swift",
+        "app/Sources/ui/Workspace.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Каркас M1: стек страниц, вкладки, боковая панель Compact/Wide. AppShellViewModel и связи с функциями — по этапам."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "replaced",
+      "ios": [
+        "app/Sources/ui/OrcinusApp.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "NavigationStack держит рабочую область живой под открытыми страницами."
     },
     "app/src/main/res/values-ca/strings.xml": {
       "module": "app",
@@ -219,9 +232,19 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Buttons.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/designsystem/Sources/component/Buttons.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "declarations": {
+        "OrcaButtonStyle": "done",
+        "OrcaButtonSize": "done",
+        "OrcaButton": "done",
+        "OrcaIconButton": "done",
+        "OrcaOutlinedButton": "done",
+        "OrcaSplitButton": "todo"
+      }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Canvas.kt": {
       "module": "core/designsystem",
@@ -231,9 +254,18 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/designsystem/Sources/component/ComponentPreviews.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "declarations": {
+        "ChromeAndButtonsPreview": "done",
+        "SidebarPreview": "todo",
+        "CanvasPreview": "todo",
+        "SlidersPreview": "todo",
+        "LegendSheetPreview": "todo"
+      }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Formatting.kt": {
       "module": "core/designsystem",
@@ -249,9 +281,12 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Interaction.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Interaction.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "orcaClickable и orcaSelectable — стиль кнопки OrcaPlainButtonStyle; minimumInteractiveComponentSize — orcaMinimumTouchTarget()."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Legend.kt": {
       "module": "core/designsystem",
@@ -267,15 +302,30 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Pages.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "app/Sources/ui/OrcinusApp.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "OrcaPageTopBar заменён системной навигационной панелью в цветах панели вкладок (OrcaPage в app).",
+      "declarations": {
+        "OrcaPageTopBar": "done",
+        "OrcaListRow": "todo",
+        "OrcaLink": "todo"
+      }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Panels.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/designsystem/Sources/component/Panels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "declarations": {
+        "OrcaSidebarToggle": "done",
+        "OrcaInfoItem": "todo",
+        "OrcaInfoPanel": "todo"
+      }
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Selection.kt": {
       "module": "core/designsystem",
@@ -297,9 +347,11 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/TabBar.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/TabBar.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/icon/OrcaGlyphs.kt": {
       "module": "core/designsystem",
@@ -309,39 +361,53 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/SidebarLayout.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/layout/SidebarLayout.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/WindowLayout.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/layout/WindowLayout.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Color.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/theme/Color.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Shape.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/theme/Shape.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Theme.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/theme/Theme.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "OrcaTheme — значение окружения orcaTheme; роли Material — tint акцента для системных элементов."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Type.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/theme/Type.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Шрифт — scripts/subset-fonts.sh, файлы совпадают с Android побайтно. OrcaMaterialTypography не нужен: системные элементы iOS остаются в шрифте системы."
     },
     "core/model/build.gradle.kts": {
       "module": "core/model",

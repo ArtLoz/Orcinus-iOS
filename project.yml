@@ -16,6 +16,8 @@ settings:
     DEVELOPMENT_TEAM: ""
     # The resources script reads the submodule and writes into the bundle.
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    # The engine is built for arm64 simulators only (scripts/package-engine.sh).
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
 packages:
   core:
     path: core
@@ -49,13 +51,23 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
+        # OpenGL ES is deprecated on iOS; the app draws with it on purpose.
+        OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DGLES_SILENCE_DEPRECATION"
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Orcinus
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        # Light status bar icons over OrcaSlicer's dark tab bar and page bars,
+        # as the Android version's SystemBarStyle.dark. app/Info.plist holds the
+        # keys Xcode has no build settings for; it adds them to the generated ones.
+        INFOPLIST_FILE: app/Info.plist
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+    scheme:
+      testTargets:
+        - OrcinusUITests
     postCompileScripts:
       - name: Copy OrcaSlicer resources
         basedOnDependencyAnalysis: false
@@ -63,3 +75,18 @@ targets:
           /usr/bin/python3 -I "$SRCROOT/scripts/copy-orca-resources.py" \
             "$SRCROOT/upstream/OrcaSlicer/resources" \
             "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/orca/resources"
+  # The scenarios of the status table in the simulator, with the screenshots
+  # that pair with the Android version's (scripts/ui-scenarios.sh).
+  OrcinusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: app/UITests
+    dependencies:
+      - target: Orcinus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.orcinus.shadow.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Orcinus
+        CODE_SIGN_STYLE: Automatic
