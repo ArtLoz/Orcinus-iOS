@@ -152,3 +152,37 @@ private final class Log: Sendable {
         #expect(!slot.isAsking)
     }
 }
+
+@Suite struct ImmediateScopeTests {
+    @Test func anImmediateScopeRunsWorkThatNeverWaitsBeforeLaunchReturns() async {
+        let scope = AppScope(immediate: true)
+        let log = Log()
+        scope.launch { log.append("work") }
+        log.append("launched")
+        if #available(macOS 26, iOS 26, *) {
+            #expect(log.all == ["work", "launched"])
+        }
+        await scope.idle()
+        #expect(Set(log.all) == ["work", "launched"])
+    }
+
+    @Test func firstWaitsForAMatchingValue() async throws {
+        let flow = StateFlow(1)
+        let scope = AppScope()
+        scope.launch {
+            try? await Task.sleep(for: .milliseconds(10))
+            flow.update { $0 = 3 }
+        }
+        #expect(try await flow.first { $0 == 1 } == 1)
+        #expect(try await flow.first { $0 > 2 } == 3)
+    }
+
+    @Test func withTimeoutOrNullGivesTheResultOrNil() async {
+        #expect(await withTimeoutOrNull(.seconds(5)) { 42 } == 42)
+        let late: Int? = await withTimeoutOrNull(.milliseconds(10)) {
+            try await Task.sleep(for: .seconds(5))
+            return 1
+        }
+        #expect(late == nil)
+    }
+}

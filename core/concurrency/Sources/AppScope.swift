@@ -7,28 +7,51 @@ import Synchronization
 /// the Android tests run it at once on `Dispatchers.Unconfined`.
 public final class AppScope: Sendable {
     private struct State {
+        /// The tasks that have not ended, by the number `launch` gave them.
+        var running: Set<Int> = []
         var tasks: [Int: Task<Void, Never>] = [:]
         var nextTask = 0
         var idleWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
     private let state = Mutex(State())
+    private let immediate: Bool
 
-    public init() {}
+    /// `immediate` starts launched work at once on the caller's thread, until it
+    /// first waits, as the Android tests' `CoroutineScope(Dispatchers.Unconfined)`
+    /// runs it: with fakes that never wait, the work is done when `launch`
+    /// returns. The app's own scope is not immediate, as the Android version's
+    /// runs on `Dispatchers.Default`. Before iOS 26 and macOS 26, which start a
+    /// task synchronously (`Task.immediate`), the work starts as any task does.
+    public init(immediate: Bool = false) {
+        self.immediate = immediate
+    }
 
     /// Starts `operation` in the scope: `scope.launch { }`.
     @discardableResult
     public func launch(_ operation: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
-        state.withLock { state in
-            let id = state.nextTask
-            state.nextTask += 1
-            let task = Task {
-                await operation()
-                self.finished(id)
-            }
-            state.tasks[id] = task
-            return task
+        let id = state.withLock { state in
+            defer { state.nextTask += 1 }
+            state.running.insert(state.nextTask)
+            return state.nextTask
         }
+        let body: @Sendable () async -> Void = {
+            await operation()
+            self.finished(id)
+        }
+        let task: Task<Void, Never>
+        if immediate, #available(macOS 26, iOS 26, *) {
+            task = Task.immediate(operation: body)
+        } else {
+            task = Task(operation: body)
+        }
+        // An immediate task may have ended already.
+        state.withLock { state in
+            if state.running.contains(id) {
+                state.tasks[id] = task
+            }
+        }
+        return task
     }
 
     /// Cancels every task of the scope.
@@ -43,7 +66,7 @@ public final class AppScope: Sendable {
     public func idle() async {
         await withCheckedContinuation { continuation in
             let resume = state.withLock { state -> Bool in
-                if state.tasks.isEmpty {
+                if state.running.isEmpty {
                     return true
                 }
                 state.idleWaiters.append(continuation)
@@ -57,8 +80,9 @@ public final class AppScope: Sendable {
 
     private func finished(_ id: Int) {
         let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.running.remove(id)
             state.tasks.removeValue(forKey: id)
-            guard state.tasks.isEmpty else { return [] }
+            guard state.running.isEmpty else { return [] }
             defer { state.idleWaiters.removeAll() }
             return state.idleWaiters
         }

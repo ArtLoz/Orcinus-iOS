@@ -76,3 +76,15 @@ public final class StateFlow<Value: Sendable & Equatable>: Sendable {
         }
     }
 }
+
+extension StateFlow {
+    /// Kotlin's `state.first { predicate }`: the current value when it matches,
+    /// or else the first later one that does. A cancelled task stops waiting
+    /// with CancellationError, as Kotlin's first() throws CancellationException.
+    public func first(where predicate: @Sendable (Value) -> Bool) async throws -> Value {
+        for await value in values() where predicate(value) {
+            return value
+        }
+        throw CancellationError()
+    }
+}

@@ -87,6 +87,42 @@
 - `\d` и `\s` в регулярных выражениях Java — только ASCII; в `Regex` Swift — любые
   цифры и пробелы Unicode: нужен `.asciiOnlyDigits()` / `.asciiOnlyWhitespace()`.
 
+## Корутины, use case и их тесты
+
+| Kotlin | Swift |
+| --- | --- |
+| `class XUseCase(private val a: A) { operator fun invoke(…) }` | `public final class XUseCase: Sendable` с `let`-полями и `public func callAsFunction(…)`; изменяемые поля — в `Mutex` (Synchronization) |
+| `suspend fun` | `async`; вызов порта ядра или хранилища — `await` |
+| `CoroutineScope` в конструкторе, `scope.launch { }` | `AppScope`, `scope.launch { }` |
+| `Job`, `job.cancel()`, `job.join()` | `Task<Void, Never>`, `task.cancel()`, `await task.value` |
+| `Mutex` (kotlinx), `withLock` | `AsyncLock` (`await lock.withLock { }`); actor не годится — он реентерабелен на `await` |
+| `CompletableDeferred` для ответа пользователя | `PromptSlot` |
+| `Deferred<T>`, который возвращает use case | `Task<T, Never>`, в тесте — `await task.value` |
+| `synchronized`, `@Volatile`, атомики | `Mutex` / `Atomic` (Synchronization); не держать через `await` |
+| `state.first { }` | `try await state.first { }` (`StateFlow.first(where:)`) |
+| `state.map { }.distinctUntilChanged().collect { }` | `for await x in state.changes(of: { … })` |
+| `withTimeoutOrNull(ms) { }` | `await withTimeoutOrNull(.milliseconds(ms)) { }` |
+| `delay(ms)` | `do { try await Task.sleep(for: .milliseconds(ms)) } catch { return }` |
+| `withContext(Dispatchers.IO) { }` | убирается: порты асинхронны, тяжёлое делает поток ядра |
+
+Отмена. В Kotlin приостановка (`withContext`, `delay`, `first`) бросает
+`CancellationException`, если задачу отменили, и код после неё не выполняется. В
+Swift `await` порта возвращается как обычно. Поэтому там, где задачу может отменить
+другой вызов (поле `Job`, которое следующий запрос отменяет), после каждого `await`
+до записи результата стоит `if Task.isCancelled { return }`. `catch (e:
+CancellationException) { throw e }` Kotlin — то же правило.
+
+Тесты use case:
+- `CoroutineScope(Dispatchers.Unconfined)` — `AppScope(immediate: true)`: запущенная
+  работа идёт сразу и, пока ничего не ждёт по-настоящему, заканчивается до возврата
+  `launch` (`Task.immediate`, macOS 26 и iOS 26);
+- фейки портов — `final class …: @unchecked Sendable`, не actor: вызов actor — это
+  ожидание, и немедленная задача остановилась бы на нём;
+- где задача всё же ждёт (подписчик `StateFlow`, `first`, `PromptSlot`), перед
+  проверкой — `await scope.idle()`;
+- `runBlocking { }` — тест `async`; `assertEquals` — `#expect`, `checkNotNull` —
+  `try #require`; тестов столько же и с теми же именами (в lowerCamel).
+
 ## Модули и зависимости
 
 - `CoreModel` — только `Foundation` и `OrderedCollections`; ни UIKit, ни SwiftUI,
