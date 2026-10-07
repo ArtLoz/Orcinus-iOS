@@ -7571,6 +7571,15 @@
         "storage/api/Sources/SystemFonts.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "ios-only/app/Sources/DiagnosticReports.swift": {
+      "module": "app",
+      "status": "ios-only",
+      "ios": [
+        "app/Sources/DiagnosticReports.swift"
+      ],
+      "android_commit": null,
+      "note": "Отчёты MetricKit о прошлых запусках: на iOS сбой ядра закрывает приложение, у Android ядро в своём процессе."
     }
   }
 }

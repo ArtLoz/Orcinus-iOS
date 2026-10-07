@@ -13,6 +13,11 @@ import SwiftUI
 struct OrcinusApplication: App {
     @State private var container = AppContainer()
 
+    init() {
+        // What iOS tells of earlier runs, a crash of the engine among them.
+        DiagnosticReports.shared.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             let arguments = ProcessInfo.processInfo.arguments
