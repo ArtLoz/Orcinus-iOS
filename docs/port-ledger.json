@@ -2250,52 +2250,62 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/ModelImportAndInspectionUseCasesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/ModelImportAndInspectionUseCasesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 7,
-        "swift": 0
+        "swift": 7
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/SliceModelUseCaseTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/SliceModelUseCaseTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/about/NetworkTestTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/about/NetworkTestTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/about/NoticeUseCasesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/about/NoticeUseCasesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/about/TroubleshootTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/about/TroubleshootTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/FilamentRenumberingTest.kt": {
@@ -2390,22 +2400,26 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PlatesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/PlatesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 14,
-        "swift": 0
+        "swift": 14
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PresetSettingsTabsTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/PresetSettingsTabsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 25,
-        "swift": 0
+        "swift": 25
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PrintHostJobQueueTest.kt": {
@@ -2420,12 +2434,14 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ProfileUpdatesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ProfileUpdatesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/SupportThresholdAngleTest.kt": {
