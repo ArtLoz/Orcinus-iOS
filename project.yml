@@ -88,6 +88,9 @@ targets:
           /usr/bin/python3 -I "$SRCROOT/scripts/copy-orca-resources.py" \
             "$SRCROOT/upstream/OrcaSlicer/resources" \
             "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/orca/resources"
+          /usr/bin/python3 -I "$SRCROOT/scripts/prepare-orca-texts.py" \
+            "$SRCROOT/upstream/OrcaSlicer" \
+            "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/orca"
   # The scenarios of the status table in the simulator, with the screenshots
   # that pair with the Android version's (scripts/ui-scenarios.sh).
   OrcinusUITests:

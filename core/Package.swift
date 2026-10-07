@@ -45,7 +45,7 @@ let package = Package(
         // dialogs and sheets several screens open.
         .target(
             name: "CoreUI",
-            dependencies: ["CoreModel", "CoreDesignSystem"],
+            dependencies: ["CoreModel", "CoreConcurrency", "CoreDesignSystem"],
             path: "ui",
             exclude: ["Tests"],
             sources: ["Sources"],

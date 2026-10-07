@@ -787,7 +787,7 @@
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "Сборка Android; задачи генерации повторяют скрипты iOS"
+      "note": "Задачи prepareOrcaCatalogues, prepareOrcaWebTexts и prepareOrcaHints — scripts/prepare-orca-texts.py в фазе сборки приложения."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/ExportResultDialog.kt": {
       "module": "core/ui",
@@ -827,39 +827,53 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/CppNumbers.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/CppNumbers.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "%g пишет сама библиотека C, как std::ostream в Orca; Android повторяет его через BigDecimal."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaCatalog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/OrcaCatalog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaHints.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/OrcaHints.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaLanguages.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/OrcaLanguages.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaTexts.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/OrcaTexts.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "LocalOrcaCatalog — значение окружения orcaCatalog, rememberOrcaCatalog — модификатор orcaCatalog(); язык — локализация, которую iOS выбрала приложению."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaWebTexts.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/orca/OrcaWebTexts.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/AddObjectItems.kt": {
       "module": "core/ui",
@@ -1367,9 +1381,11 @@
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaCatalogTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/OrcaCatalogTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 6,
         "swift": 0
@@ -1377,9 +1393,11 @@
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaHintsTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/OrcaHintsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
         "swift": 0
@@ -1387,9 +1405,11 @@
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaWebTextsTest.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "core/ui/Tests/OrcaWebTextsTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 1,
         "swift": 0

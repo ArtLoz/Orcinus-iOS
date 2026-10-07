@@ -1,4 +1,5 @@
 import CoreDesignSystem
+import CoreUI
 import SwiftUI
 
 /// The app, as the Android version's OrcinusApplication and MainActivity: it
@@ -25,6 +26,8 @@ struct OrcinusApplication: App {
                 EngineCheckScreen(slicerEngine: container.slicerEngine, presetManager: container.engine)
             } else {
                 OrcinusApp(container: container)
+                    // OrcaSlicer's own texts, such as its settings, come from its catalogue.
+                    .orcaCatalog()
                     .orcinusTheme()
                     .orcaWindowLayout()
             }

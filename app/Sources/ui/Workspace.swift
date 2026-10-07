@@ -1,4 +1,5 @@
 import CoreDesignSystem
+import CoreUI
 import FeaturePrepare
 import FeaturePreview
 import FeatureSidebar
@@ -28,6 +29,7 @@ struct Workspace: View {
     let container: AppContainer
     let onOpenPage: (AppPage) -> Void
     @Environment(\.orcaWindowLayout) private var layout
+    @Environment(\.orcaCatalog) private var catalog
     // GUI_App::on_init_inner() selects the Home tab first (MainFrame::tpHome).
     @State private var shownTab: WorkspaceTab = .home
     @State private var sidebarVisible = false
@@ -35,11 +37,13 @@ struct Workspace: View {
     private var tabs: [OrcaTab] {
         [
             // MainFrame's Home tab has its icon alone.
-            OrcaTab("", icon: .tabHomeActive, description: "Home"),
+            OrcaTab("", icon: .tabHomeActive, description: catalog.translate("Home")),
             OrcaTab(PrepareStrings.prepareTitle, icon: .tab3dActive),
             OrcaTab(PreviewStrings.previewTitle, icon: .tabPreviewActive),
-            OrcaTab("Device", icon: .tabMonitorActive),
-            OrcaTab("Project", icon: .tabAuxiliaryActive),
+            // MainFrame::show_device(): the Device tab, after the preview.
+            OrcaTab(catalog.translate("Device"), icon: .tabMonitorActive),
+            // MainFrame's Project tab (ProjectPanel), after the device.
+            OrcaTab(catalog.translate("Project"), icon: .tabAuxiliaryActive),
         ]
     }
 
