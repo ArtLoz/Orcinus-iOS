@@ -1,0 +1,336 @@
+cmake_minimum_required(VERSION 3.24)
+
+# OrcaSlicer's libslic3r engine and its upstream Catch2 test suites for iOS,
+# with libvgcode and the app's facade over the engine, shared with the Android
+# version, and the facade's suite.
+#
+# This file is the iOS counterpart of upstream's top-level CMakeLists.txt:
+# global compile settings and package discovery are mirrored from it, while the
+# libslic3r source list is read from upstream at configure time. Dependencies
+# come from the prefix produced by engine/deps.
+
+project(OrcinusEngine LANGUAGES C CXX OBJCXX)
+
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    message(FATAL_ERROR "Configure with the ios-simulator or ios-device preset")
+endif()
+
+get_filename_component(ORCA_UPSTREAM_DIR "${CMAKE_CURRENT_LIST_DIR}/../upstream/OrcaSlicer" ABSOLUTE)
+set(LIBDIR "${ORCA_UPSTREAM_DIR}/src")
+set(LIBDIR_BIN "${CMAKE_CURRENT_BINARY_DIR}/src")
+# The code shared with the Android version, with its paths: the engine facade
+# and its suites, the toolpaths file format, the libvgcode OpenGL ES patch.
+# upstream/android holds it at the commit of upstream/android.lock.json; a
+# checkout of the Android version can stand in to try a newer one.
+get_filename_component(ORCINUS_ANDROID_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/../upstream/android" ABSOLUTE)
+set(ORCINUS_ANDROID_DIR "${ORCINUS_ANDROID_DEFAULT_DIR}" CACHE PATH "The code shared with the Android version, in its layout")
+
+option(ENGINE_BUILD_TESTS "Build OrcaSlicer's libslic3r and fff_print suites and the facade's" ON)
+
+list(APPEND CMAKE_MODULE_PATH "${ORCA_UPSTREAM_DIR}/cmake/modules" "${CMAKE_CURRENT_LIST_DIR}/cmake")
+include("${ORCA_UPSTREAM_DIR}/version.inc")
+include(OrcaSourceLists)
+
+# ---------------------------------------------------------------------------
+# Compile settings mirrored from upstream CMakeLists.txt (GCC/Clang branches).
+# ---------------------------------------------------------------------------
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(SLIC3R_STATIC ON)
+set(IS_CROSS_COMPILE TRUE)
+
+add_compile_definitions("BBL_RELEASE_TO_PUBLIC=$<CONFIG:Release>")
+add_compile_options(-fsigned-char)
+add_compile_definitions("$<IF:$<CONFIG:Debug>,DEBUG,NDEBUG>")
+string(APPEND CMAKE_CXX_FLAGS " -Wall -Wno-reorder")
+add_compile_options(
+    -Werror=return-type
+    -Wno-unused-function
+    -Wno-unused-variable
+    -Wno-unused-but-set-variable
+    -Wno-unused-label
+    -Wno-unused-local-typedefs
+    -Wno-sign-compare
+    -Wno-misleading-indentation
+    -Wno-switch
+    -Wno-ignored-attributes
+    -Wno-deprecated-declarations
+    -Wno-error=enum-constexpr-conversion
+)
+include_directories(SYSTEM "${LIBDIR}")
+add_definitions(-DwxUSE_UNICODE -D_UNICODE -DUNICODE -DWXINTL_NO_GETTEXT_MACRO -DwxNO_UNSAFE_WXSTRING_CONV)
+
+# Upstream reads the short hash from git; the pinned commit is recorded in the lock file.
+file(READ "${CMAKE_CURRENT_LIST_DIR}/../upstream/orca.lock.json" orca_lock)
+string(JSON orca_commit GET "${orca_lock}" commit)
+string(SUBSTRING "${orca_commit}" 0 7 GIT_COMMIT_HASH)
+add_definitions("-DGIT_COMMIT_HASH=\"${GIT_COMMIT_HASH}\"")
+
+function(slic3r_remap_configs targets from_Cfg to_Cfg)
+    # Only needed by multi-configuration MSVC builds upstream.
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Packages, as found by upstream CMakeLists.txt.
+# ---------------------------------------------------------------------------
+if(POLICY CMP0167)
+    cmake_policy(SET CMP0167 NEW)
+endif()
+set(Boost_USE_STATIC_LIBS ON)
+find_package(Boost 1.83.0 REQUIRED COMPONENTS system filesystem thread log log_setup locale regex chrono atomic date_time iostreams program_options nowide)
+find_package(Eigen3 5.0.1 REQUIRED)
+
+add_library(boost_libs INTERFACE)
+add_library(boost_headeronly INTERFACE)
+target_include_directories(boost_headeronly SYSTEM INTERFACE ${Boost_INCLUDE_DIRS})
+target_link_libraries(boost_libs INTERFACE boost_headeronly ${Boost_LIBRARIES})
+
+set(TBB_STATIC 1)
+find_package(TBB REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(Freetype REQUIRED)
+find_package(ZLIB REQUIRED)
+find_package(EXPAT REQUIRED)
+find_package(PNG REQUIRED)
+find_package(cereal REQUIRED)
+if(NOT TARGET cereal::cereal)
+    set_target_properties(cereal PROPERTIES IMPORTED_GLOBAL TRUE)
+    add_library(cereal::cereal ALIAS cereal)
+else()
+    set_target_properties(cereal::cereal PROPERTIES IMPORTED_GLOBAL TRUE)
+endif()
+find_package(NLopt 1.4 REQUIRED)
+find_package(libnoise REQUIRED)
+
+set(CGAL_DO_NOT_WARN_ABOUT_CMAKE_BUILD_TYPE ON CACHE BOOL "" FORCE)
+find_package(CGAL REQUIRED)
+find_package(JPEG REQUIRED)
+# Upstream's lowercase request resolves draco's own config on case-sensitive hosts.
+find_package(draco REQUIRED CONFIG)
+find_package(OpenCASCADE REQUIRED)
+find_package(OpenCV REQUIRED core)
+
+# Upstream's own bundled libraries. Only targets that libslic3r and the tests
+# link are built; GUI-only entries such as imgui and hidapi stay unused.
+add_subdirectory("${ORCA_UPSTREAM_DIR}/deps_src" "${CMAKE_CURRENT_BINARY_DIR}/deps_src" EXCLUDE_FROM_ALL)
+
+# ---------------------------------------------------------------------------
+# libslic3r: upstream source list, its Apple additions, minus iOS exclusions.
+# ---------------------------------------------------------------------------
+set(LIBSLIC3R_DIR "${LIBDIR}/libslic3r")
+set(LIBSLIC3R_CMAKE "${LIBSLIC3R_DIR}/CMakeLists.txt")
+
+orca_read_cmake_list("${LIBSLIC3R_CMAKE}" "set\\(lisbslic3r_sources" libslic3r_sources)
+# Upstream adds these on every Apple platform, iOS included: MacUtils.mm
+# (Foundation) and Format/ModelIO.mm, which converts USD, ABC, and PLY files
+# with Apple's ModelIO.
+orca_read_cmake_list("${LIBSLIC3R_CMAKE}" "if \\(APPLE\\)[ \t\r\n]+list\\(APPEND lisbslic3r_sources" libslic3r_apple_sources)
+list(APPEND libslic3r_sources ${libslic3r_apple_sources})
+orca_exclude_sources(
+    libslic3r_sources
+    # SLA hollowing requires OpenVDB; SLA printing is outside the iOS scope.
+    SLA/Hollowing.cpp
+)
+list(TRANSFORM libslic3r_sources PREPEND "${LIBSLIC3R_DIR}/")
+
+orca_read_cmake_list("${LIBSLIC3R_CMAKE}" "add_library\\(libslic3r_cgal STATIC" libslic3r_cgal_sources)
+list(TRANSFORM libslic3r_cgal_sources PREPEND "${LIBSLIC3R_DIR}/")
+
+orca_read_cmake_list("${LIBSLIC3R_CMAKE}" "set\\(OCCT_LIBS" OCCT_LIBS)
+
+if(NOT DEFINED ORCA_CHECK_GCODE_PLACEHOLDERS)
+    set(ORCA_CHECK_GCODE_PLACEHOLDERS "0")
+endif()
+set(LIBSLIC3R_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/libslic3r")
+configure_file("${LIBSLIC3R_DIR}/libslic3r_version.h.in" "${LIBSLIC3R_GENERATED_DIR}/libslic3r_version.h" @ONLY)
+
+add_library(libslic3r STATIC ${libslic3r_sources} "${LIBSLIC3R_GENERATED_DIR}/libslic3r_version.h")
+
+add_library(libslic3r_cgal STATIC ${libslic3r_cgal_sources})
+target_include_directories(libslic3r_cgal PRIVATE "${LIBSLIC3R_GENERATED_DIR}")
+target_link_libraries(libslic3r_cgal PRIVATE CGAL::CGAL admesh libigl mcut boost_libs)
+
+target_compile_definitions(libslic3r PUBLIC -DUSE_TBB -DTBB_USE_CAPTURED_EXCEPTION=0)
+target_include_directories(libslic3r PRIVATE "${LIBSLIC3R_DIR}" PUBLIC "${LIBSLIC3R_GENERATED_DIR}")
+target_include_directories(libslic3r SYSTEM PUBLIC ${EXPAT_INCLUDE_DIRS} ${OpenCASCADE_INCLUDE_DIR})
+# The iOS SDK has no <libproc.h>, which utils.cpp includes on Apple platforms;
+# engine/compat/ios provides the one function it uses.
+target_include_directories(libslic3r PRIVATE "${CMAKE_CURRENT_LIST_DIR}/compat/ios")
+
+# Same link interface as upstream, which links fontconfig everywhere but on Apple.
+find_library(FOUNDATION Foundation REQUIRED)
+find_library(MODELIO ModelIO REQUIRED)
+target_link_libraries(
+    libslic3r
+    PUBLIC
+        Eigen3::Eigen
+        admesh
+        libigl
+        libnest2d
+        miniz
+        opencv_world
+    PRIVATE
+        ${CMAKE_DL_LIBS}
+        ${EXPAT_LIBRARIES}
+        ${OCCT_LIBS}
+        boost_libs
+        cereal::cereal
+        clipper
+        Clipper2
+        draco::draco
+        glu-libtess
+        JPEG::JPEG
+        libslic3r_cgal
+        mcut
+        noise::noise
+        PNG::PNG
+        qhull
+        qoi
+        semver
+        TBB::tbb
+        TBB::tbbmalloc
+        ZLIB::ZLIB
+        OpenSSL::Crypto
+        ${FREETYPE_LIBRARIES}
+        ${FOUNDATION}
+        ${MODELIO}
+)
+
+# Upstream force-includes pchheader.hpp into every libslic3r translation unit;
+# the Objective-C++ files are left out of it.
+target_precompile_headers(libslic3r PRIVATE "${LIBSLIC3R_DIR}/pchheader.hpp")
+foreach(source IN LISTS libslic3r_sources)
+    if(source MATCHES "\\.mm$")
+        set_source_files_properties("${source}" PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    endif()
+endforeach()
+
+# ---------------------------------------------------------------------------
+# libvgcode: OrcaSlicer's G-code viewer, in its OpenGL ES variant. The engine
+# converts toolpaths for it (libvgcode::convert), and the app draws them with it.
+#
+# OrcaSlicer never builds that variant, and it does not compile upstream, so,
+# as in the Android version, the sources are copied into the build tree and
+# patched there: first with the Android version's engine/patches/
+# libvgcode-opengl-es.patch, then with patches/libvgcode-ios-gles-loader.patch,
+# which loads OpenGL ES on iOS (see README.md). The copy is redone whenever the
+# upstream sources or a patch change.
+# ---------------------------------------------------------------------------
+find_package(Git REQUIRED)
+set(LIBVGCODE_UPSTREAM_DIR "${LIBDIR}/libvgcode")
+set(LIBVGCODE_PATCHES
+    "${ORCINUS_ANDROID_DIR}/engine/patches/libvgcode-opengl-es.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-gles-loader.patch"
+)
+set(LIBVGCODE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/libvgcode-src")
+file(GLOB_RECURSE libvgcode_upstream_files LIST_DIRECTORIES false RELATIVE "${LIBVGCODE_UPSTREAM_DIR}" "${LIBVGCODE_UPSTREAM_DIR}/*")
+list(SORT libvgcode_upstream_files)
+set(libvgcode_inputs "")
+foreach(file IN LISTS libvgcode_upstream_files)
+    file(SHA256 "${LIBVGCODE_UPSTREAM_DIR}/${file}" file_hash)
+    string(APPEND libvgcode_inputs "${file} ${file_hash}\n")
+endforeach()
+foreach(patch IN LISTS LIBVGCODE_PATCHES)
+    file(SHA256 "${patch}" patch_hash)
+    string(APPEND libvgcode_inputs "${patch} ${patch_hash}\n")
+endforeach()
+string(SHA256 libvgcode_stamp "${libvgcode_inputs}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LIBVGCODE_PATCHES})
+set(libvgcode_stamp_file "${CMAKE_CURRENT_BINARY_DIR}/libvgcode-src.stamp")
+set(libvgcode_previous_stamp "")
+if(EXISTS "${libvgcode_stamp_file}")
+    file(READ "${libvgcode_stamp_file}" libvgcode_previous_stamp)
+endif()
+if(NOT libvgcode_previous_stamp STREQUAL libvgcode_stamp)
+    file(REMOVE_RECURSE "${LIBVGCODE_SOURCE_DIR}")
+    file(COPY "${LIBVGCODE_UPSTREAM_DIR}/" DESTINATION "${LIBVGCODE_SOURCE_DIR}")
+    foreach(patch IN LISTS LIBVGCODE_PATCHES)
+        # The ceiling keeps git from treating the copy as part of this repository.
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
+                "${GIT_EXECUTABLE}" apply --verbose "${patch}"
+            WORKING_DIRECTORY "${LIBVGCODE_SOURCE_DIR}"
+            RESULT_VARIABLE libvgcode_patch_result
+        )
+        if(NOT libvgcode_patch_result EQUAL 0)
+            message(FATAL_ERROR "${patch} does not apply to ${LIBVGCODE_UPSTREAM_DIR}")
+        endif()
+    endforeach()
+    file(WRITE "${libvgcode_stamp_file}" "${libvgcode_stamp}")
+endif()
+set(SLIC3R_OPENGL_ES ON)
+add_subdirectory("${LIBVGCODE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/libvgcode" EXCLUDE_FROM_ALL)
+# glad's GLES loader compiles against EGL's header, which iOS lacks; compat/ios
+# provides the one declaration it needs. The functions themselves come from
+# OpenGLES.framework, which the app links.
+target_compile_definitions(libvgcode PRIVATE GLAD_GLES2_USE_SYSTEM_EGL=1)
+target_include_directories(libvgcode PRIVATE "${CMAKE_CURRENT_LIST_DIR}/compat/ios")
+
+# ---------------------------------------------------------------------------
+# The app's facade over the engine, shared with the Android version:
+# orca_engine_adapter (orca_engine_adapter.hpp is the stable C++ boundary;
+# OrcaSlicer's types stay behind it) and its integration suite. Sources and
+# their list are the Android version's (slicing/native/src/main/cpp); the JNI
+# bridge is left out, and the logcat sink is replaced with an os_log one.
+# ---------------------------------------------------------------------------
+set(ADAPTER_DIR "${ORCINUS_ANDROID_DIR}/slicing/native/src/main/cpp")
+set(TOOLPATHS_DIR "${ORCINUS_ANDROID_DIR}/render/gcode/src/main/cpp")
+set(ADAPTER_TESTS_DIR "${ORCINUS_ANDROID_DIR}/slicing/native/src/test/cpp")
+
+orca_read_cmake_list("${ADAPTER_DIR}/CMakeLists.txt" "add_library\\(orca_engine_adapter STATIC" adapter_sources)
+orca_exclude_sources(adapter_sources android_log_sink.cpp)
+list(TRANSFORM adapter_sources PREPEND "${ADAPTER_DIR}/" REGEX "^[^/]")
+
+# The toolpaths file format, shared by the engine, which writes it, and the viewer.
+add_library(orcinus_toolpaths_file INTERFACE)
+target_include_directories(orcinus_toolpaths_file INTERFACE "${TOOLPATHS_DIR}" "${LIBDIR}")
+
+add_library(orca_engine_adapter STATIC ${adapter_sources} "${CMAKE_CURRENT_LIST_DIR}/adapter/os_log_sink.cpp")
+target_include_directories(orca_engine_adapter PUBLIC "${ADAPTER_DIR}")
+# LibVGCodeWrapper.hpp includes libvgcode relative to src/slic3r, and
+# slic3r/GUI/GUI_Preview.hpp, a wxWidgets panel it does not use: its include
+# guard is defined so the header is skipped.
+target_include_directories(orca_engine_adapter PRIVATE "${LIBDIR}/slic3r")
+target_compile_definitions(orca_engine_adapter PRIVATE slic3r_GUI_Preview_hpp_)
+target_link_libraries(
+    orca_engine_adapter
+    PUBLIC libslic3r
+    PRIVATE boost_libs CGAL::CGAL nanosvg PNG::PNG libvgcode orcinus_toolpaths_file
+)
+
+# ---------------------------------------------------------------------------
+# Upstream Catch2 suites, run in the iOS Simulator through scripts/engine-test.sh.
+# ---------------------------------------------------------------------------
+if(ENGINE_BUILD_TESTS)
+    set(ORCA_TESTS_DIR "${ORCA_UPSTREAM_DIR}/tests")
+    add_subdirectory("${ORCA_TESTS_DIR}/catch2" "${CMAKE_CURRENT_BINARY_DIR}/tests/catch2")
+
+    # Replacements for the helpers defined in upstream tests/CMakeLists.txt.
+    # A simulator process reads the Mac's file system, so the suites use the
+    # test data straight from the submodule.
+    add_library(test_common INTERFACE)
+    target_compile_definitions(test_common INTERFACE TEST_DATA_DIR=R"\(${ORCA_TESTS_DIR}/data\)" CATCH_CONFIG_FAST_COMPILE)
+    target_include_directories(test_common INTERFACE "${ORCA_TESTS_DIR}" "${LIBDIR}")
+    function(orcaslicer_copy_test_dlls)
+    endfunction()
+    function(orcaslicer_discover_tests TARGET)
+    endfunction()
+
+    add_subdirectory("${ORCA_TESTS_DIR}/libslic3r" "${CMAKE_CURRENT_BINARY_DIR}/tests/libslic3r")
+    add_subdirectory("${ORCA_TESTS_DIR}/fff_print" "${CMAKE_CURRENT_BINARY_DIR}/tests/fff_print")
+
+    # The facade's suite. scripts/engine-test.sh lays out this directory as the
+    # Android script lays out the device's: Orca's resources and test data, an
+    # empty data directory, and a temporary one.
+    set(ENGINE_DEVICE_TEST_DIR "${CMAKE_CURRENT_BINARY_DIR}/tests/orca_engine_adapter/device")
+    add_executable(orca_engine_adapter_tests "${ADAPTER_TESTS_DIR}/orca_engine_adapter_tests.cpp")
+    target_link_libraries(orca_engine_adapter_tests PRIVATE orca_engine_adapter orcinus_toolpaths_file boost_libs Catch2::Catch2WithMain)
+    target_compile_definitions(orca_engine_adapter_tests PRIVATE ENGINE_DEVICE_TEST_DIR="${ENGINE_DEVICE_TEST_DIR}")
+    set_target_properties(orca_engine_adapter_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/orca_engine_adapter")
+
+    # Slices one model through the facade, for the comparison with desktop OrcaSlicer.
+    add_executable(orca_engine_slice "${ADAPTER_TESTS_DIR}/orca_engine_slice.cpp")
+    target_link_libraries(orca_engine_slice PRIVATE orca_engine_adapter)
+    set_target_properties(orca_engine_slice PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/golden")
+endif()

@@ -1,0 +1,44 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "ios-simulator",
+      "displayName": "OrcaSlicer engine, iOS Simulator arm64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/engine-ios-simulator",
+      "toolchainFile": "${sourceDir}/cmake/ios-simulator.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps-ios-simulator/prefix",
+        "CMAKE_FIND_ROOT_PATH": "${sourceDir}/build/deps-ios-simulator/prefix"
+      }
+    },
+    {
+      "name": "ios-device",
+      "displayName": "OrcaSlicer engine, iPhone and iPad arm64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/engine-ios-device",
+      "toolchainFile": "${sourceDir}/cmake/ios-device.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps-ios-device/prefix",
+        "CMAKE_FIND_ROOT_PATH": "${sourceDir}/build/deps-ios-device/prefix"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ios-simulator",
+      "configurePreset": "ios-simulator"
+    },
+    {
+      "name": "ios-device",
+      "configurePreset": "ios-device"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+.DS_Store
+
+# Engine build trees: dependency prefixes, downloads, engine and test binaries.
+engine/build/
+
+# Xcode and Swift Package Manager.
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+.build/

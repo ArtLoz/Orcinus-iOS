@@ -1,0 +1,125 @@
+# OrcaSlicer engine for iOS
+
+Сборка ядра OrcaSlicer (`libslic3r`) под iOS (arm64: iPhone/iPad и симулятор)
+тем же способом, что и в Android-версии Orcinus, и так, как его собирает сама
+Orca: зависимости — по её рецептам, исходники — по её списку, проверка — её
+собственными тестами в симуляторе iOS. Вместе с ядром собираются `libvgcode`
+(просмотр G-code из Orca) и фасад ядра, общий с Android-версией, со своими
+тестами. Xcode здесь не участвует.
+
+Исходники OrcaSlicer в `upstream/OrcaSlicer` (закреплённый submodule) и общий с
+Android-версией код в `upstream/android` (копия на коммите из
+`upstream/android.lock.json`) не изменяются. Всё, что нужно iOS, лежит здесь.
+
+## Состав
+
+| Путь | Что делает |
+| --- | --- |
+| `cmake/ios.toolchain.cmake` | Единая цель для ядра и всех зависимостей: iOS, arm64, iOS 18.0, `-ffp-contract=off`, поиск библиотек только в SDK и префиксе зависимостей. |
+| `cmake/ios-simulator.toolchain.cmake`, `cmake/ios-device.toolchain.cmake` | Выбирают SDK: симулятор или устройство. |
+| `deps/CMakeLists.txt` | Суперсборка зависимостей. Подключает рецепты `upstream/OrcaSlicer/deps/<Name>/<Name>.cmake` без изменений, подменяя только драйвер `orcaslicer_add_cmake_project`. |
+| `deps/cmake/AppleAutotools.cmake` | Сборка autotools-зависимостей (GMP, MPFR) clang'ом из Xcode под iOS. Архив, хеш и заплатки берутся из рецептов Orca. |
+| `deps/recipes/` | iOS-рецепты там, где desktop-рецепт написан под macOS: GMP/MPFR и OpenSSL. |
+| `CMakeLists.txt` | Аналог верхнего `CMakeLists.txt` Orca: флаги, поиск пакетов, `deps_src`, `libslic3r`, тесты. |
+| `cmake/OrcaSourceLists.cmake` | Читает списки исходников из CMake самой Orca. |
+| `CMakePresets.json` | Пресеты `ios-simulator` и `ios-device`. |
+| `compat/ios/libproc.h` | Единственная несовместимость `libslic3r` с iOS, см. ниже. |
+| `compat/ios/EGL/egl.h`, `patches/` | Сборка `libvgcode`, просмотрщика G-code из Orca, под OpenGL ES на iOS, см. ниже. |
+| `adapter/os_log_sink.cpp` | Фасад ядра (`orca_engine_adapter`, ~40 тыс. строк C++) общий с Android-версией: исходники и их список сборка берёт из `upstream/android/slicing/native/src/main/cpp` без изменений. JNI-мост в копию не входит, а вывод логов Orca в logcat заменён этим файлом — вывод в `os_log`. |
+
+Результаты сборки лежат в `engine/build/` (не в git): `deps-ios-<platform>/prefix`
+(зависимости), `engine-ios-<platform>` (ядро и тесты), `downloads` (архивы).
+
+## Команды
+
+Нужны Xcode, а также **родные arm64** `cmake`, `ninja`, `git`, `autoconf`,
+`automake`, `libtool`, `texinfo` (`brew install cmake ninja git autoconf automake libtool texinfo`
+из Homebrew в `/opt/homebrew`). Скрипты не запускаются под Rosetta: x86_64-`cmake`
+запускает компилятор тоже как x86_64.
+
+```sh
+# Зависимости под симулятор и ядро с тестами Orca. С нуля на M3 Pro — около
+# 15 минут: зависимости ~10, ядро ~4; дальше сборка инкрементальная.
+scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_print_tests
+
+# Тесты Orca в симуляторе iOS
+scripts/engine-test.sh fff_print_tests
+scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
+
+# Тесты фасада в симуляторе iOS
+scripts/engine.sh --stage engine --target orca_engine_adapter_tests
+scripts/engine-test.sh orca_engine_adapter_tests
+
+# То же для устройства (тесты запускаются только в симуляторе)
+scripts/engine.sh --stage all --platform device --target libslic3r,libvgcode,orca_engine_adapter
+
+# Проверка закреплённых Orca и общего с Android кода, обновление Orca
+scripts/verify-upstream.sh
+scripts/update-orca.sh v2.4.3
+
+# Общий с Android код: попробовать новый коммит из checkout Android,
+# затем забрать его в upstream/android (с GitHub или из checkout)
+scripts/engine.sh --stage engine --android-dir <checkout Android-версии> --target orca_engine_adapter_tests
+scripts/update-android.sh main
+scripts/update-android.sh --from <checkout Android-версии> <коммит>
+```
+
+## Отличия от desktop-сборки Orca
+
+| Что | Почему |
+| --- | --- |
+| zlib из iOS SDK | Как системный zlib у Orca на Linux и macOS. |
+| GMP и MPFR собираются своим autotools-хелпером | Рецепты Orca для Apple написаны под macOS (`-mmacosx-version-min`, `--host` под архитектуру Mac). Архив, хеш и заплатка — из рецептов Orca, флаги компилятора — те же. `--host=aarch64-apple-darwin` и `--build` от `config.guess` делают сборку кросс-компиляцией, а ассемблер GMP для arm64 остаётся включённым, как на macOS. |
+| OpenSSL 1.1.1w — тот же архив и те же опции, но цели OpenSSL для iOS (`ios64-xcrun`, `iossimulator-xcrun`) | Apple-ветка рецепта Orca собирает под macOS (`darwin64-*-cc`). `libslic3r` использует из OpenSSL только MD5. CMake-файлы пакета OpenSSL из рецепта (для MSVC) не копируются: движок находит OpenSSL модулем CMake. |
+| Не собирается `SLA/Hollowing.cpp` (OpenVDB) | Как в Android-версии: SLA-hollowing не входит в FFF-слайсинг. OpenCV собирается по рецепту Orca (`deps/OpenCV`), как и в Android-версии: его k-means нужен `ObjColorUtils.cpp`, окну цветов OBJ. |
+| `libvgcode` в варианте OpenGL ES, с двумя заплатками на копии в папке сборки | Orca этот вариант не собирает, и в 2.4.2 он не компилируется. Первая заплатка — Android-версии (`upstream/android/engine/patches/libvgcode-opengl-es.patch`: данные текстур по четыре float, `highp`-сэмплеры). `patches/libvgcode-ios-gles-loader.patch` — загрузка функций OpenGL ES на iOS: в iOS нет EGL и `libGLESv2.dylib`, которые ищет загрузчик glad, функции экспортирует `OpenGLES.framework`, их находит `dlsym`. Заголовку загрузчика нужен `EGL/egl.h`, его даёт `compat/ios`. |
+| `-ffp-contract=off` | Как в Android-версии: без него clang на AArch64 объединяет `a*b+c` в FMA, и последние знаки координат расходятся с desktop x86-64. |
+| `compat/ios/libproc.h` | `utils.cpp` подключает `<libproc.h>` на всех платформах Apple ради `get_process_name()`, а в iOS SDK этого заголовка нет. Заголовок даёт `proc_pidpath()` для собственного процесса — единственный случай, о котором Orca спрашивает на iOS (приложение — один процесс). Исходник Orca не меняется. |
+| `MacUtils.mm` и `Format/ModelIO.mm` собираются, как у Orca на macOS | Они используют только Foundation и ModelIO, которые есть на iOS. ModelIO даёт импорт USD/USDZ/ABC/PLY. Список читается из CMake Orca, файлы `.mm` компилируются без PCH. |
+| PCH через `target_precompile_headers` | Тот же `pchheader.hpp`, стандартный механизм CMake вместо модуля Orca. |
+| `IN_GIT_REPO` в драйвере зависимостей | Внутри git-репозитория `git apply` читает пути git-патча от корня репозитория и молча пропускает файлы («Skipped patch») — так пропускалась заплатка Orca для OCCT. Драйвер, как и upstream, передаёт рецептам положение папки сборки в репозитории. |
+| Тесты запускаются в симуляторе через `xcrun simctl spawn` | Процесс симулятора читает файловую систему Mac, поэтому тестовые данные берутся прямо из submodule. |
+
+Если при обновлении Orca исчезнет исключённый файл, изменится формат списка
+или перестанет накладываться заплатка, конфигурация остановится с сообщением.
+
+## Общий с Android код
+
+`upstream/android` хранит то, что iOS берёт из Android-версии без изменений, по
+тем же путям, что в её репозитории:
+
+- `slicing/native/src/main/cpp` — фасад ядра и его список исходников
+  (`CMakeLists.txt`, из которого сборка читает список, как список `libslic3r` из
+  CMake Orca);
+- `slicing/native/src/test/cpp` — тесты фасада и `orca_engine_slice` для
+  сравнения с desktop;
+- `render/gcode/src/main/cpp` — формат файла toolpaths;
+- `engine/patches/libvgcode-opengl-es.patch`.
+
+В копию не входят файлы только для Android: мосты JNI (`native_bridge.cpp`,
+`toolpaths_bridge.cpp`), вывод в logcat (`android_log_sink.cpp`) и сборка
+JNI-библиотеки просмотрщика. `upstream/android.lock.json` хранит коммит Android,
+пути, исключения и SHA-256 каждого файла; `scripts/verify-upstream.sh` проверяет,
+что копию не правили. Правка общего кода делается в Android-версии и приходит
+сюда скриптом `scripts/update-android.sh`.
+
+## Тесты фасада на iOS
+
+`orca_engine_adapter_tests` — интеграционные тесты фасада из Android-версии, без
+изменений. `scripts/engine-test.sh` раскладывает для них каталог так же, как
+Android-скрипт на телефоне: ресурсы Orca (ссылками в submodule), тестовые данные
+Orca, пустой каталог данных и временный каталог. Сначала отдельным процессом
+идут сценарии первого запуска (`[FirstRun]`), потом остальные.
+
+Три сценария инструмента «Текст» (`[Emboss]`) режут текст системным шрифтом
+Android `/system/fonts/Roboto-Regular.ttf`, которого в iOS нет, и скрипт их
+пропускает. Результат в симуляторе iOS 26 (7 октября 2026, Android `c2dc23e0`):
+первый запуск — 1 сценарий, 14 проверок; остальные — 151 сценарий, 5 176
+проверок, всё проходит, около 40 секунд.
+
+## Известная ошибка в тестах Orca v2.4.2
+
+Сценарий `Placeholder parser coFloatsOrPercents vector access`
+(`tests/libslic3r/test_placeholder_parser.cpp:244`) обращается к
+`small_perimeter_speed` как к вектору, а в этой версии опция скалярная, и тест
+падает на любой платформе (в Android-версии он тоже исключён фильтром).

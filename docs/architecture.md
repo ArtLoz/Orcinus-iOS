@@ -1,0 +1,227 @@
+# Архитектура Orcinus для iOS
+
+iOS-версия повторяет архитектуру [Android-версии](https://github.com/ArtLoz/-Orcinus/blob/main/docs/architecture.md):
+слои UI → domain → data, порты и адаптеры вокруг ядра, по модулю на экран, общий
+дизайн Orca в design system. Модули и типы называются так же, как в Android,
+поэтому изменения Android переносятся файл в файл: `SliceModelUseCase.kt`
+становится `SliceModelUseCase.swift`. Обязанности модулей описаны в документе
+Android, здесь — их iOS-соответствия и то, чем iOS отличается.
+
+## Что общее, а что своё
+
+| Часть | Android | iOS | Как попадает в iOS |
+| --- | --- | --- | --- |
+| Ядро OrcaSlicer (`libslic3r`, 18 зависимостей) | `engine/` под NDK | `engine/` под iOS | Те же рецепты и списки исходников Orca, submodule на том же commit |
+| `libvgcode` (просмотр G-code), вариант OpenGL ES | `engine/` + заплатка | то же + заплатка загрузчика GL | Заплатка Android — копией в `upstream/android` |
+| Фасад ядра `orca_engine_adapter` (C++, ~40 тыс. строк) и его тесты | `slicing/native/src/main/cpp` | тот же код без изменений | Копией в `upstream/android`, см. «Как iOS догоняет Android» |
+| Мост к фасаду | JNI (`native_bridge.cpp`, 6 тыс. строк) + маппинг на Kotlin | Swift C++ interop напрямую + маппинг на Swift | Пишется заново, слой тоньше |
+| Процесс ядра | `:slicer` за AIDL (`:slicing:service`) | Процесс приложения, `EngineRuntime` | Пишется заново: второго процесса на iOS нет |
+| Use cases, модели, логика из GUI Orca | Kotlin | Swift | Порт 1:1 |
+| 3D-вид (`GLCanvas3D`, `Camera`, гизмо) | Kotlin + OpenGL ES 3.0 | Swift + OpenGL ES 3.0 | Порт 1:1, те же шейдеры Orca |
+| Экраны | Jetpack Compose | SwiftUI | Заново, тот же облик Orca |
+| Хосты печати, поиск принтеров | OkHttp, сокеты | URLSession, Network.framework | Порт |
+| Файлы | SAF, `files/` | FileManager, document picker | Заново |
+
+У iOS будет то, чего нет у Android: на платформах Apple `Model::read_from_file`
+Orca открывает USD, USDZ, ABC и PLY через ModelIO (`Format/ModelIO.mm`). В
+iOS-сборке этот код собран; работу на устройстве ещё предстоит проверить.
+
+## Модули
+
+Каждый модуль Android — target в локальных Swift-пакетах; приложение — Xcode-проект
+(`OrcinusApp`), который их собирает.
+
+| Android | iOS | Примечание |
+| --- | --- | --- |
+| `:app` | `OrcinusApp` | Composition root (`AppContainer`), оболочка с вкладками Orca, сцены iPhone и iPad |
+| `:feature:home`, `prepare`, `preview`, `device`, `project`, `sidebar`, `settings`, `setup`, `preferences`, `objecttable`, `about` | `Features/<Name>` | По экрану на модуль, фичи не зависят друг от друга |
+| `:core:model` | `Core/Model` | Чистые value-типы Swift (`Sendable`), без UIKit и C++ |
+| `:core:designsystem` | `Core/DesignSystem` | Цвета, шрифт Inter, иконки и компоненты Orca |
+| `:core:ui` | `Core/UI` | Общие куски экранов, вкладки настроек, каталог переводов Orca, поиск настроек |
+| `:domain` | `Domain` | Use cases и порт `PlateRepository` |
+| `:data:plate`, `:data:notices` | `Data/Plate`, `Data/Notices` | |
+| `:render:scene` | `Render/Scene` | 3D-вид стола на OpenGL ES |
+| `:render:gcode` | `Render/GCode` | `libvgcode` через C++ interop |
+| `:slicing:api` | `Slicing/API` | Порты ядра: `SlicerEngine`, `PlateInspector`, `PresetManager`, … |
+| `:slicing:native` | `Slicing/Native` | Мост к фасаду ядра; C++ видит только он и `Render/GCode` |
+| `:slicing:service` | — | Его работу (одна задача за раз, прогресс, отмена, фон) делает `EngineRuntime` в `Slicing/Native` |
+| `:storage:api`, `:storage:android` | `Storage/API`, `Storage/Apple` | |
+| `:network:printhost` | `Network/PrintHost` | |
+
+```text
+OrcinusApp ─┬─> Features/* ─┬─> Core/DesignSystem, Core/UI
+            │               ├─> Render/Scene, Render/GCode
+            │               └─> Domain ─> Slicing/API, Storage/API ─> Core/Model
+            ├─> Data/Plate, Data/Notices ─> Domain
+            └─> адаптеры: Slicing/Native ─> OrcaEngine.xcframework (C++)
+                          Storage/Apple, Network/PrintHost
+```
+
+Правила зависимостей — те же семь, что у Android: domain и модели не знают
+UIKit, SwiftUI и C++; фичи вызывают use cases и не зависят друг от друга;
+`OrcinusApp` — единственный composition root; адаптеры реализуют порты API- и
+domain-модулей; облик — только из design system; исходники Orca не меняются;
+между модулями ходят типы `Core/Model`, платформенные типы (`URL` с
+security scope и т. п.) переводятся на границе адаптера.
+
+## Ядро в процессе приложения
+
+iOS не даёт приложению запустить свой процесс, а XPC-сервисы сторонним
+приложениям iOS недоступны. Поэтому `libslic3r` работает в процессе приложения,
+а работу `:slicer` и `SlicerService` делает `EngineRuntime`:
+
+- задачи ядра идут по одной на собственном потоке со стеком 16 МБ — столько
+  даёт своим потокам сама Orca (`create_thread`, `Thread.hpp`), а вторичные
+  потоки iOS по умолчанию получают 512 КБ;
+- отмена идёт в обход очереди (`cancel(job_id)` фасада потокобезопасен), прогресс —
+  через `AsyncStream`. `AppConfig::save()` Orca пишет только из потока, который
+  считает главным; фасад сам отмечает вызывающий поток (`save_main_thread_id`) под
+  своей блокировкой, так что вызовы с потока ядра годятся;
+- нарезка, которую начал пользователь, продолжается в фоне через
+  `BGContinuedProcessingTask` (iOS 26): система показывает прогресс и кнопку
+  отмены, как уведомление foreground-сервиса Android. На iOS 18–25 —
+  `beginBackgroundTask`: около 30 секунд, потом задача ждёт возвращения;
+- падение ядра закрывает приложение, а не только процесс ядра, как на Android.
+  Поэтому обязательно автосохранение с восстановлением, как в Android: каждые
+  10 секунд `export_3mf()` пишет резервную копию проекта (во временный файл, потом
+  переименование), а при следующем запуске приложение предлагает её открыть. Логи
+  Orca пишутся в `os_log` (`engine/adapter/os_log_sink.cpp`);
+- память: entitlement `com.apple.developer.kernel.increased-memory-limit`. Для
+  ориентира: Android намерил 394 МБ пика на сфере из 638 400 треугольников.
+
+## Мост Swift ↔ C++
+
+- C++ interop включён только в `Slicing/Native` и `Render/GCode`. Наружу они
+  отдают чистый Swift: `internal import` и library evolution (проверено: без
+  обоих C++ просачивается в модули-клиенты).
+- `orca_engine_adapter.hpp` — около 180 функций, 126 структур и 38 enum на STL — Swift
+  импортирует напрямую (проверено компиляцией под симулятор). Слоя
+  маршалинга, как JNI, не нужно; остаётся перевод в типы `Core/Model`, как в
+  `NativeBindings.kt`.
+- Ограничения interop: `std::vector<T>` — через `using` в своём заголовке;
+  аргументы по умолчанию C++ не импортируются, вызов передаёт все; `std::function`,
+  созданная из замыкания Swift, падает (проверено), поэтому колбэки прогресса
+  проходят через C++-прослойку с указателем на функцию и контекстом.
+
+## Сборка ядра для Xcode
+
+`engine/` уже собирает статические библиотеки ядра, зависимостей, `libvgcode` и
+фасада для симулятора и устройства. Следующий шаг — скрипт упаковки: он сведёт
+их в одну статическую библиотеку на платформу и сделает `OrcaEngine.xcframework`
+с заголовками фасада и module map, а Swift-пакет подключит его как `binaryTarget`.
+Xcode не компилирует C++ Orca сам: так сборка ядра остаётся одной для тестов,
+сравнения с desktop и приложения.
+
+## Ресурсы и данные
+
+- Ресурсы Orca лежат в бандле приложения папкой, только для чтения (в APK они
+  архивом, поэтому Android их распаковывает): профили всех 66 производителей,
+  `profiles_template`, `info`, `flush`, `printers`, `handy_models`, `calib`,
+  картинки столов, страницы `web`, шейдеры, переводы `.po`. Состав — как у
+  задачи `prepareOrcaAssets` Android; копирует их шаг сборки из submodule.
+  Проверено: фасад только читает ресурсы — после его тестов submodule чистый.
+- Каталог данных Orca (`OrcaSlicer.conf`, `system/`, `user/`) — в Application
+  Support; `system/` исключён из резервной копии, ядро ставит его заново из ресурсов.
+- Файлы сцены (сетки, toolpaths) — в Caches; G-code и проекты — в Documents,
+  видны в «Файлах»; экспорт — через document picker и меню «Поделиться».
+
+## 3D-вид
+
+- OpenGL ES 3.0 через EAGL. `OpenGLES.framework` помечен устаревшим с iOS 12,
+  но есть в SDK iOS 26. Контекст спрятан за своей абстракцией, чтобы при
+  необходимости заменить EAGL на ANGLE (тот же API GLES поверх Metal), не трогая
+  код рисования.
+- `Render/Scene` — порт `render/scene` Android (`OrcaCamera`, `PlateView`, гизмо,
+  проходы теней, SSAO и FXAA), шейдеры Orca `resources/shaders/140` переводятся в
+  GLSL ES 3.00 при сборке, как на Android.
+- Что Android выяснил про OpenGL ES 3.0 на устройстве и что действует и здесь:
+  - точность `highp` для float, int и `sampler2D`;
+  - текстуры глубины читаются только с `NEAREST`;
+  - из MSAA и из буфера глубины нельзя `glCopyTexSubImage2D`, поэтому FXAA и SSAO
+    рисуются вне экрана через `glBlitFramebuffer`;
+  - теням нужен 8-битный трафарет (`DEPTH24_STENCIL8`);
+  - зеркальным объектам нужен `glFrontFace(GL_CW)`, наложению покраски —
+    `glPolygonOffset`.
+- Ядро не рисует, поэтому миниатюры рисует приложение вне экрана: превью для
+  G-code (для K2 Plus — 300×300 и 96×96) и картинки столов для 3MF.
+- Жесты — распознаватели UIKit; на iPad — Apple Pencil для покраски и указатель.
+
+## Интерфейс
+
+- SwiftUI, iOS 18+, iPhone и iPad. Раскладки Compact и Wide, как у Android
+  (граница 600 dp там, size class здесь): на iPad боковая панель Orca закреплена,
+  на iPhone выдвигается.
+- Тексты приложения — String Catalog (английский и русский). Тексты Orca
+  приходят от ядра непереведёнными (`UiText`) и переводятся каталогом `.po` самой
+  Orca во время работы (порт `OrcaCatalog`), 22 языка.
+
+## Сеть
+
+- Порт `network/printhost`: URLSession, `URLSessionWebSocketTask`, `NWConnection`
+  для TCP-консоли. Загрузка G-code на принтер — фоновый `URLSession`: система
+  доводит её и при свёрнутом приложении (на Android для этого foreground-сервис).
+- Вход в облачные хосты — `ASWebAuthenticationSession` вместо локального
+  сервера колбэка.
+- `WKWebView` — в трёх местах, как на Android: вкладка Device (веб-интерфейс
+  принтера или `missing_connection.html` Orca, с API-ключом в запросах и мостом
+  `window.wx`), страница Elegoo CC2 и вход в Obico.
+- Доступ к локальной сети: `NSLocalNetworkUsageDescription`, искомые типы Bonjour —
+  в `NSBonjourServices`, поиск — `NWBrowser`. Но Android ищет принтеры и сырыми
+  сокетами, как Orca:
+  - Creality K объявляют собственный тип службы (`_Creality-<MAC>._udp`), их
+    находят запросом всех типов по multicast;
+  - Flashforge ищутся широковещательным UDP.
+
+  На iOS и multicast, и broadcast требуют entitlement
+  `com.apple.developer.networking.multicast`. Его выдаёт Apple по заявке; без
+  него у этих принтеров остаётся ввод адреса вручную.
+
+## Генерация при сборке
+
+Android готовит из submodule Orca при сборке Gradle-задачами; iOS делает то же
+скриптами сборки:
+
+| Что | Android | iOS |
+| --- | --- | --- |
+| Ресурсы Orca | `prepareOrcaAssets` → `resources.zip` | Папка ресурсов в бандле |
+| Шейдеры: 11 пар из `shaders/140` | `convertOrcaShaders`: `#version 300 es`, точность `highp` | То же преобразование |
+| Иконки Orca: 228 SVG, ночные варианты с заменами цветов Orca | `convertOrcaIcons` (Svg2Vector), `generateOrcaIconLookup` | Asset catalog (Xcode берёт SVG сам), варианты для тёмной темы с теми же заменами |
+| Переводы Orca: 22 файла `.po`, сжатые как `msgfmt` | `prepareOrcaCatalogues` | То же |
+| Тексты веб-страниц и подсказки дня | `prepareOrcaWebTexts`, `prepareOrcaHints` | То же |
+| Шрифт Inter, урезанный до латиницы и кириллицы | `subset-fonts.ps1`, результат в git | Те же файлы |
+| Уведомления о лицензиях | `update_notices.py` | То же, плюс компоненты iOS |
+| Адрес исходников для AGPL | `checkSourceUrl` не пускает релиз без него | Та же проверка |
+
+Раскладку вкладок настроек Android больше не генерирует: её отдаёт ядро, а тест
+сверяет порт с `Tab.cpp` закреплённой Orca. Значит, iOS получает её вместе с фасадом.
+
+## Как iOS догоняет Android
+
+Android ушёл далеко вперёд, и iOS будет переносить его изменения постоянно:
+
+- **Ядро, `libvgcode`, фасад.** Закреплены, как Orca. Код Android лежит копией
+  в `upstream/android` по тем же путям, что в Android-репозитории, без файлов
+  только для Android (мосты JNI, logcat). `upstream/android.lock.json` хранит
+  коммит Android и SHA-256 каждого файла. `scripts/update-android.sh <ref>`
+  забирает новый коммит с GitHub или из checkout, `scripts/verify-upstream.sh`
+  проверяет, что копию не правили, проверка работы — тесты Orca и фасада в
+  симуляторе. Правка общего кода делается в Android-версии.
+- **Kotlin → Swift.** Журнал переноса: для каждого модуля — commit Android, до
+  которого он перенесён. Скрипт показывает коммиты Android после этой метки по
+  путям модуля, и ничего не теряется.
+
+## Проверки
+
+- Тесты Orca (`libslic3r_tests`, `fff_print_tests`) и интеграционные тесты фасада
+  (`orca_engine_adapter_tests`) — в симуляторе iOS, `scripts/engine-test.sh`.
+- Модульные тесты Swift-пакетов — порт JVM-тестов Android (domain — 295 тестов,
+  printhost — 59, render:scene — 57, core:ui — 43, setup — 10).
+- Сравнение с desktop: `orca_engine_slice` в симуляторе против официальной
+  сборки OrcaSlicer 2.4.2, с [допусками Android](https://github.com/ArtLoz/-Orcinus/blob/main/docs/golden-comparison.md).
+
+## Решения
+
+- Фасад и остальной общий C++ — копией из Android-версии с lock-файлом и
+  скриптом синхронизации (7 октября 2026). Общий репозиторий для обеих версий
+  возможен позже, если синхронизация станет обузой.
+- Репозиторий пока только локальный, без GitHub.

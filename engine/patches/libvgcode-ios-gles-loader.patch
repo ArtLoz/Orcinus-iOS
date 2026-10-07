@@ -1,0 +1,40 @@
+libvgcode: load OpenGL ES on iOS
+
+iOS has no EGL, and its OpenGL ES lives in OpenGLES.framework rather than in
+libGLESv2.dylib, so gladLoaderLoadGLES2(), which dlopens that library and asks
+eglGetProcAddress, finds nothing. The framework, linked into the app, exports
+every entry point, so on Apple the functions are looked up in the process with
+dlsym(RTLD_DEFAULT, ...) through gladLoadGLES2().
+
+Applied by engine/CMakeLists.txt after libvgcode-opengl-es.patch, the Android
+version's patch, to the same copy of src/libvgcode in the build tree; the
+submodule is not modified.
+
+diff --git a/src/OpenGLUtils.cpp b/src/OpenGLUtils.cpp
+index bc39b29..2626f0a 100644
+--- a/src/OpenGLUtils.cpp
++++ b/src/OpenGLUtils.cpp
+@@ -10,6 +10,9 @@
+ #include <cctype>
+ #include <stdio.h>
+ #include <cstring>
++#if defined(ENABLE_OPENGL_ES) && defined(__APPLE__)
++#include <dlfcn.h>
++#endif
+ 
+ namespace libvgcode {
+ 
+@@ -70,7 +73,13 @@ bool OpenGLWrapper::load_opengl(const std::string& context_version)
+ 
+ #ifdef ENABLE_OPENGL_ES
+     s_valid_context = major > 3 || (major == 3 && minor >= 0);
++#ifdef __APPLE__
++    // iOS has neither EGL nor libGLESv2.dylib, which gladLoaderLoadGLES2()
++    // looks for: OpenGLES.framework, linked into the app, exports every entry point.
++    const int glad_res = gladLoadGLES2([](const char* name) { return reinterpret_cast<GLADapiproc>(dlsym(RTLD_DEFAULT, name)); });
++#else
+     const int glad_res = gladLoaderLoadGLES2();
++#endif // __APPLE__
+ #else
+     s_valid_context = major > 3 || (major == 3 && minor >= 2);
+     const int glad_res = gladLoaderLoadGL();
