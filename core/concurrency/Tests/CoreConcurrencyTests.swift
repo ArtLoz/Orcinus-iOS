@@ -1,0 +1,154 @@
+import CoreConcurrency
+import Synchronization
+import Testing
+
+/// What the tasks of a test did, in order.
+private final class Log: Sendable {
+    private let entries = Mutex<[String]>([])
+
+    func append(_ entry: String) {
+        entries.withLock { $0.append(entry) }
+    }
+
+    var all: [String] {
+        entries.withLock { $0 }
+    }
+}
+
+@Suite struct StateFlowTests {
+    @Test func anUpdateIsSeenAndAnEqualValueIsNot() async {
+        let flow = StateFlow(1)
+        var values = flow.values().makeAsyncIterator()
+        #expect(await values.next() == 1)
+        flow.update { $0 = 2 }
+        #expect(await values.next() == 2)
+        flow.update { $0 = 2 }
+        flow.update { $0 = 3 }
+        #expect(await values.next() == 3)
+    }
+
+    @Test func aSlowObserverSeesOnlyTheNewestValue() async {
+        let flow = StateFlow(0)
+        var values = flow.values().makeAsyncIterator()
+        #expect(await values.next() == 0)
+        for value in 1...100 {
+            flow.update { $0 = value }
+        }
+        #expect(await values.next() == 100)
+    }
+
+    @Test func updateReturnsWhatItsBodyReturns() {
+        let flow = StateFlow([1, 2])
+        let count = flow.update { values -> Int in
+            values.append(3)
+            return values.count
+        }
+        #expect(count == 3)
+        #expect(flow.value == [1, 2, 3])
+    }
+
+    @Test func changesOfAPartSkipEqualParts() async {
+        struct Plate: Equatable, Sendable {
+            var objects: Int
+            var selected: Int
+        }
+        let flow = StateFlow(Plate(objects: 1, selected: 0))
+        var objects = flow.changes { $0.objects }.makeAsyncIterator()
+        #expect(await objects.next() == 1)
+        flow.update { $0.selected = 1 }
+        flow.update { $0.objects = 2 }
+        #expect(await objects.next() == 2)
+    }
+}
+
+@Suite struct AppScopeTests {
+    @Test func idleWaitsForTheTasksAndTheTasksTheyLaunch() async {
+        let scope = AppScope()
+        let log = Log()
+        scope.launch {
+            try? await Task.sleep(for: .milliseconds(20))
+            log.append("first")
+            scope.launch {
+                try? await Task.sleep(for: .milliseconds(20))
+                log.append("nested")
+            }
+        }
+        await scope.idle()
+        #expect(log.all == ["first", "nested"])
+    }
+
+    @Test func idleReturnsAtOnceWithNothingRunning() async {
+        await AppScope().idle()
+    }
+
+    @Test func cancelAllCancelsTheTasks() async {
+        let scope = AppScope()
+        let log = Log()
+        scope.launch {
+            do {
+                try await Task.sleep(for: .seconds(30))
+            } catch {
+                log.append("cancelled")
+            }
+        }
+        scope.cancelAll()
+        await scope.idle()
+        #expect(log.all == ["cancelled"])
+    }
+}
+
+@Suite struct AsyncLockTests {
+    @Test func holdersDoNotInterleaveAcrossSuspensionAndComeInOrder() async {
+        let lock = AsyncLock()
+        let log = Log()
+        await withTaskGroup(of: Void.self) { group in
+            for name in ["a", "b", "c"] {
+                group.addTask {
+                    await lock.withLock {
+                        log.append(name + " start")
+                        try? await Task.sleep(for: .milliseconds(10))
+                        log.append(name + " end")
+                    }
+                }
+                // Each task reaches the lock before the next one starts.
+                try? await Task.sleep(for: .milliseconds(2))
+            }
+        }
+        #expect(log.all == ["a start", "a end", "b start", "b end", "c start", "c end"])
+    }
+}
+
+@Suite struct PromptSlotTests {
+    @Test func theAnswerReachesTheQuestion() async {
+        let slot = PromptSlot<Int>()
+        let asking = Task { await slot.ask() }
+        while !slot.isAsking {
+            await Task.yield()
+        }
+        slot.answer(7)
+        #expect(await asking.value == 7)
+    }
+
+    @Test func aNewQuestionAnswersTheEarlierOneWithNil() async {
+        let slot = PromptSlot<Int>()
+        let first = Task { await slot.ask() }
+        while !slot.isAsking {
+            await Task.yield()
+        }
+        let second = Task { await slot.ask() }
+        #expect(await first.value == nil)
+        slot.answer(3)
+        #expect(await second.value == 3)
+    }
+
+    @Test func cancellingTheTaskAnswersNil() async {
+        let slot = PromptSlot<Int>()
+        let asking = Task { await slot.ask() }
+        while !slot.isAsking {
+            await Task.yield()
+        }
+        asking.cancel()
+        #expect(await asking.value == nil)
+        #expect(!slot.isAsking)
+    }
+}
