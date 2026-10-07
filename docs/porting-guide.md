@@ -37,8 +37,8 @@
 | Функции верхнего уровня, extension-функции | `public func` / `extension` в том же файле |
 | `operator fun plus` | `static func +` |
 | `List<T>` | `[T]` |
-| `Map<K, V>` | `OrderedDictionary<K, V>` (swift-collections): `Map` Kotlin хранит порядок вставки |
-| `Set<T>` | `OrderedSet<T>`, если порядок обхода важен; `Set<T>`, если только проверка вхождения |
+| `Map<K, V>`, `MutableMap<K, V>` | `LinkedHashMap<K, V>` из `CoreModel/KotlinCollections.swift`: обходится в порядке вставки, как `Map` Kotlin, а сравнивается и хешируется без учёта порядка, тоже как в Kotlin. `OrderedDictionary` сравнивает и порядок, поэтому в моделях и логике не используется |
+| `Set<T>`, `MutableSet<T>` | `LinkedHashSet<T>` оттуда же; `Set<T>` Swift — если порядок обхода нигде не виден |
 | `Int` | `Int` |
 | `Long` | `Int64` |
 | `Float`, `Double`, `Boolean`, `String` | `Float`, `Double`, `Bool`, `String` |
@@ -63,7 +63,11 @@
 | `String.format(…)` без локали | `String(format: …, locale: .current)` — Kotlin берёт локаль устройства |
 | `Regex("…")` | `Regex` Swift (или `NSRegularExpression`), с тем же шаблоном |
 | `sortedBy`, `sortedWith` | стабильная сортировка (`stableSorted`): сортировки Kotlin стабильны, `sort` Swift — не гарантированно |
-| `groupBy`, `associate` | `OrderedDictionary(grouping:)` и т. п. — с сохранением порядка |
+| `mapOf(a to 1)`, `setOf(x)` | литералы `["a": 1]`, `[x]` с типом `LinkedHashMap`/`LinkedHashSet`; повторный ключ, как в Kotlin, оставляет последнее значение на первом месте |
+| `toMap()`, `associate { }` | `LinkedHashMap(pairs)` |
+| `groupBy { }` | `LinkedHashMap(grouping: list, by: { })` |
+| `map + other`, `map - key` | `map.merging(other)`; `var m = map; m.removeValue(forKey: key)` |
+| `set + other`, `set - other` | `set.union(other)`, `set.subtracting(other)` |
 | `===` | сравнение `ObjectIdentifier` или явный id |
 | `kotlin.math.*` | `Foundation`: `sqrt`, `atan2`, `abs`… |
 
@@ -74,6 +78,14 @@
   предел. Проверять там, где значение может быть таким.
 - Индексы строк в Kotlin — UTF-16. Где код считает позиции символов (поиск,
   подсветка), использовать `utf16`.
+- `equals` data-класса Kotlin сравнивает `Double` и `Float` через `compare`: `NaN`
+  равно `NaN`, а `0.0` не равно `-0.0`. Синтезированный `==` Swift — наоборот. Где
+  такое значение может попасть в состояние, которое сравнивается (пропуск
+  неизменённого состояния), это отличие записывается в журнал.
+- `"abc".contains("")` в Kotlin — `true`, в Swift с Foundation — `false`: пустую
+  строку проверять явно.
+- `\d` и `\s` в регулярных выражениях Java — только ASCII; в `Regex` Swift — любые
+  цифры и пробелы Unicode: нужен `.asciiOnlyDigits()` / `.asciiOnlyWhitespace()`.
 
 ## Модули и зависимости
 

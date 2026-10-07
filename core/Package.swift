@@ -24,6 +24,7 @@ let package = Package(
             dependencies: [.product(name: "OrderedCollections", package: "swift-collections")],
             path: "model/Sources"
         ),
+        .testTarget(name: "CoreModelTests", dependencies: ["CoreModel"], path: "model/Tests"),
         .target(name: "CoreConcurrency", path: "concurrency/Sources"),
         .testTarget(name: "CoreConcurrencyTests", dependencies: ["CoreConcurrency"], path: "concurrency/Tests"),
         // :core:designsystem: OrcaSlicer's look in SwiftUI. Its icons are an
