@@ -4,15 +4,19 @@
 // CoreConcurrency is what Kotlin's coroutines give the Android version and
 // Swift does not: StateFlow, the application scope, a suspending lock and
 // waiting for the user's answer. Both run their tests on the Mac (swift test).
+// CoreDesignSystem and CoreUI are the Android version's :core:designsystem and
+// :core:ui in SwiftUI.
 import PackageDescription
 
 let package = Package(
     name: "core",
+    defaultLocalization: "en",
     platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "CoreModel", targets: ["CoreModel"]),
         .library(name: "CoreConcurrency", targets: ["CoreConcurrency"]),
         .library(name: "CoreDesignSystem", targets: ["CoreDesignSystem"]),
+        .library(name: "CoreUI", targets: ["CoreUI"]),
     ],
     dependencies: [
         // OrderedDictionary and OrderedSet: Kotlin's Map and Set keep their insertion order.
@@ -36,5 +40,17 @@ let package = Package(
             sources: ["Sources"],
             resources: [.process("Resources")]
         ),
+        // :core:ui: what the features share above the design system, such as
+        // OrcaSlicer's own texts in the app's language (OrcaCatalog) and the
+        // dialogs and sheets several screens open.
+        .target(
+            name: "CoreUI",
+            dependencies: ["CoreModel", "CoreDesignSystem"],
+            path: "ui",
+            exclude: ["Tests"],
+            sources: ["Sources"],
+            resources: [.process("Resources")]
+        ),
+        .testTarget(name: "CoreUITests", dependencies: ["CoreUI"], path: "ui/Tests"),
     ]
 )

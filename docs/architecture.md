@@ -171,8 +171,9 @@ Orca сам: так сборка ядра остаётся одной для т�
 - SwiftUI, iOS 18+, iPhone и iPad. Раскладки Compact и Wide — по ширине окна
   600 pt, как 600 dp у Android, а не по size class: iPhone в альбомной ориентации у
   Android — Wide. В Wide боковая панель Orca закреплена, в Compact выдвигается.
-- Тексты приложения — String Catalog, собранный из `strings.xml` Android (у Android
-  они переведены на все 22 языка Orca). Тексты Orca
+- Тексты приложения — `Localizable.strings` модулей, собранные из `strings.xml`
+  Android скриптом `scripts/generate-strings.py` (у Android они переведены на все
+  22 языка Orca). Тексты Orca
   приходят от ядра непереведёнными (`UiText`) и переводятся каталогом `.po` самой
   Orca во время работы (порт `OrcaCatalog`), 22 языка.
 

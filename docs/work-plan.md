@@ -265,7 +265,7 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 - `AppContainer`.
 - Оболочка: вкладки Orca, страницы-оверлеи, раскладки Compact/Wide по ширине 600 pt.
 - Дизайн-система — то, что нужно M2, и галерея компонентов.
-- `OrcaCatalog`, String Catalog из `strings.xml` Android.
+- `OrcaCatalog`, строки модулей из `strings.xml` Android.
 - Адаптеры хранилища.
 - Генераторы сборки: шейдеры, иконки, `.po`, `text.js`, `hints.ini`, картинки.
 - Отчёты о сбоях MetricKit.
@@ -282,6 +282,9 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 - оболочка: рабочая область в корне `NavigationStack`, пять вкладок, страницы поверх с
   системной навигационной панелью в цветах панели вкладок Orca; строка состояния светлая,
   как `SystemBarStyle.dark` у Android;
+- строки Android на 22 языках — в модулях iOS (`scripts/generate-strings.py`); каркас
+  пакета `feature` (девять модулей) и модуль `CoreUI`. Тексты самой Orca (`orcaString`)
+  придут с портом `OrcaCatalog`;
 - сценарии в симуляторе — цель `OrcinusUITests`, запуск `scripts/ui-scenarios.sh`: тесты
   ходят по экранам, в том числе с поворотом в альбомную ориентацию, и прикладывают снимки,
   скрипт выгружает их в `build/ui/<устройство>/<тема>/`. Оболочка проходит на iPhone 17 Pro
@@ -413,7 +416,14 @@ domain с тестами → ViewModel → экран.
 - C++-обёртки с `try/catch` в `engine/bridge`;
 - Swift-зеркала структур и enum и обёртки функций в `NativeBridge`.
 
-После синхронизации с Android мост генерируется заново.
+**Строки** генерирует `scripts/generate-strings.py` из `strings.xml` модулей Android
+в `upstream/android`: в модуле iOS — `<язык>.lproj/Localizable.strings` на каждый из
+22 языков Android и enum с членом на строку (`stringResource(R.string.prepare_title)` —
+`PrepareStrings.prepareTitle`, строка с аргументами — функция). Файлы `.strings`, а не
+String Catalog: они повторяют `values-<язык>` Android один к одному, и Xcode не
+переписывает их при сборке.
+
+После синхронизации с Android мост и строки генерируются заново.
 
 **Сверка вёрстки.** Android-версия запускается в эмуляторе на этом Mac. Те же данные,
 язык и тема на обеих платформах. Пары снимков (`adb exec-out screencap`,

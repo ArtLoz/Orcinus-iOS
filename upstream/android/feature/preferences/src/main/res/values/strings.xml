@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OrcaSlicer's English wording where it has one; values-ru has its Russian catalogue's. -->
+<resources>
+    <string name="preferences_back">Back</string>
+    <string name="preferences_decrease">Decrease</string>
+    <string name="preferences_increase">Increase</string>
+</resources>

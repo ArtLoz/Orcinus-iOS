@@ -9,10 +9,14 @@
 #
 # The shared code keeps the Android version's paths: the engine facade
 # (orca_engine_adapter) with its source list and its suites, the toolpaths file
-# format, and the libvgcode OpenGL ES patch. The Android-only files of those
-# directories (the JNI bridges, the logcat sink, the JNI library's build) are
-# left out. The copy is never edited here: a change goes to the Android version
-# first and comes back with this script.
+# format, the libvgcode OpenGL ES patch, the modules' strings (strings.xml in
+# every language, which scripts/generate-strings.py turns into String
+# Catalogs), and the G-code comparison with desktop OrcaSlicer (scripts/golden).
+# The Android-only files of those directories (the JNI bridges, the logcat sink,
+# the JNI library's build) are left out; the lock keeps their hashes, so a
+# change to the code the iOS version ports by hand shows. The copy is never
+# edited here: a change goes to the Android version first and comes back with
+# this script.
 #
 # Afterwards rebuild the engine, run the facade's suite in the simulator
 # (scripts/engine-test.sh orca_engine_adapter_tests), review the changes, and
@@ -34,6 +38,8 @@ paths=(
     slicing/native/src/test/cpp
     render/gcode/src/main/cpp
     engine/patches
+    ':(glob)**/src/main/res/values*/strings.xml'
+    scripts/golden
 )
 excluded=(
     slicing/native/src/main/cpp/native_bridge.cpp
@@ -63,9 +69,11 @@ commit="$(git -C "$work/source.git" rev-parse 'FETCH_HEAD^{commit}')"
 
 mkdir "$work/tree"
 git -C "$work/source.git" archive "$commit" -- "${paths[@]}" | tar -x -C "$work/tree"
+mkdir "$work/excluded"
 for file in "${excluded[@]}"; do
     [[ -f "$work/tree/$file" ]] || { echo "Excluded file $file no longer exists at $commit; review the exclusions" >&2; exit 1; }
-    rm "$work/tree/$file"
+    mkdir -p "$work/excluded/$(dirname "$file")"
+    mv "$work/tree/$file" "$work/excluded/$file"
 done
 
 rm -rf "$target"
@@ -75,17 +83,21 @@ cp -R "$work/tree/." "$target/"
 repository="$from"
 [[ -d "$from" ]] && repository="https://github.com/ArtLoz/-Orcinus.git"
 committed="$(git -C "$work/source.git" show -s --format=%cI "$commit")"
-/usr/bin/python3 -I - "$lock" "$target" "$repository" "$commit" "$committed" "${#paths[@]}" "${paths[@]}" "${excluded[@]}" <<'EOF'
+/usr/bin/python3 -I - "$lock" "$target" "$work/excluded" "$repository" "$commit" "$committed" "${#paths[@]}" "${paths[@]}" "${excluded[@]}" <<'EOF'
 import hashlib, json, os, sys
-lock_path, target, repository, commit, committed, count = sys.argv[1:7]
-rest = sys.argv[7:]
+lock_path, target, excluded_copy, repository, commit, committed, count = sys.argv[1:8]
+rest = sys.argv[8:]
 paths, excluded = rest[:int(count)], rest[int(count):]
-files = {}
-for root, _, names in os.walk(target):
-    for name in names:
-        path = os.path.join(root, name)
-        with open(path, "rb") as f:
-            files[os.path.relpath(path, target)] = hashlib.sha256(f.read()).hexdigest()
+
+def hashes(directory):
+    files = {}
+    for root, _, names in os.walk(directory):
+        for name in names:
+            path = os.path.join(root, name)
+            with open(path, "rb") as f:
+                files[os.path.relpath(path, directory)] = hashlib.sha256(f.read()).hexdigest()
+    return dict(sorted(files.items()))
+
 lock = {
     "repository": repository,
     "commit": commit,
@@ -93,7 +105,9 @@ lock = {
     "sourceDirectory": "upstream/android",
     "paths": paths,
     "excluded": excluded,
-    "files": dict(sorted(files.items())),
+    # The Android-only files the iOS version ports by hand, to see when they change.
+    "excludedFiles": hashes(excluded_copy),
+    "files": hashes(target),
 }
 with open(lock_path, "w") as f:
     json.dump(lock, f, indent=2)
@@ -101,7 +115,8 @@ with open(lock_path, "w") as f:
 EOF
 
 echo "upstream/android updated to $commit ($(/usr/bin/python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["files"]))' "$lock") files)"
-# The bridge follows the facade's header.
+# The bridge follows the facade's header, the String Catalogs the strings.
 /usr/bin/python3 -I "$repo/scripts/generate-native-bridge.py"
+/usr/bin/python3 -I "$repo/scripts/generate-strings.py"
 echo "Rebuild the engine (scripts/package-engine.sh), run orca_engine_adapter_tests and the Swift tests,"
 echo "check scripts/port-status.sh, then stage upstream/android, its lock file and the generated bridge."

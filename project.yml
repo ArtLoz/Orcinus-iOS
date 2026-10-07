@@ -25,17 +25,30 @@ packages:
     path: slicing
   render:
     path: render
+  feature:
+    path: feature
 targets:
   Orcinus:
     type: application
     platform: iOS
     sources:
       - path: app/Sources
+      # The app's strings in every language of the Android version
+      # (scripts/generate-strings.py), which also gives the app its localizations.
+      - path: app/Resources
     dependencies:
       - package: core
         product: CoreModel
       - package: core
         product: CoreDesignSystem
+      - package: core
+        product: CoreUI
+      - package: feature
+        product: FeaturePrepare
+      - package: feature
+        product: FeaturePreview
+      - package: feature
+        product: FeatureSidebar
       - package: slicing
         product: SlicingAPI
       - package: slicing

@@ -63,4 +63,5 @@ print(f"Android shared code verified at {lock['commit']}: {len(found)} files unc
 EOF
     # The bridge to the facade is generated from its header in upstream/android.
     /usr/bin/python3 -I "$repo/scripts/generate-native-bridge.py" --check
+    /usr/bin/python3 -I "$repo/scripts/generate-strings.py" --check
 fi

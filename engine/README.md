@@ -98,13 +98,18 @@ scripts/update-android.sh --from <checkout Android-версии> <коммит>
 - `slicing/native/src/test/cpp` — тесты фасада и `orca_engine_slice` для
   сравнения с desktop;
 - `render/gcode/src/main/cpp` — формат файла toolpaths;
-- `engine/patches/libvgcode-opengl-es.patch`.
+- `engine/patches/libvgcode-opengl-es.patch`;
+- строки модулей на всех языках (`*/src/main/res/values*/strings.xml`), из
+  которых `scripts/generate-strings.py` делает строки модулей iOS;
+- `scripts/golden` — сравнение G-code с desktop OrcaSlicer (уровень G, с M2).
 
 В копию не входят файлы только для Android: мосты JNI (`native_bridge.cpp`,
 `toolpaths_bridge.cpp`), вывод в logcat (`android_log_sink.cpp`) и сборка
 JNI-библиотеки просмотрщика. `upstream/android.lock.json` хранит коммит Android,
-пути, исключения и SHA-256 каждого файла; `scripts/verify-upstream.sh` проверяет,
-что копию не правили. Правка общего кода делается в Android-версии и приходит
+пути, исключения и SHA-256 каждого файла, а для исключённых — их SHA-256 в
+`excludedFiles`: iOS переносит их вручную и по хешу видит, что они изменились.
+`scripts/verify-upstream.sh` проверяет, что копию не правили, а мост и строки не
+отстали от неё. Правка общего кода делается в Android-версии и приходит
 сюда скриптом `scripts/update-android.sh`.
 
 ## Тесты фасада на iOS

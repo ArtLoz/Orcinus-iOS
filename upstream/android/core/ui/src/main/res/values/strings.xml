@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calibration_cube_name">Test cube 20 mm</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="length_meters">%1$s m</string>
+
+    <!-- The list of an OrcaSlicer preset combo box. -->
+    <string name="user_presets">User presets</string>
+    <string name="bundle_presets">Bundle presets</string>
+    <string name="system_presets">System presets</string>
+    <string name="project_presets">Project-inside presets</string>
+    <string name="unsupported_presets">Unsupported presets</string>
+    <string name="unspecified">Unspecified</string>
+    <string name="search">Search</string>
+    <string name="clear_search">Clear search</string>
+
+    <!-- OrcaSlicer's settings tabs. -->
+    <string name="settings_loading">Loading settings…</string>
+    <string name="setting_tooltip">Show description</string>
+    <string name="setting_undo">Undo the change of “%1$s”</string>
+    <string name="setting_values">Values</string>
+    <string name="setting_override">Override “%1$s”</string>
+    <string name="setting_compatible_all">All</string>
+    <string name="setting_compatible_count">Selected: %1$d</string>
+    <string name="setting_compatible_choose">Choose presets</string>
+    <string name="setting_point_x">X</string>
+    <string name="setting_point_y">Y</string>
+    <string name="setting_color">Color</string>
+    <!-- RammingDialog: a touch screen has no Ctrl key, which the desktop app holds for a constant flow rate. -->
+    <string name="ramming_constant_flow">Constant flow rate: move all points together</string>
+
+    <string name="problem_engine_unavailable">The OrcaSlicer engine is unavailable</string>
+    <string name="problem_import_failed">The model could not be opened</string>
+    <string name="problem_engine_crashed">The OrcaSlicer engine crashed. Slicing can be started again.</string>
+    <string name="problem_placement_failed">The model could not be moved</string>
+    <string name="problem_presets_failed">The preset could not be selected</string>
+    <string name="problem_export_failed">The model could not be exported</string>
+
+    <!-- The object menu of the 3D view and of the object list (MenuFactory). -->
+    <string name="object_menu_delete">Delete</string>
+    <!-- MenuFactory::append_menu_item_auto_drop(): "Auto Drop", untranslated in OrcaSlicer's Russian catalogue; worded like its «Автоориентация». -->
+    <string name="object_menu_auto_drop">Auto Drop</string>
+    <!-- Search::SearchDialog: what the settings search shows. -->
+    <string name="settings_search">Search settings</string>
+    <string name="settings_search_empty">Nothing found</string>
+    <!-- DiffPresetDialog: comparing two presets. -->
+    <string name="preset_compare">Compare presets</string>
+    <!-- DiffPresetDialog: кнопка между профилями; подпись у Orca закомментирована. -->
+    <string name="preset_compare_copy">Select the same preset on the right</string>
+    <!-- DiffViewCtrl::context_menu(): a row whose value is cut short opens FullCompareDialog; the desktop app's right click is a tap here. -->
+    <string name="full_compare">Show the full values</string>
+    <!-- EditFilamentPresetDialog: у материала не осталось ни одного профиля. -->
+    <string name="filament_no_presets">This filament has no presets</string>
+    <!-- ExportConfigsDialog: у выбранного вида экспорта нет ни одного пользовательского профиля. -->
+    <string name="config_export_empty">Nothing to export: there are no user presets of this kind</string>
+    <!-- Sending G-code: the printer preset has no host yet; the desktop app offers no sending then. -->
+    <string name="printer_host_empty">The printer preset has no address. Set it with the “Connection” button next to the printer in the sidebar.</string>
+    <string name="printer_host_send">Send to printer</string>
+    <string name="printer_host_start">Start printing right away</string>
+    <!-- A host type of OrcaSlicer's list whose protocol the app has not ported yet. -->
+    <!-- Export G-code of the desktop app's File menu. -->
+    <string name="gcode_save">Save G-code</string>
+    <string name="share">Share</string>
+    <string name="toolpaths_exported">Toolpaths exported</string>
+    <string name="toolpaths_materials">The toolpaths are saved. Save their materials, the colours, beside them as “%1$s”.</string>
+    <string name="share_project">Share project</string>
+    <string name="gcode_saved">G-code saved</string>
+    <string name="gcode_save_failed">The file could not be saved</string>
+    <string name="printer_host_local_network">No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the Android settings.</string>
+    <string name="printer_host_printer">Printer: %s</string>
+    <string name="printer_host_self_test">Calibrate before printing</string>
+    <string name="printer_host_filament_mapping">Filaments by slot:</string>
+    <!-- CrealityDiscoveryDialog: OrcaSlicer's Russian catalogue has none of its texts yet. -->
+    <string name="creality_discovery_title">Detect Creality K-series printer</string>
+    <string name="creality_discovery_scanning">Scanning the LAN for K-series printers... this takes a few seconds.</string>
+    <string name="creality_discovery_none">No K-series printers found. Make sure the printer is on the same network and not blocked by Wi-Fi client isolation, then tap Scan again.</string>
+    <string name="creality_discovery_found">Found %1$d Creality printer(s). Tap the one to use.</string>
+    <string name="creality_discovery_scan">Scan</string>
+    <string name="creality_discovery_unknown_model">(unknown K-series)</string>
+    <!-- MenuFactory: the object menu of the canvas and of the object list; copies named as the toolbar names them. -->
+    <string name="object_menu_add_instance">Add instance</string>
+    <string name="object_menu_remove_instance">Remove instance</string>
+    <string name="object_menu_add_part">Add part</string>
+    <string name="object_menu_add_negative">Add negative part</string>
+    <string name="object_menu_add_modifier">Add modifier</string>
+    <string name="object_menu_add_support_blocker">Add support blocker</string>
+    <string name="object_menu_add_support_enforcer">Add support enforcer</string>
+    <!-- create_mesh() of GUI_ObjectList.cpp: the shapes a part can have. -->
+    <string name="object_shape_title">Part shape</string>
+    <string name="object_shape_cube">Cube</string>
+    <string name="object_shape_cylinder">Cylinder</string>
+    <string name="object_shape_sphere">Sphere</string>
+    <string name="object_shape_cone">Cone</string>
+    <string name="object_shape_disc">Disc</string>
+    <string name="object_shape_torus">Torus</string>
+    <!-- ObjectDataViewModel: what a part of an object is called in the list. -->
+    <string name="object_part_name">Part (%1$s)</string>
+    <string name="object_part_negative">Negative part (%1$s)</string>
+    <string name="object_part_modifier">Modifier (%1$s)</string>
+    <string name="object_part_support_blocker">Support blocker (%1$s)</string>
+    <string name="object_part_support_enforcer">Support enforcer (%1$s)</string>
+    <!-- The state of a plate's number in the strip of plates, whose icon shows the lock. -->
+    <string name="plate_locked">Plate locked</string>
+    <!-- The process names post-processing scripts (post_process), which the desktop app runs and the app cannot. -->
+    <string name="post_process_skipped">The post-processing scripts of the process were not run: Android cannot run them.</string>
+    <!-- The minimize button of a notification shown whole (PopNotification::render_minimize_button()), as accessibility services read it. -->
+    <string name="notification_minimize">Minimize</string>
+</resources>

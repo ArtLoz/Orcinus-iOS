@@ -93,135 +93,201 @@
     },
     "app/src/main/res/values-ca/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-cs/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-de/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-es/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-fr/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-hu/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-it/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-ja/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-ko/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-lt/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-nl/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-pl/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-pt-rBR/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-ru/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-sv/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-th/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-tr/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-uk/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-vi/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-zh-rCN/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values-zh-rTW/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "app/src/main/res/values/strings.xml": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/designsystem/build.gradle.kts": {
       "module": "core/designsystem",
@@ -1052,135 +1118,201 @@
     },
     "core/ui/src/main/res/values-ca/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-cs/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-de/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-es/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-fr/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-hu/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-it/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ja/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ko/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-lt/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-nl/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-pl/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-pt-rBR/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ru/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-sv/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-th/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-tr/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-uk/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-vi/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-zh-rCN/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-zh-rTW/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values/strings.xml": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaCatalogTest.kt": {
       "module": "core/ui",
@@ -2066,135 +2198,201 @@
     },
     "feature/about/src/main/res/values-ca/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-cs/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-de/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-es/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-fr/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-hu/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-it/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ja/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ko/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-lt/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-nl/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-pl/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ru/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-sv/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-th/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-tr/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-uk/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-vi/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values/strings.xml": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/about/src/test/kotlin/app/orcinus/shadow/feature/about/LicenseParagraphsTest.kt": {
       "module": "feature/about",
@@ -2239,135 +2437,201 @@
     },
     "feature/device/src/main/res/values-ca/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-cs/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-de/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-es/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-fr/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-hu/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-it/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-ja/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-ko/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-lt/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-nl/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-pl/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-ru/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-sv/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-th/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-tr/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-uk/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-vi/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/device/src/main/res/values/strings.xml": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/home/build.gradle.kts": {
       "module": "feature/home",
@@ -2421,135 +2685,201 @@
     },
     "feature/objecttable/src/main/res/values-ca/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-cs/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-de/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-es/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-fr/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-hu/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-it/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-ja/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-ko/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-lt/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-nl/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-pl/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-ru/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-sv/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-th/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-tr/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-uk/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-vi/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/objecttable/src/main/res/values/strings.xml": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/build.gradle.kts": {
       "module": "feature/preferences",
@@ -2584,135 +2914,201 @@
     },
     "feature/preferences/src/main/res/values-ca/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-cs/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-de/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-es/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-fr/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-hu/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-it/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-ja/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-ko/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-lt/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-nl/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-pl/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-ru/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-sv/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-th/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-tr/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-uk/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-vi/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preferences/src/main/res/values/strings.xml": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/build.gradle.kts": {
       "module": "feature/prepare",
@@ -3262,135 +3658,201 @@
     },
     "feature/prepare/src/main/res/values-ca/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-cs/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-de/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-es/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-fr/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-hu/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-it/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-ja/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-ko/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-lt/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-nl/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-pl/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-ru/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-sv/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-th/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-tr/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-uk/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-vi/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/prepare/src/main/res/values/strings.xml": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/build.gradle.kts": {
       "module": "feature/preview",
@@ -3461,135 +3923,201 @@
     },
     "feature/preview/src/main/res/values-ca/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-cs/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-de/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-es/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-fr/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-hu/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-it/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-ja/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-ko/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-lt/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-nl/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-pl/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-ru/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-sv/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-th/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-tr/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-uk/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-vi/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/main/res/values/strings.xml": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/preview/src/test/kotlin/app/orcinus/shadow/feature/preview/GcodeWindowTest.kt": {
       "module": "feature/preview",
@@ -3657,135 +4185,201 @@
     },
     "feature/settings/src/main/res/values-ca/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-cs/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-de/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-es/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-fr/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-hu/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-it/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-ja/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-ko/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-lt/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-nl/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-pl/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-ru/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-sv/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-th/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-tr/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-uk/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-vi/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/settings/src/main/res/values/strings.xml": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/build.gradle.kts": {
       "module": "feature/setup",
@@ -3820,135 +4414,201 @@
     },
     "feature/setup/src/main/res/values-ca/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-cs/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-de/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-es/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-fr/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-hu/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-it/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-ja/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-ko/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-lt/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-nl/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-pl/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-ru/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-sv/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-th/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-tr/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-uk/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-vi/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/main/res/values/strings.xml": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/setup/src/test/kotlin/app/orcinus/shadow/feature/setup/SetupPagesTest.kt": {
       "module": "feature/setup",
@@ -4031,135 +4691,201 @@
     },
     "feature/sidebar/src/main/res/values-ca/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/ca.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-cs/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/cs.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-de/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/de.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-es/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/es.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-fr/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/fr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-hu/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/hu.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-it/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/it.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-ja/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/ja.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-ko/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/ko.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-lt/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/lt.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-nl/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/nl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-pl/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/pl.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-pt-rBR/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/pt-BR.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-ru/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/ru.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-sv/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/sv.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-th/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/th.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-tr/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/tr.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-uk/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/uk.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-vi/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/vi.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-zh-rCN/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/zh-Hans.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values-zh-rTW/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/zh-Hant.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/main/res/values/strings.xml": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Resources/en.lproj/Localizable.strings"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "scripts/generate-strings.py"
     },
     "feature/sidebar/src/test/kotlin/app/orcinus/shadow/feature/sidebar/ObjectListSearchTest.kt": {
       "module": "feature/sidebar",
@@ -6614,135 +7340,155 @@
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-cs/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-de/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-es/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-fr/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-hu/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-it/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-ja/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-ko/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-lt/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-nl/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-pl/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-pt-rBR/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-ru/strings.xml": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-sv/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-th/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-tr/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-uk/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-vi/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-zh-rCN/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values-zh-rTW/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "slicing/service/src/main/res/values/strings.xml": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
     },
     "storage/android/build.gradle.kts": {
       "module": "storage/android",

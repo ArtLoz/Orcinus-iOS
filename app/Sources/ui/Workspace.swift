@@ -1,4 +1,7 @@
 import CoreDesignSystem
+import FeaturePrepare
+import FeaturePreview
+import FeatureSidebar
 import SwiftUI
 
 /// The workspace's tabs, in the order of MainFrame's notebook.
@@ -33,8 +36,8 @@ struct Workspace: View {
         [
             // MainFrame's Home tab has its icon alone.
             OrcaTab("", icon: .tabHomeActive, description: "Home"),
-            OrcaTab("Prepare", icon: .tab3dActive),
-            OrcaTab("Preview", icon: .tabPreviewActive),
+            OrcaTab(PrepareStrings.prepareTitle, icon: .tab3dActive),
+            OrcaTab(PreviewStrings.previewTitle, icon: .tabPreviewActive),
             OrcaTab("Device", icon: .tabMonitorActive),
             OrcaTab("Project", icon: .tabAuxiliaryActive),
         ]
@@ -44,7 +47,7 @@ struct Workspace: View {
         OrcaSidebarLayout(
             layout: layout,
             sidebarVisible: $sidebarVisible,
-            toggleDescription: sidebarVisible ? "Collapse sidebar" : "Expand sidebar"
+            toggleDescription: sidebarVisible ? SidebarStrings.collapseSidebar : SidebarStrings.expandSidebar
         ) {
             OrcaTabBar(
                 tabs: tabs,

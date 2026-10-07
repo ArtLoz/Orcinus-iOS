@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OrcaSlicer's English wording where it has one; values-ru has its Russian catalogue's. -->
+<resources>
+    <string name="settings_back">Back</string>
+</resources>

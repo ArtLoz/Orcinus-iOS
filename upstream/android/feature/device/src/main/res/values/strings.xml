@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- MainFrame::show_device(): a BambuLab printer's Device tab is BambuLab's MonitorPanel, which runs on its network plugin. -->
+    <string name="device_bambu_monitor">For BambuLab printers this tab shows BambuLab\'s own monitor, which runs on BambuLab\'s network plug-in; the app does not have it.</string>
+</resources>
