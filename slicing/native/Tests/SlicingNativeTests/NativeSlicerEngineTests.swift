@@ -6,16 +6,21 @@ import Testing
 /// The engine's ports from Swift, on the engine the app links. A simulator
 /// process reads the Mac's file system, so OrcaSlicer's resources come straight
 /// from the submodule. The engine starts once per process, so the cases run in
-/// order on one engine.
+/// order on one engine: the tests of every port are extensions of this suite,
+/// one file per port, and use its `engine`, `work` and `repository`.
 @Suite(.serialized)
 struct NativeSlicerEngineTests {
-    private static let work = FileManager.default.temporaryDirectory
-        .appending(path: "orcinus-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
-    private static let engine: NativeSlicerEngine = {
+    /// The checkout, found from this file: the directory with upstream/orca.lock.json.
+    static let repository: URL = {
         var repository = URL(filePath: #filePath).deletingLastPathComponent()
         while !FileManager.default.fileExists(atPath: repository.appending(path: "upstream/orca.lock.json").path(percentEncoded: false)) {
             repository.deleteLastPathComponent()
         }
+        return repository
+    }()
+    static let work = FileManager.default.temporaryDirectory
+        .appending(path: "orcinus-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    static let engine: NativeSlicerEngine = {
         let directories = EngineDirectories(
             data: work.appending(path: "data", directoryHint: .isDirectory),
             resources: repository.appending(path: "upstream/OrcaSlicer/resources", directoryHint: .isDirectory),
@@ -96,9 +101,9 @@ struct NativeSlicerEngineTests {
 
     /// The built-in 20 mm calibration cube, without a copy: the engine places it
     /// as the desktop app places an object added to the plate.
-    private static let cube = PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])
+    static let cube = PlacedModel(model: .builtIn(.init(model: .calibrationCube20Mm)), mesh: ScenePath(""), instances: [])
 
-    private static func presets(_ outcome: PresetsOutcome) -> Presets? {
+    static func presets(_ outcome: PresetsOutcome) -> Presets? {
         if case .success(let success) = outcome {
             return success.presets
         }
