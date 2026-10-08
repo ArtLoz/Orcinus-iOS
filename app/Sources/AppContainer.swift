@@ -4,8 +4,10 @@ import CoreConcurrency
 import CoreModel
 import DataPlate
 import Domain
+import FeatureHome
 import FeaturePrepare
 import FeaturePreview
+import FeatureProject
 import FeatureSetup
 import FeatureSidebar
 import Foundation
@@ -844,6 +846,16 @@ final class AppContainer {
             findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
             saveProject: saveProject
         )
+    }
+
+    func homeViewModel() -> HomeViewModel {
+        HomeViewModel(recentProjects: recentProjects, projectLifecycle: projectLifecycle, addModelToPlate: addModelToPlate, observePlate: observePlate)
+    }
+
+    func projectViewModel() -> ProjectViewModel {
+        ProjectViewModel(projectInfo: projectInfo, observePlate: observePlate) { [fileShare] path, name in
+            await fileShare.shareable(path: path, name: name)
+        }
     }
 
     func sidebarViewModel() -> SidebarViewModel {

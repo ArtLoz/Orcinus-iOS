@@ -3,8 +3,10 @@
 import CoreDesignSystem
 import CoreModel
 import CoreUI
+import FeatureHome
 import FeaturePrepare
 import FeaturePreview
+import FeatureProject
 import FeatureSidebar
 import SwiftUI
 
@@ -267,6 +269,15 @@ struct Workspace: View {
     @ViewBuilder
     private func page(_ tab: WorkspaceTab) -> some View {
         switch tab {
+        case .home:
+            // Drawn only while it shows, as the Android version's back stack keeps
+            // the entries of Home and Project only then: their lists are read
+            // again when they show.
+            if shownTab == .home {
+                homeEntry(createViewModel: { [container] in container.homeViewModel() }, onShowPrepare: { showTab(.prepare) })
+            } else {
+                TabPlaceholder(tab: tab)
+            }
         case .prepare:
             prepareEntry(
                 createViewModel: { [container] in container.prepareViewModel() },
@@ -292,7 +303,13 @@ struct Workspace: View {
             } else {
                 TabPlaceholder(tab: tab)
             }
-        default:
+        case .project:
+            if shownTab == .project {
+                projectEntry(createViewModel: { [container] in container.projectViewModel() })
+            } else {
+                TabPlaceholder(tab: tab)
+            }
+        case .device:
             TabPlaceholder(tab: tab)
         }
     }

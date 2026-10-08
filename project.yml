@@ -65,9 +65,13 @@ targets:
       - package: storage
         product: StorageApple
       - package: feature
+        product: FeatureHome
+      - package: feature
         product: FeaturePrepare
       - package: feature
         product: FeaturePreview
+      - package: feature
+        product: FeatureProject
       - package: feature
         product: FeatureSidebar
       - package: feature
