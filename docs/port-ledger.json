@@ -18,6 +18,15 @@
       "ios": [],
       "android_commit": null
     },
+    "app/src/main/java/app/orcinus/shadow/AndroidKeyboardShortcuts.kt": {
+      "module": "app",
+      "status": "partial",
+      "ios": [
+        "core/ui/Sources/shortcuts/AppleKeyboardShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "toKeyPress() — для UIPress/UIKey (по HID usage) и SwiftUI.KeyPress (без Shift и с символами раскладки — возвращает nil там, где не уверен), в core/ui. Ctrl — ⌘ или Control. systemShortcutGroups (список Android Meta+/) — позже, как UIKeyCommand для подсказки iPadOS. Возможная ошибка Kotlin: Meta не учитывается, Meta+буква действует как буква."
+    },
     "app/src/main/java/app/orcinus/shadow/MainActivity.kt": {
       "module": "app",
       "status": "partial",
@@ -102,6 +111,12 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "note": "NavigationStack держит рабочую область живой под открытыми страницами."
+    },
+    "app/src/main/java/app/orcinus/shadow/ui/WorkspaceShortcuts.kt": {
+      "module": "app",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
     },
     "app/src/main/res/values-ca/strings.xml": {
       "module": "app",
@@ -427,6 +442,12 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sheets.kt": {
+      "module": "core/designsystem",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
+    },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sidebar.kt": {
       "module": "core/designsystem",
       "status": "done",
@@ -459,6 +480,12 @@
         "core/designsystem/Sources/icon/OrcaGlyphs.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/PageLayout.kt": {
+      "module": "core/designsystem",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/SidebarLayout.kt": {
       "module": "core/designsystem",
@@ -580,6 +607,14 @@
         "core/model/Sources/GcodeFiles.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/KeyboardShortcuts.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/KeyboardShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/LayerEditingModels.kt": {
       "module": "core/model",
@@ -1346,6 +1381,21 @@
         "core/ui/Sources/settings/UnsavedChangesDialog.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/shortcuts/KeyboardShortcuts.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/shortcuts/KeyboardShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: LocalKeyboardShortcuts — значение окружения keyboardShortcuts; фокус холста — фокус SwiftUI, текстовое поле сначала отпускается. ShortcutTarget — класс (нужна идентичность для remove)."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/shortcuts/KeyboardShortcutsDialog.kt": {
+      "module": "core/ui",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
     },
     "core/ui/src/main/res/values-ca/strings.xml": {
       "module": "core/ui",
@@ -2370,6 +2420,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/shortcuts/KeyboardShortcuts.kt": {
+      "module": "domain/src",
+      "status": "done",
+      "ios": [
+        "domain/Sources/shortcuts/KeyboardShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+    },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/ModelImportAndInspectionUseCasesTest.kt": {
       "module": "domain/src",
       "status": "done",
@@ -2629,6 +2687,18 @@
         "swift": 2
       },
       "note": "Проверка, что ZipInputStream JVM отвергает архив, опущена: в Foundation нет потокового чтения ZIP. Чтение ZipDirectory перенесено."
+    },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/shortcuts/KeyboardShortcutsTest.kt": {
+      "module": "domain/src",
+      "status": "done",
+      "ios": [
+        "domain/Tests/shortcuts/KeyboardShortcutsTests.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "tests": {
+        "kotlin": 8,
+        "swift": 8
+      }
     },
     "feature/about/build.gradle.kts": {
       "module": "feature/about",
@@ -3115,25 +3185,32 @@
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "Сборка Android; задачи генерации повторяют скрипты iOS"
+      "note": "Копирование картинок OrcaSlicer — scripts/generate-orca-icons.py → home/Resources/*.xcassets"
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/HomeScreen.kt": {
       "module": "feature/home",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/home/Sources/HomeScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: «Открыть с помощью» Android — Quick Look; долгое нажатие на недавнем файле — контекстное меню iOS."
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/HomeViewModel.kt": {
       "module": "feature/home",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/home/Sources/HomeViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/navigation/HomeNavigation.kt": {
       "module": "feature/home",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/home/Sources/navigation/HomeNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/objecttable/build.gradle.kts": {
       "module": "feature/objecttable",
@@ -3726,6 +3803,12 @@
         "brimEarsViewOf": "done"
       },
       "note": "Ошибка Kotlin: ObjectContextMenu и AssemblyObjectMenu — если копия исчезает при открытом меню, expanded становится false без onDismissRequest, objectMenu остаётся и меню открывается само, когда копия снова появится на этом индексе (на iOS закрытие его очищает). KDoc ZIP_MIME_TYPE описывает SVG. plateSize: area.maxOf{} бросает на пустой области."
+    },
+    "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareShortcuts.kt": {
+      "module": "feature/prepare",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareUiState.kt": {
       "module": "feature/prepare",
@@ -4410,6 +4493,12 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewShortcuts.kt": {
+      "module": "feature/preview",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
+    },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewViewModel.kt": {
       "module": "feature/preview",
       "status": "done",
@@ -4679,25 +4768,33 @@
       "status": "n/a",
       "ios": [],
       "android_commit": null,
-      "note": "Сборка Android; задачи генерации повторяют скрипты iOS"
+      "note": "Копирование картинок OrcaSlicer — scripts/generate-orca-icons.py → project/Resources/*.xcassets"
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/ProjectScreen.kt": {
       "module": "feature/project",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/project/Sources/ProjectScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: AnnotatedString.fromHtml — свой разбор тегов, которые оставляет Compose (заголовки без увеличения, без маркеров списков, без <img>; курсива нет — у Inter нет курсивного начертания). Ошибки Kotlin: KDoc ProjectRoute называет несуществующий [shown]; FileImage не учитывает EXIF-поворот; в тёмной теме «Set as cover» и «Rename» плохо читаются (как в Android)."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/ProjectViewModel.kt": {
       "module": "feature/project",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/project/Sources/ProjectViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Ошибка Kotlin (перенесено): change() запускает по записи на каждое нажатие клавиши на Dispatchers.IO без порядка и без блокировки в ProjectInfoUseCase — быстрый ввод может сохранить и показать старое значение. Channel(BUFFERED) документов — ConflatedChannel."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/navigation/ProjectNavigation.kt": {
       "module": "feature/project",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/project/Sources/navigation/ProjectNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/settings/build.gradle.kts": {
       "module": "feature/settings",
@@ -5250,6 +5347,12 @@
       },
       "note": "Ошибки Kotlin: PrinterThumbnail — produceState(printerCovers.get(path), path) хранит значение без ключа и грузит только при value == null, поэтому после смены принтера остаётся обложка прежнего (перенесено как есть); Skip в диалоге материалов траекторий сохраняет без результата экспорта, а отмена выбора материалов его показывает; KDoc openSettingsOfPart описывает pickPart. iOS: закрытая выдвижная панель Compact не держит сайдбар, поэтому свёртки, режим выбора и цели выбора сбрасываются при каждом открытии; ConfigsOverwriteConfirmDialog — алерт с четырьмя кнопками, его cancelOverwrite (касание снаружи) недостижим."
     },
+    "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ProjectShortcuts.kt": {
+      "module": "feature/sidebar",
+      "status": "todo",
+      "ios": [],
+      "android_commit": null
+    },
     "feature/sidebar/src/main/res/values-ca/strings.xml": {
       "module": "feature/sidebar",
       "status": "done",
@@ -5459,6 +5562,24 @@
         "kotlin": 5,
         "swift": 5
       }
+    },
+    "ios-only/app/Sources/DiagnosticReports.swift": {
+      "module": "app",
+      "status": "ios-only",
+      "ios": [
+        "app/Sources/DiagnosticReports.swift"
+      ],
+      "android_commit": null,
+      "note": "Отчёты MetricKit о прошлых запусках: на iOS сбой ядра закрывает приложение, у Android ядро в своём процессе."
+    },
+    "ios-only/app/Sources/SlicingBackgroundTask.swift": {
+      "module": "app",
+      "status": "ios-only",
+      "ios": [
+        "app/Sources/SlicingBackgroundTask.swift"
+      ],
+      "android_commit": null,
+      "note": "Фоновая задача UIApplication на время нарезки, как foreground-сервис нарезки Android; через ~30 с iOS приостанавливает приложение. BGContinuedProcessingTask — M9."
     },
     "network/printhost/build.gradle.kts": {
       "module": "network/printhost",
@@ -5816,7 +5937,7 @@
       "ios": [
         "render/scene/Sources/OrcaCamera.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PaintCursor.kt": {
       "module": "render/scene",
@@ -5874,7 +5995,7 @@
         "render/scene/Sources/PlateViewController.swift",
         "render/scene/Sources/PlateViewModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "declarations": {
         "VolumeScaleFrame": "done",
         "PlateView": "done",
@@ -5905,7 +6026,7 @@
         "convexHull": "done",
         "polygonCentroid": "done"
       },
-      "note": "Жесты — касания UIKit (PlateTouchView), переданные как события Compose; пауза GL-потока — по уведомлениям UIApplication; MultisampleConfigChooser заменён конфигурацией OrcaGLView."
+      "note": "Жесты — касания UIKit (PlateTouchView), переданные как события Compose; пауза GL-потока — по уведомлениям UIApplication; MultisampleConfigChooser заменён конфигурацией OrcaGLView. 04a01730: мышь — указатель iPadOS (непрямые касания, кнопки, колесо через UIPanGestureRecognizer со scroll, наведение UIHoverGestureRecognizer); Ctrl — ⌘, Control-щелчок — правая кнопка; 10 pt прокрутки = одно деление колеса. Курсор «рука» n/a. Камера сохраняется при пересоздании вида, пока живёт PlateViewCamera; переключение Compact/Wide пересоздаёт страницу целиком (OrcaSidebarLayout) — нужен аналог movableContentOf. Ошибки Kotlin: щелчок по пустому месту с Ctrl сохраняет выделение (в Orca — только с Shift или Cmd при открытом гизмо); keyDrag не очищается, когда drag заменяют."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SceneData.kt": {
       "module": "render/scene",
@@ -8230,24 +8351,6 @@
         "storage/api/Sources/SystemFonts.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
-    },
-    "ios-only/app/Sources/DiagnosticReports.swift": {
-      "module": "app",
-      "status": "ios-only",
-      "ios": [
-        "app/Sources/DiagnosticReports.swift"
-      ],
-      "android_commit": null,
-      "note": "Отчёты MetricKit о прошлых запусках: на iOS сбой ядра закрывает приложение, у Android ядро в своём процессе."
-    },
-    "ios-only/app/Sources/SlicingBackgroundTask.swift": {
-      "module": "app",
-      "status": "ios-only",
-      "ios": [
-        "app/Sources/SlicingBackgroundTask.swift"
-      ],
-      "android_commit": null,
-      "note": "Фоновая задача UIApplication на время нарезки, как foreground-сервис нарезки Android; через ~30 с iOS приостанавливает приложение. BGContinuedProcessingTask — M9."
     }
   }
 }
