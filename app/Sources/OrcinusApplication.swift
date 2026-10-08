@@ -62,8 +62,10 @@ struct OrcinusApplication: App {
                 .environment(\.toolpathsExport, $toolpathsExport)
                 // A document a page picks becomes a reference the app can open again.
                 .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
-                // OrcaSlicer's own texts, such as its settings, come from its catalogue.
+                // OrcaSlicer's own texts, such as its settings, come from its catalogue,
+                // and those of its web pages, such as the Setup Wizard's, from text.js.
                 .orcaCatalog()
+                .orcaWebTexts()
                 .orcinusTheme()
                 .orcaWindowLayout()
             }
