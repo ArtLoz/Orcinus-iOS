@@ -817,33 +817,43 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/ExportResultDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/ExportResultDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/PlateText.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/PlateText.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/ShareDocument.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/ShareDocument.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/ToolpathsExport.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/ToolpathsExport.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/navigation/OverlayPage.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/navigation/OverlayPage.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/network/LocalNetworkAccess.kt": {
       "module": "core/ui",
@@ -903,153 +913,208 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/AddObjectItems.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/AddObjectItems.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ArchivePreviewSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ArchivePreviewSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Возможная ошибка Kotlin: ключ списка — путь и размер, два одинаковых элемента архива роняют LazyColumn."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/CanvasViewMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/CanvasViewMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/DailyTips.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/DailyTips.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/LoadProgressDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/LoadProgressDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/NameErrorDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/NameErrorDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/NoticeNotification.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/NoticeNotification.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ObjColorDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ObjColorDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ObjectMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ObjectMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: objectMenuState сравнивает рамку копии с печатной областью без начала текущего стола (plateOrigins), так что на столах после первого «Center» судится по первому столу, а Flush Options не появляется."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PartMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PartMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PartPlateMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PartPlateMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PlateNotifications.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PlateNotifications.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PlateSettingsSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PlateSettingsSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PlateStrip.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PlateStrip.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProfileUpdateDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ProfileUpdateDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProjectDialogs.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/ui/Sources/plate/ProjectDialogs.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "ProjectPresetChangesDialog и kindLabel ждут SwiftUI-видов settings (PresetChangeRow, FullCompareDialog, SavePresetDialog)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProjectDropSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ProjectDropSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/SelectionMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/SelectionMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/SliceButton.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/SliceButton.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/SliceNotifications.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/SliceNotifications.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/StepMeshDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/StepMeshDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: «NaN» в поле отклонения роняет (NaN / slider).roundToInt()."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/VolumeNames.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/VolumeNames.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/VolumesMenu.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/VolumesMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/preset/ChoiceListSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/preset/ChoiceListSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Возможная ошибка Kotlin: ключ списка — сам текст, повтор текста роняет LazyColumn (в SwiftUI — дубли id)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/preset/PresetListSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/preset/PresetListSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/BedShapeSheet.kt": {
       "module": "core/ui",
@@ -1187,9 +1252,12 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsPages.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "partial",
+      "ios": [
+        "core/ui/Sources/settings/SettingsPages.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Пока только parseColor() для PresetListSheet; страницы — на этапе настроек."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearch.kt": {
       "module": "core/ui",
