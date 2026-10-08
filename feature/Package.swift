@@ -60,3 +60,12 @@ package.targets.append(
         path: "setup/Tests"
     )
 )
+
+// The Kotlin tests of :feature:sidebar.
+package.targets.append(
+    .testTarget(
+        name: "FeatureSidebarTests",
+        dependencies: ["FeatureSidebar", .product(name: "CoreModel", package: "core")],
+        path: "sidebar/Tests"
+    )
+)
