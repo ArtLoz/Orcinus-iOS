@@ -25,7 +25,7 @@
         "app/Sources/OrcinusApplication.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Тема и светлая строка состояния. Заставка, открытые документы, язык ядра — по этапам."
+      "note": "Тема, светлая строка состояния, язык ядра. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9), горячих клавиш (dispatchKeyEvent, onProvideKeyboardShortcuts), смены языка пересозданием (на iOS язык приложения меняет система)."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
       "module": "app",
@@ -56,7 +56,7 @@
         "app/Sources/di/PrinterStageStandIns.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Все члены в порядке Kotlin, кроме фабрик view model (придут с фичами), noticeCatalog (:data:notices, с «О программе») и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns.swift."
+      "note": "Все члены в порядке Kotlin, кроме фабрик view model фич, которые ещё не перенесены (sidebarViewModel и setupWizardViewModel есть), noticeCatalog (:data:notices, с «О программе») и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns.swift."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
@@ -91,8 +91,8 @@
         "app/Sources/ui/OrcinusApp.swift",
         "app/Sources/ui/Workspace.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Каркас M1: стек страниц, вкладки, боковая панель Compact/Wide. AppShellViewModel и связи с функциями — по этапам."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Перенесено на 04a01730, кроме горячих клавиш (WorkspaceShortcuts, ProjectShortcuts, covered), перетаскивания файлов на окно (M9) и страниц ещё не перенесённых фич (настройки пресетов, Preferences, About, Troubleshoot, Network Test, таблица объектов; Home, Device, Project). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Боковая панель: docked/opened как на 04a01730, но «закреплена» = Wide, пока не перенесён SidebarLayout с Medium/Expanded."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
       "module": "app",
@@ -8239,6 +8239,15 @@
       ],
       "android_commit": null,
       "note": "Отчёты MetricKit о прошлых запусках: на iOS сбой ядра закрывает приложение, у Android ядро в своём процессе."
+    },
+    "ios-only/app/Sources/SlicingBackgroundTask.swift": {
+      "module": "app",
+      "status": "ios-only",
+      "ios": [
+        "app/Sources/SlicingBackgroundTask.swift"
+      ],
+      "android_commit": null,
+      "note": "Фоновая задача UIApplication на время нарезки, как foreground-сервис нарезки Android; через ~30 с iOS приостанавливает приложение. BGContinuedProcessingTask — M9."
     }
   }
 }
