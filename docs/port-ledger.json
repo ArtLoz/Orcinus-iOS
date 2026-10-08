@@ -866,9 +866,12 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/network/LocalNetworkAccess.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/network/LocalNetworkAccess.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "iOS не спрашивает заранее и не сообщает ответ: rememberLocalNetworkAccess(then:) сразу зовёт then(false), iOS спросит при первом соединении. LocalNetworkNotice ведёт в Настройки приложения; notice выставляет фича, когда сеть сообщит отказ (NWPath .localNetworkDenied)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/CppNumbers.kt": {
       "module": "core/ui",
@@ -1136,21 +1139,27 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/CloudLoginSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/CloudLoginSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/CreateFilamentDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/CreateFilamentDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/CreatePrinterDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/CreatePrinterDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/DiffPresetDialog.kt": {
       "module": "core/ui",
@@ -1162,9 +1171,11 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/EditFilamentDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/EditFilamentDialog.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/EditGcodeDialog.kt": {
       "module": "core/ui",
@@ -1184,9 +1195,12 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FlashforgeSendPage.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/FlashforgeSendPage.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin перенесена: без назначенного слота комбо выбирает элемент 0, а подпись элемента 0 в списке — «—», так что первый подходящий слот читается как «—» и выглядит выбранным."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareDialog.kt": {
       "module": "core/ui",
@@ -1228,27 +1242,35 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrintHostDiscoverySheets.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/PrintHostDiscoverySheets.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrintHostQueueSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/PrintHostQueueSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/Printer3dOsSendPage.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/Printer3dOsSendPage.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrinterConnectionSheet.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/PrinterConnectionSheet.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/RammingChart.kt": {
       "module": "core/ui",
