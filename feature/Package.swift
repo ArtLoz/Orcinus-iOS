@@ -45,5 +45,8 @@ let package = Package(
             sources: ["Sources"],
             resources: [.process("Resources")]
         )
-    }
+    } + [
+        // :feature:preview's tests (LegendFormatTest, GcodeWindowTest).
+        .testTarget(name: "FeaturePreviewTests", dependencies: ["FeaturePreview"], path: "preview/Tests"),
+    ]
 )

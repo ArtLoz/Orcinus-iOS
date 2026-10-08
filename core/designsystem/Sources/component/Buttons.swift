@@ -237,7 +237,7 @@ private struct SplitButtonPart: ButtonStyle {
 
 /// OrcaSlicer's 26 px icon button, used next to presets and in panels.
 public struct OrcaIconButton: View {
-    private let icon: OrcaIconName
+    private let image: Image
     private let contentDescription: String
     private let onClick: () -> Void
     private let enabled: Bool
@@ -251,7 +251,23 @@ public struct OrcaIconButton: View {
         onClick: @escaping () -> Void,
         enabled: Bool = true
     ) {
-        self.icon = icon
+        self.image = OrcaIcon.image(icon)
+        self.contentDescription = contentDescription
+        self.onClick = onClick
+        self.enabled = enabled
+        self.tint = .textSide
+    }
+
+    /// An icon the app does not take from OrcaSlicer, in the theme's textSide:
+    /// iOS's share glyph where the Android version draws Android's
+    /// (R.drawable.app_share, which OrcaSlicer has no command for).
+    public init(
+        image: Image,
+        contentDescription: String,
+        onClick: @escaping () -> Void,
+        enabled: Bool = true
+    ) {
+        self.image = image
         self.contentDescription = contentDescription
         self.onClick = onClick
         self.enabled = enabled
@@ -267,7 +283,7 @@ public struct OrcaIconButton: View {
         enabled: Bool = true,
         tint: Color?
     ) {
-        self.icon = icon
+        self.image = OrcaIcon.image(icon)
         self.contentDescription = contentDescription
         self.onClick = onClick
         self.enabled = enabled
@@ -278,7 +294,7 @@ public struct OrcaIconButton: View {
         // A disabled button tints even an icon in its own colours.
         let ownColours = tint == .unspecified && enabled && enabledAbove
         Button(action: onClick) {
-            OrcaIcon.image(icon)
+            image
                 .renderingMode(ownColours ? .original : .template)
                 .resizable()
                 .scaledToFit()
