@@ -70,6 +70,8 @@ targets:
         product: FeaturePreview
       - package: feature
         product: FeatureSidebar
+      - package: feature
+        product: FeatureSetup
       - package: slicing
         product: SlicingAPI
       - package: slicing

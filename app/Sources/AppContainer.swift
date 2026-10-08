@@ -6,6 +6,8 @@ import DataPlate
 import Domain
 import FeaturePrepare
 import FeaturePreview
+import FeatureSetup
+import FeatureSidebar
 import Foundation
 import OSLog
 import RenderScene
@@ -837,6 +839,121 @@ final class AppContainer {
             openSimplify: openSimplify,
             findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
             saveProject: saveProject
+        )
+    }
+
+    func sidebarViewModel() -> SidebarViewModel {
+        SidebarViewModel(
+            observePlate: observePlate,
+            selectPreset: selectPreset,
+            plateFilaments: plateFilaments,
+            settingsTabs: settingsTabs,
+            customPrinter: CustomPrinterUseCase(presetManager: engine, platePresets: platePresets),
+            setBedShape: setBedShape,
+            bedShapeFiles: bedShapeFiles,
+            hostCertificates: hostCertificates,
+            selectPlateObject: selectPlateObject,
+            selectObjectPart: selectObjectPart,
+            addLayerRange: addLayerRange,
+            removeLayerRange: removeLayerRange,
+            selectLayerRange: selectLayerRange,
+            editLayerRange: editLayerRange,
+            copyLayerRanges: CopyLayerRangesUseCase(repository: plateRepository),
+            objectOrder: ObjectOrderUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope),
+            setExtruder: setExtruder,
+            describeFlush: DescribeFlushVolumesUseCase(inspector: engine, repository: plateRepository),
+            setFlush: SetFlushVolumesUseCase(repository: plateRepository),
+            importConfig: importConfig,
+            exportConfig: exportConfig,
+            presetBundles: presetBundles,
+            setSettingsScope: setSettingsScope,
+            setPlateObjectPrintable: setPlateObjectPrintable,
+            setPlateObjectAutoDrop: setPlateObjectAutoDrop,
+            addPlateInstance: addPlateInstance,
+            removeLastPlateInstances: removeLastPlateInstances,
+            setNumberOfInstances: setNumberOfInstances,
+            placePlateObject: placePlateObject,
+            renamePlateItem: renamePlateItem,
+            editPlateObject: editPlateObject,
+            addObjectPart: addObjectPart,
+            loadObjectVolumes: loadObjectVolumes,
+            removeObjectPart: removeObjectPart,
+            invalidateCutInfo: invalidateCutInfo,
+            cutConnectors: cutConnectors,
+            removePlateInstance: removePlateInstance,
+            clonePlateObjects: clonePlateObjects,
+            separatePlateInstances: separatePlateInstances,
+            fillBedWithInstances: fillBedWithInstances,
+            copyToClipboard: copyToClipboard,
+            pasteFromClipboard: pasteFromClipboard,
+            deletePlateObject: deletePlateObject,
+            printerConnection: printerConnection,
+            testPhysicalPrinter: testPhysicalPrinter,
+            browsePrintHosts: browsePrintHosts,
+            listHostPrinters: listHostPrinters,
+            cloudLogin: cloudLogin,
+            setFlushOption: setFlushOption,
+            copySettings: copyProcessSettings,
+            pasteSettings: pasteProcessSettings,
+            exportObjectMesh: exportObjectMesh,
+            replaceObjectVolume: replaceObjectVolume,
+            openSimplify: openSimplify,
+            volumeMenu: volumeMenu,
+            changeVolumeType: changeVolumeType,
+            replaceAllVolumesUseCase: replaceAllVolumes,
+            reloadFromDiskUseCase: reloadFromDisk,
+            saveProject: saveProject,
+            exportGcode: exportGcode,
+            exportToolpaths: ExportToolpathsUseCase(documents: AppDocumentExport(directories: directories), sceneFiles: sceneFiles, repository: plateRepository),
+            exportPlateMeshes: ExportPlateMeshesUseCase(
+                inspector: engine,
+                sceneFiles: sceneFiles,
+                documents: AppDocumentExport(directories: directories),
+                folders: AppDocumentFolders(directories: directories),
+                repository: plateRepository
+            ),
+            selectionMenu: SelectionMenuUseCase(
+                repository: plateRepository,
+                placePlateObject: placePlateObject,
+                deletePlateObject: deletePlateObject,
+                removePlateInstance: removePlateInstance
+            ),
+            projectLifecycle: projectLifecycle,
+            calibrateUseCase: CalibrateUseCase(
+                projectLifecycle: projectLifecycle,
+                inspector: engine,
+                presetManager: engine,
+                platePresets: platePresets.port,
+                sceneFiles: sceneFiles,
+                repository: plateRepository,
+                applicationScope: applicationScope
+            ),
+            describeCalibrationPrinterUseCase: DescribeCalibrationPrinterUseCase(inspector: engine, repository: plateRepository),
+            addModelToPlate: addModelToPlate,
+            selectPlate: selectPlate,
+            plateObjects: plateObjects,
+            plateJobs: plateJobs,
+            deletePlate: deletePlate,
+            lockPlate: lockPlate,
+            renamePlate: renamePlate,
+            addPrimitive: addPrimitive,
+            editLayerHeights: editLayerHeights,
+            requestEmboss: requestEmboss,
+            pickListItem: PickListItemUseCase(repository: plateRepository),
+            objectColumns: ObjectListColumnsUseCase(sceneFiles: sceneFiles, repository: plateRepository, placePlateObject: placePlateObject),
+            canvasRequests: canvasRequests,
+            preferences: appPreferences
+        )
+    }
+
+    func setupWizardViewModel(start: SetupStart) -> SetupWizardViewModel {
+        SetupWizardViewModel(
+            start: start,
+            getSetupPrinters: GetSetupPrintersUseCase(presetManager: engine),
+            getSetupFilaments: GetSetupFilamentsUseCase(presetManager: engine),
+            applySetup: applySetup,
+            customFilaments: CustomFilamentsUseCase(presetManager: engine, platePresets: platePresets),
+            saveStealthMode: { [setPreference] enabled in setPreference(AppConfigKeys.stealthMode, String(enabled)) }
         )
     }
 

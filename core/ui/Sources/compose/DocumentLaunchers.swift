@@ -1,18 +1,18 @@
 // iOS: the document contracts of the Android version's
-// rememberLauncherForActivityResult() that PlateSidebar launches. Android
+// rememberLauncherForActivityResult() that PlateSidebar and the app shell
+// launch. Android
 // gives each launcher an activity of its own and calls back the launcher it
 // came from; SwiftUI shows one file importer and one file exporter on a view,
-// so the sidebar's launchers share them: a launch waits in the view's state
+// so the launchers of a view share them: a launch waits in the view's state
 // until its picker shows, and its result goes to the callback its launcher
 // was made with.
 
 import CoreModel
-import CoreUI
 import SwiftUI
 import UniformTypeIdentifiers
 
 /// What a launcher asks the system's picker for.
-enum DocumentContract: Equatable {
+public enum DocumentContract: Equatable, Sendable {
     /// OpenDocument() of "*/*": a document of any type.
     case openDocument
     /// OpenMultipleDocuments() of "*/*": documents of any type, several at once.
@@ -26,31 +26,37 @@ enum DocumentContract: Equatable {
     case createDocument(mimeType: String)
 
     /// The picker is the export that creates the document.
-    var creates: Bool {
+    public var creates: Bool {
         if case .createDocument = self { true } else { false }
     }
 }
 
 /// A launch that waits for its picker, or for the picker's result.
-struct DocumentLaunch {
-    let contract: DocumentContract
+public struct DocumentLaunch {
+    public let contract: DocumentContract
     /// CreateDocument's suggested name.
-    let name: String
+    public let name: String
     /// The documents picked or the one created; none for a pick the user cancelled.
-    let onResult: ([ExternalDocumentReference]) -> Void
+    public let onResult: ([ExternalDocumentReference]) -> Void
 }
 
 /// An ActivityResultLauncher of the contract: `launch` shows the picker, whose
 /// result `onResult` gets, as the launcher's callback does.
 @MainActor
-struct DocumentLauncher {
-    let contract: DocumentContract
-    let launches: Binding<DocumentLaunch?>
-    let onResult: ([ExternalDocumentReference]) -> Void
+public struct DocumentLauncher {
+    public let contract: DocumentContract
+    public let launches: Binding<DocumentLaunch?>
+    public let onResult: ([ExternalDocumentReference]) -> Void
+
+    public init(contract: DocumentContract, launches: Binding<DocumentLaunch?>, onResult: @escaping ([ExternalDocumentReference]) -> Void) {
+        self.contract = contract
+        self.launches = launches
+        self.onResult = onResult
+    }
 
     /// ActivityResultLauncher.launch(): `name` is CreateDocument's suggested
     /// name; the other contracts take every type, or a folder, and no name.
-    func launch(_ name: String = "") {
+    public func launch(_ name: String = "") {
         launches.wrappedValue = DocumentLaunch(contract: contract, name: name, onResult: onResult)
     }
 }
@@ -62,7 +68,7 @@ extension View {
     /// user gives, as Android's provider creates the document the app then
     /// writes. The picked documents are referenced as the app's root says
     /// (documentReference), so the access iOS grants lasts.
-    func documentLaunches(_ launch: Binding<DocumentLaunch?>) -> some View {
+    public func documentLaunches(_ launch: Binding<DocumentLaunch?>) -> some View {
         modifier(DocumentLaunches(launch: launch))
     }
 }

@@ -14,12 +14,14 @@ final class ShellUITests: XCTestCase {
     }
 
     /// A phone in portrait: the tabs share the width, the sidebar is a drawer
-    /// over everything, and opening a page from it closes it.
+    /// over everything with the plate's presets, and opening a page from it
+    /// closes it.
     @MainActor
     func testCompactShell() throws {
         let app = XCUIApplication()
         app.launch()
         try XCTSkipIf(app.windows.firstMatch.frame.width >= 600, "The window is wide: run on a phone")
+        app.declineRestore()
 
         XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Home"].isSelected)
@@ -29,17 +31,27 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Prepare"].isSelected)
         snapshot("shell-compact-prepare")
 
-        app.buttons["Expand sidebar"].tap()
-        XCTAssertTrue(app.buttons["About"].waitForExistence(timeout: 2))
+        // A touch where the button is: XCUITest finds the 3D view's own
+        // accessibility element over it.
+        app.buttons["Expand sidebar"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.staticTexts["Printer"].waitForExistence(timeout: 10))
         snapshot("shell-compact-drawer")
 
-        app.buttons["About"].tap()
+        // Help's About is the sidebar's last action.
+        let about = app.buttons["About"]
+        let window = app.windows.firstMatch
+        for _ in 0..<15 where !(about.exists && about.isHittable) {
+            // A drag up the drawer, which lies over the left of the window.
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)))
+        }
+        about.tap()
         XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 2))
         snapshot("shell-page")
 
         app.navigationBars["About"].buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["Expand sidebar"].waitForExistence(timeout: 2))
-        XCTAssertFalse(app.buttons["About"].exists, "The drawer closes when a page opens from it")
+        XCTAssertFalse(app.staticTexts["Printer"].exists, "The drawer closes when a page opens from it")
         XCTAssertTrue(app.buttons["Prepare"].isSelected, "The tab stays under the page")
     }
 
@@ -52,15 +64,16 @@ final class ShellUITests: XCTestCase {
         if app.windows.firstMatch.frame.width < 600 {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
+        app.declineRestore()
         XCTAssertTrue(app.buttons["Collapse sidebar"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["About"].exists)
+        XCTAssertTrue(app.staticTexts["Printer"].waitForExistence(timeout: 10))
         snapshot("shell-wide")
 
         app.buttons["Preview"].tap()
         XCTAssertTrue(app.buttons["Preview"].isSelected)
-        app.buttons["Collapse sidebar"].tap()
+        app.buttons["Collapse sidebar"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Expand sidebar"].waitForExistence(timeout: 2))
-        XCTAssertFalse(app.buttons["About"].exists)
+        XCTAssertFalse(app.staticTexts["Printer"].exists)
         snapshot("shell-wide-collapsed")
     }
 
@@ -72,5 +85,15 @@ final class ShellUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+extension XCUIApplication {
+    /// "Previously unsaved items have been detected": a run that ended with
+    /// objects on the plate leaves a backup, which the next start offers back.
+    @MainActor
+    func declineRestore() {
+        let no = alerts.buttons["No"]
+        if no.waitForExistence(timeout: 15) { no.tap() }
     }
 }

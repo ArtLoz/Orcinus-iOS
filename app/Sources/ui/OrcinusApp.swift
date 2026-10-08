@@ -1,11 +1,223 @@
+// Port of :app ui/OrcinusApp.kt of the Android version: the app shell's view
+// model and the app's root, the workspace with the pages over it. The
+// workspace itself is in Workspace.swift.
+
+import CoreConcurrency
 import CoreDesignSystem
+import CoreModel
+import CoreUI
+import Domain
+import FeatureSetup
+import FeatureSidebar
 import SwiftUI
 
-/// A page opened over the whole window on top of the workspace, as the Android
-/// version's keys of the root back stack (AboutNavKey, PreferencesNavKey, ...).
-/// The pages arrive with their features; `about` stands for them meanwhile.
+/// App-wide state behind the tab bar: engine start, the slice action, and results that open Preview.
+@MainActor
+@Observable
+final class AppShellViewModel {
+    private let sliceAction: SliceActionUseCase
+    private let setSliceMode: SetSliceModeUseCase
+    private let answerPlateQuestion: AnswerPlateQuestionUseCase
+    private let dismissPlateNotice: DismissPlateNoticeUseCase
+    private let addModelToPlate: AddModelToPlateUseCase
+    private let projectLifecycle: ProjectLifecycleUseCase
+    private let presetNames: @MainActor (PresetKind, String) async -> PresetNameOutcome
+    private let stepMeshPrompt: StepMeshPrompt
+    private let autoSlice: AutoSliceUseCase
+    private let projectBackup: ProjectBackupUseCase
+    private let openFilesUseCase: OpenFilesUseCase
+    private let reloadFromDisk: ReloadFromDiskUseCase
+    /// ObjColorDialog's panel and answer.
+    let objColorPrompt: ObjColorPrompt
+    private let profileUpdates: ProfileUpdatesUseCase
+    @ObservationIgnored private let viewModelScope = AppScope()
+
+    /// The plate, which the shell waits on (the profiles, before the files handed over load).
+    @ObservationIgnored let plateFlow: StateFlow<PlateState>
+
+    /// iOS: what the shell reads of the plate, Kotlin's `plate` collected by
+    /// the screen, so the workspace draws again only when that changes rather
+    /// than with every change of the plate's state.
+    private(set) var plate: ShellPlate
+
+    /// The Preferences' "Default page" once it is read; null before.
+    private(set) var defaultPage: String?
+
+    /// FileArchiveDialog over an archive whose files wait to be picked; null while none does.
+    private(set) var archivePreview: ArchivePreview?
+
+    init(
+        observePlate: ObservePlateUseCase,
+        startEngine: StartEngineUseCase,
+        sliceAction: SliceActionUseCase,
+        setSliceMode: SetSliceModeUseCase,
+        answerPlateQuestion: AnswerPlateQuestionUseCase,
+        dismissPlateNotice: DismissPlateNoticeUseCase,
+        addModelToPlate: AddModelToPlateUseCase,
+        projectLifecycle: ProjectLifecycleUseCase,
+        presetNames: @escaping @MainActor (PresetKind, String) async -> PresetNameOutcome,
+        stepMeshPrompt: StepMeshPrompt,
+        autoSlice: AutoSliceUseCase,
+        projectBackup: ProjectBackupUseCase,
+        defaultPage: AsyncStream<String?>,
+        openFiles: OpenFilesUseCase,
+        reloadFromDisk: ReloadFromDiskUseCase,
+        objColorPrompt: ObjColorPrompt,
+        profileUpdates: ProfileUpdatesUseCase
+    ) {
+        self.sliceAction = sliceAction
+        self.setSliceMode = setSliceMode
+        self.answerPlateQuestion = answerPlateQuestion
+        self.dismissPlateNotice = dismissPlateNotice
+        self.addModelToPlate = addModelToPlate
+        self.projectLifecycle = projectLifecycle
+        self.presetNames = presetNames
+        self.stepMeshPrompt = stepMeshPrompt
+        self.autoSlice = autoSlice
+        self.projectBackup = projectBackup
+        self.openFilesUseCase = openFiles
+        self.reloadFromDisk = reloadFromDisk
+        self.objColorPrompt = objColorPrompt
+        self.profileUpdates = profileUpdates
+        plateFlow = observePlate()
+        plate = ShellPlate(plateFlow.value)
+        archivePreview = openFiles.preview.value
+
+        viewModelScope.launch { await startEngine() }
+        viewModelScope.launch { @MainActor [weak self, plateFlow] in
+            for await next in plateFlow.changes(of: { ShellPlate($0) }) { self?.plate = next }
+        }
+        viewModelScope.launch { @MainActor [weak self, preview = openFiles.preview] in
+            for await next in preview.values() { self?.archivePreview = next }
+        }
+        viewModelScope.launch { @MainActor [weak self] in
+            for await next in defaultPage { self?.defaultPage = next }
+        }
+    }
+
+    deinit { viewModelScope.cancelAll() }
+
+    /// The slice button: the plate or all plates, as its drop-down chose.
+    func slice() { sliceAction() }
+
+    func chooseSliceMode(_ mode: SliceMode) { setSliceMode(mode) }
+
+    /// OrcaSlicer's message boxes while it changes the plate: a load or the object menu.
+    func answer(_ yes: Bool, _ checked: Bool) { answerPlateQuestion(yes, checked) }
+
+    /// The question's third button.
+    func cancelQuestion() { answerPlateQuestion.cancel() }
+
+    /// OK of the message box, with its "Don't show again" when it has one.
+    func dismissNotice(_ checked: Bool) { dismissPlateNotice(checked: checked) }
+
+    /// ProjectDropDialog's choice for the 3MF file that waits; null cancels.
+    func openProjectAs(_ load: ModelLoad?) { addModelToPlate.openAs(load) }
+
+    /// The Cancel of the load's progress dialog.
+    func cancelLoad() { addModelToPlate.cancelLoad() }
+
+    /// The files another app handed over: Plater::load_files() of them.
+    func openFiles(_ documents: [ExternalDocumentReference]) { openFilesUseCase.open(documents) }
+
+    /// FileArchiveDialog's Open with the files picked, or Cancel with null.
+    func answerArchive(_ picked: [ArchiveEntry]?) { openFilesUseCase.answer(picked) }
+
+    /// The questions of New Project and Open Project (Plater::close_with_confirm and the presets' check).
+    func answerSaveChanges(_ save: Bool?, _ remember: Bool) { projectLifecycle.answerSaveChanges(save, remember: remember) }
+
+    /// MainFrame::preview_only_hint()'s Yes: Plater::new_project().
+    func newProject() { projectLifecycle.newProject() }
+
+    func saveProjectTo(_ document: ExternalDocumentReference?) { projectLifecycle.saveTo(document) }
+
+    func saveAsName(_ untitled: String) -> String { projectLifecycle.saveAsName(untitled) }
+
+    func answerPresetChanges(_ answer: PresetChangesAnswer?, _ remember: Bool) { projectLifecycle.answerPresetChanges(answer, remember: remember) }
+
+    /// "Previous unsaved project detected, do you want to restore it?"
+    func answerRestore(_ yes: Bool) { projectBackup.answerRestore(yes) }
+
+    func checkPresetName(_ kind: PresetKind, _ name: String) async -> PresetNameOutcome { await presetNames(kind, name) }
+
+    /// StepMeshDialog's answer, null for Cancel, and its count of triangles.
+    func answerStepMesh(_ choice: StepMeshChoice?) { stepMeshPrompt.answer(choice) }
+
+    func stepTriangleCount(_ linear: Double, _ angle: Double) async -> Int64 { await stepMeshPrompt.triangleCount(linear, angle) }
+
+    /// "Reload from disk": the file the user picked for one the app can no longer read; null for Cancel.
+    func reloadPick(_ document: ExternalDocumentReference?) { reloadFromDisk.pick(document) }
+
+    /// "Do you want to replace it ?" of "Reload from disk".
+    func reloadReplace(_ yes: Bool) { reloadFromDisk.replace(yes) }
+
+    /// MsgUpdateConfig's OK, which installs the configuration packages, or Cancel.
+    func answerProfileUpdates(_ install: Bool) { profileUpdates.answer(install: install) }
+
+    /// Whether the workspace shows Preview, which "Auto slice after changes" asks.
+    func showingPreview(_ shown: Bool) { autoSlice.setPreviewShown(shown) }
+}
+
+/// iOS: the parts of PlateState the app shell reads, which it follows as one
+/// value, so that only their changes draw the workspace again.
+struct ShellPlate: Equatable, Sendable {
+    /// GUI_App::config_wizard_startup(): no printer is set up.
+    var setupRequired: Bool?
+    var loadProgress: LoadProgress?
+    /// The notices the 3D view shows as notifications are no message boxes.
+    var notice: SettingsDialog?
+    var question: SettingsDialog?
+    var projectDrop: ModelPath?
+    var projectPrompt: ProjectPrompt?
+    var reloadPrompt: ReloadPrompt?
+    var stepMesh: StepMeshQuestion?
+    var objColor: ObjColorDialogState?
+    var profileUpdates: ProfileUpdatesNotice?
+    var slicingJob: SliceJobId?
+    var resultJob: SliceJobId?
+    var slicingAll: Bool
+    var previewOnly: PreviewOnly?
+    var projectResets: Int
+    var hasProfiles: Bool
+    var sliceMode: SliceMode
+    var sliceEnabled: Bool
+
+    init(_ plate: PlateState) {
+        setupRequired = plate.presets?.setupRequired
+        loadProgress = plate.loadProgress
+        notice = plate.plateNotices.first { $0.notificationLevel == nil }
+        question = plate.plateQuestion?.question
+        projectDrop = plate.projectDrop
+        projectPrompt = plate.projectPrompt
+        reloadPrompt = plate.reloadPrompt
+        stepMesh = plate.stepMesh
+        objColor = plate.objColor
+        profileUpdates = plate.profileUpdates
+        slicingJob = plate.slicing?.jobId
+        resultJob = plate.result?.jobId
+        slicingAll = plate.slicingAll
+        previewOnly = plate.previewOnly
+        projectResets = plate.projectResets
+        hasProfiles = plate.profiles != nil
+        sliceMode = plate.sliceMode
+        sliceEnabled = plate.sliceEnabled
+    }
+}
+
+/// A page opened over the whole window on top of the workspace: the keys of
+/// the Android version's root back stack above WorkspaceNavKey, which is the
+/// navigation stack's root here. The pages of features not ported yet show
+/// their names meanwhile.
 enum AppPage: Hashable {
+    case setup(SetupNavKey)
+    /// PresetSettingsNavKey: the tab of `kind`, at the setting `optionId` on its page `page`.
+    case presetSettings(kind: PresetKind, optionId: String? = nil, page: String? = nil)
     case about
+    case preferences
+    case troubleshoot
+    /// ObjectTableNavKey.of(item): the Parameter Table, on the row of the item or on none.
+    case objectTable(SettingsItem?)
+    case networkTest
 }
 
 /// The app: the workspace at the root of a navigation stack, and pages pushed
@@ -16,25 +228,126 @@ enum AppPage: Hashable {
 /// bar, which OrcaPageTopBar draws on Android, and its back gesture.
 struct OrcinusApp: View {
     let container: AppContainer
+    let onSliceRequested: () -> Void
+    /// The files another app handed over that wait to load.
+    let openedDocuments: [ExternalDocumentReference]
+    let onDocumentsTaken: () -> Void
+    @State private var shell: AppShellViewModel
     @State private var backStack: [AppPage] = []
+    // The Setup Wizard's "Create" (user_guide_create_printer): CreatePrinterPresetDialog
+    // of the sidebar opens once the wizard has closed.
+    @State private var createPrinterPending = false
+
+    init(
+        container: AppContainer,
+        onSliceRequested: @escaping () -> Void = {},
+        openedDocuments: [ExternalDocumentReference] = [],
+        onDocumentsTaken: @escaping () -> Void = {}
+    ) {
+        self.container = container
+        self.onSliceRequested = onSliceRequested
+        self.openedDocuments = openedDocuments
+        self.onDocumentsTaken = onDocumentsTaken
+        _shell = State(initialValue: AppShellViewModel(
+            observePlate: container.observePlate,
+            startEngine: container.startEngine,
+            sliceAction: container.sliceAction,
+            setSliceMode: container.setSliceMode,
+            answerPlateQuestion: container.answerPlateQuestion,
+            dismissPlateNotice: container.dismissPlateNotice,
+            addModelToPlate: container.addModelToPlate,
+            projectLifecycle: container.projectLifecycle,
+            presetNames: { [container] kind, name in await container.checkPresetName(kind: kind, name: name) },
+            stepMeshPrompt: container.stepMeshPrompt,
+            autoSlice: container.autoSlice,
+            projectBackup: container.projectBackup,
+            defaultPage: container.defaultPage,
+            openFiles: container.openFiles,
+            reloadFromDisk: container.reloadFromDisk,
+            objColorPrompt: container.objColorPrompt,
+            profileUpdates: container.profileUpdates
+        ))
+    }
 
     var body: some View {
         NavigationStack(path: $backStack) {
-            Workspace(container: container, onOpenPage: { backStack.append($0) })
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: AppPage.self) { page in
-                    OrcaPage(title: page.title) {
-                        PagePlaceholder(page: page)
+            Workspace(
+                container: container,
+                shell: shell,
+                onSliceRequested: onSliceRequested,
+                openedDocuments: openedDocuments,
+                onDocumentsTaken: onDocumentsTaken,
+                onOpenWizard: { page in
+                    let start: SetupStart = switch page {
+                    case .printers: .printers
+                    case .filaments: .filaments
+                    case .guide: .guide
                     }
-                }
+                    backStack.append(.setup(SetupNavKey(start: start)))
+                },
+                onOpenSettings: { kind in backStack.append(.presetSettings(kind: kind)) },
+                // The search of the process panel opens the page of the
+                // setting it found (Tab::activate_option).
+                onOpenSetting: { option in
+                    backStack.append(.presetSettings(kind: option.kind, optionId: option.id, page: option.page.first?.msgid))
+                },
+                onOpenAbout: { backStack.append(.about) },
+                onOpenPreferences: { backStack.append(.preferences) },
+                onOpenTroubleshoot: { backStack.append(.troubleshoot) },
+                onOpenObjectTable: { item in backStack.append(.objectTable(item)) },
+                onOpenNetworkTest: { backStack.append(.networkTest) },
+                createPrinterPending: createPrinterPending,
+                onCreatePrinterTaken: { createPrinterPending = false }
+            )
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: AppPage.self) { page in
+                destination(page)
+            }
+        }
+        // GUI_App::config_wizard_startup(): the Setup Wizard opens while no printer is set up.
+        .onChange(of: shell.plate.setupRequired, initial: true) {
+            if shell.plate.setupRequired == true, !backStack.contains(where: \.isSetup) {
+                backStack.append(.setup(SetupNavKey(start: .firstRun)))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ page: AppPage) -> some View {
+        switch page {
+        case .setup(let key):
+            SetupEntry(
+                key: key,
+                createViewModel: { [container] start in container.setupWizardViewModel(start: start) },
+                onClose: { backStack.removeAll(where: \.isSetup) },
+                onCreatePrinter: { createPrinterPending = true },
+                covered: !(backStack.last?.isSetup ?? false),
+                // Plater::priv::on_modify_filament(): the filament tab opens over
+                // the wizard on the preset, in just-edit mode.
+                onEditFilamentPreset: { _, _ in backStack.append(.presetSettings(kind: .filament)) }
+            )
+        default:
+            OrcaPage(title: page.title) {
+                PagePlaceholder(page: page)
+            }
         }
     }
 }
 
 private extension AppPage {
+    var isSetup: Bool {
+        if case .setup = self { true } else { false }
+    }
+
     var title: String {
         switch self {
+        case .setup: "Setup Wizard"
+        case .presetSettings(let kind, _, _): "\(kind)"
         case .about: "About"
+        case .preferences: "Preferences"
+        case .troubleshoot: "Troubleshoot"
+        case .objectTable: "Object Table"
+        case .networkTest: "Network Test"
         }
     }
 }
@@ -58,6 +371,7 @@ struct OrcaPage<Content: View>: View {
     }
 }
 
+/// A page until its feature arrives.
 private struct PagePlaceholder: View {
     let page: AppPage
     @Environment(\.orcaTheme) private var theme

@@ -9,25 +9,25 @@ import CoreModel
 extension String {
     /// Kotlin's substringBefore(delimiter): the text before the first
     /// `delimiter`; without one, `missingDelimiterValue`, the whole text by default.
-    func substringBefore(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
+    public func substringBefore(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
         let index = indexOf(delimiter)
         return index < 0 ? missingDelimiterValue ?? self : substring(0, index)
     }
 
     /// Kotlin's substringAfter(delimiter): the text after the first `delimiter`.
-    func substringAfter(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
+    public func substringAfter(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
         let index = indexOf(delimiter)
         return index < 0 ? missingDelimiterValue ?? self : substring(index + delimiter.utf16.count)
     }
 
     /// Kotlin's substringBeforeLast(delimiter): the text before the last `delimiter`.
-    func substringBeforeLast(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
+    public func substringBeforeLast(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
         let index = lastIndexOf(delimiter)
         return index < 0 ? missingDelimiterValue ?? self : substring(0, index)
     }
 
     /// Kotlin's substringAfterLast(delimiter): the text after the last `delimiter`.
-    func substringAfterLast(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
+    public func substringAfterLast(_ delimiter: String, missingDelimiterValue: String? = nil) -> String {
         let index = lastIndexOf(delimiter)
         return index < 0 ? missingDelimiterValue ?? self : substring(index + delimiter.utf16.count)
     }
