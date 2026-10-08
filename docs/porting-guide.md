@@ -97,11 +97,12 @@
 | `CoroutineScope` в конструкторе, `scope.launch { }` | `AppScope`, `scope.launch { }` |
 | `Job`, `job.cancel()`, `job.join()` | `Task<Void, Never>`, `task.cancel()`, `await task.value` |
 | `Mutex` (kotlinx), `withLock` | `AsyncLock` (`await lock.withLock { }`); actor не годится — он реентерабелен на `await` |
-| `CompletableDeferred` для ответа пользователя | `PromptSlot`. В отличие от `CompletableDeferred`, ответ, пришедший раньше `ask()`, теряется: use case сначала выставляет вопрос в состояние, потом в той же задаче вызывает `ask()`, так что ответ пользователя всегда его застаёт. Тест отвечает после `await scope.idle()` или ожидания состояния; где Kotlin завершает `CompletableDeferred` до `await` (сигнал «началось»), в тесте нужен свой одноразовый `Deferred` |
+| `CompletableDeferred` для ответа пользователя | `PromptSlot`: `await slot.ask { <выставить вопрос в состояние> }` — слот слушает до того, как вопрос показан, как Kotlin заводит `CompletableDeferred` до `update`, и ответ, данный сразу, не теряется. Где Kotlin завершает `CompletableDeferred` до `await` (сигнал «началось»), в тесте нужен свой одноразовый `Deferred` |
 | `Deferred<T>`, который возвращает use case | `Task<T, Never>`, в тесте — `await task.value` |
 | `synchronized`, `@Volatile`, атомики | `Mutex` / `Atomic` (Synchronization); не держать через `await` |
 | `state.first { }` | `try await state.first { }` (`StateFlow.first(where:)`) |
 | `state.map { }.distinctUntilChanged().collect { }` | `for await x in state.changes(of: { … })` |
+| `combine(a, b) { x, y -> … }.distinctUntilChanged().collect { }` двух или трёх `StateFlow` | `for await r in combine(a, b) { x, y in … }` |
 | `withTimeoutOrNull(ms) { }` | `await withTimeoutOrNull(.milliseconds(ms)) { }` |
 | `delay(ms)` | `do { try await Task.sleep(for: .milliseconds(ms)) } catch { return }` |
 | `withContext(Dispatchers.IO) { }` | убирается: порты асинхронны, тяжёлое делает поток ядра |

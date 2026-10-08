@@ -543,8 +543,7 @@ public final class ProjectLifecycleUseCase: Sendable {
 
     /// Shows [prompt] and waits for the answer [slot] takes.
     private func ask<T: Sendable>(_ prompt: ProjectPrompt, _ slot: PromptSlot<T>) async -> T? {
-        repository.update { $0.projectPrompt = prompt }
-        let answer = await slot.ask()
+        let answer = await slot.ask { repository.update { $0.projectPrompt = prompt } }
         repository.update { if $0.projectPrompt == prompt { $0.projectPrompt = nil } }
         return answer
     }

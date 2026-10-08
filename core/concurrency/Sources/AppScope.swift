@@ -12,6 +12,9 @@ public final class AppScope: Sendable {
         var tasks: [Int: Task<Void, Never>] = [:]
         var nextTask = 0
         var idleWaiters: [CheckedContinuation<Void, Never>] = []
+        /// How many times cancelAll() ran: a task whose launch began before it,
+        /// running its immediate part meanwhile, is cancelled once it is kept.
+        var cancellations = 0
     }
 
     private let state = Mutex(State())
@@ -30,10 +33,10 @@ public final class AppScope: Sendable {
     /// Starts `operation` in the scope: `scope.launch { }`.
     @discardableResult
     public func launch(_ operation: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
-        let id = state.withLock { state in
+        let (id, cancellations) = state.withLock { state in
             defer { state.nextTask += 1 }
             state.running.insert(state.nextTask)
-            return state.nextTask
+            return (state.nextTask, state.cancellations)
         }
         let body: @Sendable () async -> Void = {
             await operation()
@@ -45,18 +48,25 @@ public final class AppScope: Sendable {
         } else {
             task = Task(operation: body)
         }
-        // An immediate task may have ended already.
-        state.withLock { state in
+        // An immediate task may have ended already, or cancelAll() have run since it started.
+        let cancelled = state.withLock { state -> Bool in
             if state.running.contains(id) {
                 state.tasks[id] = task
             }
+            return state.cancellations != cancellations
+        }
+        if cancelled {
+            task.cancel()
         }
         return task
     }
 
     /// Cancels every task of the scope.
     public func cancelAll() {
-        let tasks = state.withLock { Array($0.tasks.values) }
+        let tasks = state.withLock { state in
+            state.cancellations += 1
+            return Array(state.tasks.values)
+        }
         for task in tasks {
             task.cancel()
         }

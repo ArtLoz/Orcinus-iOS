@@ -25,8 +25,7 @@ public final class StepMeshPrompt: Sendable {
 
     /// The options the user chose for [source], which the dialog opens with [options]; null for Cancel.
     public func ask(_ source: ModelPath, _ options: StepMeshOptions) async -> StepMeshOptions? {
-        repository.update { $0.stepMesh = StepMeshQuestion(source: source, options: options) }
-        let choice = await reply.ask()
+        let choice = await reply.ask { repository.update { $0.stepMesh = StepMeshQuestion(source: source, options: options) } }
         repository.update { $0.stepMesh = nil }
         // Kotlin's await() throws for a cancelled load, past its finally.
         if Task.isCancelled { return nil }

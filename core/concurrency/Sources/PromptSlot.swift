@@ -9,7 +9,10 @@ import Synchronization
 public final class PromptSlot<Answer: Sendable>: Sendable {
     private struct Pending {
         let id: Int
-        let continuation: CheckedContinuation<Answer?, Never>
+        /// Set once the asker waits.
+        var continuation: CheckedContinuation<Answer?, Never>?
+        /// An answer given before the asker waits, which it takes when it does.
+        var early: Answer??
     }
 
     private struct State {
@@ -28,19 +31,41 @@ public final class PromptSlot<Answer: Sendable>: Sendable {
 
     /// Waits for `answer(_:)`; nil when the question is replaced or the task is cancelled.
     public func ask() async -> Answer? {
-        let id = state.withLock { state -> Int in
+        await ask {}
+    }
+
+    /// Listens for the answer, then calls `show`, which shows the question,
+    /// and waits for `answer(_:)`, as Kotlin keeps its `CompletableDeferred`
+    /// before it shows the question in the state: an answer given as soon as
+    /// the question shows is not lost. Nil when the question is replaced or
+    /// the task is cancelled.
+    public func ask(_ show: () -> Void) async -> Answer? {
+        let (id, replaced) = state.withLock { state -> (Int, CheckedContinuation<Answer?, Never>?) in
             defer { state.nextId += 1 }
-            return state.nextId
+            let replaced = state.pending?.continuation
+            state.pending = Pending(id: state.nextId)
+            return (state.nextId, replaced)
         }
+        replaced?.resume(returning: nil)
+        show()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let replaced = state.withLock { state -> CheckedContinuation<Answer?, Never>? in
-                    let replaced = state.pending?.continuation
-                    state.pending = Pending(id: id, continuation: continuation)
-                    return replaced
+                let resume = state.withLock { state -> Answer?? in
+                    guard var pending = state.pending, pending.id == id else {
+                        // Replaced before it waited.
+                        return .some(nil)
+                    }
+                    if let early = pending.early {
+                        state.pending = nil
+                        return .some(early)
+                    }
+                    pending.continuation = continuation
+                    state.pending = pending
+                    return nil
                 }
-                replaced?.resume(returning: nil)
-                if Task.isCancelled {
+                if let resume {
+                    continuation.resume(returning: resume)
+                } else if Task.isCancelled {
                     resolve(id: id, with: nil)
                 }
             }
@@ -52,17 +77,33 @@ public final class PromptSlot<Answer: Sendable>: Sendable {
     /// Answers the question that waits, if any.
     public func answer(_ answer: Answer?) {
         let pending = state.withLock { state -> CheckedContinuation<Answer?, Never>? in
-            defer { state.pending = nil }
-            return state.pending?.continuation
+            guard var pending = state.pending else { return nil }
+            guard let continuation = pending.continuation else {
+                // Shown, not yet waited for: the asker takes it when it waits.
+                if pending.early == nil {
+                    pending.early = .some(answer)
+                    state.pending = pending
+                }
+                return nil
+            }
+            state.pending = nil
+            return continuation
         }
         pending?.resume(returning: answer)
     }
 
     private func resolve(id: Int, with answer: Answer?) {
         let pending = state.withLock { state -> CheckedContinuation<Answer?, Never>? in
-            guard let pending = state.pending, pending.id == id else { return nil }
+            guard var pending = state.pending, pending.id == id else { return nil }
+            guard let continuation = pending.continuation else {
+                if pending.early == nil {
+                    pending.early = .some(answer)
+                    state.pending = pending
+                }
+                return nil
+            }
             state.pending = nil
-            return pending.continuation
+            return continuation
         }
         pending?.resume(returning: answer)
     }

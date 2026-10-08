@@ -63,10 +63,11 @@ public final class ObjColorPrompt: Sendable {
     public func ask(_ source: ModelPath, _ question: ObjColorQuestion) async -> ObjColorChoice {
         // get_extruder_colors_from_plater_config()
         let colours = repository.state.value.presets?.filamentColors ?? []
-        let panel = question.error ? nil : ObjColorPanel.open(colours, question: question)
-        repository.update { $0.objColor = ObjColorDialogState(source: source, question: question, panel: panel) }
-        drawPreview()
-        let ok = await reply.ask() ?? false
+        let ok = await reply.ask {
+            let panel = question.error ? nil : ObjColorPanel.open(colours, question: question)
+            repository.update { $0.objColor = ObjColorDialogState(source: source, question: question, panel: panel) }
+            drawPreview()
+        } ?? false
         let answered = repository.state.value.objColor?.panel
         previewJob.withLock { $0 }?.cancel()
         repository.update { $0.objColor = nil }

@@ -120,8 +120,9 @@ public final class OpenFilesUseCase: Sendable {
         }
         // FileArchiveDialog: only the files the desktop app loads from an archive are offered.
         let offered = entries.filter { $0.path.wholeMatch(of: Self.archiveFiles) != nil }
-        previewState.update { $0 = ArchivePreview(name: archiveName, entries: offered, picked: offered.count == 1 ? offered : []) }
-        let picked = await reply.ask()
+        let picked = await reply.ask {
+            previewState.update { $0 = ArchivePreview(name: archiveName, entries: offered, picked: offered.count == 1 ? offered : []) }
+        }
         previewState.update { $0 = nil }
         guard let picked, !picked.isEmpty else { return }
         switch await archives.extract(archive: archive, entries: picked) {

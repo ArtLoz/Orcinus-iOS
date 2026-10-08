@@ -153,6 +153,39 @@ private final class Log: Sendable {
     }
 }
 
+@Suite struct PromptSlotShowTests {
+    @Test func anAnswerGivenAsTheQuestionShowsIsKept() async {
+        let slot = PromptSlot<Int>()
+        // The answer comes while the question is shown, before the asker waits.
+        let answer = await slot.ask { slot.answer(7) }
+        #expect(answer == 7)
+        #expect(!slot.isAsking)
+    }
+
+    @Test func theSlotAsksFromBeforeTheQuestionShows() async {
+        final class Shown: @unchecked Sendable { var asking = false }
+        let slot = PromptSlot<Int>()
+        let shown = Shown()
+        let task = Task { await slot.ask { shown.asking = slot.isAsking } }
+        while !slot.isAsking { await Task.yield() }
+        slot.answer(3)
+        #expect(await task.value == 3)
+        #expect(shown.asking)
+    }
+}
+
+@Suite struct CancelAllTests {
+    @Test func aTaskLaunchedWhileCancelAllRunsIsCancelledToo() async {
+        let scope = AppScope(immediate: true)
+        // The immediate part of the outer task calls cancelAll() before launch keeps it.
+        scope.launch {
+            scope.cancelAll()
+            while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(1)) }
+        }
+        await scope.idle()
+    }
+}
+
 @Suite struct ImmediateScopeTests {
     @Test func anImmediateScopeRunsWorkThatNeverWaitsBeforeLaunchReturns() async {
         let scope = AppScope(immediate: true)
@@ -184,5 +217,38 @@ private final class Log: Sendable {
             return 1
         }
         #expect(late == nil)
+    }
+}
+
+@Suite struct CombineTests {
+    @Test func twoFlowsGiveTheirTransformAtOnceAndOnEveryChangeButEqualOnes() async {
+        let a = StateFlow(1)
+        let b = StateFlow("x")
+        var results = combine(a, b) { number, text in "\(number)\(text)" }.makeAsyncIterator()
+        #expect(await results.next() == "1x")
+        a.update { $0 = 2 }
+        #expect(await results.next() == "2x")
+        b.update { $0 = "y" }
+        #expect(await results.next() == "2y")
+    }
+
+    @Test func anEqualResultIsNotGivenAgain() async {
+        let a = StateFlow(1)
+        let b = StateFlow(10)
+        var results = combine(a, b) { x, y in x + y > 15 }.makeAsyncIterator()
+        #expect(await results.next() == false)
+        a.update { $0 = 2 }
+        b.update { $0 = 20 }
+        #expect(await results.next() == true)
+    }
+
+    @Test func threeFlowsCombine() async {
+        let a = StateFlow(1)
+        let b = StateFlow(2)
+        let c = StateFlow(3)
+        var results = combine(a, b, c) { x, y, z in x * 100 + y * 10 + z }.makeAsyncIterator()
+        #expect(await results.next() == 123)
+        c.update { $0 = 4 }
+        #expect(await results.next() == 124)
     }
 }

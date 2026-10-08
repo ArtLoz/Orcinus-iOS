@@ -89,8 +89,7 @@ public final class ProjectBackupUseCase: Sendable {
 
     private func offerRestore() async {
         guard let backup = files.read() else { return }
-        repository.update { $0.projectPrompt = .restoreBackup }
-        let reply = await answer.ask()
+        let reply = await answer.ask { repository.update { $0.projectPrompt = .restoreBackup } }
         repository.update { if $0.projectPrompt == .restoreBackup { $0.projectPrompt = nil } }
         // No answer: the task was cancelled, where Kotlin's await() throws.
         guard let yes = reply else { return }

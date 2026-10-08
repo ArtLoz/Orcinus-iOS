@@ -249,8 +249,7 @@ public final class ReloadFromDiskUseCase: Sendable {
 
     /// A question of the reload waits on the plate for its answer.
     private func ask<T: Sendable>(_ prompt: ReloadPrompt, _ slot: PromptSlot<T>) async -> T? {
-        repository.update { $0.reloadPrompt = prompt }
-        let answer = await slot.ask()
+        let answer = await slot.ask { repository.update { $0.reloadPrompt = prompt } }
         repository.update { if $0.reloadPrompt == prompt { $0.reloadPrompt = nil } }
         return answer
     }
