@@ -49,7 +49,7 @@
 "share_project" = "Поділитися проєктом";
 "gcode_saved" = "G-code збережено";
 "gcode_save_failed" = "Не вдалося зберегти файл";
-"printer_host_local_network" = "Немає доступу до пристроїв у локальній мережі, тому принтери в мережі Wi-Fi недоступні. Надайте програмі цей доступ у налаштуваннях Android.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Принтер: %@";
 "printer_host_self_test" = "Калібрування перед друком";
 "printer_host_filament_mapping" = "Розподіл філаментів за слотами:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Блокувальник підтримки (%1$@)";
 "object_part_support_enforcer" = "Примусова підтримка (%1$@)";
 "plate_locked" = "Пластину заблоковано";
-"post_process_skipped" = "Скрипти постобробки з налаштувань процесу не виконано: Android не може їх запустити.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Згорнути";

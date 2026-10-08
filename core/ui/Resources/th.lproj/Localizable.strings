@@ -49,7 +49,7 @@
 "share_project" = "แชร์โครงการ";
 "gcode_saved" = "บันทึก G-code แล้ว";
 "gcode_save_failed" = "ไม่สามารถบันทึกไฟล์ได้";
-"printer_host_local_network" = "ไม่มีสิทธิ์เข้าถึงอุปกรณ์ในเครือข่ายท้องถิ่น จึงไม่สามารถเชื่อมต่อเครื่องพิมพ์ผ่าน Wi-Fi ได้ โปรดอนุญาตสิทธิ์นี้ให้แอปในการตั้งค่า Android";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "เครื่องพิมพ์: %@";
 "printer_host_self_test" = "ปรับเทียบก่อนพิมพ์";
 "printer_host_filament_mapping" = "เส้นพลาสติกตามช่อง:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "ตัวบล็อกส่วนรองรับ (%1$@)";
 "object_part_support_enforcer" = "กำหนดส่วนรองรับ (%1$@)";
 "plate_locked" = "ฐานพิมพ์ถูกล็อค";
-"post_process_skipped" = "ไม่ได้รันสคริปต์หลังการประมวลผลของกระบวนการ: Android ไม่สามารถรันสคริปต์เหล่านี้ได้";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "ย่อ";

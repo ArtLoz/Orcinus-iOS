@@ -49,7 +49,7 @@
 "share_project" = "Chia sẻ dự án";
 "gcode_saved" = "Đã lưu G-code";
 "gcode_save_failed" = "Không thể lưu file";
-"printer_host_local_network" = "Không có quyền truy cập thiết bị trong mạng cục bộ nên không thể kết nối với máy in qua Wi-Fi. Hãy cấp quyền này cho ứng dụng trong cài đặt Android.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Máy in: %@";
 "printer_host_self_test" = "Hiệu chỉnh trước khi in";
 "printer_host_filament_mapping" = "Filament theo khe:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Chặn support (%1$@)";
 "object_part_support_enforcer" = "Bắt buộc support (%1$@)";
 "plate_locked" = "Plate đã khóa";
-"post_process_skipped" = "Các script hậu xử lý của quy trình chưa được chạy: Android không thể chạy chúng.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Thu nhỏ";

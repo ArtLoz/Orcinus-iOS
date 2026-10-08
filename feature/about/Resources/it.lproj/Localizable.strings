@@ -4,7 +4,7 @@
 "back" = "Indietro";
 "app_version" = "Versione %1$@";
 "app_engine" = "Motore di OrcaSlicer %1$@";
-"app_summary" = "Uno slicer per la stampa 3D su Android. Elabora i modelli con il motore di OrcaSlicer e i suoi profili di stampanti e filamenti.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Collaboratori di Orcinus";
 "section_license" = "Licenza";
 "license_notice" = "Orcinus è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della GNU Affero General Public License versione 3, come pubblicata dalla Free Software Foundation.\n\nQuesto programma è distribuito nella speranza che sia utile, ma SENZA ALCUNA GARANZIA, nemmeno la garanzia implicita di COMMERCIABILITÀ o di IDONEITÀ PER UNO SCOPO PARTICOLARE. Per maggiori dettagli consulta il testo della licenza.";

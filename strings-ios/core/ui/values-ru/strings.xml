@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="printer_host_local_network">Нет доступа к устройствам локальной сети: без него принтеры по Wi-Fi недоступны. Разрешите его приложению в Настройках iOS: Конфиденциальность и безопасность, Локальная сеть.</string>
+    <string name="post_process_skipped">Скрипты постобработки из настроек процесса не выполнены: на iOS их нельзя запустить.</string>
+</resources>

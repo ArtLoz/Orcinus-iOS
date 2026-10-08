@@ -49,7 +49,7 @@
 "share_project" = "Dela projektet";
 "gcode_saved" = "G-code sparad";
 "gcode_save_failed" = "Filen kunde inte sparas";
-"printer_host_local_network" = "Ingen åtkomst till enheter i det lokala nätverket, så skrivare på Wi-Fi kan inte nås. Tillåt det för appen i Android-inställningarna.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Skrivare: %@";
 "printer_host_self_test" = "Kalibrera före utskrift";
 "printer_host_filament_mapping" = "Filament per fack:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Supportblockerare (%1$@)";
 "object_part_support_enforcer" = "Supportförstärkare (%1$@)";
 "plate_locked" = "Plattan är låst";
-"post_process_skipped" = "Processens efterbearbetningsskript kördes inte: Android kan inte köra dem.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimera";

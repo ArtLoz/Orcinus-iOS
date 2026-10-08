@@ -4,7 +4,7 @@
 "back" = "Zpět";
 "app_version" = "Verze %1$@";
 "app_engine" = "Jádro OrcaSlicer %1$@";
-"app_summary" = "Slicer pro 3D tisk na Androidu. Slicuje modely jádrem OrcaSlicer s jeho profily tiskáren a filamentů.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Přispěvatelé projektu Orcinus";
 "section_license" = "Licence";
 "license_notice" = "Orcinus je svobodný software: můžete jej šířit a/nebo upravovat podle podmínek licence GNU Affero General Public License verze 3, jak ji zveřejnila Free Software Foundation.\n\nTento program je šířen v naději, že bude užitečný, avšak BEZ JAKÉKOLI ZÁRUKY, a to i bez předpokládané záruky PRODEJNOSTI nebo VHODNOSTI PRO URČITÝ ÚČEL. Podrobnosti najdete v textu licence.";

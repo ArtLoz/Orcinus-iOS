@@ -49,7 +49,7 @@
 "share_project" = "Sdílet projekt";
 "gcode_saved" = "G-code uložen";
 "gcode_save_failed" = "Soubor se nepodařilo uložit";
-"printer_host_local_network" = "Chybí přístup k zařízením v místní síti, takže tiskárny připojené přes Wi-Fi nejsou dostupné. Povolte ho aplikaci v nastavení Androidu.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Tiskárna: %@";
 "printer_host_self_test" = "Kalibrovat před tiskem";
 "printer_host_filament_mapping" = "Přiřazení filamentů ke slotům:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Blokátor podpory (%1$@)";
 "object_part_support_enforcer" = "Vynucovač podpory (%1$@)";
 "plate_locked" = "Deska zamčena";
-"post_process_skipped" = "Post-processing skripty z nastavení procesu nebyly spuštěny: Android je spustit neumí.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimalizovat";

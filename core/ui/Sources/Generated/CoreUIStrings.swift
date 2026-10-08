@@ -152,7 +152,7 @@ public enum CoreUIStrings {
     /// The file could not be saved
     public static var gcodeSaveFailed: String { text("gcode_save_failed") }
 
-    /// No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the Android settings.
+    /// No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.
     public static var printerHostLocalNetwork: String { text("printer_host_local_network") }
 
     /// Printer: %s
@@ -242,7 +242,7 @@ public enum CoreUIStrings {
     /// Plate locked
     public static var plateLocked: String { text("plate_locked") }
 
-    /// The post-processing scripts of the process were not run: Android cannot run them.
+    /// The post-processing scripts of the process were not run: iOS cannot run them.
     public static var postProcessSkipped: String { text("post_process_skipped") }
 
     /// Minimize

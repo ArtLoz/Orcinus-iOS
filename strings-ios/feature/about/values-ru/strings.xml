@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_summary">Слайсер для 3D-печати на iPhone и iPad. Нарезает модели ядром OrcaSlicer с его профилями принтеров и материалов.</string>
+</resources>

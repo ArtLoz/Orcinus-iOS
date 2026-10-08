@@ -49,7 +49,7 @@
 "share_project" = "Share project";
 "gcode_saved" = "G-code saved";
 "gcode_save_failed" = "The file could not be saved";
-"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the Android settings.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Printer: %@";
 "printer_host_self_test" = "Calibrate before printing";
 "printer_host_filament_mapping" = "Filaments by slot:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Support blocker (%1$@)";
 "object_part_support_enforcer" = "Support enforcer (%1$@)";
 "plate_locked" = "Plate locked";
-"post_process_skipped" = "The post-processing scripts of the process were not run: Android cannot run them.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimize";

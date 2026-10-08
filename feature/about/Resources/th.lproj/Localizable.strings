@@ -4,7 +4,7 @@
 "back" = "กลับ";
 "app_version" = "เวอร์ชัน %1$@";
 "app_engine" = "เอนจิน OrcaSlicer %1$@";
-"app_summary" = "สไลเซอร์สำหรับการพิมพ์ 3 มิติบน Android สไลซ์โมเดลด้วยเอนจิน OrcaSlicer พร้อมโปรไฟล์เครื่องพิมพ์และเส้นพลาสติกของ OrcaSlicer";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 ผู้ร่วมพัฒนา Orcinus";
 "section_license" = "ใบอนุญาต";
 "license_notice" = "Orcinus เป็นซอฟต์แวร์เสรี คุณสามารถแจกจ่ายต่อและ/หรือแก้ไขได้ภายใต้เงื่อนไขของ GNU Affero General Public License เวอร์ชัน 3 ที่เผยแพร่โดย Free Software Foundation\n\nโปรแกรมนี้เผยแพร่ด้วยความหวังว่าจะเป็นประโยชน์ แต่ไม่มีการรับประกันใด ๆ ทั้งสิ้น แม้แต่การรับประกันโดยนัยถึงความสามารถในการจำหน่ายหรือความเหมาะสมสำหรับวัตถุประสงค์เฉพาะ ดูรายละเอียดเพิ่มเติมได้ในข้อความใบอนุญาต";

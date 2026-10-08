@@ -18,6 +18,11 @@ getString(id, args) does, in the locale of the language it is in; its %s
 become %@ and its %d %ld for Swift's String(format:). One without arguments
 is returned as it is, % signs included, as Android's getString(id) returns it.
 
+Strings that name Android get iOS's own wording from strings-ios/<module>/
+values*/strings.xml, in the same format: a string strings-ios/<module>/values/
+words anew takes, in every language, that language's text from strings-ios,
+or else the iOS English one, never Android's.
+
 --check only compares the generated files with what is on disk.
 """
 
@@ -28,6 +33,7 @@ import xml.etree.ElementTree as ET
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(REPO, 'upstream/android')
+IOS = os.path.join(REPO, 'strings-ios')
 
 # Android module: (iOS resources directory, Swift file, Swift enum, bundle).
 MODULES = {
@@ -209,6 +215,8 @@ def outputs():
         resources, swift, enum, bundle = MODULES[module]
         res = os.path.join(ANDROID, module, 'src/main/res')
         english = read_strings(os.path.join(res, 'values/strings.xml'))
+        ios = os.path.join(IOS, module)
+        reworded = ios_strings(module, os.path.join(ios, 'values'), english)
         for directory in sorted(os.listdir(res)):
             match = re.fullmatch(r'values(?:-(.+))?', directory)
             if not match or not os.path.exists(os.path.join(res, directory, 'strings.xml')):
@@ -221,13 +229,36 @@ def outputs():
             extra = set(translated) - set(english)
             if extra:
                 sys.exit(f'{module} values-{qualifier}: strings missing from values/: {", ".join(sorted(extra))}')
+            ios_translated = ios_strings(module, os.path.join(ios, directory), english) if qualifier else reworded
             entries = []
             for name, (text, translatable) in english.items():
-                value = translated[name][0] if translatable and name in translated else text
+                if name in reworded:
+                    value = ios_translated.get(name, reworded[name])[0]
+                else:
+                    value = translated[name][0] if translatable and name in translated else text
                 entries.append((name, apple_format(value) if arguments(text) else value))
             files[os.path.join(REPO, resources, f'{language}.lproj', 'Localizable.strings')] = strings_file(entries)
-        files[os.path.join(REPO, swift)] = swift_file(module, enum, bundle, english)
+        shown = {name: reworded.get(name, entry) for name, entry in english.items()}
+        files[os.path.join(REPO, swift)] = swift_file(module, enum, bundle, shown)
+    unknown = sorted(os.path.relpath(root, IOS) for root, _, names in os.walk(IOS)
+                     if 'strings.xml' in names and os.path.relpath(root, IOS).rsplit('/', 1)[0] not in modules)
+    if unknown:
+        sys.exit(f'strings-ios has strings of no Android module: {", ".join(unknown)}')
     return files
+
+
+def ios_strings(module, directory, english):
+    """iOS's wording of the strings of one language; empty when it has none."""
+    path = os.path.join(directory, 'strings.xml')
+    if not os.path.exists(path):
+        return {}
+    strings = read_strings(path)
+    for name, (text, _) in strings.items():
+        if name not in english:
+            sys.exit(f'{os.path.relpath(path, REPO)}: {name} is no string of {module}')
+        if arguments(text) != arguments(english[name][0]):
+            sys.exit(f'{os.path.relpath(path, REPO)}: {name} has other arguments than Android\'s')
+    return strings
 
 
 def main():

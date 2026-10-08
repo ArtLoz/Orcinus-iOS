@@ -4,7 +4,7 @@
 "back" = "Vissza";
 "app_version" = "%1$@ verzió";
 "app_engine" = "OrcaSlicer motor %1$@";
-"app_summary" = "3D nyomtatási szeletelő Androidra. A modelleket az OrcaSlicer motorral szeleteli, annak nyomtató- és filamentprofiljaival.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Az Orcinus közreműködői";
 "section_license" = "Licenc";
 "license_notice" = "Az Orcinus szabad szoftver: a Free Software Foundation által kiadott GNU Affero General Public License 3. verziójának feltételei szerint terjesztheted és/vagy módosíthatod.\n\nEzt a programot abban a reményben terjesztjük, hogy hasznos lesz, de BÁRMIFÉLE GARANCIA NÉLKÜL; még az ELADHATÓSÁGRA vagy az ADOTT CÉLRA VALÓ ALKALMASSÁGRA vonatkozó hallgatólagos garanciát is kizárva. További részletek a licenc szövegében.";

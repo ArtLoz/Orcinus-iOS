@@ -17,7 +17,7 @@ public enum AboutStrings {
     /// OrcaSlicer engine %1$s
     public static func appEngine(_ argument1: String) -> String { format("app_engine", argument1) }
 
-    /// A 3D printing slicer for Android. It slices models with the OrcaSlicer engine and its printer and filament profiles.
+    /// A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.
     public static var appSummary: String { text("app_summary") }
 
     /// © 2026 Orcinus contributors

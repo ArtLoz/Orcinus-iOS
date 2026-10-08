@@ -49,7 +49,7 @@
 "share_project" = "分享專案";
 "gcode_saved" = "G-code 已儲存";
 "gcode_save_failed" = "無法儲存檔案";
-"printer_host_local_network" = "無法存取區域網路中的裝置，因此無法連線到 Wi-Fi 列印設備。請在 Android 設定中允許本應用程式存取。";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "列印設備：%@";
 "printer_host_self_test" = "列印前校正";
 "printer_host_filament_mapping" = "各槽位的線材：";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "支撐去除器（%1$@）";
 "object_part_support_enforcer" = "支撐添加器（%1$@）";
 "plate_locked" = "列印板已鎖定";
-"post_process_skipped" = "未執行列印參數中的後處理腳本：Android 無法執行這些腳本。";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "最小化";

@@ -4,7 +4,7 @@
 "back" = "Atgal";
 "app_version" = "Versija %1$@";
 "app_engine" = "OrcaSlicer variklis %1$@";
-"app_summary" = "3D spausdinimo sluoksniavimo programa Android įrenginiams. Ji sluoksniuoja modelius OrcaSlicer varikliu, naudodama jo spausdintuvų ir gijų profilius.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Orcinus projekto dalyviai";
 "section_license" = "Licencija";
 "license_notice" = "Orcinus yra laisva programinė įranga: galite ją platinti ir (arba) keisti pagal Free Software Foundation paskelbtos GNU Affero General Public License 3 versijos sąlygas.\n\nŠi programa platinama tikintis, kad ji bus naudinga, tačiau BE JOKIOS GARANTIJOS, netgi be numanomos PERKAMUMO ar TINKAMUMO KONKREČIAM TIKSLUI garantijos. Daugiau informacijos rasite licencijos tekste.";

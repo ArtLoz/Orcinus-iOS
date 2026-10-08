@@ -4,7 +4,7 @@
 "back" = "返回";
 "app_version" = "版本 %1$@";
 "app_engine" = "OrcaSlicer 引擎 %1$@";
-"app_summary" = "適用於 Android 的 3D 列印切片軟體。使用 OrcaSlicer 引擎及其列印設備與線材設定檔對模型進行切片。";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Orcinus 貢獻者";
 "section_license" = "授權";
 "license_notice" = "Orcinus 是自由軟體：您可以依據自由軟體基金會（Free Software Foundation）發布的 GNU Affero General Public License 第 3 版條款，重新散布和/或修改本程式。\n\n散布本程式是希望它能有所助益，但不提供任何擔保；甚至不包含適售性或特定用途適用性的默示擔保。詳情請參閱授權條款全文。";

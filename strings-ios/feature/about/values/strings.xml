@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS's own wording of Android strings that name Android (scripts/generate-strings.py). -->
+<resources>
+    <string name="app_summary">A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.</string>
+</resources>

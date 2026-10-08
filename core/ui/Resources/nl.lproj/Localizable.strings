@@ -49,7 +49,7 @@
 "share_project" = "Project delen";
 "gcode_saved" = "G-code opgeslagen";
 "gcode_save_failed" = "Het bestand kon niet worden opgeslagen";
-"printer_host_local_network" = "Geen toegang tot apparaten in het lokale netwerk, dus printers op Wi-Fi zijn niet bereikbaar. Sta dit toe voor de app in de Android-instellingen.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Printer: %@";
 "printer_host_self_test" = "Kalibreren vóór het printen";
 "printer_host_filament_mapping" = "Filamenten per sleuf:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Ondersteuningsblokkade (%1$@)";
 "object_part_support_enforcer" = "Ondersteuningshandhaver (%1$@)";
 "plate_locked" = "Printbed vergrendeld";
-"post_process_skipped" = "De post-processing scripts van het proces zijn niet uitgevoerd: Android kan ze niet uitvoeren.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimaliseren";

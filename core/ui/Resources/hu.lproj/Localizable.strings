@@ -49,7 +49,7 @@
 "share_project" = "Projekt megosztása";
 "gcode_saved" = "G-code elmentve";
 "gcode_save_failed" = "Nem sikerült menteni a fájlt";
-"printer_host_local_network" = "Nincs hozzáférés a helyi hálózat eszközeihez, ezért a Wi-Fi-n lévő nyomtatók nem érhetők el. Engedélyezd az alkalmazásnak az Android beállításaiban.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Nyomtató: %@";
 "printer_host_self_test" = "Kalibrálás nyomtatás előtt";
 "printer_host_filament_mapping" = "Filamentek férőhelyenként:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Támasz blokkoló (%1$@)";
 "object_part_support_enforcer" = "Támasz kényszerítő (%1$@)";
 "plate_locked" = "Tálca zárolva";
-"post_process_skipped" = "A folyamat utófeldolgozó szkriptjei nem futottak le: Androidon nem futtathatók.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Összecsukás";

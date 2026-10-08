@@ -49,7 +49,7 @@
 "share_project" = "Compartir el projecte";
 "gcode_saved" = "G-code desat";
 "gcode_save_failed" = "No s'ha pogut desar el fitxer";
-"printer_host_local_network" = "No hi ha accés als dispositius de la xarxa local, de manera que no es pot connectar amb les impressores per Wi-Fi. Permeteu-ho a l'aplicació a la configuració d'Android.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Impressora: %@";
 "printer_host_self_test" = "Calibrar abans d'imprimir";
 "printer_host_filament_mapping" = "Filaments per ranura:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Bloquejador de suport (%1$@)";
 "object_part_support_enforcer" = "Reforçador de suport (%1$@)";
 "plate_locked" = "Placa bloquejada";
-"post_process_skipped" = "Els scripts de postprocessament del procés no s'han executat: Android no els pot executar.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimitzar";

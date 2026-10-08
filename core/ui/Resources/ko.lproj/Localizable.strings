@@ -49,7 +49,7 @@
 "share_project" = "프로젝트 공유";
 "gcode_saved" = "G-code를 저장했습니다";
 "gcode_save_failed" = "파일을 저장할 수 없습니다";
-"printer_host_local_network" = "로컬 네트워크의 기기에 접근할 수 없어 Wi-Fi로 연결된 프린터에 연결할 수 없습니다. Android 설정에서 앱에 이 권한을 허용하세요.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "프린터: %@";
 "printer_host_self_test" = "출력 전 교정";
 "printer_host_filament_mapping" = "슬롯별 필라멘트:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "서포트 차단기 (%1$@)";
 "object_part_support_enforcer" = "서포트 강제기 (%1$@)";
 "plate_locked" = "플레이트 잠김";
-"post_process_skipped" = "프로세스의 후처리 스크립트가 실행되지 않았습니다: Android에서는 실행할 수 없습니다.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "최소화";

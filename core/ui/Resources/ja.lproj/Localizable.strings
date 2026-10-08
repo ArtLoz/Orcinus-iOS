@@ -49,7 +49,7 @@
 "share_project" = "プロジェクトを共有";
 "gcode_saved" = "G-codeを保存しました";
 "gcode_save_failed" = "ファイルを保存できませんでした";
-"printer_host_local_network" = "ローカルネットワーク上のデバイスにアクセスできないため、Wi-Fi接続のプリンターに接続できません。Androidの設定でこのアプリにアクセスを許可してください。";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "プリンター: %@";
 "printer_host_self_test" = "印刷前にキャリブレーション";
 "printer_host_filament_mapping" = "スロットごとのフィラメント:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "サポート除去器（%1$@）";
 "object_part_support_enforcer" = "サポート増強器（%1$@）";
 "plate_locked" = "プレートはロックされています";
-"post_process_skipped" = "プロセスのポストプロセッシングスクリプトは実行されませんでした: Androidでは実行できません。";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "最小化";

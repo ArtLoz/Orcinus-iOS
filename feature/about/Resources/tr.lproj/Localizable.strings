@@ -4,7 +4,7 @@
 "back" = "Geri";
 "app_version" = "Sürüm %1$@";
 "app_engine" = "OrcaSlicer motoru %1$@";
-"app_summary" = "Android için bir 3D baskı dilimleyicisi. Modelleri OrcaSlicer motoru ve onun yazıcı ve filament profilleriyle dilimler.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Orcinus'a katkıda bulunanlar";
 "section_license" = "Lisans";
 "license_notice" = "Orcinus özgür bir yazılımdır: Free Software Foundation tarafından yayımlanan GNU Affero General Public License sürüm 3 koşulları altında yeniden dağıtabilir ve/veya değiştirebilirsiniz.\n\nBu program faydalı olacağı umuduyla dağıtılmaktadır, ancak HİÇBİR GARANTİ VERİLMEMEKTEDİR; SATILABİLİRLİK veya BELİRLİ BİR AMACA UYGUNLUK için zımni garanti dahi yoktur. Ayrıntılar için lisans metnine bakın.";

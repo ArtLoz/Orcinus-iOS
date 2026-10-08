@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS's own wording of Android strings that name Android (scripts/generate-strings.py). -->
+<resources>
+    <string name="printer_host_local_network">No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy &amp; Security, Local Network.</string>
+    <string name="post_process_skipped">The post-processing scripts of the process were not run: iOS cannot run them.</string>
+</resources>

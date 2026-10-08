@@ -49,7 +49,7 @@
 "share_project" = "Bendrinti projektą";
 "gcode_saved" = "G-code išsaugotas";
 "gcode_save_failed" = "Nepavyko išsaugoti failo";
-"printer_host_local_network" = "Nėra prieigos prie vietinio tinklo įrenginių, todėl per Wi-Fi prijungti spausdintuvai nepasiekiami. Suteikite šią prieigą programai Android nustatymuose.";
+"printer_host_local_network" = "No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy & Security, Local Network.";
 "printer_host_printer" = "Spausdintuvas: %@";
 "printer_host_self_test" = "Kalibruoti prieš spausdinant";
 "printer_host_filament_mapping" = "Gijų priskyrimas angoms:";
@@ -79,5 +79,5 @@
 "object_part_support_blocker" = "Atramų blokatorius (%1$@)";
 "object_part_support_enforcer" = "Priverstinės atramos (%1$@)";
 "plate_locked" = "Plokštė užrakinta";
-"post_process_skipped" = "Proceso nustatymuose nurodyti papildomo apdorojimo scenarijai nebuvo vykdyti: Android jų paleisti negali.";
+"post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Sumažinti";

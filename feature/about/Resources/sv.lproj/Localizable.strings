@@ -4,7 +4,7 @@
 "back" = "Tillbaka";
 "app_version" = "Version %1$@";
 "app_engine" = "OrcaSlicer-motor %1$@";
-"app_summary" = "En slicer för 3D-utskrift på Android. Den bereder modeller med OrcaSlicer-motorn och dess skrivar- och filamentprofiler.";
+"app_summary" = "A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.";
 "app_copyright" = "© 2026 Orcinus-bidragsgivare";
 "section_license" = "Licens";
 "license_notice" = "Orcinus är fri programvara: du kan distribuera och/eller ändra den enligt villkoren i GNU Affero General Public License version 3, som publicerad av Free Software Foundation.\n\nDetta program distribueras i hopp om att det ska vara användbart, men UTAN NÅGON GARANTI; även utan underförstådd garanti om SÄLJBARHET eller LÄMPLIGHET FÖR ETT VISST ÄNDAMÅL. Se licenstexten för mer information.";
