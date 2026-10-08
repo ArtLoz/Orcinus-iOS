@@ -24,14 +24,22 @@ let package = Package(
     products: features.map { .library(name: $0.name, targets: [$0.name]) },
     dependencies: [
         .package(path: "../core"),
+        .package(path: "../domain"),
+        .package(path: "../render"),
     ],
     targets: features.map { feature in
         .target(
             name: feature.name,
+            // What the Android feature modules use: the model, the domain's use
+            // cases, the design system and the shared UI, and the 3D view.
             dependencies: [
                 .product(name: "CoreModel", package: "core"),
+                .product(name: "CoreConcurrency", package: "core"),
                 .product(name: "CoreDesignSystem", package: "core"),
                 .product(name: "CoreUI", package: "core"),
+                .product(name: "Domain", package: "domain"),
+                .product(name: "RenderScene", package: "render"),
+                .product(name: "RenderGCode", package: "render"),
             ],
             path: feature.path,
             sources: ["Sources"],
