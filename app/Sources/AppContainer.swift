@@ -123,7 +123,11 @@ final class AppContainer {
         }
         // "Auto backup", and the restore of a project an earlier run left.
         projectBackup.start()
+        // iOS: a slice goes on for a while in the background, as the slicing service's does.
+        slicingBackgroundTask.start(observePlate: observePlate, scope: applicationScope)
     }
+
+    private let slicingBackgroundTask = SlicingBackgroundTask()
 
     let observePlate: ObservePlateUseCase
     // GLCanvas3D's arrange options, which the app configuration keeps.
