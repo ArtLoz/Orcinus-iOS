@@ -4372,63 +4372,85 @@
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/AllPlatesStats.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/AllPlatesStats.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/GcodeWindow.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/GcodeWindow.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/LayerGcodeMenu.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/LayerGcodeMenu.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/LegendFormat.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/LegendFormat.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewScreen.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/PreviewScreen.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewViewModel.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/PreviewViewModel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolPosition.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/ToolPosition.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin: segmentAt() меряет палец по всей ширине графика, а сегменты нарисованы внутри отступа 4 dp и полосы уровней 10 dp — у левого края подсвечивается не тот сегмент."
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolpathsControls.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/ToolpathsControls.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolpathsLegend.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/ToolpathsLegend.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ошибка Kotlin: высота свёрнутой легенды (76 dp + навигационная панель) рассчитана на ручку и сводку, а содержимое теперь начинается с ряда экспорта/печати — свёрнутая легенда показывает кнопки и часть ручки, но не сводку."
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/navigation/PreviewNavigation.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preview/Sources/navigation/PreviewNavigation.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/preview/src/main/res/values-ca/strings.xml": {
       "module": "feature/preview",
@@ -4630,22 +4652,26 @@
     },
     "feature/preview/src/test/kotlin/app/orcinus/shadow/feature/preview/GcodeWindowTest.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/preview/Tests/GcodeWindowTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "feature/preview/src/test/kotlin/app/orcinus/shadow/feature/preview/LegendFormatTest.kt": {
       "module": "feature/preview",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/preview/Tests/LegendFormatTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "feature/project/build.gradle.kts": {
