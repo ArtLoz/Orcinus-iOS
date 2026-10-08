@@ -7,7 +7,9 @@
 // while the binding still says so. A dialog of this package is a ViewModifier
 // named as its composable, presented while its value is set (nil hides it):
 // dialogAlert and dialogSheet present it, and keep a dialog the user answered
-// or dismissed away until the caller's state lets it go or shows another.
+// or dismissed away until the caller's state lets it go or shows another. The
+// features present their own dialogs with them, and with DialogSheet, as
+// this package does.
 
 import CoreDesignSystem
 import SwiftUI
