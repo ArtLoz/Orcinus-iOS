@@ -51,6 +51,8 @@ struct Workspace: View {
     let onCreatePrinterTaken: () -> Void
 
     @Environment(\.orcaWindowLayout) private var layout
+    /// currentOrcaSidebarDocked(): the sidebar stands beside the content rather than opening over it.
+    @Environment(\.orcaSidebarDocked) private var currentOrcaSidebarDocked
     @Environment(\.orcaCatalog) private var catalog
     // GUI_App::on_init_inner() selects the Home tab first (MainFrame::tpHome);
     // -OrcinusTab <tab> opens another one, for screenshots in the simulator.
@@ -206,9 +208,6 @@ struct Workspace: View {
             OrcaTab(catalog.translate("Project"), icon: .tabAuxiliaryActive),
         ]
     }
-
-    /// currentOrcaSidebarDocked(): the sidebar stands beside the content rather than opening over it.
-    private var currentOrcaSidebarDocked: Bool { layout != .compact }
 
     private var sidebarVisible: Bool { currentOrcaSidebarDocked ? sidebarDocked : sidebarOpened }
 

@@ -14,6 +14,9 @@
   константы (`const val`, поля companion) из `UPPER_SNAKE` — в `lowerCamel`:
   `CALIBRATION_CUBE_20_MM` → `calibrationCube20Mm`, `ENGINE_BUSY` → `engineBusy`,
   `MAX_COUNT` → `maxCount`.
+- Константы `object` в стиле Compose, с заглавной буквы (`OrcaPageWidth.Settings`,
+  `OrcaDialogWidth.Small`), — тоже в `lowerCamel`: `OrcaPageWidth.settings`,
+  `OrcaDialogWidth.small`.
 - `ordinal` у enum и стабильные сортировки (`stableSorted`) уже есть в
   `core/model/Sources/KotlinSupport.swift`; свои версии не пишутся.
 - Комментарии KDoc (`/** … */`) становятся `///` с тем же текстом, по-английски.
@@ -124,6 +127,29 @@ CancellationException) { throw e }` Kotlin — то же правило.
   проверкой — `await scope.idle()`;
 - `runBlocking { }` — тест `async`; `assertEquals` — `#expect`, `checkNotNull` —
   `try #require`; тестов столько же и с теми же именами (в lowerCamel).
+
+## Compose → SwiftUI
+
+Облик — OrcaSlicer (цвета, шрифт, значки, компоненты дизайн-системы), показ —
+как в iOS: листы, меню, алерты, навигация. Диалог — ViewModifier с именем
+composable и расширение `View` с тем же именем со строчной буквы; он показан,
+пока задано значение (`value:`, `nil` скрывает) или `isPresented: true`.
+Закрытие пользователем (смахивание, касание рядом) — `onDismissRequest`; после
+него диалог не показывается снова, пока значение не изменится. Содержимое
+`orcaSheet`, `orcaFullScreenDialog` и `orcaPickerSheet` не задаёт своих
+`presentationDetents`, `presentationSizing` и `presentationBackground`: их
+задаёт модификатор.
+
+| Compose | SwiftUI |
+| --- | --- |
+| `AlertDialog` с заголовком, текстом и кнопками | `.alert`: `dialogAlert(_:value:actions:message:)` (`core/ui/Sources/compose/Dialogs.swift`) |
+| `AlertDialog` с формой, `Dialog` | `DialogSheet` (заголовок и кнопки в панели навигации) в `dialogSheet(value:onDismissRequest:content:)` |
+| `ModalBottomSheet` | `BottomSheet(detents:)` в `dialogSheet(…)`; `skipPartiallyExpanded = true` — `detents: [.large]` |
+| `OrcaSheet(onDismissRequest, dialogWidth, skipPartiallyExpanded) { … }` | `.orcaSheet(value:onDismissRequest:dialogWidth:skipPartiallyExpanded:) { … }` (или `isPresented:`), в замыкании — дети колонки Kotlin. Телефон: лист с detents `[.medium, .large]` (`[.large]` при `skipPartiallyExpanded`) и индикатором; широкое окно: лист шириной `dialogWidth` посреди окна, по высоте содержимого (iPhone в альбомной ориентации iOS всё равно показывает на весь экран). Диалог, который Kotlin перевёл с `ModalBottomSheet` на `OrcaSheet`: `dialogSheet(…) { BottomSheet(detents:) { … } }` → `orcaSheet(…, dialogWidth:, skipPartiallyExpanded:) { … }` без `BottomSheet` |
+| `OrcaFullScreenDialog(onDismissRequest, width, height) { … }` | `.orcaFullScreenDialog(value:onDismissRequest:width:height:) { … }` (или `isPresented:`): телефон — `fullScreenCover`, широкое окно — лист `width × height` посреди окна. Диалог, который Kotlin перевёл с `Dialog` на `OrcaFullScreenDialog`: `dialogSheet(…) { FullScreenDialog { … } }` → `orcaFullScreenDialog(…, width:, height:) { FullScreenDialog { … } }`, и `FullScreenDialog` оставляет себе `NavigationStack` и панель, без своих `presentation…` |
+| `OrcaPickerSheet(anchor, onDismissRequest, title, skipPartiallyExpanded, minPopupWidth) { … }`, `rememberOrcaPickerAnchor()`, `Modifier.orcaPickerAnchor(anchor)` | `@State private var anchor = rememberOrcaPickerAnchor()`; у поля `.orcaPickerAnchor(anchor)`; у вида того же окна или листа — `.orcaPickerSheet(value:anchor:onDismissRequest:title:skipPartiallyExpanded:minPopupWidth:) { … }` (или `isPresented:`). Телефон или нет поля — лист `OrcaSheet` с заголовком; широкое окно — popover iOS у поля, не уже поля и `minPopupWidth`. Заголовок — параметр `title`, а не текст в содержимом |
+| `currentOrcaWindowLayout()`, `currentOrcaWindowTall()`, `currentOrcaSidebarDocked()` | `@Environment(\.orcaWindowLayout)`, `\.orcaWindowTall`, `\.orcaSidebarDocked`; их задаёт `orcaWindowLayout()` у корня |
+| `DropdownMenu` | данные `OrcaMenuElement` из `@OrcaMenuBuilder`, открытые как меню iOS |
 
 ## Модули и зависимости
 

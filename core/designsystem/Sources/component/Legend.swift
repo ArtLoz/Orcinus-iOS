@@ -58,6 +58,8 @@ public struct OrcaSummaryItem: Hashable, Sendable {
 public struct OrcaSummaryRow: View {
     private let items: [OrcaSummaryItem]
     @Environment(\.orcaTheme) private var theme
+    /// The width inside the padding, which BoxWithConstraints gives the Android version.
+    @State private var maxWidth: CGFloat?
 
     public init(_ items: [OrcaSummaryItem]) {
         self.items = items
@@ -65,13 +67,19 @@ public struct OrcaSummaryRow: View {
 
     public var body: some View {
         let colors = theme.colors
+        // A narrow panel (the legend over a tablet's canvas) keeps the figures
+        // whole: the icons give way before the numbers do.
+        let showIcons = items.isEmpty || (maxWidth ?? .infinity) / CGFloat(items.count) >= summaryItemWithIconMinWidth
         HStack(alignment: .top, spacing: 12) {
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index]
                 HStack(spacing: 0) {
-                    OrcaIconView(item.icon, tint: colors.textSide, size: 18)
-                        .frame(width: 36, height: 36)
-                        .background(colors.accentSubtle, in: Circle())
+                    if showIcons {
+                        OrcaIconView(item.icon, tint: colors.textSide, size: 18)
+                            .frame(width: 36, height: 36)
+                            .background(colors.accentSubtle, in: Circle())
+                            .padding(.trailing, 8)
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(item.value)
                             .font(theme.typography.head14)
@@ -82,15 +90,18 @@ public struct OrcaSummaryRow: View {
                             .foregroundStyle(colors.textSide)
                             .lineLimit(1)
                     }
-                    .padding(.leading, 8)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, sheetPadding)
         .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { maxWidth = $0 }
+        .padding(.horizontal, sheetPadding)
     }
 }
+
+/// The width a figure needs beside its icon to show a time like 10m54s whole.
+private let summaryItemWithIconMinWidth: CGFloat = 112
 
 /// Choices as a row of chips that scrolls sideways, the selected one filled with the accent.
 public struct OrcaChoiceChips: View {

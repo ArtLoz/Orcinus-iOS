@@ -64,7 +64,9 @@ public struct OrcaLayerRangeSlider: View {
     private let bands: [LayerMark]
     private let onLayerMenu: ((_ layer: Int, _ lowerHandle: Bool) -> Void)?
     private let layerMenuDescription: String
-    @State private var active = RangeThumb.higher
+    private let lowerSelected: Bool?
+    private let onSelectionChange: (_ lowerSelected: Bool) -> Void
+    @State private var ownActive = RangeThumb.higher
     // The handle a finger on the track or on a pill moves, and where the pill's handle started.
     @GestureState private var trackDrag: RangeThumb?
     @GestureState private var pillDrag: PillDrag?
@@ -78,6 +80,9 @@ public struct OrcaLayerRangeSlider: View {
     ///   - onLayerMenu: Opens the menu of the layer the last moved handle is on,
     ///     which the desktop slider opens with a right click on the handle, and
     ///     tells whether that is the lower handle; nil shows no button.
+    ///   - lowerSelected: IMSlider::m_selection held by the caller, which the keys
+    ///     move too: the lower handle when true; nil keeps it here.
+    ///     `onSelectionChange` tells which handle the finger or the mouse took last.
     public init(
         layerCount: Int,
         lower: Int,
@@ -93,7 +98,9 @@ public struct OrcaLayerRangeSlider: View {
         marks: [LayerMark] = [],
         bands: [LayerMark] = [],
         onLayerMenu: ((_ layer: Int, _ lowerHandle: Bool) -> Void)? = nil,
-        layerMenuDescription: String = ""
+        layerMenuDescription: String = "",
+        lowerSelected: Bool? = nil,
+        onSelectionChange: @escaping (_ lowerSelected: Bool) -> Void = { _ in }
     ) {
         self.layerCount = layerCount
         self.lower = lower
@@ -110,9 +117,28 @@ public struct OrcaLayerRangeSlider: View {
         self.bands = bands
         self.onLayerMenu = onLayerMenu
         self.layerMenuDescription = layerMenuDescription
+        self.lowerSelected = lowerSelected
+        self.onSelectionChange = onSelectionChange
     }
 
     private var last: Int { max(layerCount - 1, 0) }
+
+    private var active: RangeThumb {
+        switch lowerSelected {
+        case nil: ownActive
+        case true?: .lower
+        case false?: .higher
+        }
+    }
+
+    /// The handle a finger or the mouse took, here and for the caller. The
+    /// Android version selects on every press; a press on the handle already
+    /// selected changes nothing there either.
+    private func select(_ thumb: RangeThumb) {
+        guard active != thumb || ownActive != thumb else { return }
+        ownActive = thumb
+        onSelectionChange(thumb == .lower)
+    }
 
     private var menuSpace: CGFloat { onLayerMenu != nil ? controlGap + controlButtonSize : 0 }
 
@@ -132,6 +158,12 @@ public struct OrcaLayerRangeSlider: View {
         } else {
             onRangeChange(layer, max(higher, layer))
         }
+    }
+
+    /// IMSlider::on_mouse_wheel(): a notch moves the selected handle a layer, five with Ctrl or Shift.
+    private func wheel(_ steps: Int) {
+        let thumb = oneLayer ? RangeThumb.higher : active
+        change(thumb, (thumb == .higher ? higher : lower) + steps)
     }
 
     public var body: some View {
@@ -197,6 +229,8 @@ public struct OrcaLayerRangeSlider: View {
             }
             .frame(width: trackTouchWidth)
             .frame(maxHeight: .infinity)
+            // Over the track and the pills alone: the room beside the pills leaves the canvas's windows below it a finger.
+            .wheelSteps(wheel)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sliderHeight = $0 }
     }
@@ -215,6 +249,7 @@ public struct OrcaLayerRangeSlider: View {
             .frame(height: pillHeight)
             .orcaSurface(dragging == thumb ? colors.accent : colors.canvasPanelColor, in: pill, elevation: emphasized ? 3 : 1)
             .contentShape(pill)
+            .wheelSteps(wheel)
             .gesture(pillGesture(thumb))
             .padding(.trailing, 2)
     }
@@ -230,7 +265,7 @@ public struct OrcaLayerRangeSlider: View {
             }
             .onChanged { value in
                 let start = pillDrag?.start ?? (thumb == .higher ? higher : lower)
-                if active != thumb { active = thumb }
+                select(thumb)
                 let travel = max(pillTrackBottom - pillTrackTop, 1)
                 change(thumb, (CGFloat(start) - value.translation.height * CGFloat(last) / travel).roundToInt())
             }
@@ -260,7 +295,7 @@ public struct OrcaLayerRangeSlider: View {
             }
             .onChanged { value in
                 let thumb = trackDrag ?? thumbAt(value.startLocation.y)
-                if active != thumb { active = thumb }
+                select(thumb)
                 change(thumb, valueAt(value.location.y))
             }
     }
@@ -410,6 +445,53 @@ private struct LayerTrack: View, Animatable {
     }
 }
 
+extension View {
+    /// IMSlider::on_mouse_wheel(): a notch of the wheel over the slider is a
+    /// step, up or right for a notch away from the user, five steps with Ctrl
+    /// or Shift held ("Move slider 5x faster").
+    ///
+    /// iOS: a pan of the wheel or the trackpad alone (UIPanGestureRecognizer's
+    /// scroll types), which a finger never starts; it calls the `onSteps` of
+    /// the slider's last update, as pointerInput(key) restarts with the
+    /// slider's values.
+    fileprivate func wheelSteps(_ onSteps: @escaping (Int) -> Void) -> some View {
+        #if os(iOS)
+        gesture(WheelSteps(onSteps: onSteps))
+        #else
+        self
+        #endif
+    }
+}
+
+#if os(iOS)
+/// The wheel of wheelSteps(_:).
+private struct WheelSteps: UIGestureRecognizerRepresentable {
+    let onSteps: (Int) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.allowedScrollTypesMask = .all
+        recognizer.allowedTouchTypes = []
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .began || recognizer.state == .changed else { return }
+        // A wheel turned away from the user scrolls up, which UIKit gives as a positive y.
+        let wheel = recognizer.translation(in: recognizer.view).y
+        recognizer.setTranslation(.zero, in: recognizer.view)
+        // A scroll that has not moved yet is no step.
+        if wheel == 0 { return }
+        let keys = recognizer.modifierFlags
+        let steps = (wheel > 0 ? 1 : -1) * (keys.contains(.control) || keys.contains(.shift) ? fastWheelSteps : 1)
+        onSteps(steps)
+    }
+}
+#endif
+
+/// "Move slider 5x faster"
+private let fastWheelSteps = 5
+
 /// A round button above or below the layer slider's track.
 private struct ControlButton: View {
     let icon: OrcaGlyph
@@ -520,6 +602,11 @@ public struct OrcaMovePlayer: View {
         .padding(.horizontal, 6)
         .frame(height: 52)
         .orcaSurface(colors.canvasPanelColor, in: panelShape, elevation: 6)
+        // IMSlider::on_mouse_wheel() of the horizontal slider.
+        .wheelSteps { steps in
+            playing = false
+            onPositionChange(min(max(position + steps, 0), last))
+        }
         .task(id: Playback(playing: playing, moveCount: moveCount)) {
             await play()
         }

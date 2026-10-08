@@ -944,8 +944,8 @@ struct PreviewScreen: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
             }
-            .frame(maxWidth: layout == .wide ? 480 : nil)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout == .wide ? .bottomLeading : .bottom)
+            .frame(maxWidth: layout.wide ? 480 : nil)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.wide ? .bottomLeading : .bottom)
         }
     }
 
@@ -1214,7 +1214,7 @@ private let previewResult = PlateSliceResult(
 }
 
 #Preview("Wide") {
-    PreviewScreen(state: PreviewUiState(plate: nil, result: previewResult, canSlice: true), layout: .wide, onSlice: {})
+    PreviewScreen(state: PreviewUiState(plate: nil, result: previewResult, canSlice: true), layout: .expanded, onSlice: {})
         .frame(width: 1000, height: 640)
         .orcinusTheme(darkTheme: false)
 }

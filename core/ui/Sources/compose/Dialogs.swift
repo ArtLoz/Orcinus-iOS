@@ -10,6 +10,12 @@
 // or dismissed away until the caller's state lets it go or shows another. The
 // features present their own dialogs with them, and with DialogSheet, as
 // this package does.
+//
+// A dialog the Android version shows with the design system's OrcaSheet,
+// OrcaFullScreenDialog or OrcaPickerSheet presents itself with their modifiers
+// (orcaSheet, orcaFullScreenDialog, orcaPickerSheet), which present the same
+// way and pick a sheet, a full-screen cover or a popover by the window; its
+// content then sets no presentation detents, sizing or background of its own.
 
 import CoreDesignSystem
 import SwiftUI

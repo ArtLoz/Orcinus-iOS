@@ -23,7 +23,10 @@ public struct OrcaDimensions: Hashable, Sendable {
     public var spacingMedium: CGFloat = 12
     public var spacingLarge: CGFloat = 16
     public var tabBarHeight: CGFloat = 48
-    public var sidebarWidth: CGFloat = 320
+    /// The docked sidebar, and on a large window (from 1200 points) a little more than
+    /// OrcaSlicer's least 39 em (Sidebar::msw_rescale()), for touch-sized controls.
+    public var sidebarWidth: CGFloat = 360
+    public var sidebarWidthLarge: CGFloat = 400
     public var sidebarTitleHeight: CGFloat = 40
     public var controlHeight: CGFloat = 32
     public var parameterControlHeight: CGFloat = 28

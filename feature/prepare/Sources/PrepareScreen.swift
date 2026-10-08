@@ -4088,7 +4088,7 @@ private func preparePreview(_ state: PrepareUiState, _ layout: OrcaWindowLayout)
     state.selectedPosition = ObjectPosition(x: 175.0, y: 175.0, z: 10.0)
     state.canEditPlate = true
     state.canSlice = true
-    return preparePreview(state, .wide)
+    return preparePreview(state, .expanded)
         .orcinusTheme(darkTheme: false)
 }
 
