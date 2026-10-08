@@ -3658,15 +3658,20 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareUiState.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/PrepareUiState.swift",
+        "feature/prepare/Sources/PrepareUiState+Cut.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareViewModel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/PrepareViewModel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
         "PrepareViewModel": "todo",
         "MeasureChange": "todo",
@@ -4053,7 +4058,8 @@
         "simplifySuggested": "todo",
         "isValidScaleRatio": "todo",
         "sameOptional": "todo"
-      }
+      },
+      "note": "Kotlin: KDoc не у тех объявлений (volumeSphere/paintSection, PaintingMode/PrepareViewState, двойные у clone и deleteObject); updateCut решает по ===; customizedPlates зовёт partPlates() на каждый стол. state в Swift обновляется через combine с задержкой на переход между исполнителями, где Main.immediate Kotlin обновляет сразу."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/SimplifyPanel.kt": {
       "module": "feature/prepare",
