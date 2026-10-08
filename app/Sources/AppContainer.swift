@@ -2,8 +2,10 @@
 
 import CoreConcurrency
 import CoreModel
+import DataNotices
 import DataPlate
 import Domain
+import FeatureAbout
 import FeatureHome
 import FeaturePrepare
 import FeaturePreview
@@ -31,7 +33,7 @@ import Synchronization
 /// come with their features; the printers and the network come with stage M8
 /// and stand in until then (PrinterStageStandIns.swift).
 @MainActor
-final class AppContainer {
+final class AppContainer: AboutViewModelFactory {
     /// Kotlin's applicationContext: the app's own directories, which the
     /// Android version's adapters take from the Context.
     private let directories: AppDirectories
@@ -318,6 +320,9 @@ final class AppContainer {
     // NetworkTestDialog: Help's "Open Network Test" and the Preferences' "Network test".
     // Stage M8: the Android version asks NetworkTestClient.
     private lazy var networkTest = NetworkTestUseCase(appInfo: appInfo, device: AppDeviceInformation().port, probe: networkProbeStandIn)
+
+    /// The licence notices of the About page (:data:notices).
+    private lazy var noticeCatalog = AboutLibrariesNoticeCatalog(readDefinitions: { AboutLibrariesNoticeCatalog.bundledDefinitions() })
 
     init() {
         do {
@@ -971,6 +976,26 @@ final class AppContainer {
             customFilaments: CustomFilamentsUseCase(presetManager: engine, platePresets: platePresets),
             saveStealthMode: { [setPreference] enabled in setPreference(AppConfigKeys.stealthMode, String(enabled)) }
         )
+    }
+
+    func thirdPartyViewModel() -> ThirdPartyViewModel {
+        ThirdPartyViewModel(getComponents: GetThirdPartyComponentsUseCase(catalog: noticeCatalog))
+    }
+
+    func componentNoticeViewModel(id: ComponentId) -> NoticeViewModel {
+        NoticeViewModel.forComponent(id: id, getComponent: GetThirdPartyComponentUseCase(catalog: noticeCatalog))
+    }
+
+    func licenseNoticeViewModel(id: LicenseId) -> NoticeViewModel {
+        NoticeViewModel.forLicense(id: id, getLicense: GetLicenseUseCase(catalog: noticeCatalog))
+    }
+
+    func troubleshootViewModel() -> TroubleshootViewModel {
+        TroubleshootViewModel(troubleshoot: troubleshoot, preferences: appPreferences, setPreference: setPreference)
+    }
+
+    func networkTestViewModel() -> NetworkTestViewModel {
+        NetworkTestViewModel(networkTest: networkTest)
     }
 
     // MARK: iOS

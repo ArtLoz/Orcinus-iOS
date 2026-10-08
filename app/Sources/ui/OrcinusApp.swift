@@ -7,6 +7,7 @@ import CoreDesignSystem
 import CoreModel
 import CoreUI
 import Domain
+import FeatureAbout
 import FeatureSetup
 import FeatureSidebar
 import SwiftUI
@@ -212,12 +213,11 @@ enum AppPage: Hashable {
     case setup(SetupNavKey)
     /// PresetSettingsNavKey: the tab of `kind`, at the setting `optionId` on its page `page`.
     case presetSettings(kind: PresetKind, optionId: String? = nil, page: String? = nil)
-    case about
+    /// The About page, the licence pages it opens, the Troubleshoot Center and the Network Test.
+    case about(AboutEntryKey)
     case preferences
-    case troubleshoot
     /// ObjectTableNavKey.of(item): the Parameter Table, on the row of the item or on none.
     case objectTable(SettingsItem?)
-    case networkTest
 }
 
 /// The app: the workspace at the root of a navigation stack, and pages pushed
@@ -291,11 +291,11 @@ struct OrcinusApp: View {
                 onOpenSetting: { option in
                     backStack.append(.presetSettings(kind: option.kind, optionId: option.id, page: option.page.first?.msgid))
                 },
-                onOpenAbout: { backStack.append(.about) },
+                onOpenAbout: { backStack.append(.about(AboutEntryKey(AboutNavKey()))) },
                 onOpenPreferences: { backStack.append(.preferences) },
-                onOpenTroubleshoot: { backStack.append(.troubleshoot) },
+                onOpenTroubleshoot: { backStack.append(.about(AboutEntryKey(TroubleshootNavKey()))) },
                 onOpenObjectTable: { item in backStack.append(.objectTable(item)) },
-                onOpenNetworkTest: { backStack.append(.networkTest) },
+                onOpenNetworkTest: { backStack.append(.about(AboutEntryKey(NetworkTestNavKey()))) },
                 createPrinterPending: createPrinterPending,
                 onCreatePrinterTaken: { createPrinterPending = false }
             )
@@ -326,6 +326,15 @@ struct OrcinusApp: View {
                 // the wizard on the preset, in just-edit mode.
                 onEditFilamentPreset: { _, _ in backStack.append(.presetSettings(kind: .filament)) }
             )
+        case .about(let key):
+            aboutEntries(
+                key,
+                appInfo: container.appInfo,
+                viewModels: container,
+                logo: { AppLogo() },
+                onNavigate: { backStack.append(.about($0)) },
+                onBack: { backStack.removeLast() }
+            )
         default:
             OrcaPage(title: page.title) {
                 PagePlaceholder(page: page)
@@ -345,10 +354,43 @@ private extension AppPage {
         case .presetSettings(let kind, _, _): "\(kind)"
         case .about: "About"
         case .preferences: "Preferences"
-        case .troubleshoot: "Troubleshoot"
         case .objectTable: "Object Table"
-        case .networkTest: "Network Test"
         }
+    }
+}
+
+/// The launcher icon, drawn from its layers (the Android version's
+/// ic_launcher_foreground over launcher_background, branding/icon.svg): an
+/// orca's dorsal fin printed layer by layer on a build plate. A launcher shows
+/// the middle 72 of the 108 units of the layers, as the 88 points here do.
+private struct AppLogo: View {
+    var body: some View {
+        Canvas { context, size in
+            let scale = size.width / 72
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: -18, y: -18)
+            context.fill(Path(CGRect(x: 0, y: 0, width: 108, height: 108)), with: .color(Color(red: 0x1F / 255, green: 0x24 / 255, blue: 0x27 / 255)))
+            var fin = Path()
+            fin.move(to: CGPoint(x: 30, y: 72))
+            fin.addCurve(to: CGPoint(x: 70, y: 26), control1: CGPoint(x: 42, y: 62), control2: CGPoint(x: 52, y: 44))
+            fin.addCurve(to: CGPoint(x: 76, y: 72), control1: CGPoint(x: 64, y: 44), control2: CGPoint(x: 64, y: 60))
+            fin.closeSubpath()
+            var layers = Path()
+            for top in stride(from: 18, through: 66, by: 8) {
+                layers.addRect(CGRect(x: 0, y: CGFloat(top), width: 108, height: 6))
+            }
+            context.drawLayer { layer in
+                layer.clip(to: layers)
+                layer.fill(fin, with: .color(.white))
+            }
+            context.fill(
+                Path(roundedRect: CGRect(x: 28, y: 75, width: 52, height: 4), cornerRadius: 2),
+                with: .color(Color(red: 0x26 / 255, green: 0xA6 / 255, blue: 0x9A / 255))
+            )
+        }
+        .frame(width: 88, height: 88)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .accessibilityHidden(true)
     }
 }
 

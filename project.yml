@@ -59,11 +59,15 @@ targets:
       - package: domain
         product: Domain
       - package: data
+        product: DataNotices
+      - package: data
         product: DataPlate
       - package: storage
         product: StorageAPI
       - package: storage
         product: StorageApple
+      - package: feature
+        product: FeatureAbout
       - package: feature
         product: FeatureHome
       - package: feature
