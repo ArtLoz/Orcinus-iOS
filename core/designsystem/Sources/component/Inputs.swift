@@ -124,21 +124,50 @@ extension OrcaTextField where Trailing == EmptyView {
 
 /// The closed state of OrcaSlicer's combo box: bordered field, selected text, and
 /// its drop_down arrow. `leading` holds content such as a filament colour slot.
+///
+/// The Android version opens a DropdownMenu under the field from its onClick;
+/// here the field can take that menu itself (`menu`), iOS's menu of
+/// OrcaSlicer's items, which a tap on the field opens.
 public struct OrcaComboField<Leading: View>: View {
     private let text: String
     private let enabled: Bool
     private let onClick: (() -> Void)?
+    private let menu: [OrcaMenuElement]?
     private let leading: Leading
 
     public init(_ text: String, enabled: Bool = true, onClick: (() -> Void)? = nil, @ViewBuilder leading: () -> Leading) {
         self.text = text
         self.enabled = enabled
         self.onClick = onClick
+        self.menu = nil
+        self.leading = leading()
+    }
+
+    /// The field whose tap opens `menu`: OrcaComboField with the DropdownMenu its onClick expands.
+    public init(
+        _ text: String,
+        enabled: Bool = true,
+        @OrcaMenuBuilder menu: () -> [OrcaMenuElement],
+        @ViewBuilder leading: () -> Leading
+    ) {
+        self.text = text
+        self.enabled = enabled
+        self.onClick = nil
+        self.menu = menu()
         self.leading = leading()
     }
 
     public var body: some View {
-        if let onClick {
+        if let menu {
+            Menu {
+                OrcaMenuContent(menu)
+            } label: {
+                ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.orcaPlain)
+            .disabled(!enabled)
+        } else if let onClick {
             Button(action: onClick) {
                 ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
             }
@@ -153,6 +182,11 @@ public struct OrcaComboField<Leading: View>: View {
 extension OrcaComboField where Leading == EmptyView {
     public init(_ text: String, enabled: Bool = true, onClick: (() -> Void)? = nil) {
         self.init(text, enabled: enabled, onClick: onClick) { EmptyView() }
+    }
+
+    /// The field whose tap opens `menu`, with nothing before its text.
+    public init(_ text: String, enabled: Bool = true, @OrcaMenuBuilder menu: () -> [OrcaMenuElement]) {
+        self.init(text, enabled: enabled, menu: menu) { EmptyView() }
     }
 }
 

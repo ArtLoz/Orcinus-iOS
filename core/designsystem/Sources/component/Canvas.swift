@@ -583,13 +583,20 @@ extension OrcaProgressNotification where Below == EmptyView {
 /// Material 3's LinearProgressIndicator as the Android version draws it: a
 /// 4 point line with round ends, the progress in `color`, a gap of 4 points
 /// and the line's end before the rest of the track in `trackColor`, and the
-/// stop dot in `color` at the track's end.
-private struct OrcaLinearProgress: View {
-    let progress: Float
-    let color: Color
-    let trackColor: Color
+/// stop dot in `color` at the track's end. It fills the width it is given, as
+/// the progress notification gives it and core/ui's LoadProgressDialog.
+public struct OrcaLinearProgress: View {
+    private let progress: Float
+    private let color: Color
+    private let trackColor: Color
 
-    var body: some View {
+    public init(progress: Float, color: Color, trackColor: Color) {
+        self.progress = progress
+        self.color = color
+        self.trackColor = trackColor
+    }
+
+    public var body: some View {
         let progress = CGFloat(min(max(progress, 0), 1))
         let color = color
         let trackColor = trackColor
