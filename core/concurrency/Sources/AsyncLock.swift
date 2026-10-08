@@ -16,6 +16,11 @@ public final class AsyncLock: Sendable {
 
     public init() {}
 
+    /// Whether a holder has the lock: kotlinx.coroutines' `Mutex.isLocked`.
+    public var isLocked: Bool {
+        state.withLock { $0.locked }
+    }
+
     public func withLock<Result: Sendable>(_ body: @Sendable () async throws -> Result) async rethrows -> Result {
         await acquire()
         defer { release() }

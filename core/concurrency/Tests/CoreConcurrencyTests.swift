@@ -116,6 +116,14 @@ private final class Log: Sendable {
         }
         #expect(log.all == ["a start", "a end", "b start", "b end", "c start", "c end"])
     }
+
+    @Test func isLockedWhileAHolderHasIt() async {
+        let lock = AsyncLock()
+        #expect(!lock.isLocked)
+        let held = await lock.withLock { lock.isLocked }
+        #expect(held)
+        #expect(!lock.isLocked)
+    }
 }
 
 @Suite struct PromptSlotTests {
