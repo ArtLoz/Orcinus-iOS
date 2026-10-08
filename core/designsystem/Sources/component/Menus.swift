@@ -294,6 +294,8 @@ private final class MenuAnchorView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         button.showsMenuAsPrimaryAction = true
+        // OrcaSlicer's order, also where UIKit opens the menu above the point.
+        button.preferredMenuElementOrder = .fixed
         button.isAccessibilityElement = false
         addSubview(button)
     }
@@ -313,12 +315,15 @@ private final class MenuAnchorView: UIView {
         if button.isOpen {
             // The open menu shows the items as they are now.
             button.contextMenuInteraction?.updateVisibleMenu { _ in menu }
+        } else {
+            button.frame = CGRect(origin: point, size: CGSize(width: 1, height: 1))
         }
         button.menu = menu
         if expanded, !button.isOpen {
-            button.frame = CGRect(origin: point, size: CGSize(width: 1, height: 1))
             button.isOpen = true
-            button.performPrimaryAction()
+            // On the next turn of the main loop: opened at once, UIKit puts the
+            // menu where the button stood before it moved to the point.
+            DispatchQueue.main.async { [button] in button.performPrimaryAction() }
         } else if !expanded, button.isOpen {
             button.contextMenuInteraction?.dismissMenu()
         }

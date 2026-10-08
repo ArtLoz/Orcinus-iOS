@@ -9,7 +9,7 @@ import SwiftUI
 /// Launch arguments open the check screens of stage M0 instead:
 /// -OrcinusIconGallery light|dark, -OrcinusComponents light|dark followed by
 /// the preview to scroll to (chrome, sidebar, canvas, sliders, legend),
-/// -OrcinusGLCheck, -OrcinusEngineCheck.
+/// -OrcinusGLCheck, -OrcinusEngineCheck, -OrcinusMenuCheck.
 @main
 struct OrcinusApplication: App {
     @State private var container = AppContainer()
@@ -34,6 +34,8 @@ struct OrcinusApplication: App {
                 GLCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
             } else if arguments.contains("-OrcinusEngineCheck") {
                 EngineCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
+            } else if arguments.contains("-OrcinusMenuCheck") {
+                MenuCheckScreen().orcinusTheme()
             } else {
                 OrcinusApp(container: container)
                     // OrcaSlicer's own texts, such as its settings, come from its catalogue.
