@@ -3632,15 +3632,19 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PlateJobNotifications.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/PlateJobNotifications.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareScreen.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/PrepareScreen.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "declarations": {
         "PrepareRoute": "todo",
         "PaintingActions": "todo",
@@ -3708,7 +3712,8 @@
         "objectLabels": "todo",
         "embossDragOf": "todo",
         "brimEarsViewOf": "todo"
-      }
+      },
+      "note": "Ошибка Kotlin: ObjectContextMenu и AssemblyObjectMenu — если копия исчезает при открытом меню, expanded становится false без onDismissRequest, objectMenu остаётся и меню открывается само, когда копия снова появится на этом индексе (на iOS закрытие его очищает). KDoc ZIP_MIME_TYPE описывает SVG. plateSize: area.maxOf{} бросает на пустой области."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareUiState.kt": {
       "module": "feature/prepare",
@@ -4135,9 +4140,11 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/navigation/PrepareNavigation.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/navigation/PrepareNavigation.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/res/values-ca/strings.xml": {
       "module": "feature/prepare",
