@@ -70,6 +70,19 @@ import Testing
         #expect(try text(url(document)) == "placeholder of the export")
     }
 
+    // iOS: delete(document:), which the Android version does with DocumentsContract.
+    @Test func aDeletedDocumentIsGone() async throws {
+        let sandbox = try Sandbox()
+        let export = AppDocumentExport(directories: sandbox.directories)
+        let document = try exported(sandbox)
+
+        #expect(export.delete(document: document))
+
+        #expect(!exists(url(document)))
+        #expect(!export.delete(document: document))
+        #expect(sandbox.bookmarks.activeAccesses == 0)
+    }
+
     @Test func theDocumentGoesByItsNameWithItsExtension() async throws {
         let sandbox = try Sandbox()
         let export = AppDocumentExport(directories: sandbox.directories)

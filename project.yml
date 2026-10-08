@@ -31,6 +31,8 @@ packages:
     path: domain
   data:
     path: data
+  storage:
+    path: storage
 targets:
   Orcinus:
     type: application
@@ -40,6 +42,11 @@ targets:
       # The app's strings in every language of the Android version
       # (scripts/generate-strings.py), which also gives the app its localizations.
       - path: app/Resources
+      # The OrcaSlicer release and commit the build bundles, which the About
+      # page and the Troubleshoot Center show: the Android version's Gradle
+      # reads them from this file into BuildConfig.
+      - path: upstream/orca.lock.json
+        buildPhase: resources
     dependencies:
       - package: core
         product: CoreModel
@@ -53,6 +60,10 @@ targets:
         product: Domain
       - package: data
         product: DataPlate
+      - package: storage
+        product: StorageAPI
+      - package: storage
+        product: StorageApple
       - package: feature
         product: FeaturePrepare
       - package: feature
@@ -73,6 +84,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.orcinus.shadow
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
+        # The public repository with the source code of this build, which the
+        # About page shows (app/Info.plist's OrcinusSourceURL): the Android
+        # version's orcinus.sourceUrl. The GNU AGPL obliges whoever distributes
+        # the app to offer its source; empty for a build of one's own.
+        ORCINUS_SOURCE_URL: ""
         TARGETED_DEVICE_FAMILY: "1,2"
         # OpenGL ES is deprecated on iOS; the app draws with it on purpose.
         OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DGLES_SILENCE_DEPRECATION"

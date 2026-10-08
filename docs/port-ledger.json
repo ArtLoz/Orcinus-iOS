@@ -52,28 +52,37 @@
       "module": "app",
       "status": "partial",
       "ios": [
-        "app/Sources/AppContainer.swift"
+        "app/Sources/AppContainer.swift",
+        "app/Sources/di/PrinterStageStandIns.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Растёт по этапам вместе с use case."
+      "note": "Все члены в порядке Kotlin, кроме фабрик view model (придут с фичами), noticeCatalog (:data:notices, с «О программе») и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns.swift."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Sources/di/AppDeviceInformation.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Поля DeviceDetails Android получают значения iOS; домен пишет ОС как «Android» (GetOStype())."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppTroubleshootFiles.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Sources/di/AppTroubleshootFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Журнал — записи OSLogStore своего процесса (oslog.txt) и отчёты MetricKit; документ пишется из файла кэша через AppDocumentExport и при неудаче удаляется (delete(document:))."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppUploadFiles.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Sources/di/AppUploadFiles.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "app/src/main/java/app/orcinus/shadow/ui/OrcinusApp.kt": {
       "module": "app",
@@ -7872,7 +7881,7 @@
         "storage/apple/Sources/AppDocumentExport.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Документ пишется на месте под координацией: доступ к одному файлу не даёт папки для временного файла."
+      "note": "Документ пишется на месте под координацией: доступ к одному файлу не даёт папки для временного файла. Только iOS: delete(document:) для AppTroubleshootFiles."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppDocumentFolders.kt": {
       "module": "storage/android",

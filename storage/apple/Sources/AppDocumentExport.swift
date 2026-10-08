@@ -73,6 +73,19 @@ public final class AppDocumentExport: DocumentExport {
         return name ?? nil
     }
 
+    /// iOS: DocumentsContract.deleteDocument(), with which the app's
+    /// AppTroubleshootFiles removes what a failed write left, as the desktop's
+    /// SaveAsZip() and ExportAsJson() do; false when the document could not be removed.
+    @discardableResult
+    public func delete(document: ExternalDocumentReference) -> Bool {
+        do {
+            try bookmarks.writing(document, options: .forDeleting) { url in try FileManager.default.removeItem(at: url) }
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// openOutputStream(document, "wt"): the document, which must be there, emptied and written by [body].
     private func write(_ document: ExternalDocumentReference, _ body: (FileHandle) throws -> Void) throws {
         try bookmarks.writing(document) { url in

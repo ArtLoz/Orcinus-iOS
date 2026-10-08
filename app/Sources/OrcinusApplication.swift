@@ -31,9 +31,9 @@ struct OrcinusApplication: App {
                     section: options.dropFirst().first.flatMap(OrcaComponentPreviews.Section.init(rawValue:))
                 )
             } else if arguments.contains("-OrcinusGLCheck") {
-                GLCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
+                GLCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
             } else if arguments.contains("-OrcinusEngineCheck") {
-                EngineCheckScreen(slicerEngine: container.engine, presetManager: container.engine)
+                EngineCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
             } else if arguments.contains("-OrcinusMenuCheck") {
                 MenuCheckScreen().orcinusTheme()
             } else {
