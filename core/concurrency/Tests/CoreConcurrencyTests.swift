@@ -260,3 +260,27 @@ private final class Log: Sendable {
         #expect(await results.next() == 124)
     }
 }
+
+@Suite struct ConflatedChannelTests {
+    @Test func anElementSentBeforeAnyCollectionWaitsForIt() async {
+        let channel = ConflatedChannel<Int>()
+        channel.trySend(1)
+        channel.trySend(2)
+        var elements = channel.receiveAsFlow().makeAsyncIterator()
+        #expect(await elements.next() == 2)
+    }
+
+    @Test func aNewCollectionReceivesAfterAnEndedOne() async {
+        let channel = ConflatedChannel<Int>()
+        let first = Task { () -> Int? in
+            var elements = channel.receiveAsFlow().makeAsyncIterator()
+            return await elements.next()
+        }
+        // The first collection ends without an element, as a covered page's does.
+        first.cancel()
+        _ = await first.value
+        channel.trySend(7)
+        var elements = channel.receiveAsFlow().makeAsyncIterator()
+        #expect(await elements.next() == 7)
+    }
+}

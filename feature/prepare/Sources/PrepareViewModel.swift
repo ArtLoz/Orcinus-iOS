@@ -404,9 +404,6 @@ public final class PrepareViewModel {
         self.textEdits = textEdits
         let (sectionPlaneValues, sectionPlanes) = AsyncStream.makeStream(of: Pair<Vector3, Double>.self, bufferingPolicy: .bufferingNewest(1))
         self.sectionPlanes = sectionPlanes
-        let (settingToOpen, settingJumps) = AsyncStream.makeStream(of: SearchOption.self, bufferingPolicy: .bufferingNewest(1))
-        self.settingToOpen = settingToOpen
-        self.settingJumps = settingJumps
         let initial = plate.value.toPrepareUiState(PrepareViewState())
         state = initial
         uiState = StateFlow(initial)
@@ -995,8 +992,10 @@ public final class PrepareViewModel {
     public func addCalibrationCube() { addCalibrationCubeToPlate() }
 
     /// The setting a validation notification's "Jump to" opens, for the page to show.
-    private let settingJumps: AsyncStream<SearchOption>.Continuation
-    public let settingToOpen: AsyncStream<SearchOption>
+    private let settingJumps = ConflatedChannel<SearchOption>()
+    /// settingJumps.receiveAsFlow(): a new collection each time the page's task
+    /// starts again, as one pushed over it ends the last.
+    public var settingToOpen: AsyncStream<SearchOption> { settingJumps.receiveAsFlow() }
 
     /// "Jump to" of a validation notification: the object or the copy it is
     /// about is selected (ObjectList::select_items()), and the setting it names
@@ -1007,7 +1006,7 @@ public final class PrepareViewModel {
         if notice.option.isEmpty { return }
         let settingJumps = self.settingJumps
         viewModelScope.launch {
-            if let option = await find(notice.option) { settingJumps.yield(option) }
+            if let option = await find(notice.option) { settingJumps.trySend(option) }
         }
     }
 

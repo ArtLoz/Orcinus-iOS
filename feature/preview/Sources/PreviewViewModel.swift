@@ -677,56 +677,6 @@ private let printHostWebui = "print_host_webui"
 private let hostType = "host_type"
 private let bblUsePrinthost = "bbl_use_printhost"
 
-/// Kotlin's `Channel(Channel.CONFLATED)` that the page receives from with
-/// receiveAsFlow(): the last element sent waits until it is received, and a
-/// collection that ends leaves the channel open for the next one. An
-/// AsyncStream finishes once the task iterating it is cancelled, which the
-/// page's task is when a page is pushed over it, as the setting's own page is.
-private final class ConflatedChannel<Element: Sendable>: Sendable {
-    private struct State {
-        /// The element sent while nothing received.
-        var element: Element?
-        var receiver: AsyncStream<Element>.Continuation?
-        var receivers = 0
-    }
-
-    private let state = Mutex(State())
-
-    func trySend(_ element: Element) {
-        state.withLock { state in
-            if let receiver = state.receiver {
-                switch receiver.yield(element) {
-                // A newer element replaces one the receiver has not taken yet.
-                case .enqueued, .dropped: return
-                case .terminated: state.receiver = nil
-                @unknown default: state.receiver = nil
-                }
-            }
-            state.element = element
-        }
-    }
-
-    /// The elements, from the one waiting, for one collection.
-    func receiveAsFlow() -> AsyncStream<Element> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Element.self, bufferingPolicy: .bufferingNewest(1))
-        let receiver = state.withLock { state -> Int in
-            state.receivers += 1
-            state.receiver = continuation
-            if let element = state.element {
-                state.element = nil
-                continuation.yield(element)
-            }
-            return state.receivers
-        }
-        continuation.onTermination = { [weak self] _ in
-            self?.state.withLock { state in
-                if state.receivers == receiver { state.receiver = nil }
-            }
-        }
-        return stream
-    }
-}
-
 /// Kotlin's Pair, which compares and hashes by value where a Swift tuple does not.
 internal struct Pair<A, B> {
     var first: A
