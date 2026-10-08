@@ -74,7 +74,7 @@
         "app/Sources/di/AppTroubleshootFiles.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Журнал — записи OSLogStore своего процесса (oslog.txt) и отчёты MetricKit; документ пишется из файла кэша через AppDocumentExport и при неудаче удаляется (delete(document:))."
+      "note": "Ошибка Kotlin: copyLog() ждёт 10 с только после чтения вывода logcat до конца, так что зависший logcat этим не ограничен. На iOS вместо logcat — OSLogStore своего процесса и отчёты MetricKit."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppUploadFiles.kt": {
       "module": "app",
