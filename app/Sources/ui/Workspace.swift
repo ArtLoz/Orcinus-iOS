@@ -98,6 +98,20 @@ struct Workspace: View {
                 onOpenSidebar: { sidebarVisible = true },
                 onAssemblyViewChange: { assemblyShown = $0 }
             )
+        case .preview:
+            // Drawn only while it shows, as the Android version's back stack
+            // keeps Preview's entry only then: what it set up (the File menu's
+            // toolpaths export, an upload's alert, its sheets) goes with it.
+            if shownTab == .preview {
+                previewEntry(
+                    createViewModel: { [container] in container.previewViewModel() },
+                    onSliceRequested: {},
+                    onOpenDevice: { select(.device) },
+                    onOpenPrepare: { select(.prepare) }
+                )
+            } else {
+                TabPlaceholder(tab: tab)
+            }
         default:
             TabPlaceholder(tab: tab)
         }

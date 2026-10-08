@@ -5,6 +5,7 @@ import CoreModel
 import DataPlate
 import Domain
 import FeaturePrepare
+import FeaturePreview
 import Foundation
 import RenderScene
 import SlicingAPI
@@ -811,6 +812,30 @@ final class AppContainer {
                 folders: AppDocumentFolders(directories: directories),
                 repository: plateRepository
             )
+        )
+    }
+
+    func previewViewModel() -> PreviewViewModel {
+        PreviewViewModel(
+            observePlate: observePlate,
+            sliceAction: sliceAction,
+            setSliceMode: setSliceMode,
+            selectSlicedPlate: SelectSlicedPlateUseCase(selectPlate: selectPlate, slicePlate: slicePlate, repository: plateRepository, applicationScope: applicationScope),
+            showAllPlatesStats: ShowAllPlatesStatsUseCase(sliceAllPlates: sliceAllPlates, repository: plateRepository),
+            printerConnection: printerConnection,
+            sendGcode: sendGcode,
+            exportGcode: exportGcode,
+            shareGcode: shareGcode,
+            editLayerGcodes: EditLayerGcodesUseCase(repository: plateRepository),
+            preferences: appPreferences,
+            setPreference: setPreference,
+            recentSendChoices: RecentSendChoicesUseCase(store: engine),
+            cancelPlateSlicing: cancelPlateSlicing,
+            selectPlateObject: selectPlateObject,
+            dismissPlateProblem: dismissPlateProblem,
+            openSimplify: openSimplify,
+            findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
+            saveProject: saveProject
         )
     }
 
