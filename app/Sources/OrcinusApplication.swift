@@ -22,10 +22,12 @@ struct OrcinusApplication: App {
         DiagnosticReports.shared.start()
         let container = AppContainer()
         // The check screens run the engine themselves.
-        if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-Orcinus") }) {
+        let checkScreens: Set = ["-OrcinusIconGallery", "-OrcinusComponents", "-OrcinusGLCheck", "-OrcinusEngineCheck", "-OrcinusMenuCheck"]
+        if !ProcessInfo.processInfo.arguments.contains(where: checkScreens.contains) {
             // The engine loads OrcaSlicer's profiles, which takes seconds on a
             // phone. It starts with the process, so the profiles are on their way
             // while the first screen is laid out; the UI waits for them anyway.
+            container.traceIfAsked()
             container.startEngineEarly()
             // MainActivity: the engine's own messages follow the language the app shows.
             container.setEngineLanguage(

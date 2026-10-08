@@ -7,6 +7,7 @@ import Domain
 import FeaturePrepare
 import FeaturePreview
 import Foundation
+import OSLog
 import RenderScene
 import SlicingAPI
 import SlicingNative
@@ -840,6 +841,21 @@ final class AppContainer {
     }
 
     // MARK: iOS
+
+    /// -OrcinusTrace: the plate's readiness as it changes, in the log
+    /// (subsystem app.orcinus, category Trace), to see in the simulator where
+    /// a start stops.
+    func traceIfAsked() {
+        guard ProcessInfo.processInfo.arguments.contains("-OrcinusTrace") else { return }
+        let log = Logger(subsystem: "app.orcinus", category: "Trace")
+        applicationScope.launch { [plateRepository] in
+            let lines = plateRepository.state.changes { state in
+                let presets = state.presets.map { "setupRequired \($0.setupRequired)" } ?? "none"
+                return "engine \(state.engine.availability), presets \(presets), plate \(state.plate == nil ? "none" : "described"), objects \(state.objects.count)"
+            }
+            for await line in lines { log.notice("\(line, privacy: .public)") }
+        }
+    }
 
     /// A picked document's lasting reference (DocumentAccess), which the
     /// pickers of the pages take through the documentReference environment value.
