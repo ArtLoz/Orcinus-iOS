@@ -5417,10 +5417,13 @@
     },
     "render/gcode/src/main/cpp/toolpaths_bridge.cpp": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "JNI вокруг libvgcode; логику snapshot() вынести в общий C++ без JNI"
+      "status": "done",
+      "ios": [
+        "engine/bridge/toolpaths_viewer.hpp",
+        "engine/bridge/toolpaths_viewer.cpp"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Логика без JNI перенесена вызов в вызов в engine/bridge/toolpaths_viewer.cpp; заменить общим C++, когда Android вынесет её из JNI."
     },
     "render/gcode/src/main/cpp/toolpaths_file.hpp": {
       "module": "render/gcode",
@@ -5440,33 +5443,44 @@
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/GcodeLines.kt": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/gcode/Sources/GcodeLines.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/NativeToolpaths.kt": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "slicing/native/Sources/NativeBridge/NativeToolpaths.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Ручки Kotlin (Long, 0 — нет) — объекты NativeToolpathsData и NativeToolpathsViewer, которые освобождают своё в deinit."
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsLayer.kt": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/gcode/Sources/ToolpathsLayer.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsMemory.kt": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/gcode/Sources/ToolpathsMemory.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsModels.kt": {
       "module": "render/gcode",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "render/gcode/Sources/ToolpathsModels.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "render/scene/build.gradle.kts": {
       "module": "render/scene",

@@ -1,13 +1,16 @@
 #include "toolpaths_viewer.hpp"
 
 #include "toolpaths_file.hpp"
+#include "toolpaths_obj.hpp"
 
+#include "libvgcode/include/ColorRange.hpp"
 #include "libvgcode/include/Viewer.hpp"
 
 #include <OpenGLES/ES3/gl.h>
 
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <exception>
 #include <memory>
 
@@ -23,6 +26,34 @@ struct ToolpathsData {
 libvgcode::Viewer& viewer_of(std::uintptr_t viewer)
 {
     return *reinterpret_cast<libvgcode::Viewer*>(viewer);
+}
+
+std::int32_t to_rgb(const libvgcode::Color& color)
+{
+    return (static_cast<std::int32_t>(color[0]) << 16) | (static_cast<std::int32_t>(color[1]) << 8) | static_cast<std::int32_t>(color[2]);
+}
+
+// The view types whose legend is a colour range (GCodeViewer::render_legend()'s append_range()).
+bool has_color_range(libvgcode::EViewType type)
+{
+    switch (type) {
+    case libvgcode::EViewType::Speed:
+    case libvgcode::EViewType::ActualSpeed:
+    case libvgcode::EViewType::Height:
+    case libvgcode::EViewType::Width:
+    case libvgcode::EViewType::VolumetricFlowRate:
+    case libvgcode::EViewType::ActualVolumetricFlowRate:
+    case libvgcode::EViewType::LayerTimeLinear:
+    case libvgcode::EViewType::LayerTimeLogarithmic:
+    case libvgcode::EViewType::FanSpeed:
+    case libvgcode::EViewType::Temperature:
+    case libvgcode::EViewType::PressureAdvance:
+    case libvgcode::EViewType::Acceleration:
+    case libvgcode::EViewType::Jerk:
+        return true;
+    default:
+        return false;
+    }
 }
 
 }  // namespace
@@ -59,6 +90,46 @@ ReadResult read(const std::string& path)
     return result;
 }
 
+DataStatistics statistics(std::uintptr_t data)
+{
+    const orcinus::toolpaths::Statistics& statistics = reinterpret_cast<ToolpathsData*>(data)->statistics;
+    DataStatistics result;
+    result.time = {statistics.time[0], statistics.time[1]};
+    result.prepare_time = {statistics.prepare_time[0], statistics.prepare_time[1]};
+    for (const auto& [role, used] : statistics.used_filament_per_role) {
+        result.roles.push_back(role);
+        result.role_filament.push_back(used[0]);
+        result.role_filament.push_back(used[1]);
+    }
+    result.filament = {
+        statistics.model_filament[0], statistics.model_filament[1],
+        statistics.support_filament[0], statistics.support_filament[1],
+        statistics.flushed_filament[0], statistics.flushed_filament[1],
+        statistics.wipe_tower_filament[0], statistics.wipe_tower_filament[1],
+    };
+    result.total_used_filament = statistics.total_used_filament;
+    result.total_weight = statistics.total_weight;
+    result.total_cost = statistics.total_cost;
+    result.total_travel_distance = statistics.total_travel_distance;
+    result.total_travel_moves = static_cast<std::int32_t>(statistics.total_travel_moves);
+    result.total_seam_distance = statistics.total_seam_distance;
+    result.total_filament_changes = static_cast<std::int32_t>(statistics.total_filament_changes);
+    result.total_extruder_changes = static_cast<std::int32_t>(statistics.total_extruder_changes);
+    result.total_tool_change_time = statistics.total_tool_change_time;
+    result.move_counts.assign(statistics.move_counts.begin(), statistics.move_counts.end());
+    for (const auto& times : statistics.move_times) {
+        result.move_times.insert(result.move_times.end(), times.begin(), times.end());
+    }
+    result.move_distances.assign(statistics.move_distances.begin(), statistics.move_distances.end());
+    for (std::size_t index = 0; index < statistics.filament_per_extruder.size(); ++index) {
+        result.extruders.push_back(statistics.filament_per_extruder[index].first);
+        result.extruder_listed.push_back(statistics.filament_listed[index]);
+        const auto& values = statistics.filament_per_extruder[index].second;
+        result.extruder_filament.insert(result.extruder_filament.end(), values.begin(), values.end());
+    }
+    return result;
+}
+
 void destroy_data(std::uintptr_t data)
 {
     delete reinterpret_cast<ToolpathsData*>(data);
@@ -67,6 +138,7 @@ void destroy_data(std::uintptr_t data)
 std::uintptr_t create_viewer()
 {
     try {
+        // GCodeViewer::init(): the viewer for the current context, showing feature types.
         auto viewer = std::make_unique<libvgcode::Viewer>();
         viewer->init(reinterpret_cast<const char*>(glGetString(GL_VERSION)));
         viewer->set_view_type(libvgcode::EViewType::FeatureType);
@@ -78,8 +150,8 @@ std::uintptr_t create_viewer()
 
 void load(std::uintptr_t viewer, std::uintptr_t data)
 {
-    // The moves slider steps through the top layer only, as OrcaSlicer's
-    // seq_top_layer_only defaults to, and the viewer takes the moves.
+    // GCodeViewer::load_as_gcode(): the moves slider steps through the top layer
+    // only, as OrcaSlicer's seq_top_layer_only defaults to, and the viewer takes the moves.
     const std::unique_ptr<ToolpathsData> input(reinterpret_cast<ToolpathsData*>(data));
     try {
         if (!viewer_of(viewer).is_top_layer_only_view_range()) {
@@ -93,6 +165,7 @@ void load(std::uintptr_t viewer, std::uintptr_t data)
 
 void render(std::uintptr_t viewer, const Matrix& view, const Matrix& projection)
 {
+    // GCodeViewer::render(): depth tested, over the bed.
     glEnable(GL_DEPTH_TEST);
     try {
         viewer_of(viewer).render(view, projection);
@@ -104,6 +177,244 @@ void render(std::uintptr_t viewer, const Matrix& view, const Matrix& projection)
 void destroy_viewer(std::uintptr_t viewer)
 {
     delete reinterpret_cast<libvgcode::Viewer*>(viewer);
+}
+
+void set_view_type(std::uintptr_t viewer, std::int32_t type)
+{
+    if (type >= 0 && type < static_cast<std::int32_t>(libvgcode::EViewType::COUNT)) {
+        viewer_of(viewer).set_view_type(static_cast<libvgcode::EViewType>(type));
+    }
+}
+
+void set_time_mode(std::uintptr_t viewer, std::int32_t mode)
+{
+    if (mode >= 0 && mode < static_cast<std::int32_t>(libvgcode::ETimeMode::COUNT)) {
+        viewer_of(viewer).set_time_mode(static_cast<libvgcode::ETimeMode>(mode));
+    }
+}
+
+void set_layers_view_range(std::uintptr_t viewer, std::int32_t min, std::int32_t max)
+{
+    viewer_of(viewer).set_layers_view_range(static_cast<libvgcode::Interval::value_type>(min), static_cast<libvgcode::Interval::value_type>(max));
+}
+
+void set_view_visible_range(std::uintptr_t viewer, std::int32_t first, std::int32_t last)
+{
+    viewer_of(viewer).set_view_visible_range(static_cast<libvgcode::Interval::value_type>(first), static_cast<libvgcode::Interval::value_type>(last));
+}
+
+void toggle_extrusion_role_visibility(std::uintptr_t viewer, std::int32_t role)
+{
+    if (role >= 0 && role < static_cast<std::int32_t>(libvgcode::EGCodeExtrusionRole::COUNT)) {
+        viewer_of(viewer).toggle_extrusion_role_visibility(static_cast<libvgcode::EGCodeExtrusionRole>(role));
+    }
+}
+
+void toggle_option_visibility(std::uintptr_t viewer, std::int32_t option)
+{
+    if (option >= 0 && option < static_cast<std::int32_t>(libvgcode::EOptionType::COUNT)) {
+        viewer_of(viewer).toggle_option_visibility(static_cast<libvgcode::EOptionType>(option));
+    }
+}
+
+Snapshot snapshot(std::uintptr_t viewer)
+{
+    const libvgcode::Viewer& source = viewer_of(viewer);
+    Snapshot result;
+    result.view_type = static_cast<std::int32_t>(source.get_view_type());
+
+    const std::vector<float> zs = source.get_layers_zs();
+    result.layers_zs = zs;
+    const libvgcode::Interval& layers_range = source.get_layers_view_range();
+    result.layers_range = {static_cast<std::int32_t>(layers_range[0]), static_cast<std::int32_t>(layers_range[1])};
+
+    for (const libvgcode::EGCodeExtrusionRole role : source.get_extrusion_roles()) {
+        result.roles.push_back(static_cast<std::int32_t>(role));
+        result.role_colors.push_back(to_rgb(source.get_extrusion_role_color(role)));
+        result.role_visible.push_back(source.is_extrusion_role_visible(role) ? 1 : 0);
+        result.role_times.push_back(source.get_extrusion_role_estimated_time(role));
+    }
+
+    for (const libvgcode::EOptionType option : source.get_options()) {
+        result.options.push_back(static_cast<std::int32_t>(option));
+        result.option_colors.push_back(to_rgb(source.get_option_color(option)));
+        result.option_visible.push_back(source.is_option_visible(option) ? 1 : 0);
+    }
+    result.travels_time = source.get_travels_estimated_time();
+    result.estimated_time = source.get_estimated_time();
+
+    if (has_color_range(source.get_view_type())) {
+        const libvgcode::ColorRange& range = source.get_color_range(source.get_view_type());
+        result.range_values = range.get_values();
+        for (const libvgcode::Color& color : range.get_palette()) {
+            result.range_palette.push_back(to_rgb(color));
+        }
+    }
+
+    // GCodeViewer::update_moves_slider(): the moves of the enabled range, one per
+    // G-code line, as vertex ids; G2 and G3 lines keep their last vertex.
+    const libvgcode::Interval& enabled = source.get_view_enabled_range();
+    const libvgcode::Interval& visible = source.get_view_visible_range();
+    result.visible_range = {static_cast<std::int32_t>(visible[0]), static_cast<std::int32_t>(visible[1])};
+    if (source.get_vertices_count() > 0 && enabled[1] >= enabled[0]) {
+        std::uint32_t last_gcode_id = source.get_vertex_at(enabled[0]).gcode_id;
+        for (std::size_t i = enabled[0]; i <= enabled[1]; ++i) {
+            const std::uint32_t gcode_id = source.get_vertex_at(i).gcode_id;
+            if (i > enabled[0] && last_gcode_id == gcode_id) {
+                result.moves.back() = static_cast<std::int32_t>(i);
+                continue;
+            }
+            last_gcode_id = gcode_id;
+            result.moves.push_back(static_cast<std::int32_t>(i));
+            result.move_lines.push_back(static_cast<std::int32_t>(gcode_id));
+        }
+    }
+
+    for (const libvgcode::Color& color : source.get_tool_colors()) {
+        result.tool_colors.push_back(to_rgb(color));
+    }
+    for (const std::uint8_t extruder : source.get_used_extruders_ids()) {
+        result.used_extruders.push_back(static_cast<std::int32_t>(extruder));
+    }
+
+    // GCodeViewer::render(): the G-code line of the current move, which the G-code window shows.
+    const bool has_vertices = source.get_vertices_count() > 0;
+    result.current_line = has_vertices ? static_cast<std::int32_t>(source.get_current_vertex().gcode_id) : 0;
+    // The tool marker stands at the current vertex once the visible range ends
+    // before the full one (m_show_marker).
+    if (has_vertices) {
+        const libvgcode::PathVertex& current = source.get_current_vertex();
+        result.marker_position = {current.position[0], current.position[1], current.position[2]};
+        result.at_end = source.get_view_visible_range()[1] == source.get_view_full_range()[1];
+        // Marker::render_position_window(): a seam's data may be arbitrary, so
+        // outside the feature type view the last visible vertex before it speaks.
+        libvgcode::PathVertex vertex = current;
+        std::size_t vertex_id = source.get_current_vertex_id();
+        if (source.get_view_type() != libvgcode::EViewType::FeatureType && vertex.type == libvgcode::EMoveType::Seam) {
+            const libvgcode::Interval& visible_range = source.get_view_visible_range();
+            if (visible_range[1] > 0) {
+                vertex_id = static_cast<std::size_t>(visible_range[1]) - 1;
+                vertex = source.get_vertex_at(vertex_id);
+            }
+        }
+        result.vertex_values = {
+            vertex.position[0], vertex.position[1], vertex.position[2], vertex.width, vertex.height, vertex.feedrate,
+            vertex.acceleration, vertex.jerk, vertex.volumetric_rate(), vertex.fan_speed, vertex.temperature,
+            vertex.pressure_advance, vertex.layer_duration, source.get_estimated_time_at(vertex_id),
+            vertex.times[static_cast<std::size_t>(source.get_time_mode())],
+        };
+        result.vertex_kinds = {
+            static_cast<std::int32_t>(vertex.type), static_cast<std::int32_t>(vertex.role), vertex.is_extrusion() ? 1 : 0,
+            static_cast<std::int32_t>(vertex.layer_id), static_cast<std::int32_t>(vertex.extruder_id), static_cast<std::int32_t>(vertex.color_id),
+        };
+    }
+    // GCodeViewer::update_sequential_view_current(): while the visible moves
+    // end before the enabled ones, the actual speed along the current move's
+    // G-code line, compressed as Orca compresses it, with the actual speed
+    // range and its levels.
+    if (has_vertices && enabled[1] != source.get_view_visible_range()[1]) {
+        const libvgcode::PathVertex& curr_vertex = source.get_current_vertex();
+        if (curr_vertex.is_extrusion() || curr_vertex.is_travel() || curr_vertex.is_wipe() || curr_vertex.type == libvgcode::EMoveType::Seam) {
+            const libvgcode::ColorRange& color_range = source.get_color_range(libvgcode::EViewType::ActualSpeed);
+            const std::array<float, 2>& interval = color_range.get_range();
+            const std::size_t vertices_count = source.get_vertices_count();
+            // collect vertices sharing the same gcode_id
+            const std::size_t curr_id = source.get_current_vertex_id();
+            std::size_t start_id = curr_id;
+            while (start_id > 0) {
+                --start_id;
+                if (curr_vertex.gcode_id != source.get_vertex_at(start_id).gcode_id) {
+                    break;
+                }
+            }
+            std::size_t end_id = curr_id;
+            while (end_id < vertices_count - 1) {
+                ++end_id;
+                if (curr_vertex.gcode_id != source.get_vertex_at(end_id).gcode_id) {
+                    break;
+                }
+            }
+            if (end_id > 0 && source.get_vertex_at(end_id - 1).type == libvgcode::EMoveType::Seam) {
+                --end_id;
+            }
+            struct Item {
+                float pos;
+                float speed;
+                bool internal;
+            };
+            std::vector<Item> data;
+            float total_len = 0.0f;
+            for (std::size_t i = start_id; i < end_id; ++i) {
+                const libvgcode::PathVertex& v = source.get_vertex_at(i);
+                float len = 0.0f;
+                if (i > start_id) {
+                    const libvgcode::PathVertex& previous = source.get_vertex_at(i - 1);
+                    const float dx = v.position[0] - previous.position[0];
+                    const float dy = v.position[1] - previous.position[1];
+                    const float dz = v.position[2] - previous.position[2];
+                    len = std::sqrt(dx * dx + dy * dy + dz * dz);
+                }
+                total_len += len;
+                if (i == start_id || len > 1e-4f) {
+                    data.push_back({total_len, v.actual_feedrate, v.times[0] == 0.0f});
+                }
+            }
+            for (const float value : color_range.get_values()) {
+                result.speed_levels.push_back(value);
+                result.speed_level_colors.push_back(to_rgb(color_range.get_color_at(value)));
+            }
+            // ORCA Compress consecutive duplicate speeds with 0.1 precision
+            const auto same_speed = [](float a, float b) {
+                return static_cast<int>(std::roundf(a * 10.0f)) == static_cast<int>(std::roundf(b * 10.0f));
+            };
+            std::vector<Item> compressed;
+            if (!data.empty()) {
+                compressed.push_back(data[0]);
+                for (int i = 1; i < static_cast<int>(data.size()); ++i) {
+                    const bool same_as_prev = same_speed(data[i].speed, data[i - 1].speed);
+                    const bool same_as_next = (i + 1 < static_cast<int>(data.size())) && same_speed(data[i].speed, data[i + 1].speed);
+                    if (!same_as_prev) {
+                        if (!same_speed(compressed.back().speed, data[i - 1].speed)) {
+                            compressed.push_back(data[i - 1]);
+                        }
+                        compressed.push_back(data[i]);
+                    } else if (!same_as_next) {
+                        compressed.push_back(data[i]);
+                    }
+                }
+                if (compressed.back().pos != data.back().pos) {
+                    compressed.push_back(data.back());
+                }
+            }
+            for (const Item& item : compressed) {
+                result.speed_profile.push_back(item.pos);
+                result.speed_profile.push_back(item.speed);
+                result.speed_profile.push_back(item.internal ? 1.0f : 0.0f);
+            }
+            result.speed_range = {interval[0], interval[1]};
+        }
+    }
+    result.time_mode = static_cast<std::int32_t>(source.get_time_mode());
+    result.layer_times = source.get_layers_estimated_times();
+    // GCodeViewer::can_export_toolpaths(): an extrusion among the visible moves.
+    if (!zs.empty()) {
+        const libvgcode::Interval& shown = source.get_view_visible_range();
+        for (std::size_t i = shown[0]; i <= shown[1] && i < source.get_vertices_count(); ++i) {
+            if (source.get_vertex_at(i).is_extrusion()) {
+                result.visible_extrusion = true;
+                break;
+            }
+        }
+    }
+    return result;
+}
+
+// GCodeViewer::export_toolpaths_to_obj(): what the viewer shows, written to
+// path, and its colours to the materials file beside it.
+bool export_to_obj(std::uintptr_t viewer, const std::string& path)
+{
+    orcinus::toolpaths::ToolpathsObjExporter exporter(viewer_of(viewer));
+    return exporter.export_to(path);
 }
 
 std::string describe(std::uintptr_t viewer)

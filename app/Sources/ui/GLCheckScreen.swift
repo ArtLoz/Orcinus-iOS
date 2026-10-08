@@ -15,12 +15,17 @@ import simd
 // the stencil, and shows what the context reports. Launch with -OrcinusGLCheck.
 
 final class GLCheckRenderer: GLRenderer, @unchecked Sendable {
-    let toolpaths = ToolpathsLayer()
     private var program: GLuint = 0
+    private var shown: ToolpathsLayer?
+
+    /// The toolpaths the next frames draw.
+    func show(_ layer: ToolpathsLayer) {
+        lock.withLock { shown = layer }
+    }
 
     func contextCreated() {
         program = Self.makeProgram()
-        toolpaths.contextCreated()
+        lock.withLock { shown }?.onContextCreated()
     }
 
     func draw(framebuffer: GLuint, width: Int, height: Int) {
@@ -45,10 +50,12 @@ final class GLCheckRenderer: GLRenderer, @unchecked Sendable {
         glUseProgram(0)
         let afterStencil = glGetError()
 
-        guard let bounds = toolpaths.bounds else { return }
-        let center = SIMD3<Float>((bounds[0] + bounds[3]) / 2, (bounds[1] + bounds[4]) / 2, (bounds[2] + bounds[5]) / 2)
+        guard let toolpaths = lock.withLock({ shown }) else { return }
+        let low = SIMD3<Float>(Float(toolpaths.bounds.min.x), Float(toolpaths.bounds.min.y), Float(toolpaths.bounds.min.z))
+        let high = SIMD3<Float>(Float(toolpaths.bounds.max.x), Float(toolpaths.bounds.max.y), Float(toolpaths.bounds.max.z))
+        let center = (low + high) / 2
         // The box's diagonal fits it seen from any side.
-        let size = max(simd_length(SIMD3<Float>(bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2])), 1)
+        let size = max(simd_length(high - low), 1)
         let topDown = ProcessInfo.processInfo.arguments.contains("-TopDown")
         let aspect = Float(width) / Float(max(height, 1))
         // Far enough for the whole box to fit the narrower side of the view.
@@ -56,7 +63,7 @@ final class GLCheckRenderer: GLRenderer, @unchecked Sendable {
         let eye = center + (topDown ? SIMD3<Float>(0, 0, 1) : simd_normalize(SIMD3<Float>(1, -1.3, 1.1))) * distance
         let view = Self.lookAt(eye: eye, center: center, up: topDown ? SIMD3<Float>(0, 1, 0) : SIMD3<Float>(0, 0, 1))
         let projection = Self.perspective(fovY: 0.6, aspect: aspect, near: distance * 0.1, far: distance * 10)
-        toolpaths.draw(view: view, projection: projection)
+        toolpaths.draw(view, projection)
         let afterToolpaths = glGetError()
         lock.withLock { lastError = "before 0x\(String(before, radix: 16)), stencil 0x\(String(afterStencil, radix: 16)), toolpaths 0x\(String(afterToolpaths, radix: 16))" }
     }
@@ -192,20 +199,21 @@ struct GLCheckScreen: View {
             status = "The cube did not slice with its toolpaths"
             return
         }
-        do {
-            try await renderer.toolpaths.load(path: toolpaths.value)
-        } catch {
-            status = "Toolpaths: \(error.message)"
+        guard let layer = await ToolpathsLayer.load(toolpaths) else {
+            status = "The toolpaths could not be read"
             return
         }
         let view = glView
-        renderer.toolpaths.onChanged = { [weak view] in
+        layer.setOnChanged { [weak view] in
             Task { @MainActor in view?.requestRender() }
         }
+        renderer.show(layer)
         glView?.requestRender()
         try? await Task.sleep(for: .seconds(2))
         let info = glView?.contextInfo ?? "no view"
-        status = "\(info)\nViewer failed: \(renderer.toolpaths.failed), GL errors: \(renderer.drawError)\nViewer: \(renderer.toolpaths.state)\nToolpaths bounds: \(renderer.toolpaths.bounds?.map { String(format: "%.1f", $0) }.joined(separator: " ") ?? "—")"
+        let shown = layer.view.value.map { "\($0.layerZs.count) layers, \($0.moves.count) moves of the top layer, \($0.roles.count) feature types" } ?? "nothing drawn"
+        let bounds = [layer.bounds.min.x, layer.bounds.min.y, layer.bounds.min.z, layer.bounds.max.x, layer.bounds.max.y, layer.bounds.max.z]
+        status = "\(info)\nGL errors: \(renderer.drawError)\nViewer: \(shown)\nToolpaths bounds: \(bounds.map { String(format: "%.1f", $0) }.joined(separator: " "))"
         log.notice("GL check: \(status, privacy: .public)")
     }
 }
