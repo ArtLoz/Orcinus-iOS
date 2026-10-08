@@ -380,6 +380,7 @@ private struct ProjectTitle: View {
     @State private var printerTest: PrinterTest?
     @State private var calibrationPrinter: CalibrationPrinterOutcome?
     @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.openURL) private var openURL
 
     init(
         name: String?,
@@ -424,6 +425,7 @@ private struct ProjectTitle: View {
                     onPressureAdvance: { pressureAdvance = true },
                     onFlowRate: { flowRate = true },
                     onPrinterTest: { printerTest = $0 },
+                    openURL: openURL,
                     catalog: catalog
                 )
             }
@@ -431,48 +433,43 @@ private struct ProjectTitle: View {
                 fileMenu(canStartProject: canStartProject)
             }
         }
-        .dialogSheet(isPresented: temperature, onDismissRequest: { temperature = false }) {
-            TemperatureCalibrationSheet(
-                onDismiss: { temperature = false },
-                onStart: { params in
-                    temperature = false
-                    actions.calibrate(params)
-                }
-            )
-        }
-        .dialogSheet(isPresented: pressureAdvance, onDismissRequest: { pressureAdvance = false }) {
-            PressureAdvanceSheet(
-                choice: pressureAdvanceChoice,
-                onChoice: { CalibrationDialogs.pressureAdvance = $0 },
-                onDismiss: { pressureAdvance = false },
-                onStart: { params in
-                    pressureAdvance = false
-                    actions.calibrate(params)
-                }
-            )
-        }
-        .dialogSheet(isPresented: flowRate, onDismissRequest: { flowRate = false }) {
-            FlowRateSheet(
-                choice: flowRateChoice,
-                onChoice: { CalibrationDialogs.flowRate = $0 },
-                onDismiss: { flowRate = false },
-                onStart: { test in
-                    flowRate = false
-                    actions.calibrateFlowRate(test)
-                }
-            )
-        }
+        .temperatureCalibrationSheet(
+            isPresented: temperature,
+            onDismiss: { temperature = false },
+            onStart: { params in
+                temperature = false
+                actions.calibrate(params)
+            }
+        )
+        .pressureAdvanceSheet(
+            isPresented: pressureAdvance,
+            choice: pressureAdvanceChoice,
+            onChoice: { CalibrationDialogs.pressureAdvance = $0 },
+            onDismiss: { pressureAdvance = false },
+            onStart: { params in
+                pressureAdvance = false
+                actions.calibrate(params)
+            }
+        )
+        .flowRateSheet(
+            isPresented: flowRate,
+            choice: flowRateChoice,
+            onChoice: { CalibrationDialogs.flowRate = $0 },
+            onDismiss: { flowRate = false },
+            onStart: { test in
+                flowRate = false
+                actions.calibrateFlowRate(test)
+            }
+        )
         .modifier(PrinterTestDialogs(test: printerTest, printer: $calibrationPrinter, actions: actions, onClose: closePrinterTest))
-        .dialogSheet(value: rangeTest, onDismissRequest: { rangeTest = nil }) { test in
-            RangeCalibrationSheet(
-                test: test,
-                onDismiss: { rangeTest = nil },
-                onStart: { params in
-                    rangeTest = nil
-                    actions.calibrate(params)
-                }
-            )
-        }
+        .rangeCalibrationSheet(
+            test: rangeTest,
+            onDismiss: { rangeTest = nil },
+            onStart: { params in
+                rangeTest = nil
+                actions.calibrate(params)
+            }
+        )
     }
 
     private func closePrinterTest() {
@@ -522,15 +519,9 @@ private struct PrinterTestDialogs: ViewModifier {
     let onClose: () -> Void
     @Environment(\.orcaCatalog) private var catalog
 
-    /// A test and the printer it was read for.
-    private struct Shown: Hashable {
-        let test: PrinterTest
-        let printer: CalibrationPrinter
-    }
-
     func body(content: Content) -> some View {
         let failure: String? = if test != nil, case .failure(let failure)? = printer { failure.message } else { nil }
-        let shown: Shown? = if let test, case .success(let success)? = printer { Shown(test: test, printer: success.printer) } else { nil }
+        let read: CalibrationPrinter? = if test != nil, case .success(let success)? = printer { success.printer } else { nil }
         let start = { (params: CalibrationParams) in
             onClose()
             actions.calibrate(params)
@@ -547,13 +538,9 @@ private struct PrinterTestDialogs: ViewModifier {
             } message: { message in
                 Text(message)
             }
-            .dialogSheet(value: shown, onDismissRequest: onClose) { shown in
-                switch shown.test {
-                case .inputShapingFrequency: InputShapingFrequencySheet(printer: shown.printer, onDismiss: onClose, onStart: start)
-                case .inputShapingDamping: InputShapingDampingSheet(printer: shown.printer, onDismiss: onClose, onStart: start)
-                case .cornering: CorneringSheet(printer: shown.printer, onDismiss: onClose, onStart: start)
-                }
-            }
+            .inputShapingFrequencySheet(printer: test == .inputShapingFrequency ? read : nil, onDismiss: onClose, onStart: start)
+            .inputShapingDampingSheet(printer: test == .inputShapingDamping ? read : nil, onDismiss: onClose, onStart: start)
+            .corneringSheet(printer: test == .cornering ? read : nil, onDismiss: onClose, onStart: start)
     }
 }
 
@@ -1612,7 +1599,7 @@ struct PlateSidebarContent: View {
             localNetworkDenied = denied
             openNetworkPrinters = true
         }
-        let searchedRows = objectSearchRows(state: state, search: objectSearch, catalog: catalog)
+        let searchedRows = objectSearchRows(state, objectSearch, catalog: catalog)
         // ObjectList::update_selections(): what the plate selects unfolds in the
         // list, whose current row then shows (ensure_current_item_visible()).
         let selectionRows = state.selectionRows()
@@ -1654,7 +1641,7 @@ struct PlateSidebarContent: View {
                     if !global {
                         objectsTitle(enabled: enabled)
                             .id("objects")
-                        objectSearchItems(search: objectSearch, rows: searchedRows, onChoose: { objectList.jumpTo($0) })
+                        objectSearchItems(objectSearch, searchedRows, onChoose: { objectList.jumpTo($0) })
                     }
                     if !global && !objectSearch.active {
                         objectListItems(
@@ -2130,17 +2117,15 @@ struct PlateSidebarContent: View {
                 flushVolumes = outcome
             }
             .flushVolumesFailureDialog(message: flushFailure, onDismiss: closeFlushVolumes)
-            .dialogSheet(value: flushTable, onDismissRequest: closeFlushVolumes) { volumes in
-                FlushVolumesSheet(
-                    volumes: volumes,
-                    colors: (0..<volumes.filaments).map { slotColor(presets, state, $0, colors: theme.colors) },
-                    onDismiss: closeFlushVolumes,
-                    onApply: { matrix, multipliers in
-                        closeFlushVolumes()
-                        filaments.setFlushVolumes(matrix, multipliers)
-                    }
-                )
-            }
+            .flushVolumesSheet(
+                volumes: flushTable,
+                colors: (0..<(flushTable?.filaments ?? 0)).map { slotColor(presets, state, $0, colors: theme.colors) },
+                onDismiss: closeFlushVolumes,
+                onApply: { matrix, multipliers in
+                    closeFlushVolumes()
+                    filaments.setFlushVolumes(matrix, multipliers)
+                }
+            )
             .presetListSheet(
                 isPresented: presets != nil && openList == .printers,
                 title: SidebarStrings.sectionPrinter,
