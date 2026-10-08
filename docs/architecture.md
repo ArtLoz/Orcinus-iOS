@@ -270,8 +270,19 @@ Android ушёл далеко вперёд, и iOS будет переносит
   (`orca_engine_adapter_tests`) — в симуляторе iOS, `scripts/engine-test.sh`.
 - Модульные тесты Swift-пакетов — порт JVM-тестов Android (domain — 295 тестов,
   printhost — 59, render:scene — 57, core:ui — 43, setup — 10).
-- Сравнение с desktop: `orca_engine_slice` в симуляторе против официальной
-  сборки OrcaSlicer 2.4.2, с [допусками Android](https://github.com/ArtLoz/-Orcinus/blob/main/docs/golden-comparison.md).
+- Сравнение с desktop — `scripts/golden.sh`: `orca_engine_slice` в симуляторе против
+  установленного OrcaSlicer 2.4.2 для macOS (проверяются версия, коммит `8500fcd` и
+  подпись) на десяти моделях `cases.json` Android, с
+  [допусками Android](https://github.com/ArtLoz/-Orcinus/blob/main/docs/golden-comparison.md).
+  - Эталон — x86_64-часть универсальной сборки, под Rosetta. Ядро iOS, как и Android,
+    собирается без слияния `a*b+c` в FMA (`-ffp-contract=off`) и считает как
+    desktop-сборки x86-64.
+  - Arm64-часть desktop сливает. На модели V она расходится даже со своей x86_64-частью:
+    1,3 % в слое и 0,67 % филамента (концы линий разреженного заполнения).
+    `--desktop-arch arm64` сравнивает с ней.
+  - 8 октября 2026 прошли все десять моделей. Семь совпадают построчно, кроме даты и
+    значений командной строки. Prusa, extruder_idler и frog_legs расходятся не больше
+    чем на 0,044 % в слое и 0,0014 % филамента, время печати то же.
 
 ## Решения
 
@@ -279,3 +290,6 @@ Android ушёл далеко вперёд, и iOS будет переносит
   скриптом синхронизации (7 октября 2026). Общий репозиторий для обеих версий
   возможен позже, если синхронизация станет обузой.
 - Репозиторий пока только локальный, без GitHub.
+- G-code совпадает с Android и desktop-сборками x86-64 (Windows, Linux, Mac на Intel),
+  а не с arm64-сборкой для Apple silicon: на части моделей она печатает иначе из-за FMA
+  (8 октября 2026).
