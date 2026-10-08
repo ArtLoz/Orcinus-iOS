@@ -50,3 +50,13 @@ let package = Package(
         .testTarget(name: "FeaturePreviewTests", dependencies: ["FeaturePreview"], path: "preview/Tests"),
     ]
 )
+
+// :feature:setup's tests, beside its sources.
+package.targets.first { $0.name == "FeatureSetup" }?.exclude.append("Tests")
+package.targets.append(
+    .testTarget(
+        name: "FeatureSetupTests",
+        dependencies: ["FeatureSetup", .product(name: "CoreModel", package: "core")],
+        path: "setup/Tests"
+    )
+)
