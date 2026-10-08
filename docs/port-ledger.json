@@ -2407,13 +2407,21 @@
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PlateUseCasesTest.kt": {
       "module": "domain/src",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/PlateUseCasesTests.swift",
+        "domain/Tests/plate/PlateUseCasesTestFakes.swift",
+        "domain/Tests/plate/PlateUseCasesTests+Part1.swift",
+        "domain/Tests/plate/PlateUseCasesTests+Part2a.swift",
+        "domain/Tests/plate/PlateUseCasesTests+Part2b.swift",
+        "domain/Tests/plate/PlateUseCasesTests+Part3.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 185,
-        "swift": 0
-      }
+        "swift": 185
+      },
+      "note": "Где Kotlin на Unconfined продолжает работу внутри вызова, тест Swift ждёт (scope.idle(), state.first, waitUntil). Слабый тест Kotlin: в «the undo stack lets its oldest snapshots go…» шаг «However large the last snapshot to undo is, it stays» оставляет снимок 100 байт при пределе 250 и проходит без охраны release() — сообщить в Android."
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PlatesTest.kt": {
       "module": "domain/src",
