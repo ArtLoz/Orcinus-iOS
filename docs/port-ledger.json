@@ -3596,39 +3596,51 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/AssemblyViewPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/AssemblyViewPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/BrimEarsPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/BrimEarsPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/CutPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/CutPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/LayerEditingPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/LayerEditingPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/MeasurePanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/MeasurePanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/MeshBooleanPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/MeshBooleanPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PlateJobNotifications.kt": {
       "module": "feature/prepare",
@@ -4122,21 +4134,28 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/SimplifyPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/SimplifyPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/SvgPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/SvgPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/TextPanel.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/TextPanel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Kotlin: ряд Alignment окна текста требует 392 dp (440 с кнопкой отката) — шире окна телефона, Compose сжимает последние кнопки до наложения; в Swift шесть кнопок сужаются поровну. Поворот без угла показывает «-0.00 °» (Math.toDegrees(-0.0)) — перенесено. KDoc typefaceOf обещает null для незагружаемого шрифта, а Android берёт шрифт по умолчанию."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/navigation/PrepareNavigation.kt": {
       "module": "feature/prepare",
