@@ -65,7 +65,7 @@
         "app/Sources/di/PrinterStageStandIns.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Все члены в порядке Kotlin, кроме фабрик view model фич, которые ещё не перенесены (sidebarViewModel и setupWizardViewModel есть), noticeCatalog (:data:notices, с «О программе») и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns.swift."
+      "note": "Все члены в порядке Kotlin, кроме фабрик view model ещё не перенесённых фич (настройки пресетов, Preferences, таблица объектов, Device) и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
@@ -346,7 +346,8 @@
       "ios": [
         "core/designsystem/Sources/component/Canvas.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Подсказки инструментов (tooltip, LocalCanvasToolbarVertical) и курсор «рука» — n/a на iOS. Ошибка Kotlin (перенесено): вертикальная панель меряет разделитель как size × 12, и вертикальная черта seperator.svg рисуется коротким штрихом."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
       "module": "core/designsystem",
@@ -394,7 +395,7 @@
       "ios": [
         "core/designsystem/Sources/component/Legend.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "OrcaSheetHandle просит у листа системный индикатор. Для правки в Android: OrcaLegendItem (Role.Checkbox) и OrcaChoiceChips (Role.RadioButton) — clickable без состояния, TalkBack не скажет, какая линия показана и какой чип выбран."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Menus.kt": {
@@ -444,9 +445,12 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sheets.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/component/Sheets.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: системные листы: на телефоне — лист с detents, шире — лист по центру ширины диалога (свой PresentationSizing); выпадающий список — popover с формой и стрелкой iOS (форму контрола 4 pt и рамку применить нельзя). iPhone в альбомной ориентации показывает любой лист на весь экран."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sidebar.kt": {
       "module": "core/designsystem",
@@ -462,7 +466,7 @@
       "ios": [
         "core/designsystem/Sources/component/Sliders.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Для правки в Android: низ дорожки для таблеток вычитает ControlGap * 3 при двух зазорах под дорожкой — таблетки выше ручек до 8 dp, перетаскивание быстрее на ~3 %; pointerInput(thumb, layerCount) запоминает travel, после смены высоты перетаскивание идёт по старой. Первое перенесено как есть."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/TabBar.kt": {
@@ -483,9 +487,11 @@
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/PageLayout.kt": {
       "module": "core/designsystem",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/designsystem/Sources/layout/PageLayout.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/SidebarLayout.kt": {
       "module": "core/designsystem",
@@ -493,7 +499,8 @@
       "ios": [
         "core/designsystem/Sources/layout/SidebarLayout.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Содержимое, верхняя панель и сайдбар стоят на одних местах во всех раскладках (аналог movableContentOf, c2a7e8d): смена раскладки не пересоздаёт страницу. Раскладка под шарниром — n/a."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/WindowLayout.kt": {
       "module": "core/designsystem",
@@ -501,7 +508,8 @@
       "ios": [
         "core/designsystem/Sources/layout/WindowLayout.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Складные устройства (currentOrcaTabletopFold, шарнир) — n/a: на iOS их нет."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Color.kt": {
       "module": "core/designsystem",
@@ -517,7 +525,7 @@
       "ios": [
         "core/designsystem/Sources/theme/Shape.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Theme.kt": {
       "module": "core/designsystem",
@@ -1700,18 +1708,25 @@
     },
     "data/notices/src/main/kotlin/app/orcinus/shadow/data/notices/AboutLibrariesNoticeCatalog.kt": {
       "module": "data/notices",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "data/notices/Sources/AboutLibrariesNoticeCatalog.swift",
+        "data/notices/Resources/aboutlibraries.json",
+        "scripts/update-notices.py"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "aboutlibraries.json того же формата пишет scripts/update-notices.py из исходников, которые собирает iOS (OpenSSL 1.1.1w вместо LibreSSL, плюс OpenCV и Swift Collections). Ошибки Android: в его уведомлениях нет OpenCV (добавлен 2026-10-04, 89fae45c); лицензия Expat взята из deps_src (2001–2016), а ядро собирает deps/EXPAT (2001–2022); ни там, ни здесь нет загрузчика glad из libvgcode (Apache-2.0) и jQuery вкладки Device — нужно решение."
     },
     "data/notices/src/test/kotlin/app/orcinus/shadow/data/notices/AboutLibrariesNoticeCatalogTest.kt": {
       "module": "data/notices",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "data/notices/Tests/AboutLibrariesNoticeCatalogTests.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "tests": {
         "kotlin": 2,
-        "swift": 0
+        "swift": 2
       }
     },
     "data/plate/build.gradle.kts": {
@@ -2709,39 +2724,54 @@
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/AboutScreens.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/AboutScreens.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/NetworkTestScreen.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/NetworkTestScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Сеть — заглушка до M8."
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/NoticeViewModels.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/NoticeViewModels.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/TroubleshootScreen.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/TroubleshootScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Сведения о системе — по-iOS: версия iOS, модель, тип пакета, память (домен тоже). Текст troubleshoot_info_pack — про отчёты о сбоях iOS, на всех 22 языках (strings-ios)."
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/TroubleshootViewModel.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/TroubleshootViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/navigation/AboutNavigation.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/about/Sources/navigation/AboutNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: AboutEntryKey несёт ключи страниц в типизированном стеке приложения; внутренние ключи остаются internal."
     },
     "feature/about/src/main/res/values-ca/strings.xml": {
       "module": "feature/about",
@@ -2943,12 +2973,14 @@
     },
     "feature/about/src/test/kotlin/app/orcinus/shadow/feature/about/LicenseParagraphsTest.kt": {
       "module": "feature/about",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/about/Tests/LicenseParagraphsTests.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "feature/device/build.gradle.kts": {
