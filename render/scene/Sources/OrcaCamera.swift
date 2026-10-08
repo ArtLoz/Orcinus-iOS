@@ -104,6 +104,24 @@ internal final class OrcaCamera: @unchecked Sendable {
         View(target: target, zoom: zoom, sceneBox: sceneBox, viewMatrix: viewMatrix, viewRotation: viewRotation, zenit: zenit)
     }
 
+    /// The camera's view as numbers, which a page keeps through the activity's recreation (a turn, a resized window).
+    func saveState() -> [Double] {
+        [target.x, target.y, target.z, zoom, distance, zenit, viewRotation.w, viewRotation.x, viewRotation.y, viewRotation.z] +
+            viewMatrix.elements()
+    }
+
+    /// The view [saveState] gave; false for numbers it did not give.
+    func restoreState(_ state: [Double]) -> Bool {
+        if state.count != OrcaCamera.savedStateSize { return false }
+        target = Vec3(x: state[0], y: state[1], z: state[2])
+        zoom = state[3]
+        distance = state[4]
+        zenit = state[5]
+        viewRotation = Quaternion(w: state[6], x: state[7], y: state[8], z: state[9])
+        viewMatrix = Affine3(Array(state[10..<OrcaCamera.savedStateSize]))
+        return true
+    }
+
     /// Camera::load_camera_view()
     func loadView(_ view: View) {
         target = view.target
@@ -363,6 +381,7 @@ internal final class OrcaCamera: @unchecked Sendable {
     private static let frustumMinNearZ = 100.0
     private static let frustumZMargin = 10.0
     private static let epsilon = 1e-4
+    private static let savedStateSize = 26
 
     /// Camera::apply_projection() for the orthographic type, column-major.
     private static func ortho(_ left: Double, _ right: Double, _ bottom: Double, _ top: Double, _ near: Double, _ far: Double) -> [Double] {

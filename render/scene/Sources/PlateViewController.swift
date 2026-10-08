@@ -95,7 +95,34 @@ internal final class PlateViewController {
     /// GLCanvas3D::on_mouse(): the rectangle starts with Shift over empty space,
     /// but not while a painting tool, the cut or the assembly view holds the canvas.
     var drawsRectangle: Bool {
-        selectionMode && assembly == nil && !painting && cut == nil && measure == nil && brimEars == nil && !isEditingLayers
+        drawsRectangle(shift: false)
+    }
+
+    /// [drawsRectangle] with Shift held on a keyboard, which the selection mode stands in for.
+    func drawsRectangle(shift: Bool) -> Bool {
+        (selectionMode || shift) && assembly == nil && !painting && cut == nil && measure == nil && brimEars == nil && !isEditingLayers
+    }
+
+    /// Ctrl held with a mouse's left press, which adds a copy to the selection or takes it out as the selection mode does.
+    private var keyAdditive = false
+
+    /// [press] of a mouse's left button, with Ctrl held when [additive].
+    func pressWithKeys(_ x: Float, _ y: Float, _ grabberRadius: Float, additive: Bool) -> Bool {
+        keyAdditive = additive
+        defer { keyAdditive = false }
+        return press(x, y, grabberRadius)
+    }
+
+    /// A mouse button pans the view, which shows the hand that holds it.
+    let panning = StateFlow<Bool>(false)
+
+    func setPanning(_ value: Bool) {
+        panning.update { $0 = value }
+    }
+
+    /// GLGizmosManager::get_current() != nullptr: a tool holds the canvas, so the left button turns the view over its object too.
+    var toolOpen: Bool {
+        gizmo != nil || painting || cut != nil || measure != nil || brimEars != nil || meshBoolean != nil || textDrag != nil
     }
     private var highlightedVolumes: Set<String> = []
 
@@ -150,6 +177,9 @@ internal final class PlateViewController {
 
     /// Camera::requires_zoom_to_bed (false) or requires_zoom_to_plate of every plate (true) of a project started or opened; null for none.
     private var projectViewOfPlates: Bool?
+
+    /// The camera holds the view its page kept through the activity's recreation, which the bed keeps rather than being framed anew.
+    private var restoredView = false
 
     /// _render_assemble_info(): the size of the assembly view's selection, told as it changes.
     var onAssemblySelection: (Vector3?) -> Void = { _ in }
@@ -401,6 +431,27 @@ internal final class PlateViewController {
         textDrag = view
         if drag is TextDrag || drag is TextRotateDrag { drag = nil }
         invalidate()
+    }
+
+    /// The 3D view's camera, which the page keeps through the activity's recreation; null before it framed the bed.
+    func savedCameraState() -> [Double]? {
+        if framedBed == nil && !restoredView { return nil }
+        if assembly != nil {
+            return plateCameraView.map { view in
+                let camera = OrcaCamera()
+                camera.loadView(view)
+                return camera.saveState()
+            }
+        }
+        return camera.saveState()
+    }
+
+    /// The camera's view the page kept through the activity's recreation (savedCameraState()).
+    func restoreCameraState(_ state: [Double]) {
+        if camera.restoreState(state) {
+            restoredView = true
+            invalidate()
+        }
     }
 
     /// Where the camera stands and looks, for the text tool's "Set text to face camera".
@@ -794,6 +845,9 @@ internal final class PlateViewController {
         if paintCursor == cursor { return }
         paintCursor = cursor
         clearPaintCursor()
+        if let at = hoverPosition, painting && !paintingStroke {
+            showPaintCursor(Float(at.x), Float(at.y), camera.mouseRay(Double(at.x), Double(at.y)).flatMap(paintedHit))
+        }
         invalidate()
     }
 
@@ -941,6 +995,8 @@ internal final class PlateViewController {
     func setGizmo(_ gizmo: PlateGizmo?) {
         if self.gizmo == gizmo { return }
         self.gizmo = gizmo
+        hoveredGrabber = nil
+        hoveredFace = nil
         if drag != nil && !(drag is ObjectDrag) { drag = nil }
         invalidate()
     }
@@ -1054,12 +1110,7 @@ internal final class PlateViewController {
             guard let ray = camera.mouseRay(Double(x), Double(y)) else { return false }
             // The sphere is 7.5 pixels wide on the desktop; a fingertip takes it from further.
             let radius = max(Self.measureSphereRadius * pixel(), Double(grabberRadius) / camera.zoom)
-            let direction = ray.unitVector()
-            let onSphere = measureSpheres(open.measurement).contains { center in
-                let along = (center - ray.a).dot(direction)
-                return along >= 0.0 && (center - ray.a - direction * along).norm() <= radius
-            }
-            if !onSphere && !objects.contains(where: { $0.index != wipeTowerIndex && $0.raycast(ray) != nil }) { return false }
+            if !onMeasured(open, ray, radius) { return false }
             measureRay = ray
             measureRadius = radius
             onMeasure(measureTouch(ray, select: false))
@@ -1173,7 +1224,7 @@ internal final class PlateViewController {
             drag = nil
             return true
         }
-        if selectionMode && assembly == nil && volume.index != wipeTowerIndex {
+        if (selectionMode || keyAdditive) && assembly == nil && volume.index != wipeTowerIndex {
             // GLCanvas3D::on_mouse() for a Ctrl click: another copy joins the
             // selection, and the finger moves the whole selection. A selected
             // copy leaves it once the finger lets go where it pressed, so a long
@@ -1817,6 +1868,189 @@ internal final class PlateViewController {
         let scale = 1.0 / camera.zoom
         camera.setTarget(camera.target - camera.dirRight() * (Double(dx) * scale) + camera.dirUp() * (Double(dy) * scale))
         invalidate()
+    }
+
+    /// Over the measured volumes, or within [radius] millimetres of a selection's sphere.
+    private func onMeasured(_ open: MeasureView, _ ray: Line3, _ radius: Double) -> Bool {
+        let direction = ray.unitVector()
+        let onSphere = measureSpheres(open.measurement).contains { center in
+            let along = (center - ray.a).dot(direction)
+            return along >= 0.0 && (center - ray.a - direction * along).norm() <= radius
+        }
+        return onSphere || objects.contains { $0.index != wipeTowerIndex && $0.raycast(ray) != nil }
+    }
+
+    /// GLCanvas3D::on_mouse_wheel(): the wheel's [rotation] in notches,
+    /// Camera::update_zoom() of it, about the view's centre or, with "Zoom to
+    /// mouse position", about the pointer at ([x], [y]).
+    func wheelZoom(_ rotation: Float, _ x: Float, _ y: Float) {
+        zoom(Float(updatedZoom(Double(rotation))), x, y)
+    }
+
+    /// GLCanvas3D::_update_camera_zoom() of 'I' (1) and 'O' (-1), about the view's centre.
+    func zoomStep(_ delta: Double) {
+        camera.setZoom(camera.zoom * updatedZoom(delta))
+        invalidate()
+    }
+
+    /// Camera::update_zoom(): how much [delta] notches multiply the zoom, four at most (ZoomUnit).
+    private func updatedZoom(_ delta: Double) -> Double {
+        // coerceIn(-MAX_ZOOM_NOTCHES, MAX_ZOOM_NOTCHES)
+        1.0 / (1.0 - min(max(delta, -Self.maxZoomNotches), Self.maxZoomNotches) * Self.zoomUnit)
+    }
+
+    /// Where the mouse rests over the view with no button down; null off it.
+    private var hoverPosition: CGPoint?
+
+    /// GLGizmoBase::m_hover_id of the move, rotate or scale gizmo's grabber, and of the flatten gizmo's plane.
+    private var hoveredGrabber: Int?
+    private var hoveredFace: Int?
+
+    /// The measuring and brim ears tools show what the mouse is over.
+    private var hoveringTool = false
+
+    /// GLCanvas3D::_picking_pass() and the gizmos' Moving events as the mouse
+    /// moves at [at] with no button down, [radius] pixels about it picking a
+    /// grabber: the grabber or the plane under it in its hover colour, the
+    /// brush of a painting tool where it would paint, and the feature or the ear
+    /// the measuring and brim ears tools would take; null as it leaves the view.
+    func hover(_ at: CGPoint?, _ radius: Float) {
+        hoverPosition = at
+        if drag != nil || paintingStroke || measureRay != nil || brimRay != nil { return }
+        let ray = at.flatMap { camera.mouseRay(Double($0.x), Double($0.y)) }
+        let open = measure
+        let ears = brimEars
+        if let open {
+            measureRadius = max(Self.measureSphereRadius * pixel(), Double(radius) / camera.zoom)
+            if let ray, onMeasured(open, ray, measureRadius) {
+                hoveringTool = true
+                onMeasure(measureTouch(ray, select: false))
+            } else if hoveringTool {
+                hoveringTool = false
+                onMeasure(.leave)
+            }
+        } else if ears != nil {
+            // gizmo_event(Moving): the ear where the mouse is over the copy's model parts.
+            let plane = (paintSection?.position ?? 0.0) > 0.0 ? paintSectionPlane : nil
+            let clipped = { (point: Vec3) -> Bool in
+                guard let plane else { return false }
+                return plane.first.dot(point) > plane.second
+            }
+            if let ray, objects.contains(where: { $0.index == brimEarsIndex && !$0.modifier && $0.unproject(ray, sinkingLimit: true, clipped: clipped) != nil }) {
+                hoveringTool = true
+                onBrimEars(.explore(BrimEarsTouch.Explore(origin: ray.a.toVector(), direction: (ray.b - ray.a).toVector())))
+            } else if hoveringTool {
+                hoveringTool = false
+                onBrimEars(.leave)
+            }
+        } else if painting {
+            if let at {
+                showPaintCursor(Float(at.x), Float(at.y), ray.flatMap(paintedHit))
+            } else {
+                clearPaintCursor()
+            }
+            invalidate()
+        } else {
+            let grabber: Int? = if let at, gizmo == .move || gizmo == .rotate || gizmo == .scale {
+                grabberAt(Double(at.x), Double(at.y), Double(radius))?.second
+            } else {
+                nil
+            }
+            let face: Int? = if let ray, gizmo == .layOnFace { selectedTarget().flatMap { layOnFace.faceAt($0.world, ray)?.first } } else { nil }
+            if grabber != hoveredGrabber || face != hoveredFace {
+                hoveredGrabber = grabber
+                hoveredFace = face
+                invalidate()
+            }
+        }
+    }
+
+    /// GLCanvas3D::on_mouse() for a right click that panned nothing: the menu
+    /// a finger held at ([x], [y]) asks for, or what the open tool does with a
+    /// right click there (an ear goes, a piece of the cut turns over). The
+    /// painting, measuring and mesh boolean tools and the variable layer height
+    /// take no right click here, nor the cut while its line is drawn.
+    func contextClick(_ x: Float, _ y: Float, _ grabberRadius: Float) {
+        if painting || measure != nil || meshBoolean != nil || isEditingLayers || cut?.drawingLine == true { return }
+        let pressed = press(x, y, grabberRadius)
+        if pressed { _ = openObjectMenu(x, y) } else { _ = openPlateMenu(x, y) }
+        // What the press held is let go, as a finger held still lets it go.
+        endMove(cancelled: true)
+    }
+
+    /// The arrow or page keys move or turn the selection until they are let go ([endKeyManipulation]).
+    private var keyDrag = false
+
+    /// GLCanvas3D::on_key()'s TranslationProcessor: the selection moves by
+    /// [x] and [y] steps of 10 mm, 1 mm when [fine], along X and Y or, with
+    /// [cameraSpace], along the camera's right and up, which lose their height.
+    /// False when nothing could move.
+    func keyMove(_ x: Int, _ y: Int, _ fine: Bool, _ cameraSpace: Bool) -> Bool {
+        let step = fine ? 1.0 : 10.0
+        let direction = cameraSpace ? camera.dirRight() * Double(x) + camera.dirUp() * Double(y) : Vec3(x: Double(x), y: Double(y), z: 0.0)
+        let displacement = Vec3(x: direction.x, y: direction.y, z: 0.0) * step
+        let kept = keyDrag ? drag as? ObjectDrag : nil
+        guard let held = kept ?? startKeyDrag({ target, key, others in
+            ObjectDrag(target.index, target.world, Vec3.zero, key, others: others)
+        }) else { return false }
+        guard let target = targetOf(held) else { return false }
+        held.moved = true
+        let offset = target.world.translation() - held.startWorld.translation() + displacement
+        replaceObject(target.withWorld(held.startWorld.withTranslation(held.startWorld.translation() + offset)), alone: held.key != nil)
+        for (index, start) in held.together() {
+            if let copy = objects.first(where: { $0.index == index }) { replaceObject(copy.withWorld(start.withTranslation(start.translation() + offset))) }
+        }
+        if sequentialPrint != nil {
+            updateSequentialClearance()
+            invalidate()
+        }
+        return true
+    }
+
+    /// Page Up and Page Down: the selection turns about Z through its box's centre by 45°, counterclockwise for Page Up.
+    func keyRotate(_ counterclockwise: Bool) -> Bool {
+        let kept = keyDrag ? drag as? RotateGrabberDrag : nil
+        guard let held = kept ?? startKeyDrag({ target, key, others -> RotateGrabberDrag? in
+            guard let box = ([target] + others.compactMap { other in objects.first { $0.index == other.first } })
+                .map(\.bounds).reduceOrNull({ $0.merge($1) })
+            else { return nil }
+            let started = RotateGrabberDrag(target.index, target.world, Self.zAxis, box.center(), 0.0, key)
+            started.group = others
+            return started
+        }) else { return false }
+        guard let target = targetOf(held) else { return false }
+        held.moved = true
+        held.angle += counterclockwise ? Self.keyRotation : -Self.keyRotation
+        replaceObject(target.withWorld(RotateGizmo.rotated(held.startWorld, axis: held.axis, angle: held.angle, pivot: held.center)), alone: held.key != nil)
+        for (index, start) in held.group {
+            if let copy = objects.first(where: { $0.index == index }) {
+                replaceObject(copy.withWorld(RotateGizmo.rotated(start, axis: held.axis, angle: held.angle, pivot: held.center)))
+            }
+        }
+        return true
+    }
+
+    /// The drag the keys hold of the selection, as [make] makes it of the target, its volume key and the other copies.
+    private func startKeyDrag<T: Drag>(_ make: (SceneObject, String?, [(first: Int, second: Affine3)]) -> T?) -> T? {
+        if !editable || assembly != nil || drag != nil { return nil }
+        guard let target = selectedTarget() else { return nil }
+        let key = volumeMode()
+        let others: [(first: Int, second: Affine3)] = if key != nil {
+            []
+        } else {
+            selectedIndexes.filter { $0 != target.index }.compactMap { index in objects.first { $0.index == index }.map { (first: index, second: $0.world) } }
+        }
+        guard let started = make(target, key, others) else { return nil }
+        drag = started
+        keyDrag = true
+        return started
+    }
+
+    /// The key let go: do_move("Tool Move") or do_rotate("Tool Rotate") of what the keys did.
+    func endKeyManipulation() {
+        if !keyDrag { return }
+        keyDrag = false
+        endMove()
     }
 
     /// GLCanvas3D::on_mouse_wheel(): zooms around the view's centre, or with
@@ -2669,9 +2903,14 @@ internal final class PlateViewController {
     /// app reads what the rectangle covers from a picking pass, which sees only
     /// what is in front; here a copy counts with a corner of its mesh inside the
     /// rectangle, or under the rectangle's corners or centre in front of the rest.
-    func finishRectangle() {
+    /// With Shift alone ([replace]) the selection is cleared first.
+    func finishRectangle(replace: Bool = false) {
         guard let rect = rectangle.value else { return }
         rectangle.update { $0 = nil }
+        if replace {
+            selectedIndex = nil
+            onSelectObject(nil)
+        }
         let clip = Matrix4.multiply(camera.projectionMatrix, camera.viewMatrix.elements())
         let candidates = plateObjects.filter { !$0.modifier && !$0.overlay }
         var covered = Set<Int>()
@@ -2813,8 +3052,12 @@ internal final class PlateViewController {
             }
         }
         if let bed, framedBed !== bed, camera.viewportWidth > 1, assembly == nil {
-            resetView()
-            return
+            if !restoredView {
+                resetView()
+                return
+            }
+            restoredView = false
+            framedBed = bed
         }
         // Camera::requires_zoom_to_volumes: the assembly view first shows its volumes framed.
         if zoomToVolumes && assembly != nil && objectsInAssembly && camera.viewportWidth > 1 {
@@ -2957,16 +3200,20 @@ internal final class PlateViewController {
         guard let target = selectedTarget() else { return nil }
         switch gizmo {
         case .move:
-            return moveGizmo(target).frame(dragged: (drag as? MoveGrabberDrag)?.axis, pixelScale: density)
+            return moveGizmo(target).frame(dragged: (drag as? MoveGrabberDrag)?.axis ?? hoveredGrabber, pixelScale: density)
         case .rotate:
             // The rings stay where the drag began while the object turns inside them.
             let rotating = drag as? RotateGrabberDrag
             guard let gizmo = rotating.map({ RotateGizmo($0.center, $0.sphereRadius, pixel: pixel()) }) ?? rotateGizmo(target) else { return nil }
-            return gizmo.frame(dragged: rotating?.axis, angle: rotating?.angle ?? 0.0, pixelScale: density)
+            return gizmo.frame(dragged: rotating?.axis ?? hoveredGrabber, angle: rotating?.angle ?? 0.0, pixelScale: density)
         case .scale:
-            return scaleGizmo(target)?.frame(dragged: (drag as? ScaleGrabberDrag)?.id, pixelScale: density, uniformOnly: groupIndexes() != nil && groupUniformScale)
+            return scaleGizmo(target)?.frame(
+                dragged: (drag as? ScaleGrabberDrag)?.id ?? hoveredGrabber,
+                pixelScale: density,
+                uniformOnly: groupIndexes() != nil && groupUniformScale
+            )
         case .layOnFace:
-            return layOnFace.frame(target.world, pressed: nil)
+            return layOnFace.frame(target.world, pressed: hoveredFace)
         case nil:
             return nil
         }
@@ -2994,6 +3241,12 @@ internal final class PlateViewController {
     private static let zoomToBedMarginFactor = 2.0
     // libslic3r.h and Model.hpp
     private static let epsilon = 1e-4
+    // Camera::ZoomUnit, and the most notches update_zoom() takes at once.
+    private static let zoomUnit = 0.1
+    private static let maxZoomNotches = 4.0
+    // GLCanvas3D::on_key(): Page Up and Page Down turn by a quarter of PI.
+    private static let keyRotation = 0.25 * Double.pi
+    private static let zAxis = 2
     // GLGizmoMeasure's m_sphere: smooth_sphere(16, 7.5f), in pixels.
     private static let measureSphereRadius = 7.5
     private static let sinkingZThreshold = -0.001

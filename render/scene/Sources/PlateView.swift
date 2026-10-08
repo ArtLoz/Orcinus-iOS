@@ -19,7 +19,10 @@ import UIKit
 /// [gizmo] shows on the selected object, and dragging its grabbers manipulates
 /// the object. One finger elsewhere orbits, two fingers pan and pinch to zoom
 /// and, twisted, turn the view about the vertical, and a double tap on empty
-/// space returns to the plate view.
+/// space returns to the plate view. A mouse works as on the desktop: the left
+/// button picks and turns the view, the middle and right buttons pan, a right
+/// click opens the menu a held finger opens, the wheel zooms, and what the
+/// pointer rests on shows as the desktop shows it hovered.
 ///
 /// [plate] is the engine's description of the plate, null until it arrives;
 /// [objects] are the plate's objects, painted with the filament colour, and
@@ -33,6 +36,7 @@ import UIKit
 /// iOS: the positions the view reports and the camera takes are in the view's
 /// pixels, as on Android (points times the display scale); the page applies
 /// its own modifiers to the view, which Compose's `modifier` parameter carried.
+/// The mouse is iPadOS's pointer, a mouse's or a trackpad's.
 public struct PlateView: View {
     fileprivate let plate: PlateDescription?
     fileprivate let objects: [PlateObject]
@@ -120,6 +124,8 @@ public struct PlateView: View {
     fileprivate let selectedVolumeScale: VolumeScaleFrame?
     fileprivate let onPaintSection: (_ normal: Vector3, _ offset: Double) -> Void
     fileprivate let onPlaceVolume: (_ index: Int, _ change: Transform3, _ manipulation: VolumeManipulation) -> Void
+    fileprivate let onPress: () -> Void
+    fileprivate let onToolWheel: (ToolWheel) -> Bool
 
     public init(
         plate: PlateDescription?,
@@ -317,7 +323,15 @@ public struct PlateView: View {
         onPaintSection: @escaping (_ normal: Vector3, _ offset: Double) -> Void = { _, _ in },
         /// GLCanvas3D::do_move() and do_rotate() of a volume: the selected volume
         /// of the copy at [index] changed by [change] in the world; the app places it.
-        onPlaceVolume: @escaping (_ index: Int, _ change: Transform3, _ manipulation: VolumeManipulation) -> Void = { _, _, _ in }
+        onPlaceVolume: @escaping (_ index: Int, _ change: Transform3, _ manipulation: VolumeManipulation) -> Void = { _, _, _ in },
+        /// A press of the view, by a finger or a mouse button, before the view
+        /// takes it: GLCanvas3D::on_mouse() takes the keyboard to the canvas on a
+        /// button down (m_canvas->SetFocus()).
+        onPress: @escaping () -> Void = {},
+        /// GLGizmosManager::on_mouse_wheel(), and the assembly view's: a turn of the
+        /// wheel with Ctrl or Alt held, which the open tool takes (true) before the
+        /// view zooms (false).
+        onToolWheel: @escaping (ToolWheel) -> Bool = { _ in false }
     ) {
         self.plate = plate
         self.objects = objects
@@ -405,6 +419,8 @@ public struct PlateView: View {
         self.selectedVolumeScale = selectedVolumeScale
         self.onPaintSection = onPaintSection
         self.onPlaceVolume = onPlaceVolume
+        self.onPress = onPress
+        self.onToolWheel = onToolWheel
     }
 
     public var body: some View {
@@ -576,7 +592,16 @@ private struct PlateViewContent: View {
             SurfaceHost(surface: surface, camera: view.camera) {
                 sideEffects(controller, navigatorSquare, layerBar)
             }
-            GestureHost(surface: surface, navigatorInput: navigatorInput, contentDescription: view.contentDescription)
+            // pointerHoverIcon(TYPE_GRABBING) while controller.panning: iPadOS has no
+            // grabbing hand for its pointer (SwiftUI's PointerStyle.grabActive is the
+            // Mac's alone), so the pointer keeps its look while a mouse button pans.
+            GestureHost(
+                surface: surface,
+                navigatorInput: navigatorInput,
+                contentDescription: view.contentDescription,
+                onPress: view.onPress,
+                onToolWheel: view.onToolWheel
+            )
             SelectionRectangle(controller, colors.accent)
             PaintCursorOverlay(controller)
             if let navigatorSlot, let navigatorSquare {
@@ -941,11 +966,17 @@ private struct SurfaceHost: UIViewRepresentable {
     }
 
     func updateUIView(_ surface: PlateSurfaceView, context: Context) {
-        // DisposableEffect(camera, controller) { camera?.controller = controller; onDispose { … } }
+        // DisposableEffect(camera, controller) {
+        //     camera?.takeRestoredState()?.let(controller::restoreCameraState); camera?.controller = controller; onDispose { … }
+        // }
         let coordinator = context.coordinator
         if coordinator.camera !== camera {
             if let old = coordinator.camera, old.controller === surface.controller { old.controller = nil }
             coordinator.camera = camera
+            // iOS: a view made anew comes before the one it replaces goes
+            // (dismantleUIView), which still holds the camera: it saves it now.
+            if let camera, let held = camera.controller, held !== surface.controller { camera.save() }
+            if let state = camera?.takeRestoredState() { surface.controller.restoreCameraState(state) }
             camera?.controller = surface.controller
         }
         sideEffects()
@@ -980,33 +1011,61 @@ private struct SurfaceHost: UIViewRepresentable {
         coordinator.lifecycle = []
         surface.onPause()
         // onDispose { if (camera?.controller === controller) camera.controller = null }
-        if let camera = coordinator.camera, camera.controller === surface.controller { camera.controller = nil }
+        if let camera = coordinator.camera, camera.controller === surface.controller {
+            // iOS: the camera keeps the view for the view made next with it (PlateViewCamera.save()).
+            camera.save()
+            camera.controller = nil
+        }
     }
 }
 
-/// The Box over the surface: its semantics, and pointerInput(surface) { detectPlateGestures(…) }.
+/// The Box over the surface: its semantics, pointerInput(surface) { detectPlateGestures(…) }
+/// and pointerInput(surface) { observeMouse(…) }.
 private struct GestureHost: UIViewRepresentable {
     let surface: PlateSurfaceView
     let navigatorInput: NavigatorInput
     let contentDescription: String
+    let onPress: () -> Void
+    let onToolWheel: (ToolWheel) -> Bool
+
+    /// rememberUpdatedState(onPress) and rememberUpdatedState(onToolWheel):
+    /// what the gestures, made once, call of the view as it is now.
+    final class Coordinator {
+        var press: () -> Void
+        var toolWheel: (ToolWheel) -> Bool
+
+        init(press: @escaping () -> Void, toolWheel: @escaping (ToolWheel) -> Bool) {
+            self.press = press
+            self.toolWheel = toolWheel
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(press: onPress, toolWheel: onToolWheel)
+    }
 
     func makeUIView(context: Context) -> PlateTouchView {
         // LocalViewConfiguration and LocalDensity, as the gestures start.
         let density = context.environment.displayScale
+        let touchSlop = Float(ViewConfiguration.touchSlop * density)
+        let updated = context.coordinator
         let gestures = PlateGestures(
             surface.controller,
             navigatorInput,
-            Float(ViewConfiguration.touchSlop * density),
+            touchSlop,
             ViewConfiguration.doubleTapTimeoutMillis,
             ViewConfiguration.longPressTimeoutMillis,
             Float(gestureEdge * density)
-        )
-        return PlateTouchView(gestures, surface)
+        ) { updated.press() }
+        let mouse = MouseObserver(surface.controller, touchSlop) { updated.toolWheel($0) }
+        return PlateTouchView(gestures, mouse, surface)
     }
 
     func updateUIView(_ view: PlateTouchView, context: Context) {
         // semantics { this.contentDescription = contentDescription }
         view.accessibilityLabel = contentDescription
+        context.coordinator.press = onPress
+        context.coordinator.toolWheel = onToolWheel
     }
 }
 
@@ -1302,16 +1361,44 @@ private let gizmoHintAlpha: Float = 0.75
 @MainActor
 @Observable
 public final class PlateViewCamera {
+    /// The camera's view the page kept through the activity's recreation, until the view takes it.
+    @ObservationIgnored private var restoredState: [Double]?
+
+    // Kotlin's internal primary constructor.
+    internal init(_ restoredState: [Double]?) {
+        self.restoredState = restoredState
+    }
+
+    public convenience init() {
+        self.init(nil)
+    }
+
     /// The view's controller while it is shown.
     internal var controller: PlateViewController?
+
+    internal func takeRestoredState() -> [Double]? {
+        defer { restoredState = nil }
+        return restoredState
+    }
+
+    // Kotlin's internal companion object.
+    /// The camera's view, kept through the page's saved state as a desktop window keeps it while it is resized.
+    ///
+    /// iOS: Kotlin's Saver, whose save (it.controller?.savedCameraState() ?: it.restoredState)
+    /// rememberSaveable runs as the activity is made anew, and whose restore
+    /// gives the camera made anew what it saved. A page here is not made anew
+    /// as the device turns, and keeps its camera while a PlateView of it may be
+    /// made anew, so the camera saves into itself as its view goes, for the
+    /// view made next with it.
+    internal func save() {
+        restoredState = controller?.savedCameraState() ?? restoredState
+    }
 
     /// Where the page placed the 3D navigator ([PlateNavigator]); null while it shows none.
     internal var navigatorSlot: NavigatorSlot?
 
     /// Where the page placed the variable layer height bar ([LayerHeightBar]), in the root's pixels; null while it shows none.
     internal var layerBarSlot: CGRect?
-
-    public init() {}
 
     /// GLCanvas3D::select_view()
     public func selectView(_ view: CameraView) {
@@ -1371,12 +1458,36 @@ public final class PlateViewCamera {
     public func eye() -> CameraEye? {
         controller?.eye()
     }
+
+    /// GLCanvas3D::_update_camera_zoom(1.0) of 'I', or (-1.0) of 'O'.
+    public func zoomStep(_ zoomIn: Bool) {
+        controller?.zoomStep(zoomIn ? 1.0 : -1.0)
+    }
+
+    /// The arrow keys (TranslationProcessor): the selection moves by [x] and
+    /// [y] steps of 10 mm, 1 mm when [fine], along the camera's axes with
+    /// [cameraSpace]; false when nothing moves.
+    public func moveSelection(_ x: Int, _ y: Int, _ fine: Bool, _ cameraSpace: Bool) -> Bool {
+        controller?.keyMove(x, y, fine, cameraSpace) == true
+    }
+
+    /// Page Up and Page Down: the selection turns by 45° about Z; false when nothing turns.
+    public func rotateSelection(_ counterclockwise: Bool) -> Bool {
+        controller?.keyRotate(counterclockwise) == true
+    }
+
+    /// The arrow or page key let go: what the keys did is placed (do_move(), do_rotate()).
+    public func endKeyManipulation() {
+        controller?.endKeyManipulation()
+    }
 }
 
-/// A [PlateViewCamera] for as long as the page is shown.
+/// A [PlateViewCamera] for as long as the page is shown, its view kept when a turn or a resized window builds the page anew.
 ///
 /// iOS: SwiftUI remembers it in the page's state,
-/// `@State private var viewCamera = rememberPlateViewCamera()`.
+/// `@State private var viewCamera = rememberPlateViewCamera()`, through which
+/// a PlateView made anew keeps the view of the one before ([PlateViewCamera.save]):
+/// the page is not built anew as the device turns, which rememberSaveable is for.
 @MainActor
 public func rememberPlateViewCamera() -> PlateViewCamera {
     PlateViewCamera()
@@ -1446,20 +1557,33 @@ private enum ViewConfiguration {
 
 /// A finger in an event, as Compose's PointerInputChange: where it is in the
 /// view's pixels, whether it is down, whether it went down with this event,
-/// and when the event came, in milliseconds of uptime.
+/// when the event came, in milliseconds of uptime, and what kind of pointer it is.
 private struct PointerChange {
     let id: ObjectIdentifier
     let position: CGPoint
     let pressed: Bool
     let changedToDown: Bool
     let uptimeMillis: Int64
-    /// A mouse's or a trackpad's press is a down with its primary button alone (isPrimaryChangedDown()).
-    let primary: Bool
+    let type: PointerType
 }
 
-/// Compose's PointerEvent: every finger the view tracks, those that just lifted included.
+/// Compose's PointerType: a finger on the screen, a mouse, or a stylus.
+///
+/// iOS: a mouse is iPadOS's pointer, a mouse's or a trackpad's (UITouch.TouchType.indirectPointer); a stylus the Apple Pencil.
+private enum PointerType {
+    case touch
+    case mouse
+    case stylus
+}
+
+/// Compose's PointerEvent: every finger the view tracks, those that just lifted
+/// included, the mouse's buttons down, and the keyboard's modifiers held.
+///
+/// iOS: UIEvent's buttonMask and modifierFlags.
 private struct PointerEvent {
     let changes: [PointerChange]
+    let buttons: UIEvent.ButtonMask
+    let keyboardModifiers: UIKeyModifierFlags
 }
 
 /// GLCanvas3D::on_mouse() for a touch screen. A finger pressing a gizmo grabber
@@ -1475,7 +1599,7 @@ private struct PointerEvent {
 /// so the locals of its awaitEachGesture { } block live in a [Gesture], its
 /// loop runs once per event ([process]), and [awaitEvent] stands for the top of
 /// the loop, where Kotlin awaits the next event, with the long press timeout
-/// while the finger holds still.
+/// while the finger holds still. A mouse's gesture is mouseGesture()'s, below.
 @MainActor
 private final class PlateGestures {
     private let controller: PlateViewController
@@ -1484,9 +1608,11 @@ private final class PlateGestures {
     private let doubleTapTimeoutMillis: Int64
     private let longPressTimeoutMillis: Int64
     private let edgePx: Float
+    private let onPress: () -> Void
 
     private var lastTapUptime: Int64 = 0
     private var lastObjectTapUptime: Int64 = 0
+    private let clicks = MouseClicks()
 
     /// Where awaitEachGesture { } stands.
     private enum Phase {
@@ -1496,6 +1622,10 @@ private final class PlateGestures {
         case navigator(ObjectIdentifier)
         /// The block's loop, with its locals.
         case gesture(Gesture)
+        /// mouseGesture()'s loop of the middle or the right button, with its locals.
+        case mousePan(MousePan)
+        /// mouseGesture()'s loop of the left button, with its locals.
+        case mouseLeft(MouseLeft)
         /// The block returned while fingers are down: awaitEachGesture { } awaits them all up (awaitAllPointersUp()).
         case awaitingAllUp
     }
@@ -1532,7 +1662,8 @@ private final class PlateGestures {
         _ touchSlop: Float,
         _ doubleTapTimeoutMillis: Int64,
         _ longPressTimeoutMillis: Int64,
-        _ edgePx: Float
+        _ edgePx: Float,
+        _ onPress: @escaping () -> Void
     ) {
         self.controller = controller
         self.navigator = navigator
@@ -1540,15 +1671,17 @@ private final class PlateGestures {
         self.doubleTapTimeoutMillis = doubleTapTimeoutMillis
         self.longPressTimeoutMillis = longPressTimeoutMillis
         self.edgePx = edgePx
+        self.onPress = onPress
     }
 
     /// The next pointer event, to whichever part of awaitEachGesture { } awaits it.
     func handle(_ event: PointerEvent) {
         switch phase {
         case .awaitingDown:
-            // awaitFirstDown(): an event whose every change went down, a mouse's with the primary button.
-            guard let down = event.changes.first, event.changes.allSatisfy({ $0.changedToDown && $0.primary }) else { return }
-            start(down)
+            // awaitFirstDown(): an event whose every change went down, a mouse's
+            // with any of its buttons, as on Android (firstDownRefersToPrimaryMouseButtonOnly()).
+            guard let down = event.changes.first, event.changes.allSatisfy(\.changedToDown) else { return }
+            start(down, event)
         case .navigator(let finger):
             // NavigatorInput.handle()'s loop: every event of its finger until the finger lifts.
             if let change = event.changes.first(where: { $0.id == finger }), change.pressed {
@@ -1559,6 +1692,10 @@ private final class PlateGestures {
             awaitAllPointersUp(event)
         case .gesture(let gesture):
             process(gesture, event)
+        case .mousePan(let pan):
+            processMousePan(pan, event)
+        case .mouseLeft(let left):
+            processMouseLeft(left, event)
         case .awaitingAllUp:
             awaitAllPointersUp(event)
         }
@@ -1569,12 +1706,18 @@ private final class PlateGestures {
         phase = event.changes.contains(where: \.pressed) ? .awaitingAllUp : .awaitingDown
     }
 
-    /// The block, from the down to its loop.
-    private func start(_ down: PointerChange) {
+    /// The block, from the down to its loop; [event] is the down's.
+    private func start(_ down: PointerChange, _ event: PointerEvent) {
+        if down.type == .mouse {
+            onPress()
+            mouseGesture(down, event)
+            return
+        }
         if Float(down.position.x) < edgePx {
             phase = .awaitingAllUp
             return
         }
+        onPress()
         if navigator.handle(down.position) {
             phase = .navigator(down.id)
             return
@@ -1741,21 +1884,43 @@ private final class PlateGestures {
 /// tell of several at once, so they are handed over one at a time; a move is
 /// one event with every finger, as ACTION_MOVE; a cancel lifts the fingers
 /// where they were last, in one event, as Compose's onCancelPointerInput().
+///
+/// A mouse's or a trackpad's press is a touch of its own from its first
+/// button down to its last button up, as Android's pointer of a mouse; its
+/// hover and its wheel, which Compose gives the same pointerInput, come to
+/// UIKit's recognizers of them, which hand them over to [MouseObserver].
 private final class PlateTouchView: UIView {
     private let gestures: PlateGestures
+    private let mouse: MouseObserver
     /// The surface under the view, whose pixels the positions are in. Held
     /// while the view is, as the controller the gestures drive holds it unowned.
     private let surface: OrcaGLView
-    /// The fingers down, in the order they went down, where they were last.
-    private var fingers: [(id: ObjectIdentifier, position: CGPoint, primary: Bool)] = []
+    /// The fingers down, in the order they went down, where they were last, and what they are.
+    private var fingers: [(id: ObjectIdentifier, position: CGPoint, type: PointerType)] = []
+    /// Where the scroll has gone since it began, as UIKit tells it, in points, at its last turn.
+    private var scrollTranslation = CGPoint.zero
 
-    init(_ gestures: PlateGestures, _ surface: OrcaGLView) {
+    init(_ gestures: PlateGestures, _ mouse: MouseObserver, _ surface: OrcaGLView) {
         self.gestures = gestures
+        self.mouse = mouse
         self.surface = surface
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         backgroundColor = .clear
         isAccessibilityElement = true
+        // The pointer resting on the view, and the wheel turned over it. Neither
+        // takes the touches, which stay the gestures' own.
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovered(_:)))
+        hover.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        hover.cancelsTouchesInView = false
+        hover.delaysTouchesEnded = false
+        addGestureRecognizer(hover)
+        let wheel = UIPanGestureRecognizer(target: self, action: #selector(scrolled(_:)))
+        wheel.allowedScrollTypesMask = .all
+        wheel.allowedTouchTypes = []
+        wheel.cancelsTouchesInView = false
+        wheel.delaysTouchesEnded = false
+        addGestureRecognizer(wheel)
     }
 
     @available(*, unavailable)
@@ -1766,10 +1931,13 @@ private final class PlateTouchView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches.sorted(by: { $0.timestamp < $1.timestamp }) {
             let id = ObjectIdentifier(touch)
-            // A mouse or a trackpad presses with a button; a finger or a pencil has none.
-            let primary = touch.type != .indirectPointer || event?.buttonMask.contains(.primary) != false
-            fingers.append((id: id, position: position(of: touch), primary: primary))
-            send(touch.timestamp, downs: [id])
+            let type: PointerType = switch touch.type {
+            case .indirectPointer: .mouse
+            case .pencil: .stylus
+            default: .touch
+            }
+            fingers.append((id: id, position: position(of: touch), type: type))
+            send(touch.timestamp, event, downs: [id])
         }
     }
 
@@ -1782,7 +1950,7 @@ private final class PlateTouchView: UIView {
             timestamp = max(timestamp, touch.timestamp)
             moved = true
         }
-        if moved { send(timestamp) }
+        if moved { send(timestamp, event) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -1790,7 +1958,7 @@ private final class PlateTouchView: UIView {
             let id = ObjectIdentifier(touch)
             guard let index = fingers.firstIndex(where: { $0.id == id }) else { continue }
             fingers[index].position = position(of: touch)
-            send(touch.timestamp, lifted: [id])
+            send(touch.timestamp, event, lifted: [id])
             fingers.removeAll { $0.id == id }
         }
     }
@@ -1808,18 +1976,22 @@ private final class PlateTouchView: UIView {
 
     private func cancel(_ ids: Set<ObjectIdentifier>, _ timestamp: TimeInterval) {
         if ids.isEmpty { return }
-        send(timestamp, lifted: ids)
+        send(timestamp, nil, lifted: ids)
         fingers.removeAll { ids.contains($0.id) }
     }
 
     /// Where the touch is, in the surface's pixels, as Android's positions are.
     private func position(of touch: UITouch) -> CGPoint {
-        let point = touch.location(in: self)
+        pixels(touch.location(in: self))
+    }
+
+    /// A point of the view in the surface's pixels.
+    private func pixels(_ point: CGPoint) -> CGPoint {
         let scale = surface.contentScaleFactor
         return CGPoint(x: point.x * scale, y: point.y * scale)
     }
 
-    private func send(_ timestamp: TimeInterval, downs: Set<ObjectIdentifier> = [], lifted: Set<ObjectIdentifier> = []) {
+    private func send(_ timestamp: TimeInterval, _ event: UIEvent?, downs: Set<ObjectIdentifier> = [], lifted: Set<ObjectIdentifier> = []) {
         let uptimeMillis = Int64((timestamp * 1000).rounded(.down))
         let changes = fingers.map { finger in
             PointerChange(
@@ -1828,12 +2000,77 @@ private final class PlateTouchView: UIView {
                 pressed: !lifted.contains(finger.id),
                 changedToDown: downs.contains(finger.id),
                 uptimeMillis: uptimeMillis,
-                primary: finger.primary
+                type: finger.type
             )
         }
-        gestures.handle(PointerEvent(changes: changes))
+        gestures.handle(PointerEvent(changes: changes, buttons: Self.buttons(event), keyboardModifiers: event?.modifierFlags ?? []))
+    }
+
+    /// The mouse's buttons down: the primary button pressed with Control held is
+    /// the right button, as a Mac takes a Control-click, and wxWidgets on it for
+    /// OrcaSlicer (thisButtonIsFakeRight).
+    private static func buttons(_ event: UIEvent?) -> UIEvent.ButtonMask {
+        guard let event else { return [] }
+        if event.buttonMask == .primary && event.modifierFlags.contains(.control) { return .secondary }
+        return event.buttonMask
+    }
+
+    /// The pointer entering the view (Enter), moving over it (Move) and leaving it (Exit).
+    @objc private func hovered(_ recognizer: UIHoverGestureRecognizer) {
+        let type: MouseEventType
+        switch recognizer.state {
+        case .began:
+            type = .enter
+        case .changed:
+            type = .move
+        case .ended, .cancelled:
+            // A button pressed ends the hover too, where Compose gives no exit:
+            // the pointer is still over the view.
+            if !recognizer.buttonMask.isEmpty { return }
+            type = .exit
+        default:
+            return
+        }
+        mouse.handle(
+            MouseEvent(
+                type: type,
+                position: pixels(recognizer.location(in: self)),
+                scrollDelta: .zero,
+                buttons: recognizer.buttonMask,
+                keyboardModifiers: recognizer.modifierFlags
+            )
+        )
+    }
+
+    /// The wheel turned, or a trackpad scrolled, over the view (Scroll).
+    @objc private func scrolled(_ recognizer: UIPanGestureRecognizer) {
+        switch recognizer.state {
+        case .began, .changed:
+            let translation = recognizer.translation(in: self)
+            let delta = translation - scrollTranslation
+            scrollTranslation = translation
+            // Compose's scrollDelta, in notches and positive as the view scrolls
+            // down, which UIKit gives as a translation up, with the system's
+            // natural scrolling applied as a Mac applies it to OrcaSlicer's wheel.
+            mouse.handle(
+                MouseEvent(
+                    type: .scroll,
+                    position: pixels(recognizer.location(in: self)),
+                    scrollDelta: CGPoint(x: -delta.x / scrollPointsPerNotch, y: -delta.y / scrollPointsPerNotch),
+                    buttons: recognizer.buttonMask,
+                    keyboardModifiers: recognizer.modifierFlags
+                )
+            )
+        default:
+            scrollTranslation = .zero
+        }
     }
 }
+
+/// The points of UIKit's scroll that make a notch of the wheel, as wxWidgets
+/// counts them for OrcaSlicer on a Mac: ten points of a trackpad's scroll
+/// (wheelDelta 10), and a line of a wheel's as ten points.
+private let scrollPointsPerNotch: CGFloat = 10
 
 extension CGPoint {
     // Kotlin's Offset.getDistance() extension, which Compose's own member of that name shadows there: the same length.
@@ -1851,6 +2088,249 @@ extension CGPoint {
 
     fileprivate static func / (lhs: CGPoint, rhs: CGFloat) -> CGPoint {
         CGPoint(x: lhs.x / rhs, y: lhs.y / rhs)
+    }
+}
+
+/// A turn of the mouse wheel, up (away from the user) or down, and the modifiers held with it (GLGizmosManager::on_mouse_wheel()).
+///
+/// iOS: up and down as the system scrolls, natural scrolling applied as a Mac
+/// applies it to OrcaSlicer's wheel; [ctrl] is the Command key, as OrcaSlicer's
+/// CmdDown() and ControlDown() are on a Mac, and [alt] the Option key.
+public struct ToolWheel: Hashable, Sendable {
+    public var up: Bool
+    public var ctrl: Bool
+    public var alt: Bool
+    public var shift: Bool
+
+    public init(up: Bool, ctrl: Bool, alt: Bool, shift: Bool) {
+        self.up = up
+        self.ctrl = ctrl
+        self.alt = alt
+        self.shift = shift
+    }
+}
+
+/// When the left button last clicked the view, on empty space or on an object, for the double click.
+private final class MouseClicks {
+    var empty: Int64 = 0
+    var onObject: Int64 = 0
+}
+
+/// Compose's isCtrlPressed of a mouse's press or of its wheel: the Command key,
+/// which OrcaSlicer's CmdDown() and ControlDown() read on a Mac.
+private let ctrlKey = UIKeyModifierFlags.command
+
+/// Compose's isTertiaryPressed: the mouse's middle button.
+private let tertiaryButton = UIEvent.ButtonMask.button(3)
+
+/// GLCanvas3D::on_mouse() for a mouse, whose buttons do what they do on the
+/// desktop with the default left_mouse_drag_action (rotate) and the middle's
+/// and right's (pan): the left button picks, moves what it pressed, or turns
+/// the view over empty space or with a tool open, and with Shift draws the
+/// selection rectangle, with Ctrl adds a copy to the selection or takes it
+/// out; the middle and right buttons pan; the right button let go where it
+/// pressed opens the context menu a finger held there opens, and a double
+/// click is on_mouse()'s LeftDClick.
+///
+/// iOS: Kotlin's mouseGesture() awaits the events of its pointer in a loop of
+/// either kind of button; here the locals of the loop live in a [MousePan] or
+/// a [MouseLeft], its iterations run once per event, and the block after the
+/// loop once the buttons are up. [touchSlop] is its slop, and
+/// [doubleTapTimeoutMillis] its double click's time.
+extension PlateGestures {
+    /// The locals of the middle or the right button's loop.
+    fileprivate final class MousePan {
+        let down: PointerChange
+        let right: Bool
+        var last: CGPoint
+        var travelled: Float = 0
+        var panned = false
+
+        init(down: PointerChange, right: Bool) {
+            self.down = down
+            self.right = right
+            last = down.position
+        }
+    }
+
+    /// The locals of the left button's loop.
+    fileprivate final class MouseLeft {
+        let down: PointerChange
+        let ctrl: Bool
+        let rectangleOnly: Bool
+        let pressedObject: Bool
+        var last: CGPoint
+        var travelled: Float = 0
+        var dragging = false
+        var rectangle = false
+
+        init(down: PointerChange, ctrl: Bool, rectangleOnly: Bool, pressedObject: Bool) {
+            self.down = down
+            self.ctrl = ctrl
+            self.rectangleOnly = rectangleOnly
+            self.pressedObject = pressedObject
+            last = down.position
+        }
+    }
+
+    /// The gesture from the down, whose event is [event] (currentEvent), to its loop.
+    fileprivate func mouseGesture(_ down: PointerChange, _ event: PointerEvent) {
+        let buttons = event.buttons
+        let modifiers = event.keyboardModifiers
+        if !buttons.contains(.primary) {
+            // The middle and right buttons pan the view (is_camera_pan()); the right one, let go unmoved, asks for the menu.
+            // down.consume()
+            phase = .mousePan(MousePan(down: down, right: buttons.contains(.secondary)))
+            return
+        }
+        if navigator.handle(down.position) {
+            phase = .navigator(down.id)
+            return
+        }
+        // down.consume()
+        let ctrl = modifiers.contains(ctrlKey)
+        // GLSelectionRectangle::start_dragging() of a left press with Shift, over an object too.
+        let rectangleOnly = modifiers.contains(.shift) && controller.drawsRectangle(shift: true)
+        let pressedObject = !rectangleOnly && controller.pressWithKeys(Float(down.position.x), Float(down.position.y), touchSlop, additive: ctrl)
+        phase = .mouseLeft(MouseLeft(down: down, ctrl: ctrl, rectangleOnly: rectangleOnly, pressedObject: pressedObject))
+    }
+
+    /// An iteration of the middle or the right button's loop, with the event awaited.
+    fileprivate func processMousePan(_ pan: MousePan, _ event: PointerEvent) {
+        // change.consume()
+        if let change = event.changes.first(where: { $0.id == pan.down.id }), change.pressed {
+            let delta = change.position - pan.last
+            pan.last = change.position
+            pan.travelled += Float(delta.getDistance())
+            if pan.panned || pan.travelled > touchSlop {
+                if !pan.panned { controller.setPanning(true) }
+                pan.panned = true
+                controller.pan(Float(delta.x), Float(delta.y))
+            }
+            return
+        }
+        awaitAllPointersUp(event)
+        controller.setPanning(false)
+        // m_mouse.ignore_right_up after a pan.
+        if pan.right && !pan.panned { controller.contextClick(Float(pan.down.position.x), Float(pan.down.position.y), touchSlop) }
+    }
+
+    /// An iteration of the left button's loop, with the event awaited.
+    fileprivate func processMouseLeft(_ left: MouseLeft, _ event: PointerEvent) {
+        // change.consume()
+        guard let change = event.changes.first(where: { $0.id == left.down.id }), change.pressed else { return endMouseLeft(left, event) }
+        let delta = change.position - left.last
+        left.last = change.position
+        left.travelled += Float(delta.getDistance())
+        if !left.dragging && left.travelled <= touchSlop { return }
+        if left.rectangleOnly {
+            if !left.rectangle { controller.startRectangle(Float(left.down.position.x), Float(left.down.position.y)) }
+            left.rectangle = true
+            controller.dragRectangle(Float(change.position.x), Float(change.position.y))
+        } else if controller.moving {
+            controller.moveTo(Float(change.position.x), Float(change.position.y))
+        } else if left.dragging && (!left.pressedObject || controller.toolOpen) {
+            // is_camera_rotate(): over empty space, or with a gizmo open, the left button turns the view.
+            controller.rotate(Float(delta.x), Float(delta.y))
+        }
+        left.dragging = true
+    }
+
+    /// After the left button's loop: the button is up.
+    private func endMouseLeft(_ left: MouseLeft, _ event: PointerEvent) {
+        awaitAllPointersUp(event)
+        controller.endMove()
+        // _update_selection_from_hover(): the rectangle with Shift alone takes the place of the selection.
+        if left.rectangle { controller.finishRectangle(replace: !left.ctrl) }
+        if left.dragging || left.rectangleOnly { return }
+        let down = left.down
+        let now = down.uptimeMillis
+        if !left.pressedObject {
+            if controller.isCutting { controller.tapCut(Float(down.position.x), Float(down.position.y)) }
+            // A left up over empty space deselects all, but with Ctrl or a tool holding its object.
+            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars {
+                if !left.ctrl { controller.clearSelection() }
+                controller.selectPlateAt(Float(down.position.x), Float(down.position.y))
+            }
+            if now - clicks.empty <= doubleTapTimeoutMillis {
+                controller.doubleClicked()
+                clicks.empty = 0
+            } else {
+                clicks.empty = now
+            }
+            clicks.onObject = 0
+        } else {
+            // LeftDClick on a volume: the settings switch to the object, and a text or an SVG opens its tool.
+            if now - clicks.onObject <= doubleTapTimeoutMillis {
+                controller.doubleClicked()
+                controller.doubleTap(Float(down.position.x), Float(down.position.y))
+                clicks.onObject = 0
+            } else {
+                clicks.onObject = now
+            }
+            clicks.empty = 0
+        }
+    }
+}
+
+/// Compose's PointerEventType of the events observeMouse() takes.
+private enum MouseEventType {
+    case scroll
+    case move
+    case enter
+    case exit
+}
+
+/// An event of the mouse that is no press: Compose's PointerEvent of its
+/// pointer, at [position] in the view's pixels, with its [scrollDelta] in
+/// notches, the buttons down and the keyboard's modifiers held.
+private struct MouseEvent {
+    let type: MouseEventType
+    let position: CGPoint
+    let scrollDelta: CGPoint
+    let buttons: UIEvent.ButtonMask
+    let keyboardModifiers: UIKeyModifierFlags
+}
+
+/// GLCanvas3D::on_mouse_wheel() and on_mouse()'s Moving for a mouse: the wheel
+/// zooms, unless the open tool takes it with Ctrl or Alt held ([toolWheel]),
+/// and the pointer moving with no button down shows what is under it
+/// (_picking_pass()); it leaving the view, nothing.
+///
+/// iOS: Kotlin's observeMouse() awaits every pointer event of the view, where
+/// UIKit gives the mouse's hover and wheel to recognizers of their own, which
+/// PlateTouchView hands over here: a mouse's alone, so Kotlin's check of the
+/// pointer's type is theirs.
+@MainActor
+private final class MouseObserver {
+    private let controller: PlateViewController
+    private let slop: Float
+    private let toolWheel: (ToolWheel) -> Bool
+
+    init(_ controller: PlateViewController, _ slop: Float, _ toolWheel: @escaping (ToolWheel) -> Bool) {
+        self.controller = controller
+        self.slop = slop
+        self.toolWheel = toolWheel
+    }
+
+    /// The loop's next event.
+    func handle(_ event: MouseEvent) {
+        switch event.type {
+        case .scroll:
+            // A wheel turned away from the user scrolls up, which Compose gives as a negative y.
+            let rotation = Float(-event.scrollDelta.y)
+            // Ignore the wheel events if the middle button is pressed.
+            if rotation != 0 && !event.buttons.contains(tertiaryButton) {
+                let keys = event.keyboardModifiers
+                let wheel = ToolWheel(up: rotation > 0, ctrl: keys.contains(ctrlKey), alt: keys.contains(.alternate), shift: keys.contains(.shift))
+                if !((wheel.ctrl || wheel.alt) && toolWheel(wheel)) { controller.wheelZoom(rotation, Float(event.position.x), Float(event.position.y)) }
+            }
+            // change.consume(): UIKit's scroll moves nothing else of the view.
+        case .move, .enter:
+            if event.buttons.isEmpty { controller.hover(event.position, slop) }
+        case .exit:
+            controller.hover(nil, slop)
+        }
     }
 }
 
