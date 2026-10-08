@@ -1744,7 +1744,8 @@
       "ios": [
         "domain/Sources/about/Troubleshoot.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Сведения о системе в домене — Android-образные (имя ОС «Android», поля DeviceDetails): на iOS выходит «Platform: Android 26.1 (API 26)». Нужна формулировка iOS до переноса Troubleshoot Center (тесты домена ждут текст Android)."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/AssemblyView.kt": {
       "module": "domain/src",
@@ -1919,7 +1920,7 @@
         "domain/Sources/plate/ObjColors.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Ошибка Kotlin перенесена: отменённый drawPreview() оставляет файлы ядра."
+      "note": "Ошибки Kotlin перенесены: отменённый drawPreview() оставляет файлы ядра; исключение рендерера в drawPreview() не ловится внутри applicationScope.launch и роняет приложение (RenderThumbnails и SaveProject ловят). В Swift порт превью не бросает: AppContainer глотает ошибку (try?)."
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectCopies.kt": {
       "module": "domain/src",

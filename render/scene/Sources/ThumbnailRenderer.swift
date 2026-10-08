@@ -19,8 +19,15 @@ public final class ThumbnailRenderer: Sendable {
     private let dispatcher = DispatchQueue(label: "orca-thumbnails")
 
     /// Android's `context` gives the assets; here they are the package's own.
+    /// Made on the main thread, it starts following the app into and out of
+    /// the background (GLForeground), as drawing needs.
     public init() {
         assets = .module
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { GLForeground.start() }
+        } else {
+            Task { @MainActor in GLForeground.start() }
+        }
     }
 
     /// Renders [objects] standing on [plate], which stands at [origin] among
@@ -40,7 +47,8 @@ public final class ThumbnailRenderer: Sendable {
         /// (GLModel::init_from(its)).
         smoothNormals: Bool = false
     ) async throws -> [ThumbnailImage] {
-        try await withContext(dispatcher) {
+        // Only while the app is in the foreground: iOS ends an app that draws in the background.
+        try await withContext(dispatcher) { try GLForeground.draw {
             let plateBox = ThumbnailRenderer.buildVolume(plate, origin)
             let volumes = try self.visibleVolumes(objects, plate, plateBox, filamentColors, picture.printableOnly, smoothNormals)
             let context = try OffscreenContext()
@@ -66,7 +74,7 @@ public final class ThumbnailRenderer: Sendable {
                 try Data(pixels).write(to: URL(fileURLWithPath: path.value))
                 return ThumbnailImage(size: size, path: path)
             }
-        }
+        } }
     }
 
     /// Plater::update_obj_preview_thumbnail(): [plateObject] alone, its first
@@ -84,7 +92,7 @@ public final class ThumbnailRenderer: Sendable {
         /// As [render]'s.
         smoothNormals: Bool = false
     ) async throws -> ThumbnailImage? {
-        try await withContext(dispatcher) {
+        try await withContext(dispatcher) { try GLForeground.draw {
             let volumes = try self.objectVolumes(plateObject, filamentColors, smoothNormals)
             if volumes.isEmpty { return nil }
             let context = try OffscreenContext()
@@ -105,7 +113,7 @@ public final class ThumbnailRenderer: Sendable {
             guard let pixels = self.renderFramebuffer(size, program, volumes, arrays, nil, .plate, view) else { return nil }
             try Data(pixels).write(to: URL(fileURLWithPath: file.value))
             return ThumbnailImage(size: size, path: file)
-        }
+        } }
     }
 
     /// GLVolumeCollection::load_object_volume() of the object's first copy: its
