@@ -4925,27 +4925,36 @@
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/SetupPages.kt": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Sources/SetupPages.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/SetupWizardScreen.kt": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Sources/SetupWizardScreen.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/SetupWizardViewModel.kt": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Sources/SetupWizardViewModel.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "note": "Kotlin: после каждого создания/удаления/добавления материала runCreation перезагружает список, и ранний return при загрузке закрывает и заново открывает диалоги (не перенесено: диалоги остаются); перезагрузка сбрасывает отметки, фильтры и поиск (перенесено); dismissFilamentQuestion() нигде не вызывается."
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/navigation/SetupNavigation.kt": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/setup/Sources/navigation/SetupNavigation.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "feature/setup/src/main/res/values-ca/strings.xml": {
       "module": "feature/setup",
@@ -5147,12 +5156,14 @@
     },
     "feature/setup/src/test/kotlin/app/orcinus/shadow/feature/setup/SetupPagesTest.kt": {
       "module": "feature/setup",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "feature/setup/Tests/SetupPagesTests.swift"
+      ],
+      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "tests": {
         "kotlin": 10,
-        "swift": 0
+        "swift": 10
       }
     },
     "feature/sidebar/build.gradle.kts": {
