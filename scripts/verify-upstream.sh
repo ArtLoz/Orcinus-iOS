@@ -35,7 +35,7 @@ print(lock["release"], lock["commit"], lock["sourceDirectory"])
     [[ -z "$(git -C "$source" status --porcelain)" ]] || { echo "OrcaSlicer submodule contains local changes" >&2; exit 1; }
 
     echo "OrcaSlicer $release verified at $head with a clean worktree"
-    # The design system's icons are generated from OrcaSlicer's resources.
+    # The design system's icons and the features' pictures are generated from OrcaSlicer's resources.
     /usr/bin/python3 -I "$repo/scripts/generate-orca-icons.py" --check
     /usr/bin/python3 -I "$repo/scripts/convert-orca-shaders.py" --check
 fi

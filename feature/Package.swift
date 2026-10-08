@@ -2,16 +2,20 @@
 // The Android version's :feature modules: the workspace's tabs (Home, Prepare,
 // Preview, Device, Project), its sidebar, and the pages over it. Each ports
 // its Kotlin module's view models and draws its screens in SwiftUI; its
-// strings come from the Android module's strings.xml (scripts/generate-strings.py).
+// strings come from the Android module's strings.xml (scripts/generate-strings.py),
+// and the pictures it copies from OrcaSlicer's web pages, as Home and Project
+// do, from scripts/generate-orca-icons.py.
 import PackageDescription
 
 let features: [(name: String, path: String)] = [
     ("FeatureAbout", "about"),
     ("FeatureDevice", "device"),
+    ("FeatureHome", "home"),
     ("FeatureObjectTable", "objecttable"),
     ("FeaturePreferences", "preferences"),
     ("FeaturePrepare", "prepare"),
     ("FeaturePreview", "preview"),
+    ("FeatureProject", "project"),
     ("FeatureSettings", "settings"),
     ("FeatureSetup", "setup"),
     ("FeatureSidebar", "sidebar"),
