@@ -3281,6 +3281,8 @@ struct PaintingPanelFrame<Content: View>: View {
                     .foregroundStyle(theme.colors.onCanvasPanel)
                     .font(theme.typography.head14)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // weight(1f): measured after the buttons, which keep their width.
+                    .layoutPriority(-1)
                 OrcaIconButton(
                     .dropDown,
                     contentDescription: expanded ? PrepareStrings.paintingCollapse : PrepareStrings.paintingExpand,
@@ -3369,7 +3371,9 @@ struct PaintingSlider: View {
             )
             .tint(theme.colors.accent)
             .disabled(!enabled)
-            .frame(maxWidth: .infinity)
+            // weight(1f): measured after the texts, at least Material's 48 points.
+            .frame(minWidth: 48, maxWidth: .infinity)
+            .layoutPriority(-1)
             Text(text)
                 .foregroundStyle(theme.colors.onCanvasPanel)
                 .font(theme.typography.body12)
