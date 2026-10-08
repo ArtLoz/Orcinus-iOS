@@ -118,6 +118,7 @@ private struct OrcaButtonBody: ButtonStyle {
     let style: OrcaButtonStyle
     let size: OrcaButtonSize
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.orcaButtonFillsWidth) private var fillsWidth
     @Environment(\.orcaTheme) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
@@ -127,9 +128,24 @@ private struct OrcaButtonBody: ButtonStyle {
             .font(size.textStyle(theme.typography))
             .foregroundStyle(colors.content)
             .padding(metrics.padding)
-            .frame(minWidth: metrics.minWidth, minHeight: metrics.minHeight)
+            .frame(minWidth: metrics.minWidth, maxWidth: fillsWidth ? .infinity : nil, minHeight: metrics.minHeight)
             .background(colors.background, in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .circular))
             .orcaMinimumTouchTarget()
+    }
+}
+
+extension EnvironmentValues {
+    /// The OrcaButtons inside are as wide as they are offered.
+    @Entry fileprivate var orcaButtonFillsWidth = false
+}
+
+extension View {
+    /// The Android version's OrcaButton with `Modifier.fillMaxWidth()` or
+    /// `weight(1f)`: the OrcaButtons inside are as wide as the width they are
+    /// offered, their text in the middle, where an OrcaButton is otherwise as
+    /// wide as its text.
+    public func orcaButtonFillsWidth() -> some View {
+        environment(\.orcaButtonFillsWidth, true)
     }
 }
 

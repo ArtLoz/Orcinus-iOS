@@ -88,11 +88,144 @@ extension View {
     }
 }
 
-// Left for the stage of settings/: ProjectPresetChangesDialog, UnsavedChangesDialog
-// for a project, with its kindLabel(). It lists the changes with settings'
-// PresetChangeRow (UnsavedChangesDialog.kt), which opens FullCompareDialog, and
-// asks the names with settings' SavePresetDialog (SettingsDialogs.kt), none of
-// which are SwiftUI views yet.
+/// UnsavedChangesDialog for a project (no dependent presets): every preset with
+/// unsaved changes and its changes; Transfer keeps them for a new project,
+/// Save saves them (SavePresetDialog asks the names of the presets that cannot
+/// be overwritten, one after another on a phone), Discard lets them go. A
+/// project asks it with REMEMBER_CHOISE: "Remember my choice." keeps the action;
+/// the configuration updates ask it without.
+///
+/// A sheet, shown while `prompt` is set, that a swipe does not close, as the
+/// Android dialog takes no tap outside it: Cancel at the start of its bar,
+/// Discard at its end, Transfer and Save under the changes. SavePresetDialog
+/// is a sheet over it.
+public struct ProjectPresetChangesDialog: ViewModifier {
+    let prompt: ProjectPrompt.PresetChanges?
+    let checkName: @MainActor (PresetKind, String) async -> PresetNameOutcome
+    let onAnswer: (_ answer: PresetChangesAnswer?, _ remember: Bool) -> Void
+
+    public init(
+        prompt: ProjectPrompt.PresetChanges?,
+        checkName: @escaping @MainActor (PresetKind, String) async -> PresetNameOutcome,
+        onAnswer: @escaping (_ answer: PresetChangesAnswer?, _ remember: Bool) -> Void
+    ) {
+        self.prompt = prompt
+        self.checkName = checkName
+        self.onAnswer = onAnswer
+    }
+
+    public func body(content: Content) -> some View {
+        content.dialogSheet(value: prompt, onDismissRequest: { onAnswer(nil, false) }) { prompt in
+            ProjectPresetChangesContent(prompt: prompt, checkName: checkName, onAnswer: onAnswer)
+        }
+    }
+}
+
+extension View {
+    /// ProjectPresetChangesDialog while `prompt` is set.
+    public func projectPresetChangesDialog(
+        prompt: ProjectPrompt.PresetChanges?,
+        checkName: @escaping @MainActor (PresetKind, String) async -> PresetNameOutcome,
+        onAnswer: @escaping (_ answer: PresetChangesAnswer?, _ remember: Bool) -> Void
+    ) -> some View {
+        modifier(ProjectPresetChangesDialog(prompt: prompt, checkName: checkName, onAnswer: onAnswer))
+    }
+}
+
+private struct ProjectPresetChangesContent: View {
+    let prompt: ProjectPrompt.PresetChanges
+    let checkName: @MainActor (PresetKind, String) async -> PresetNameOutcome
+    let onAnswer: (_ answer: PresetChangesAnswer?, _ remember: Bool) -> Void
+    @State private var saving = false
+    @State private var names = LinkedHashMap<PresetKind, String>()
+    @State private var toProject = LinkedHashMap<PresetKind, Bool>()
+    @State private var remember = false
+    @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        // SavePresetDialog for the presets that need a name, in their order.
+        let naming = prompt.presets.filter { !$0.canOverwrite }
+        let next = naming.first { names[$0.kind] == nil }
+        let copy = catalog.translate("Copy", context: "PresetName")
+        DialogSheet(
+            catalog.format(prompt.caption),
+            dismiss: DialogButton(catalog.translate("Cancel")) { onAnswer(nil, false) },
+            confirm: DialogButton(catalog.translate("Discard")) { onAnswer(.discard, remember) }
+        ) {
+            Text(prompt.header.map { catalog.format($0) }.joined())
+                .font(theme.typography.body14)
+            Text(
+                catalog.translate("You have previously modified your settings.") + catalog.translate(
+                    prompt.transfer
+                        ? "\nYou can discard the preset values you have modified, or choose to transfer the modified values to the new project"
+                        : "\nYou can save or discard the preset values you have modified."
+                )
+            )
+            .foregroundStyle(colors.textSide)
+            .font(theme.typography.body13)
+            .padding(.top, 4)
+            .padding(.bottom, 8)
+            ScrollingColumn(maxHeight: 320) {
+                ForEach(prompt.presets, id: \.kind) { preset in
+                    Text(verbatim: "\(catalog.translate(kindLabel(preset.kind))): \(preset.name)")
+                        .font(theme.typography.head14)
+                        .padding(.top, 8)
+                    ForEach(preset.changes.indices, id: \.self) { index in
+                        PresetChangeRow(change: preset.changes[index])
+                    }
+                }
+            }
+            if prompt.remember {
+                RememberChoice(checked: remember) { remember = $0 }
+            }
+            VStack(alignment: .trailing, spacing: 8) {
+                if prompt.transfer {
+                    OrcaButton(catalog.translate("Transfer"), onClick: { onAnswer(.transfer, remember) }, style: .regular)
+                }
+                if prompt.save {
+                    OrcaButton(
+                        catalog.translate("Save"),
+                        onClick: {
+                            if naming.isEmpty { onAnswer(.save(PresetChangesAnswer.Save(names: [:])), remember) } else { saving = true }
+                        },
+                        style: .regular
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.top, 8)
+        }
+        .interactiveDismissDisabled()
+        .savePresetDialog(
+            isPresented: saving && next != nil,
+            kind: next?.kind ?? .print,
+            suggestedName: next.map { $0.saveNameCopySuffix ? "\($0.saveName) - \(copy)" : $0.saveName } ?? "",
+            checkName: { name in await checkName(next?.kind ?? .print, name) },
+            onSave: { save in
+                guard let next else { return }
+                var chosen = names
+                chosen[next.kind] = save.name
+                var inProject = toProject
+                inProject[next.kind] = save.toProject
+                names = chosen
+                toProject = inProject
+                if naming.allSatisfy({ chosen[$0.kind] != nil }) {
+                    saving = false
+                    let saves = chosen.elements.map { ($0.key, PresetSave(name: $0.value, toProject: inProject[$0.key] == true)) }
+                    onAnswer(.save(PresetChangesAnswer.Save(names: LinkedHashMap(saves))), remember)
+                }
+            },
+            onDismiss: {
+                // SavePresetDialog's Cancel: nothing is saved, the dialog stays.
+                saving = false
+                names = [:]
+                toProject = [:]
+            }
+        )
+    }
+}
 
 /// "Remember my choice." under a question (MessageDialog's DSA check box).
 private struct RememberChoice: View {
@@ -113,5 +246,14 @@ private struct RememberChoice: View {
         }
         .toggleStyle(RowToggleStyle())
         .padding(.top, 8)
+    }
+}
+
+/// The tab a preset of `kind` belongs to, as OrcaSlicer names it.
+private func kindLabel(_ kind: PresetKind) -> String {
+    switch kind {
+    case .filament: "Filament"
+    case .printer: "Printer"
+    default: "Process"
     }
 }

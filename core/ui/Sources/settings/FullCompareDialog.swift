@@ -1,6 +1,8 @@
 // Port of :core:ui settings/FullCompareDialog.kt of the Android version.
 
+import CoreDesignSystem
 import CoreModel
+import SwiftUI
 
 /// The values of DiffViewCtrl's rows (UnsavedChangesDialog.cpp): one too long
 /// for its row is cut short there, and the row opens FullCompareDialog on it.
@@ -46,4 +48,113 @@ enum FullCompare {
     private static let space = UInt16(UInt8(ascii: " "))
 }
 
-// Left for the screens: the composables FullCompareDialog and its FullValue.
+/// FullCompareDialog: the setting whose value a row cut short, with the value
+/// before and after it whole under the headers of their columns. What one has
+/// that the other has not is bold, and the new value is in the colour of a
+/// modified one. The desktop dialog sets the two side by side in read-only
+/// fields; a phone sets one over the other, and either can be copied.
+///
+/// A sheet, shown while `optionName` is set, as an alert can neither scroll
+/// the values in their frames nor mark them: the setting in its bar with OK at
+/// the end; a swipe down dismisses it too. A long press on a value copies it
+/// whole, where Android selects a part of it.
+struct FullCompareDialog: ViewModifier {
+    let optionName: String?
+    let oldValue: String
+    let newValue: String
+    let oldHeader: String
+    let newHeader: String
+    let onDismiss: () -> Void
+
+    init(optionName: String?, oldValue: String, newValue: String, oldHeader: String, newHeader: String, onDismiss: @escaping () -> Void) {
+        self.optionName = optionName
+        self.oldValue = oldValue
+        self.newValue = newValue
+        self.oldHeader = oldHeader
+        self.newHeader = newHeader
+        self.onDismiss = onDismiss
+    }
+
+    func body(content: Content) -> some View {
+        content.dialogSheet(value: optionName, onDismissRequest: onDismiss) { optionName in
+            FullCompareContent(
+                optionName: optionName,
+                oldValue: oldValue,
+                newValue: newValue,
+                oldHeader: oldHeader,
+                newHeader: newHeader,
+                onDismiss: onDismiss
+            )
+        }
+    }
+}
+
+extension View {
+    /// FullCompareDialog while `optionName` is set.
+    func fullCompareDialog(
+        optionName: String?,
+        oldValue: String,
+        newValue: String,
+        oldHeader: String,
+        newHeader: String,
+        onDismiss: @escaping () -> Void
+    ) -> some View {
+        modifier(
+            FullCompareDialog(
+                optionName: optionName,
+                oldValue: oldValue,
+                newValue: newValue,
+                oldHeader: oldHeader,
+                newHeader: newHeader,
+                onDismiss: onDismiss
+            )
+        )
+    }
+}
+
+private struct FullCompareContent: View {
+    let optionName: String
+    let oldValue: String
+    let newValue: String
+    let oldHeader: String
+    let newHeader: String
+    let onDismiss: () -> Void
+    @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        DialogSheet(optionName, dismiss: nil, confirm: DialogButton(catalog.translate("OK"), action: onDismiss)) {
+            VStack(alignment: .leading, spacing: 6) {
+                FullValue(header: oldHeader, value: oldValue, marks: FullCompare.marks(oldValue, newValue), color: colors.text)
+                FullValue(header: newHeader, value: newValue, marks: FullCompare.marks(newValue, oldValue), color: colors.labelModified)
+            }
+        }
+    }
+}
+
+private struct FullValue: View {
+    let header: String
+    let value: String
+    let marks: [ClosedRange<Int>]
+    let color: Color
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        // Body13 in bold is Head13.
+        var bold = AttributeContainer()
+        bold.font = theme.typography.head13
+        return Group {
+            Text(header)
+                .font(theme.typography.head13)
+            ScrollingColumn(maxHeight: 240) {
+                Text(annotatedString(value, marks.map { TextSpan($0.lowerBound..<$0.upperBound + 1, bold) }))
+                    .foregroundStyle(color)
+                    .font(theme.typography.body13)
+                    .textSelection(.enabled)
+                    .padding(8)
+            }
+            .overlay(theme.shapes.control.strokeBorder(theme.colors.border, lineWidth: 1))
+        }
+    }
+}
