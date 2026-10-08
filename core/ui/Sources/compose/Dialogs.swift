@@ -18,7 +18,7 @@ extension View {
     /// message and buttons of the value it shows, which it keeps while it goes
     /// away. A button answers it, so it stays away once one was pressed, until
     /// `value` changes.
-    func dialogAlert<Value: Equatable, Actions: View, Message: View>(
+    public func dialogAlert<Value: Equatable, Actions: View, Message: View>(
         _ title: String,
         value: Value?,
         @ViewBuilder actions: @escaping (Value) -> Actions,
@@ -28,7 +28,7 @@ extension View {
     }
 
     /// dialogAlert(_:value:actions:message:) of a dialog shown while `isPresented`.
-    func dialogAlert<Actions: View, Message: View>(
+    public func dialogAlert<Actions: View, Message: View>(
         _ title: String,
         isPresented: Bool,
         @ViewBuilder actions: @escaping () -> Actions,
@@ -41,7 +41,7 @@ extension View {
     /// is set, with the value it shows, which it keeps while it goes away. A
     /// swipe down, or a tap outside a form sheet on an iPad, is Compose's
     /// onDismissRequest, after which the sheet stays away until `value` changes.
-    func dialogSheet<Value: Equatable, Sheet: View>(
+    public func dialogSheet<Value: Equatable, Sheet: View>(
         value: Value?,
         onDismissRequest: @escaping () -> Void,
         @ViewBuilder content: @escaping (Value) -> Sheet
@@ -50,7 +50,7 @@ extension View {
     }
 
     /// dialogSheet(value:onDismissRequest:content:) of a dialog shown while `isPresented`.
-    func dialogSheet<Sheet: View>(
+    public func dialogSheet<Sheet: View>(
         isPresented: Bool,
         onDismissRequest: @escaping () -> Void,
         @ViewBuilder content: @escaping () -> Sheet
@@ -125,12 +125,12 @@ private struct SheetPresentation<Value: Equatable, Sheet: View>: ViewModifier {
 /// A button of a dialog's navigation bar, the OrcaButton of Compose's
 /// confirmButton or dismissButton: its text, whether it can be pressed, and
 /// what it does.
-struct DialogButton {
+public struct DialogButton {
     let text: String
     let enabled: Bool
     let action: () -> Void
 
-    init(_ text: String, enabled: Bool = true, action: @escaping () -> Void) {
+    public init(_ text: String, enabled: Bool = true, action: @escaping () -> Void) {
         self.text = text
         self.enabled = enabled
         self.action = action
@@ -143,7 +143,7 @@ struct DialogButton {
 /// end, over its content in OrcaSlicer's colours, which scrolls once it is
 /// taller than the screen. The sheet is as tall as its content and bars; on
 /// an iPad it is a form sheet, of the form's size.
-struct DialogSheet<Content: View>: View {
+public struct DialogSheet<Content: View>: View {
     private let title: String
     private let dismiss: DialogButton?
     private let confirm: DialogButton?
@@ -153,14 +153,14 @@ struct DialogSheet<Content: View>: View {
     /// The navigation bar above the content and the inset below it.
     @State private var bars: CGFloat = 0
 
-    init(_ title: String, dismiss: DialogButton?, confirm: DialogButton?, @ViewBuilder content: () -> Content) {
+    public init(_ title: String, dismiss: DialogButton?, confirm: DialogButton?, @ViewBuilder content: () -> Content) {
         self.title = title
         self.dismiss = dismiss
         self.confirm = confirm
         self.content = content()
     }
 
-    var body: some View {
+    public var body: some View {
         let colors = theme.colors
         let detents: Set<PresentationDetent> = contentHeight > 0 ? [.height(contentHeight + bars)] : [.medium]
         NavigationStack {
@@ -214,17 +214,17 @@ struct DialogSheet<Content: View>: View {
 /// OrcaSlicer's window colour, at the `detents` given: [.medium, .large] for
 /// a sheet that opens half way, [.large] for one that skips that
 /// (skipPartiallyExpanded).
-struct BottomSheet<Content: View>: View {
+public struct BottomSheet<Content: View>: View {
     private let detents: Set<PresentationDetent>
     private let content: Content
     @Environment(\.orcaTheme) private var theme
 
-    init(detents: Set<PresentationDetent> = [.medium, .large], @ViewBuilder content: () -> Content) {
+    public init(detents: Set<PresentationDetent> = [.medium, .large], @ViewBuilder content: () -> Content) {
         self.detents = detents
         self.content = content()
     }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             OrcaSheetHandle()
                 .frame(maxWidth: .infinity)

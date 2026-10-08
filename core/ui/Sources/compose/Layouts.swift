@@ -8,10 +8,12 @@ import SwiftUI
 /// text: a SwiftUI Toggle, so VoiceOver reads its state, drawn by its label
 /// alone, which a tap toggles. A control in the label that takes taps itself,
 /// as OrcaSwitch does, keeps them.
-struct RowToggleStyle: ToggleStyle {
+public struct RowToggleStyle: ToggleStyle {
     @Environment(\.isEnabled) private var enabled
 
-    func makeBody(configuration: Configuration) -> some View {
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
             .onTapGesture {
@@ -23,18 +25,23 @@ struct RowToggleStyle: ToggleStyle {
 /// Compose's FlowRow: the children side by side, `horizontalSpacing` apart,
 /// in as many lines as the width takes, `verticalSpacing` apart, each child at
 /// the top of its line.
-struct FlowRow: Layout {
+public struct FlowRow: Layout {
     var horizontalSpacing: CGFloat
     var verticalSpacing: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    public init(horizontalSpacing: CGFloat, verticalSpacing: CGFloat) {
+        self.horizontalSpacing = horizontalSpacing
+        self.verticalSpacing = verticalSpacing
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let lines = lines(subviews, maxWidth: proposal.width ?? .infinity)
         let width = lines.map { $0.width }.max() ?? 0
         let height = lines.reduce(0) { $0 + $1.height } + verticalSpacing * CGFloat(max(lines.count - 1, 0))
         return CGSize(width: width, height: height)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for line in lines(subviews, maxWidth: bounds.width) {
             var x = bounds.minX

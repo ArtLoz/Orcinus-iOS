@@ -82,7 +82,7 @@ extension String {
     /// point and an exponent, a hexadecimal one, NaN or Infinity, with a sign
     /// and an f or d after it), the control characters and spaces around it
     /// left out, read as Double.parseDouble() reads it; nil for anything else.
-    func toDoubleOrNull() -> Double? {
+    public func toDoubleOrNull() -> Double? {
         let scalars = Array(unicodeScalars)
         var start = 0
         var end = scalars.count
@@ -103,7 +103,7 @@ extension String {
     /// Kotlin's contains(other, ignoreCase = true): `other` stands in the text,
     /// UTF-16 unit for unit, two units alike when their upper or their lower
     /// cases are, as Char.equals(ignoreCase) compares them.
-    func containsIgnoreCase(_ other: String) -> Bool {
+    public func containsIgnoreCase(_ other: String) -> Bool {
         let units = Array(utf16)
         let target = Array(other.utf16)
         if target.count > units.count { return false }
