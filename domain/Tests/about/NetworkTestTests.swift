@@ -46,7 +46,8 @@ import Testing
         let test = useCase(ProbeAnswer(status: 200))
 
         #expect(test.version == "2.4.2")
-        #expect(await test.systemVersion() == "Android 16 (API 36)")
+        // iOS: the phone's iOS version.
+        #expect(await test.systemVersion() == "iOS 18.6")
     }
 
     // The companion object.
@@ -59,14 +60,15 @@ import Testing
         license: LicenseId("AGPL-3.0-only"),
         orcaCommit: nil
     )
+    /// iOS: an iPhone, as the app's AppDeviceInformation fills the Android version's fields.
     private static let phone = DeviceDetails(
-        androidRelease: "16",
-        apiLevel: 36,
-        manufacturer: "Google",
-        model: "Pixel 8 Pro",
-        processor: "Google Tensor G3",
-        abi: "arm64-v8a",
-        memoryBytes: 12_442_000_000,
+        androidRelease: "18.6",
+        apiLevel: 18,
+        manufacturer: "Apple",
+        model: "iPhone16,2",
+        processor: "",
+        abi: "arm64",
+        memoryBytes: 8_000_000_000,
         renderer: nil,
         shadingLanguage: nil,
         displays: [],

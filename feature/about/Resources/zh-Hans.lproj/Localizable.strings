@@ -21,7 +21,7 @@
 "license_link_only" = "许可证全文：%1$@";
 "troubleshoot_title" = "故障排查中心";
 "troubleshoot_info_needed" = "我们需要一些信息来诊断问题的根源。详细指南请查看 Wiki 页面。";
-"troubleshoot_info_pack" = "“打包”按钮会将当前会话的项目文件和日志收集到一个 zip 文件中。";
+"troubleshoot_info_pack" = "“打包”按钮会将当前会话的项目文件和日志，以及 iOS 保存的此前崩溃报告收集到一个 zip 文件中。";
 "troubleshoot_info_examples" = "报告问题时，附上图片或屏幕录像等直观示例可能会有所帮助。";
 "troubleshoot_report_issue" = "报告问题";
 "troubleshoot_pack" = "打包";

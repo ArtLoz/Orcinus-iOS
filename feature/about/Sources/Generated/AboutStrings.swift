@@ -68,7 +68,7 @@ public enum AboutStrings {
     /// We need information for diagnosing source of the issue. Check wiki page for detailed guide.
     public static var troubleshootInfoNeeded: String { text("troubleshoot_info_needed") }
 
-    /// Pack button collects project file and logs of current session onto a zip file.
+    /// Pack button collects project file, logs of current session and the reports iOS keeps of earlier crashes onto a zip file.
     public static var troubleshootInfoPack: String { text("troubleshoot_info_pack") }
 
     /// Any additional visual examples like images or screen recordings might be helpful while reporting the issue.

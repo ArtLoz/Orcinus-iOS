@@ -21,7 +21,7 @@
 "license_link_only" = "Text complet de la llicència: %1$@";
 "troubleshoot_title" = "Centre de resolució de problemes";
 "troubleshoot_info_needed" = "Necessitem informació per diagnosticar l'origen del problema. Consulteu la pàgina de la wiki per a una guia detallada.";
-"troubleshoot_info_pack" = "El botó «Empaquetar» recull el fitxer del projecte i els registres de la sessió actual en un fitxer ZIP.";
+"troubleshoot_info_pack" = "El botó «Empaquetar» recull el fitxer del projecte, els registres de la sessió actual i els informes que iOS conserva de fallades anteriors en un fitxer ZIP.";
 "troubleshoot_info_examples" = "Qualsevol exemple visual addicional, com ara imatges o enregistraments de pantalla, pot ser útil per informar del problema.";
 "troubleshoot_report_issue" = "Informar d'un problema";
 "troubleshoot_pack" = "Empaquetar";

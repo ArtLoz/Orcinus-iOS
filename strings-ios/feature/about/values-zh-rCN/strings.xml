@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">“打包”按钮会将当前会话的项目文件和日志，以及 iOS 保存的此前崩溃报告收集到一个 zip 文件中。</string>
+</resources>

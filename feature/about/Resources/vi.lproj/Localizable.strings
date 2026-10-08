@@ -21,7 +21,7 @@
 "license_link_only" = "Toàn văn giấy phép: %1$@";
 "troubleshoot_title" = "Trung tâm khắc phục sự cố";
 "troubleshoot_info_needed" = "Chúng tôi cần thông tin để chẩn đoán nguyên nhân sự cố. Xem trang wiki để có hướng dẫn chi tiết.";
-"troubleshoot_info_pack" = "Nút Đóng gói thu thập file dự án và log của phiên hiện tại vào một file zip.";
+"troubleshoot_info_pack" = "Nút Đóng gói thu thập file dự án, log của phiên hiện tại và các báo cáo iOS lưu về những lần gặp sự cố trước đó vào một file zip.";
 "troubleshoot_info_examples" = "Khi báo cáo sự cố, các ví dụ trực quan bổ sung như hình ảnh hoặc video quay màn hình có thể hữu ích.";
 "troubleshoot_report_issue" = "Báo cáo sự cố";
 "troubleshoot_pack" = "Đóng gói";

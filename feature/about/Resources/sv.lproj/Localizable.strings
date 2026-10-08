@@ -21,7 +21,7 @@
 "license_link_only" = "Fullständig licenstext: %1$@";
 "troubleshoot_title" = "Felsökningscenter";
 "troubleshoot_info_needed" = "Vi behöver information för att hitta orsaken till problemet. Se wikisidan för en detaljerad guide.";
-"troubleshoot_info_pack" = "Knappen ”Packa” samlar projektfilen och loggarna från den aktuella sessionen i en zip-fil.";
+"troubleshoot_info_pack" = "Knappen ”Packa” samlar projektfilen, loggarna från den aktuella sessionen och de rapporter som iOS sparar om tidigare krascher i en zip-fil.";
 "troubleshoot_info_examples" = "Ytterligare visuella exempel, som bilder eller skärminspelningar, kan vara till hjälp när du rapporterar problemet.";
 "troubleshoot_report_issue" = "Rapportera problem";
 "troubleshoot_pack" = "Packa";

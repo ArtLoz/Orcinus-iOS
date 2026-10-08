@@ -31,16 +31,14 @@ import Testing
         #expect(information.engine == "2.4.2")
         #expect(information.build == "8500fcd")
         #expect(information.buildUrl == "https://github.com/OrcaSlicer/OrcaSlicer/commit/8500fcdccaa10b5099ac20d252af3a7c560046f1")
-        #expect(information.osType == "Android")
+        // iOS: the iOS version, the model, the package and the memory, in iOS's words.
+        #expect(information.osType == "iOS")
         #expect(
             information.lines == [
-                "Android 16 (API 36)",
-                "Google Pixel 8 Pro",
+                "iOS 18.6",
+                "iPhone16,2",
                 "Local Build",
-                "Google Tensor G3 (arm64-v8a)",
-                "11.6 GB RAM",
-                "Mali-G715  GLSL:OpenGL ES GLSL ES 3.20",
-                "1344x2992-281%  TextScaling-115%",
+                "7.5 GB RAM",
             ]
         )
         #expect(
@@ -48,12 +46,9 @@ import Testing
             Version   :  Orcinus 0.1.0
             Engine    :  OrcaSlicer 2.4.2 (8500fcd)
             Package   :  Local Build
-            Platform  :  Android 16 (API 36)
-            Device    :  Google Pixel 8 Pro
-            Processor :  Google Tensor G3 (arm64-v8a)
-            Memory    :  11.6 GB RAM
-            Renderer  :  Mali-G715  GLSL:OpenGL ES GLSL ES 3.20
-            Monitors  :  1344x2992-281%  TextScaling-115%
+            Platform  :  iOS 18.6
+            Device    :  iPhone16,2
+            Memory    :  7.5 GB RAM
             """
         )
     }
@@ -118,17 +113,18 @@ import Testing
         license: LicenseId("AGPL-3.0-only"),
         orcaCommit: "8500fcdccaa10b5099ac20d252af3a7c560046f1"
     )
+    /// iOS: an iPhone, as the app's AppDeviceInformation fills the Android version's fields.
     private static let phone = DeviceDetails(
-        androidRelease: "16",
-        apiLevel: 36,
-        manufacturer: "Google",
-        model: "Pixel 8 Pro",
-        processor: "Google Tensor G3",
-        abi: "arm64-v8a",
-        memoryBytes: 12_442_000_000,
-        renderer: "Mali-G715",
-        shadingLanguage: "OpenGL ES GLSL ES 3.20",
-        displays: [DisplayDetails(width: 1344, height: 2992, scale: 2.8125)],
+        androidRelease: "18.6",
+        apiLevel: 18,
+        manufacturer: "Apple",
+        model: "iPhone16,2",
+        processor: "",
+        abi: "arm64",
+        memoryBytes: 8_000_000_000,
+        renderer: "Apple A17 Pro GPU",
+        shadingLanguage: "OpenGL ES GLSL ES 3.00",
+        displays: [DisplayDetails(width: 1290, height: 2796, scale: 3)],
         fontScale: 1.15,
         packageType: "Local Build"
     )

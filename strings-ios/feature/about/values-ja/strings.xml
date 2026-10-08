@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">「パック」ボタンを押すと、現在のセッションのプロジェクトファイルとログ、および iOS が保存している以前のクラッシュのレポートをzipファイルにまとめます。</string>
+</resources>

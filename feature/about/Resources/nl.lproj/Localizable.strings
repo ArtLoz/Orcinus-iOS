@@ -21,7 +21,7 @@
 "license_link_only" = "Volledige licentietekst: %1$@";
 "troubleshoot_title" = "Probleemoplossingscentrum";
 "troubleshoot_info_needed" = "We hebben informatie nodig om de oorzaak van het probleem te achterhalen. Raadpleeg de wikipagina voor een uitgebreide handleiding.";
-"troubleshoot_info_pack" = "De knop “Inpakken” verzamelt het projectbestand en de logbestanden van de huidige sessie in een zip-bestand.";
+"troubleshoot_info_pack" = "De knop “Inpakken” verzamelt het projectbestand, de logbestanden van de huidige sessie en de rapporten die iOS van eerdere crashes bewaart in een zip-bestand.";
 "troubleshoot_info_examples" = "Extra visuele voorbeelden, zoals afbeeldingen of schermopnamen, kunnen nuttig zijn bij het melden van het probleem.";
 "troubleshoot_report_issue" = "Probleem melden";
 "troubleshoot_pack" = "Inpakken";

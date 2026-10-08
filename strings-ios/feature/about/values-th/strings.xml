@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">ปุ่ม “แพ็ก” จะรวบรวมไฟล์โครงการ บันทึกของเซสชันปัจจุบัน และรายงานของ iOS เกี่ยวกับการขัดข้องครั้งก่อนไว้ในไฟล์ zip</string>
+</resources>

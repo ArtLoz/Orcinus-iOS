@@ -21,7 +21,7 @@
 "license_link_only" = "授權條款全文：%1$@";
 "troubleshoot_title" = "疑難排解中心";
 "troubleshoot_info_needed" = "我們需要一些資訊來診斷問題的原因。詳細指南請參閱 Wiki 頁面。";
-"troubleshoot_info_pack" = "「打包」按鈕會將目前工作階段的專案檔案和日誌收集到一個 zip 檔案中。";
+"troubleshoot_info_pack" = "「打包」按鈕會將目前工作階段的專案檔案和日誌，以及 iOS 保存的先前當機報告收集到一個 zip 檔案中。";
 "troubleshoot_info_examples" = "回報問題時，附上圖片或螢幕錄影等直觀範例可能會有所幫助。";
 "troubleshoot_report_issue" = "回報問題";
 "troubleshoot_pack" = "打包";

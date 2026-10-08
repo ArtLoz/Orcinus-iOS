@@ -21,7 +21,7 @@
 "license_link_only" = "ライセンス全文: %1$@";
 "troubleshoot_title" = "トラブルシューティングセンター";
 "troubleshoot_info_needed" = "問題の原因を診断するための情報が必要です。詳しい手順はWikiページをご覧ください。";
-"troubleshoot_info_pack" = "「パック」ボタンを押すと、現在のセッションのプロジェクトファイルとログをzipファイルにまとめます。";
+"troubleshoot_info_pack" = "「パック」ボタンを押すと、現在のセッションのプロジェクトファイルとログ、および iOS が保存している以前のクラッシュのレポートをzipファイルにまとめます。";
 "troubleshoot_info_examples" = "問題を報告する際は、画像や画面録画などの視覚的な例を添えると役立つ場合があります。";
 "troubleshoot_report_issue" = "問題を報告";
 "troubleshoot_pack" = "パック";

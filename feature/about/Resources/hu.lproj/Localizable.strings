@@ -21,7 +21,7 @@
 "license_link_only" = "A licenc teljes szövege: %1$@";
 "troubleshoot_title" = "Hibaelhárítási központ";
 "troubleshoot_info_needed" = "A probléma okának felderítéséhez információra van szükségünk. Részletes útmutatót a wikioldalon találsz.";
-"troubleshoot_info_pack" = "A Csomagolás gomb a projektfájlt és az aktuális munkamenet naplóit egy zip-fájlba gyűjti.";
+"troubleshoot_info_pack" = "A Csomagolás gomb a projektfájlt, az aktuális munkamenet naplóit és az iOS által a korábbi összeomlásokról őrzött jelentéseket egy zip-fájlba gyűjti.";
 "troubleshoot_info_examples" = "A probléma bejelentésekor hasznosak lehetnek további szemléltető példák, például képek vagy képernyőfelvételek.";
 "troubleshoot_report_issue" = "Probléma bejelentése";
 "troubleshoot_pack" = "Csomagolás";

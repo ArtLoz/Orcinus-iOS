@@ -21,7 +21,7 @@
 "license_link_only" = "Texte complet de la licence : %1$@";
 "troubleshoot_title" = "Centre de dépannage";
 "troubleshoot_info_needed" = "Nous avons besoin d'informations pour diagnostiquer l'origine du problème. Consultez la page wiki pour un guide détaillé.";
-"troubleshoot_info_pack" = "Le bouton « Empaqueter » rassemble le fichier de projet et les journaux de la session en cours dans un fichier ZIP.";
+"troubleshoot_info_pack" = "Le bouton « Empaqueter » rassemble le fichier de projet, les journaux de la session en cours et les rapports qu'iOS conserve sur les plantages précédents dans un fichier ZIP.";
 "troubleshoot_info_examples" = "Des exemples visuels supplémentaires, comme des images ou des enregistrements d'écran, peuvent être utiles pour signaler le problème.";
 "troubleshoot_report_issue" = "Signaler un problème";
 "troubleshoot_pack" = "Empaqueter";

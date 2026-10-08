@@ -55,6 +55,12 @@ let package = Package(
     ]
 )
 
+// :feature:about's tests (LicenseParagraphsTest), beside its sources.
+package.targets.first { $0.name == "FeatureAbout" }?.exclude.append("Tests")
+package.targets.append(
+    .testTarget(name: "FeatureAboutTests", dependencies: ["FeatureAbout"], path: "about/Tests")
+)
+
 // :feature:setup's tests, beside its sources.
 package.targets.first { $0.name == "FeatureSetup" }?.exclude.append("Tests")
 package.targets.append(

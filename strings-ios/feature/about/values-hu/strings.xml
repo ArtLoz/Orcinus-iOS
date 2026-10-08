@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">A Csomagolás gomb a projektfájlt, az aktuális munkamenet naplóit és az iOS által a korábbi összeomlásokról őrzött jelentéseket egy zip-fájlba gyűjti.</string>
+</resources>

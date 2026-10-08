@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">De knop “Inpakken” verzamelt het projectbestand, de logbestanden van de huidige sessie en de rapporten die iOS van eerdere crashes bewaart in een zip-bestand.</string>
+</resources>

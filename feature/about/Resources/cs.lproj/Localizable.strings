@@ -21,7 +21,7 @@
 "license_link_only" = "Úplný text licence: %1$@";
 "troubleshoot_title" = "Centrum řešení problémů";
 "troubleshoot_info_needed" = "K diagnostice příčiny problému potřebujeme informace. Podrobný návod najdete na stránce wiki.";
-"troubleshoot_info_pack" = "Tlačítko „Zabalit“ shromáždí soubor projektu a logy aktuální relace do souboru ZIP.";
+"troubleshoot_info_pack" = "Tlačítko „Zabalit“ shromáždí soubor projektu, logy aktuální relace a hlášení o dřívějších pádech, která uchovává iOS, do souboru ZIP.";
 "troubleshoot_info_examples" = "Při hlášení problému mohou pomoci i další vizuální příklady, například obrázky nebo záznamy obrazovky.";
 "troubleshoot_report_issue" = "Nahlásit problém";
 "troubleshoot_pack" = "Zabalit";

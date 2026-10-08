@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">Il pulsante «Impacchetta» raccoglie il file di progetto, i registri della sessione corrente e i rapporti che iOS conserva sugli arresti anomali precedenti in un file ZIP.</string>
+</resources>

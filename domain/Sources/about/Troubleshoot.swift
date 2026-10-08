@@ -8,6 +8,10 @@ import SlicingAPI
 public typealias DeviceInformation = @Sendable () async -> DeviceDetails
 
 /// What [DeviceInformation] finds.
+///
+/// iOS: the app fills the Android version's fields with what iOS has in their
+/// place (AppDeviceInformation): the iOS version and its major version, Apple
+/// and the model identifier ("iPhone16,2"), and so on.
 public struct DeviceDetails: Hashable, Sendable {
     /// The Android release and its API level.
     public var androidRelease: String
@@ -217,32 +221,31 @@ public final class TroubleshootUseCase: Sendable {
 private let orcaCommitUrl = "https://github.com/OrcaSlicer/OrcaSlicer/commit/"
 
 /// GetOStype()
-private let osType = "Android"
+///
+/// iOS: the system the app runs on, where the Android version's is Android.
+private let osType = "iOS"
 
 /// TroubleshootDialog's lines and GetSysInfoAll() for the app's [info] on the phone [device].
+///
+/// iOS: what an iOS user is asked for, in iOS's words: the iOS version, the
+/// model identifier of the device ("iPhone16,2"), what installed the app and
+/// the memory, under the app's version and the build of its engine. The
+/// Android version also tells the API level, the manufacturer, the chip with
+/// its ABI, the OpenGL ES renderer and the screens, which on iOS the model
+/// identifier and the iOS version tell; they are left out.
 func systemInformationOf(_ info: AppInfo, _ device: DeviceDetails) -> SystemInformation {
     let version = "\(info.name) \(info.version)"
     let build = info.orcaCommit?.take(shortHash)
     let engine = ["OrcaSlicer \(info.orcaRelease)", build.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ")
-    let platform = "\(osType) \(device.androidRelease) (API \(device.apiLevel))"
-    // startsWith(manufacturer, ignoreCase = true)
-    let phone = device.model.lowercased().hasPrefix(device.manufacturer.lowercased()) ? device.model : "\(device.manufacturer) \(device.model)"
-    let processor = if device.processor.isBlank {
-        device.abi
-    } else if device.abi.isBlank {
-        device.processor
-    } else {
-        "\(device.processor) (\(device.abi))"
-    }
+    let platform = "\(osType) \(device.androidRelease)"
+    let phone = device.model
     let memory = ramInfo(device.memoryBytes) + " RAM"
-    let renderer = device.renderer.map { "\($0)  GLSL:\(device.shadingLanguage ?? "")" } ?? unknown
-    let monitors = monitorsInfo(device.displays, device.fontScale)
     return SystemInformation(
         version: version,
         engine: info.orcaRelease,
         build: build,
         buildUrl: info.orcaCommit.map { orcaCommitUrl + $0 },
-        lines: [platform, phone, device.packageType, processor, memory, renderer, monitors],
+        lines: [platform, phone, device.packageType, memory],
         osType: osType,
         text: [
             ("Version", version),
@@ -250,10 +253,7 @@ func systemInformationOf(_ info: AppInfo, _ device: DeviceDetails) -> SystemInfo
             ("Package", device.packageType),
             ("Platform", platform),
             ("Device", phone),
-            ("Processor", processor),
             ("Memory", memory),
-            ("Renderer", renderer),
-            ("Monitors", monitors),
         ].map { label, value in
             label + String(repeating: " ", count: max(labelWidth - label.utf16.count, 0)) + ":  " + value
         }.joined(separator: "\n")
@@ -270,6 +270,8 @@ func ramInfo(_ bytes: Int64) -> String {
 }
 
 /// GetMONinfo(): each screen as "<width>x<height>-<scale>%", then the text scaling as Windows has it.
+///
+/// iOS: the system information leaves the screens out (systemInformationOf()).
 func monitorsInfo(_ displays: [DisplayDetails], _ fontScale: Float) -> String {
     if displays.isEmpty { return unknown }
     let screens = displays.map { "\($0.width)x\($0.height)-\(formatFixed(Double($0.scale) * 100.0, 0))%" }.joined(separator: "  ")

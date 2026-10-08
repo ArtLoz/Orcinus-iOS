@@ -2,4 +2,6 @@
 <!-- iOS's own wording of Android strings that name Android (scripts/generate-strings.py). -->
 <resources>
     <string name="app_summary">A 3D printing slicer for iPhone and iPad. It slices models with the OrcaSlicer engine and its printer and filament profiles.</string>
+    <!-- iOS: the pack also carries the reports iOS keeps of the app's earlier runs (AppTroubleshootFiles, DiagnosticReports). -->
+    <string name="troubleshoot_info_pack">Pack button collects project file, logs of current session and the reports iOS keeps of earlier crashes onto a zip file.</string>
 </resources>

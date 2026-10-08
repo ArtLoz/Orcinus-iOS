@@ -21,7 +21,7 @@
 "license_link_only" = "Visas licencijos tekstas: %1$@";
 "troubleshoot_title" = "Trikčių šalinimo centras";
 "troubleshoot_info_needed" = "Problemos priežasčiai nustatyti mums reikia informacijos. Išsamų vadovą rasite wiki puslapyje.";
-"troubleshoot_info_pack" = "Mygtukas „Supakuoti“ surenka projekto failą ir dabartinės sesijos žurnalus į ZIP failą.";
+"troubleshoot_info_pack" = "Mygtukas „Supakuoti“ surenka projekto failą, dabartinės sesijos žurnalus ir iOS saugomas ankstesnių strigčių ataskaitas į ZIP failą.";
 "troubleshoot_info_examples" = "Pranešant apie problemą gali praversti papildomi vaizdiniai pavyzdžiai, pavyzdžiui, paveikslėliai ar ekrano įrašai.";
 "troubleshoot_report_issue" = "Pranešti apie problemą";
 "troubleshoot_pack" = "Supakuoti";

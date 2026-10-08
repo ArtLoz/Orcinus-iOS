@@ -21,7 +21,7 @@
 "license_link_only" = "Pełny tekst licencji: %1$@";
 "troubleshoot_title" = "Centrum rozwiązywania problemów";
 "troubleshoot_info_needed" = "Do zdiagnozowania źródła problemu potrzebujemy informacji. Szczegółowy poradnik znajdziesz na stronie wiki.";
-"troubleshoot_info_pack" = "Przycisk „Spakuj” zbiera plik projektu i logi bieżącej sesji w pliku ZIP.";
+"troubleshoot_info_pack" = "Przycisk „Spakuj” zbiera plik projektu, logi bieżącej sesji i raporty o wcześniejszych awariach, które przechowuje iOS, w pliku ZIP.";
 "troubleshoot_info_examples" = "Zgłaszając problem, warto dołączyć dodatkowe przykłady wizualne, takie jak zdjęcia lub nagrania ekranu.";
 "troubleshoot_report_issue" = "Zgłoś problem";
 "troubleshoot_pack" = "Spakuj";

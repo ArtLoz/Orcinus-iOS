@@ -61,9 +61,12 @@ public final class NetworkTestUseCase: Sendable {
     public var version: String { appInfo.orcaRelease }
 
     /// get_os_info() of the phone.
+    ///
+    /// iOS: the iOS version, as the Troubleshoot Center's platform line words
+    /// it, where the Android version tells the Android release and its API level.
     public func systemVersion() async -> String {
         let details = await device()
-        return "Android \(details.androidRelease) (API \(details.apiLevel))"
+        return "iOS \(details.androidRelease)"
     }
 
     /// start_test_url(): [report] hears every status update_status() gives,

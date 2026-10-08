@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">El botón «Empaquetar» reúne el archivo del proyecto, los registros de la sesión actual y los informes que iOS guarda de fallos anteriores en un archivo ZIP.</string>
+</resources>

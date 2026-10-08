@@ -21,7 +21,7 @@
 "license_link_only" = "Lisansın tam metni: %1$@";
 "troubleshoot_title" = "Sorun Giderme Merkezi";
 "troubleshoot_info_needed" = "Sorunun kaynağını teşhis etmek için bilgiye ihtiyacımız var. Ayrıntılı kılavuz için wiki sayfasına bakın.";
-"troubleshoot_info_pack" = "Paketle düğmesi, proje dosyasını ve geçerli oturumun günlüklerini bir zip dosyasında toplar.";
+"troubleshoot_info_pack" = "Paketle düğmesi, proje dosyasını, geçerli oturumun günlüklerini ve iOS'un önceki çökmeler hakkında sakladığı raporları bir zip dosyasında toplar.";
 "troubleshoot_info_examples" = "Sorunu bildirirken görüntüler veya ekran kayıtları gibi ek görsel örnekler faydalı olabilir.";
 "troubleshoot_report_issue" = "Sorun bildir";
 "troubleshoot_pack" = "Paketle";

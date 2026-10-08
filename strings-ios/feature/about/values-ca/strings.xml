@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="troubleshoot_info_pack">El botó «Empaquetar» recull el fitxer del projecte, els registres de la sessió actual i els informes que iOS conserva de fallades anteriors en un fitxer ZIP.</string>
+</resources>

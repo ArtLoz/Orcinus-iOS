@@ -47,7 +47,7 @@ extension String {
 
     /// Kotlin's trimEnd(): without the whitespace it ends with, as Kotlin's
     /// Char.isWhitespace() takes it.
-    func trimEnd() -> String {
+    public func trimEnd() -> String {
         guard let last = unicodeScalars.lastIndex(where: { !$0.isKotlinWhitespace }) else { return "" }
         return String(unicodeScalars[...last])
     }
