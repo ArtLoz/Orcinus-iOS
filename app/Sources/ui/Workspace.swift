@@ -30,9 +30,14 @@ struct Workspace: View {
     let onOpenPage: (AppPage) -> Void
     @Environment(\.orcaWindowLayout) private var layout
     @Environment(\.orcaCatalog) private var catalog
-    // GUI_App::on_init_inner() selects the Home tab first (MainFrame::tpHome).
-    @State private var shownTab: WorkspaceTab = .home
+    // GUI_App::on_init_inner() selects the Home tab first (MainFrame::tpHome);
+    // -OrcinusTab <tab> opens another one, for screenshots in the simulator.
+    @State private var shownTab: WorkspaceTab = Self.launchTab ?? .home
     @State private var sidebarVisible = false
+    /// How many times Prepare was switched to from another tab, which its page counts its shows by.
+    @State private var prepareShown = 0
+    /// The assembly view of Prepare is open, which hides the tab bar's tools as OrcaSlicer does.
+    @State private var assemblyShown = false
 
     private var tabs: [OrcaTab] {
         [
@@ -56,7 +61,7 @@ struct Workspace: View {
             OrcaTabBar(
                 tabs: tabs,
                 selectedIndex: WorkspaceTab.allCases.firstIndex(of: shownTab) ?? 0,
-                onSelect: { shownTab = WorkspaceTab.allCases[$0] },
+                onSelect: { select(WorkspaceTab.allCases[$0]) },
                 fillWidth: layout == .compact
             )
         } sidebar: {
@@ -69,7 +74,7 @@ struct Workspace: View {
             ZStack {
                 ForEach(WorkspaceTab.allCases, id: \.self) { tab in
                     let shown = tab == shownTab
-                    TabPlaceholder(tab: tab)
+                    page(tab)
                         .opacity(shown ? 1 : 0)
                         .allowsHitTesting(shown)
                         .accessibilityHidden(!shown)
@@ -79,6 +84,34 @@ struct Workspace: View {
         // The sidebar is docked open in a wide window and closed on a phone,
         // whenever the window changes between them.
         .onChange(of: layout, initial: true) { sidebarVisible = layout == .wide }
+    }
+
+    @ViewBuilder
+    private func page(_ tab: WorkspaceTab) -> some View {
+        switch tab {
+        case .prepare:
+            prepareEntry(
+                createViewModel: { [container] in container.prepareViewModel() },
+                shown: prepareShown,
+                // A slice the page asks for shows its result in Preview, as the desktop's Slice button does.
+                onSliceRequested: { select(.preview) },
+                onOpenSidebar: { sidebarVisible = true },
+                onAssemblyViewChange: { assemblyShown = $0 }
+            )
+        default:
+            TabPlaceholder(tab: tab)
+        }
+    }
+
+    private static var launchTab: WorkspaceTab? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-OrcinusTab"), index + 1 < arguments.count else { return nil }
+        return WorkspaceTab.allCases.first { "\($0)" == arguments[index + 1] }
+    }
+
+    private func select(_ tab: WorkspaceTab) {
+        if tab == .prepare, shownTab != .prepare { prepareShown += 1 }
+        shownTab = tab
     }
 }
 

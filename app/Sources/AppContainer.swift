@@ -4,6 +4,7 @@ import CoreConcurrency
 import CoreModel
 import DataPlate
 import Domain
+import FeaturePrepare
 import Foundation
 import RenderScene
 import SlicingAPI
@@ -704,7 +705,122 @@ final class AppContainer {
         this.set(self)
     }
 
+    func prepareViewModel() -> PrepareViewModel {
+        PrepareViewModel(
+            observePlate: observePlate,
+            addModelToPlate: addModelToPlate,
+            openFiles: openFiles,
+            addPrimitive: addPrimitive,
+            addCalibrationCubeToPlate: addCalibrationCube,
+            placePlateObject: placePlateObject,
+            placePlateObjects: placePlateObjects,
+            setPlateObjectAutoDrop: setPlateObjectAutoDrop,
+            addPlateInstance: addPlateInstance,
+            removePlateInstance: removePlateInstance,
+            removeLastPlateInstances: removeLastPlateInstances,
+            setNumberOfInstances: setNumberOfInstances,
+            addObjectPart: addObjectPart,
+            loadObjectVolumes: loadObjectVolumes,
+            addLayerRange: addLayerRange,
+            selectLayerRange: selectLayerRange,
+            setSettingsScope: setSettingsScope,
+            setGizmoOpen: SetGizmoOpenUseCase(repository: plateRepository),
+            editPlateObject: editPlateObject,
+            invalidateCutInfo: invalidateCutInfo,
+            clonePlateObjects: clonePlateObjects,
+            plateObjects: plateObjects,
+            duplicatePlateUseCase: DuplicatePlateUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope),
+            separatePlateInstances: separatePlateInstances,
+            fillBedWithInstances: fillBedWithInstances,
+            setArrangeSettings: arrangeSettings,
+            copyToClipboard: copyToClipboard,
+            pasteFromClipboard: pasteFromClipboard,
+            undoRedoPlate: undoRedoPlate,
+            deletePlateObject: deletePlateObject,
+            describeFlatteningPlanes: DescribeFlatteningPlanesUseCase(inspector: engine),
+            selectPlateObject: selectPlateObject,
+            selectObjectPart: selectObjectPart,
+            moveTower: moveWipeTower,
+            paintObject: PaintObjectUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            sliceAction: sliceAction,
+            setSliceMode: setSliceMode,
+            cancelPlateSlicing: cancelPlateSlicing,
+            dismissPlateProblem: dismissPlateProblem,
+            meshBooleans: MeshBooleanUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope),
+            placeObjectVolume: placeObjectVolume,
+            paintingSection: PaintingSectionUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            describeVolume: DescribeVolumeUseCase(inspector: engine),
+            setPlateObjectPrintable: setPlateObjectPrintable,
+            setExtruder: setExtruder,
+            setFlushOption: setFlushOption,
+            enablePaintedFuzzySkin: EnablePaintedFuzzySkinUseCase(repository: plateRepository, settingsTabs: settingsTabs, applicationScope: applicationScope),
+            cutObject: CutObjectUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            copyProcessSettings: copyProcessSettings,
+            pasteProcessSettings: pasteProcessSettings,
+            exportObjectMesh: exportObjectMesh,
+            replaceObjectVolume: replaceObjectVolume,
+            openSimplify: openSimplify,
+            previewSimplify: PreviewSimplifyUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            applySimplifyUseCase: ApplySimplifyUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope),
+            replaceAllVolumesUseCase: replaceAllVolumes,
+            reloadFromDisk: reloadFromDisk,
+            selectPlate: selectPlate,
+            addPlate: AddPlateUseCase(repository: plateRepository),
+            deletePlate: deletePlate,
+            lockPlate: lockPlate,
+            renamePlate: renamePlate,
+            movePlateToFront: MovePlateToFrontUseCase(repository: plateRepository),
+            plateJobs: plateJobs,
+            setPlateSettings: SetPlateSettingsUseCase(repository: plateRepository),
+            editLayerHeights: editLayerHeights,
+            emboss: EmbossUseCase(
+                editor: engine,
+                inspector: engine,
+                sceneFiles: sceneFiles,
+                repository: plateRepository,
+                importModel: ImportModelUseCase(importer: modelFiles),
+                documents: AppDocumentExport(directories: directories)
+            ),
+            textFonts: textFonts,
+            textStyles: textStyles,
+            requestEmboss: requestEmboss,
+            canvasRequests: canvasRequests,
+            removeObjectPart: removeObjectPart,
+            measureFeatures: measureFeatures,
+            brimEarsTool: brimEarsTool,
+            enablePaintedBrim: EnablePaintedBrimUseCase(repository: plateRepository, settingsTabs: settingsTabs, applicationScope: applicationScope),
+            takeSnapshot: TakePlateSnapshotUseCase(repository: plateRepository),
+            placeInAssembly: PlaceInAssemblyUseCase(repository: plateRepository),
+            assemblySection: AssemblySectionUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            volumeMenu: volumeMenu,
+            changeVolumeType: changeVolumeType,
+            renamePlateItem: renamePlateItem,
+            preferences: appPreferences,
+            setPreference: setPreference,
+            findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
+            selectionMenu: SelectionMenuUseCase(
+                repository: plateRepository,
+                placePlateObject: placePlateObject,
+                deletePlateObject: deletePlateObject,
+                removePlateInstance: removePlateInstance
+            ),
+            exportPlateMeshes: ExportPlateMeshesUseCase(
+                inspector: engine,
+                sceneFiles: sceneFiles,
+                documents: AppDocumentExport(directories: directories),
+                folders: AppDocumentFolders(directories: directories),
+                repository: plateRepository
+            )
+        )
+    }
+
     // MARK: iOS
+
+    /// A picked document's lasting reference (DocumentAccess), which the
+    /// pickers of the pages take through the documentReference environment value.
+    func documentReference(to url: URL) -> ExternalDocumentReference {
+        documentAccess.reference(to: url)
+    }
 
     /// The container for the closures its members are made with, which reach
     /// it once it is made, as Kotlin's lambdas reach `this`.

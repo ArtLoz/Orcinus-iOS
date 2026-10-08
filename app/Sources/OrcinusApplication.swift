@@ -1,5 +1,6 @@
 import CoreDesignSystem
 import CoreUI
+import Domain
 import SwiftUI
 
 /// The app, as the Android version's OrcinusApplication and MainActivity: it
@@ -12,11 +13,26 @@ import SwiftUI
 /// -OrcinusGLCheck, -OrcinusEngineCheck, -OrcinusMenuCheck.
 @main
 struct OrcinusApplication: App {
-    @State private var container = AppContainer()
+    @State private var container: AppContainer
+    /// LocalToolpathsExport: the preview offers the File menu its toolpaths while it shows them.
+    @State private var toolpathsExport: ToolpathsWriter?
 
     init() {
         // What iOS tells of earlier runs, a crash of the engine among them.
         DiagnosticReports.shared.start()
+        let container = AppContainer()
+        // The check screens run the engine themselves.
+        if !ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-Orcinus") }) {
+            // The engine loads OrcaSlicer's profiles, which takes seconds on a
+            // phone. It starts with the process, so the profiles are on their way
+            // while the first screen is laid out; the UI waits for them anyway.
+            container.startEngineEarly()
+            // MainActivity: the engine's own messages follow the language the app shows.
+            container.setEngineLanguage(
+                EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
+            )
+        }
+        _container = State(initialValue: container)
     }
 
     var body: some Scene {
@@ -37,11 +53,17 @@ struct OrcinusApplication: App {
             } else if arguments.contains("-OrcinusMenuCheck") {
                 MenuCheckScreen().orcinusTheme()
             } else {
-                OrcinusApp(container: container)
-                    // OrcaSlicer's own texts, such as its settings, come from its catalogue.
-                    .orcaCatalog()
-                    .orcinusTheme()
-                    .orcaWindowLayout()
+                // The notifications' close button, "More" and minimize button in the app's language.
+                ProvideOrcaNotificationLabels {
+                    OrcinusApp(container: container)
+                }
+                .environment(\.toolpathsExport, $toolpathsExport)
+                // A document a page picks becomes a reference the app can open again.
+                .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
+                // OrcaSlicer's own texts, such as its settings, come from its catalogue.
+                .orcaCatalog()
+                .orcinusTheme()
+                .orcaWindowLayout()
             }
         }
     }
