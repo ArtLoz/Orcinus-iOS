@@ -55,7 +55,7 @@ extension String {
     /// Kotlin's toIntOrNull(): an optional sign and the decimal digits of any
     /// script, as Character.digit() reads them, within Kotlin's 32-bit Int;
     /// nil for anything else.
-    func toIntOrNull() -> Int? {
+    public func toIntOrNull() -> Int? {
         let units = Array(utf16)
         guard let first = units.first else { return nil }
         var start = 0
@@ -76,6 +76,36 @@ extension String {
             if result > Int64(Int32.max) + (negative ? 1 : 0) { return nil }
         }
         return Int(negative ? -result : result)
+    }
+
+    /// Kotlin's toLongOrNull(): an optional sign and the decimal digits of any
+    /// script, as Character.digit() reads them, within Kotlin's 64-bit Long;
+    /// nil for anything else.
+    public func toLongOrNull() -> Int64? {
+        let units = Array(utf16)
+        guard let first = units.first else { return nil }
+        var start = 0
+        var negative = false
+        if first < 0x30 {
+            if units.count == 1 { return nil }
+            start = 1
+            if first == 0x2D {
+                negative = true
+            } else if first != 0x2B {
+                return nil
+            }
+        }
+        var result: Int64 = 0
+        for unit in units[start...] {
+            guard let scalar = Unicode.Scalar(unit), let digit = scalar.decimalDigit else { return nil }
+            // Accumulated negatively, as Kotlin does, so that Long.MIN_VALUE fits.
+            let (times, overflowTimes) = result.multipliedReportingOverflow(by: 10)
+            let (next, overflowNext) = times.subtractingReportingOverflow(Int64(digit))
+            if overflowTimes || overflowNext { return nil }
+            result = next
+        }
+        if negative { return result }
+        return result == Int64.min ? nil : -result
     }
 
     /// Kotlin's toDoubleOrNull(): a Java floating-point literal (digits with a
@@ -100,6 +130,29 @@ extension String {
         return Double(number).map { sign * $0 }
     }
 
+    /// Kotlin's indexOf(other, startIndex, ignoreCase = true): the first UTF-16
+    /// index from `startIndex` where `other` stands in the text, unit for unit,
+    /// two units alike when their upper or their lower cases are, as
+    /// Char.equals(ignoreCase) compares them; -1 where it does not.
+    public func indexOf(_ other: String, _ startIndex: Int = 0, ignoreCase: Bool) -> Int {
+        let units = Array(utf16)
+        let target = Array(other.utf16)
+        var start = max(startIndex, 0)
+        while start + target.count <= units.count {
+            var matches = true
+            for offset in 0..<target.count {
+                let alike = ignoreCase ? unitsEqualIgnoringCase(units[start + offset], target[offset]) : units[start + offset] == target[offset]
+                if !alike {
+                    matches = false
+                    break
+                }
+            }
+            if matches { return start }
+            start += 1
+        }
+        return -1
+    }
+
     /// Kotlin's contains(other, ignoreCase = true): `other` stands in the text,
     /// UTF-16 unit for unit, two units alike when their upper or their lower
     /// cases are, as Char.equals(ignoreCase) compares them.
@@ -122,7 +175,7 @@ extension String {
 extension Character {
     /// Kotlin's Char.isDigit() of a character Kotlin holds in one Char: a
     /// decimal digit of any script.
-    var isKotlinDigit: Bool {
+    public var isKotlinDigit: Bool {
         guard unicodeScalars.count == 1, let scalar = unicodeScalars.first, scalar.value <= 0xFFFF else { return false }
         return scalar.properties.generalCategory == .decimalNumber
     }

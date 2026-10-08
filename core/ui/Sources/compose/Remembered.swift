@@ -10,18 +10,18 @@
 // which draws the view again.
 
 /// A value a view keeps while its keys stay the same, back to `initial` once they change.
-final class Remembered<Value> {
+public final class Remembered<Value> {
     private let initial: Value
     private var keys: [AnyHashable?]?
     private var value: Value
 
-    init(_ initial: Value) {
+    public init(_ initial: Value) {
         self.initial = initial
         self.value = initial
     }
 
     /// The value for `keys`: the initial one when they differ from the last keys.
-    func value(_ keys: [AnyHashable?]) -> Value {
+    public func value(_ keys: [AnyHashable?]) -> Value {
         if self.keys != keys {
             self.keys = keys
             value = initial
@@ -30,7 +30,7 @@ final class Remembered<Value> {
     }
 
     /// Keeps `value` for `keys`.
-    func set(_ value: Value, _ keys: [AnyHashable?]) {
+    public func set(_ value: Value, _ keys: [AnyHashable?]) {
         self.keys = keys
         self.value = value
     }

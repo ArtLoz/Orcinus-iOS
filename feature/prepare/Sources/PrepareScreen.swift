@@ -2308,8 +2308,8 @@ private struct Notifications: View {
     var onShowHints: (Bool) -> Void = { _ in }
     // remember(name) of the unknown font's notification, and remember { } of the
     // filaments' limit, which their notifications forget as they leave.
-    @State private var unknownFontClosed = Compose.Remembered(false)
-    @State private var extrudersLimitClosed = Compose.Remembered(false)
+    @State private var unknownFontClosed = Remembered(false)
+    @State private var extrudersLimitClosed = Remembered(false)
     @State private var redraws = 0
     @Environment(\.orcaCatalog) private var catalog
 
@@ -2525,7 +2525,7 @@ private struct ObjectInfoNotification: View {
     let imperial: Bool
     let onRepair: () -> Void
     // remember(info)
-    @State private var closed = Compose.Remembered(false)
+    @State private var closed = Remembered(false)
     @State private var redraws = 0
     @Environment(\.orcaCatalog) private var catalog
 
@@ -2950,7 +2950,7 @@ private struct FilamentRemap: View {
         }
         .buttonStyle(.orcaPlain)
         if open {
-            Compose.FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
+            FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(state.paintedFilaments.indices, id: \.self) { position in
                     let source = state.paintedFilaments[position]
                     let target = painting.remap.getOrNull(source) ?? source
@@ -2974,7 +2974,7 @@ private struct FilamentRemap: View {
                                 .font(theme.typography.body12)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
-                            Compose.FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
+                            FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
                                 ForEach(colors.indices, id: \.self) { index in
                                     FilamentSwatch(number: index + 1, color: colors[index], chosen: index == target) {
                                         actions.setRemap(source, index)
@@ -3245,7 +3245,7 @@ struct PaintingCheck: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .toggleStyle(Compose.RowToggleStyle())
+        .toggleStyle(RowToggleStyle())
     }
 }
 
@@ -3297,7 +3297,7 @@ struct PaintingPanelFrame<Content: View>: View {
             if expanded {
                 // A window taller than the phone's canvas scrolls, as ImGui's
                 // window would grow past it, so its buttons stay in reach.
-                Compose.ScrollingColumn(maxHeight: screenHeightDp() * toolWindowHeight) { content }
+                ScrollingColumn(maxHeight: screenHeightDp() * toolWindowHeight) { content }
             }
         }
     }
@@ -3319,7 +3319,7 @@ struct PaintingChoices<T: Equatable>: View {
     }
 
     var body: some View {
-        Compose.FlowRow(horizontalSpacing: 8, verticalSpacing: 4) {
+        FlowRow(horizontalSpacing: 8, verticalSpacing: 4) {
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index].first
                 OrcaButton(items[index].second, onClick: { onSelect(item) }, style: item == selected ? .confirm : .regular, size: .compact)
@@ -3938,7 +3938,7 @@ struct PositionField: View {
     }
 
     private func apply(_ shown: String) {
-        if let parsed = doubleOrNull(text.replacingOccurrences(of: ",", with: ".")), parsed.isFinite, text != shown {
+        if let parsed = text.replacingOccurrences(of: ",", with: ".").toDoubleOrNull(), parsed.isFinite, text != shown {
             onValue(parsed)
         }
         text = shown
@@ -4370,162 +4370,4 @@ private func trimEnd(_ text: String, _ character: Character) -> String {
     var trimmed = Substring(text)
     while trimmed.last == character { trimmed = trimmed.dropLast() }
     return String(trimmed)
-}
-
-/// Kotlin's toDoubleOrNull(): a Java floating-point literal (digits with a
-/// point and an exponent, a hexadecimal one, NaN or Infinity, with a sign
-/// and an f or d after it), the control characters and spaces around it
-/// left out, read as Double.parseDouble() reads it; nil for anything else.
-///
-/// iOS: core/ui's compose/KotlinStrings.swift has it for its own views alone.
-private func doubleOrNull(_ string: String) -> Double? {
-    let scalars = Array(string.unicodeScalars)
-    var start = 0
-    var end = scalars.count
-    while start < end && scalars[start].value <= 0x20 { start += 1 }
-    while end > start && scalars[end - 1].value <= 0x20 { end -= 1 }
-    var text = ""
-    text.unicodeScalars.append(contentsOf: scalars[start..<end])
-    guard let match = text.wholeMatch(of: javaFloatLiteral) else { return nil }
-    let sign = match.output.1 == "-" ? -1.0 : 1.0
-    let literal = String(match.output.2)
-    if literal == "NaN" { return .nan }
-    if literal == "Infinity" { return sign * .infinity }
-    // The type suffix f, F, d or D says nothing of the value.
-    let number = literal.last.map { "fFdD".contains($0) } == true ? String(literal.dropLast()) : literal
-    return Double(number).map { sign * $0 }
-}
-
-/// Kotlin's ScreenFloatValueRegEx without the spaces around it: the sign, then
-/// NaN, Infinity, or a decimal or hexadecimal literal with its type suffix.
-/// Java's \p{Digit} is the ASCII digits alone.
-nonisolated(unsafe) private let javaFloatLiteral = /([+-]?)(NaN|Infinity|(?:(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|(?:0[xX][0-9a-fA-F]+\.?|0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+)[pP][+-]?[0-9]+)[fFdD]?))/
-
-/// Compose's layouts and state that the page uses and SwiftUI has not, as
-/// core/ui's compose/ has them for its own views.
-private enum Compose {
-    /// Compose's `toggleable(value, role)` of a row, such as a check box and its
-    /// text: a SwiftUI Toggle, so VoiceOver reads its state, drawn by its label
-    /// alone, which a tap toggles.
-    struct RowToggleStyle: ToggleStyle {
-        @Environment(\.isEnabled) private var enabled
-
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if enabled { configuration.isOn.toggle() }
-                }
-        }
-    }
-
-    /// Compose's FlowRow: the children side by side, `horizontalSpacing` apart,
-    /// in as many lines as the width takes, `verticalSpacing` apart, each child at
-    /// the top of its line.
-    struct FlowRow: Layout {
-        var horizontalSpacing: CGFloat
-        var verticalSpacing: CGFloat
-
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            let lines = lines(subviews, maxWidth: proposal.width ?? .infinity)
-            let width = lines.map { $0.width }.max() ?? 0
-            let height = lines.reduce(0) { $0 + $1.height } + verticalSpacing * CGFloat(max(lines.count - 1, 0))
-            return CGSize(width: width, height: height)
-        }
-
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            var y = bounds.minY
-            for line in lines(subviews, maxWidth: bounds.width) {
-                var x = bounds.minX
-                for (index, size) in line.items {
-                    subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(size))
-                    x += size.width + horizontalSpacing
-                }
-                y += line.height + verticalSpacing
-            }
-        }
-
-        private struct Line {
-            var items: [(Int, CGSize)] = []
-            var width: CGFloat = 0
-            var height: CGFloat = 0
-        }
-
-        /// The children line by line: a child goes on the next line where it would pass `maxWidth`.
-        private func lines(_ subviews: Subviews, maxWidth: CGFloat) -> [Line] {
-            var lines: [Line] = []
-            var line = Line()
-            for index in subviews.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                let width = line.items.isEmpty ? size.width : line.width + horizontalSpacing + size.width
-                if !line.items.isEmpty && width > maxWidth {
-                    lines.append(line)
-                    line = Line()
-                    line.width = size.width
-                } else {
-                    line.width = width
-                }
-                line.items.append((index, size))
-                line.height = max(line.height, size.height)
-            }
-            if !line.items.isEmpty { lines.append(line) }
-            return lines
-        }
-    }
-
-    /// Compose's `heightIn(max = maxHeight).verticalScroll()` of a column: as
-    /// tall as its content up to `maxHeight`, past which it scrolls.
-    struct ScrollingColumn<Content: View>: View {
-        private let maxHeight: CGFloat
-        private let content: Content
-        @State private var height: CGFloat = 0
-
-        init(maxHeight: CGFloat, @ViewBuilder content: () -> Content) {
-            self.maxHeight = maxHeight
-            self.content = content()
-        }
-
-        var body: some View {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    content
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(height: min(height, maxHeight))
-        }
-    }
-
-    /// Compose's `remember(keys) { mutableStateOf(initial) }` for a view that,
-    /// as a composable that returns early, draws nothing while it is hidden: the
-    /// value a view keeps while its keys stay the same, back to `initial` once
-    /// they change. A write is followed by a change of a @State the body reads,
-    /// which draws the view again.
-    final class Remembered<Value> {
-        private let initial: Value
-        private var keys: [AnyHashable?]?
-        private var value: Value
-
-        init(_ initial: Value) {
-            self.initial = initial
-            self.value = initial
-        }
-
-        /// The value for `keys`: the initial one when they differ from the last keys.
-        func value(_ keys: [AnyHashable?]) -> Value {
-            if self.keys != keys {
-                self.keys = keys
-                value = initial
-            }
-            return value
-        }
-
-        /// Keeps `value` for `keys`.
-        func set(_ value: Value, _ keys: [AnyHashable?]) {
-            self.keys = keys
-            self.value = value
-        }
-    }
 }

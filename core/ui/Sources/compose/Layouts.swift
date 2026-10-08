@@ -84,32 +84,36 @@ public struct FlowRow: Layout {
 /// Compose's `widthIn(max = maxWidth)`: the content as wide as it wants to be,
 /// up to `maxWidth`, where SwiftUI's `frame(maxWidth:)` takes the width it is
 /// offered up to that, whatever the content's.
-struct WidthAtMost: Layout {
+public struct WidthAtMost: Layout {
     let maxWidth: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    public init(maxWidth: CGFloat) {
+        self.maxWidth = maxWidth
+    }
+
+    public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let content = subviews.first else { return .zero }
         return content.sizeThatFits(ProposedViewSize(width: min(proposal.width ?? .infinity, maxWidth), height: proposal.height))
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 
 /// Compose's `heightIn(max = maxHeight).verticalScroll()` of a column: as
 /// tall as its content up to `maxHeight`, past which it scrolls.
-struct ScrollingColumn<Content: View>: View {
+public struct ScrollingColumn<Content: View>: View {
     private let maxHeight: CGFloat
     private let content: Content
     @State private var height: CGFloat = 0
 
-    init(maxHeight: CGFloat, @ViewBuilder content: () -> Content) {
+    public init(maxHeight: CGFloat, @ViewBuilder content: () -> Content) {
         self.maxHeight = maxHeight
         self.content = content()
     }
 
-    var body: some View {
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 content

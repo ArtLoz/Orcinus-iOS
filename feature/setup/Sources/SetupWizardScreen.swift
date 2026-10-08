@@ -288,7 +288,7 @@ private struct PrinterCard: View {
             .overlay(shape.strokeBorder(checked ? colors.accent : colors.border, lineWidth: checked ? 2 : 1))
             .clipShape(shape)
         }
-        .toggleStyle(Toggleable())
+        .toggleStyle(RowToggleStyle())
     }
 }
 
@@ -360,7 +360,7 @@ private struct StealthPageContent: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: theme.dimensions.minimumTouchTarget, alignment: .leading)
                 }
-                .toggleStyle(Toggleable())
+                .toggleStyle(RowToggleStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -514,7 +514,7 @@ private struct FilamentPageContent: View {
                         .padding(.trailing, 16)
                         .frame(maxWidth: .infinity, minHeight: theme.dimensions.minimumTouchTarget, alignment: .leading)
                     }
-                    .toggleStyle(Toggleable())
+                    .toggleStyle(RowToggleStyle())
                 }
             }
             .padding(.bottom, 12)
@@ -616,13 +616,11 @@ private struct FilamentPrompts: ViewModifier {
     func body(content: Content) -> some View {
         content
             .settingsQuestionDialog(dialog: shown ? viewModel.filamentQuestion : nil, onAnswer: { viewModel.answerFilamentQuestion($0) })
-            .modifier(
-                ValueAlert(title: catalog.translate("Create Filament"), value: shown ? viewModel.filamentProblem : nil) { _ in
-                    Button(catalog.translate("OK")) { viewModel.dismissFilamentProblem() }
-                } message: { problem in
-                    Text(catalog.translate(problem))
-                }
-            )
+            .dialogAlert(catalog.translate("Create Filament"), value: shown ? viewModel.filamentProblem : nil) { _ in
+                Button(catalog.translate("OK")) { viewModel.dismissFilamentProblem() }
+            } message: { problem in
+                Text(catalog.translate(problem))
+            }
     }
 }
 
@@ -673,7 +671,7 @@ private struct ToggleChip: View {
     var body: some View {
         if role == .checkbox {
             Toggle(isOn: Binding(get: { checked }, set: { _ in onClick() })) { chip }
-                .toggleStyle(Toggleable())
+                .toggleStyle(RowToggleStyle())
         } else {
             Button(action: onClick) { chip }
                 .buttonStyle(.orcaPlain)
@@ -771,16 +769,14 @@ private struct WizardDialog: ViewModifier {
     var dismiss: String?
 
     func body(content: Content) -> some View {
-        content.modifier(
-            ValueAlert(title: SetupStrings.error, value: text) { _ in
-                Button(confirm, action: onConfirm)
-                if let dismiss {
-                    Button(dismiss, role: .cancel, action: onDismiss)
-                }
-            } message: { text in
-                Text(text)
+        content.dialogAlert(SetupStrings.error, value: text) { _ in
+            Button(confirm, action: onConfirm)
+            if let dismiss {
+                Button(dismiss, role: .cancel, action: onDismiss)
             }
-        )
+        } message: { text in
+            Text(text)
+        }
     }
 }
 
@@ -797,51 +793,3 @@ extension View {
     }
 }
 
-/// AlertDialog with a title, a text and buttons as iOS's alert, shown while
-/// `value` is set, with the message and buttons of the value it shows, which
-/// it keeps while it goes away; a button answers it, so it stays away until
-/// `value` changes, as core/ui's dialogs are shown.
-private struct ValueAlert<Value: Equatable, Actions: View, Message: View>: ViewModifier {
-    let title: String
-    let value: Value?
-    @ViewBuilder let actions: (Value) -> Actions
-    @ViewBuilder let message: (Value) -> Message
-    /// The value shown last, which the alert keeps while it goes away.
-    @State private var shown: Value?
-    /// A button answered the alert of the value.
-    @State private var answered = false
-
-    func body(content: Content) -> some View {
-        content
-            .alert(
-                title,
-                isPresented: Binding(
-                    get: { value != nil && !answered },
-                    set: { presented in
-                        if !presented { answered = true }
-                    }
-                ),
-                presenting: value ?? shown,
-                actions: actions,
-                message: message
-            )
-            .onChange(of: value, initial: true) {
-                answered = false
-                if let value { shown = value }
-            }
-    }
-}
-
-/// Compose's toggleable(value, role = Role.Checkbox): a SwiftUI Toggle drawn
-/// by its label alone, which a tap toggles, so VoiceOver reads its state.
-private struct Toggleable: ToggleStyle {
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if enabled { configuration.isOn.toggle() }
-            }
-    }
-}

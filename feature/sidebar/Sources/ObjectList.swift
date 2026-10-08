@@ -1560,8 +1560,8 @@ extension LayerRange {
     /// only while it is not its object's own (TabPrintModel's config: the object's
     /// value, or the process preset's `processLayerHeight`).
     fileprivate func settingsCategories(_ owner: PlateObject, _ processLayerHeight: String?, _ definitions: LinkedHashMap<String, SettingDefinition>) -> [String] {
-        let own = settings.values[layerHeight].flatMap(Compose.doubleOrNull)
-        let objects = (owner.settings.values[layerHeight] ?? processLayerHeight).flatMap(Compose.doubleOrNull)
+        let own = settings.values[layerHeight].flatMap { $0.toDoubleOrNull() }
+        let objects = (owner.settings.values[layerHeight] ?? processLayerHeight).flatMap { $0.toDoubleOrNull() }
         var counted = settings
         if let own, own == objects { counted.values.removeValue(forKey: layerHeight) }
         return counted.categories(definitions)
@@ -1994,7 +1994,7 @@ final class RowDrag {
     }
 }
 
-/// Kotlin's helpers the object list uses, as core/ui's compose/ has them for its own views alone.
+/// Kotlin's list functions the object list uses.
 private enum Compose {
     /// Kotlin's `list - element`: the list without the first occurrence of `element`.
     static func minus<T: Equatable>(_ list: [T], _ element: T) -> [T] {
@@ -2008,31 +2008,4 @@ private enum Compose {
         var seen = Set<T>()
         return values.filter { seen.insert($0).inserted }
     }
-
-    /// Kotlin's toDoubleOrNull(): a Java floating-point literal (digits with a
-    /// point and an exponent, a hexadecimal one, NaN or Infinity, with a sign
-    /// and an f or d after it), the control characters and spaces around it
-    /// left out, read as Double.parseDouble() reads it; nil for anything else.
-    static func doubleOrNull(_ string: String) -> Double? {
-        let scalars = Array(string.unicodeScalars)
-        var start = 0
-        var end = scalars.count
-        while start < end && scalars[start].value <= 0x20 { start += 1 }
-        while end > start && scalars[end - 1].value <= 0x20 { end -= 1 }
-        var text = ""
-        text.unicodeScalars.append(contentsOf: scalars[start..<end])
-        guard let match = text.wholeMatch(of: javaFloatLiteral) else { return nil }
-        let sign = match.output.1 == "-" ? -1.0 : 1.0
-        let literal = String(match.output.2)
-        if literal == "NaN" { return .nan }
-        if literal == "Infinity" { return sign * .infinity }
-        // The type suffix f, F, d or D says nothing of the value.
-        let number = literal.last.map { "fFdD".contains($0) } == true ? String(literal.dropLast()) : literal
-        return Double(number).map { sign * $0 }
-    }
-
-    /// Kotlin's ScreenFloatValueRegEx without the spaces around it: the sign, then
-    /// NaN, Infinity, or a decimal or hexadecimal literal with its type suffix.
-    /// Java's \p{Digit} is the ASCII digits alone.
-    nonisolated(unsafe) static let javaFloatLiteral = /([+-]?)(NaN|Infinity|(?:(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|(?:0[xX][0-9a-fA-F]+\.?|0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+)[pP][+-]?[0-9]+)[fFdD]?))/
 }

@@ -5,11 +5,11 @@
 import SwiftUI
 
 /// A style over the UTF-16 units `range` of a text: Compose's addStyle(style, start, end).
-struct TextSpan {
+public struct TextSpan {
     let range: Range<Int>
     let style: AttributeContainer
 
-    init(_ range: Range<Int>, _ style: AttributeContainer) {
+    public init(_ range: Range<Int>, _ style: AttributeContainer) {
         self.range = range
         self.style = style
     }
@@ -19,7 +19,7 @@ struct TextSpan {
 /// Compose merges them. A code point takes the styles of the spans that hold
 /// one of its UTF-16 units, so a span that starts or ends inside a surrogate
 /// pair styles the whole code point, where Compose styles half of it.
-func annotatedString(_ text: String, _ spans: [TextSpan]) -> AttributedString {
+public func annotatedString(_ text: String, _ spans: [TextSpan]) -> AttributedString {
     if spans.isEmpty { return AttributedString(text) }
     var result = AttributedString()
     var run = ""

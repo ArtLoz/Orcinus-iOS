@@ -149,7 +149,7 @@ enum ObjectListSearch {
             var matches: [ClosedRange<Int>] = []
             var from = 0
             while true {
-                let at = Compose.indexOfIgnoringCase(entry.name, text, from)
+                let at = entry.name.indexOf(text, from, ignoreCase: true)
                 if at < 0 { break }
                 // at until at + text.length
                 matches.append(at...(at + length - 1))
@@ -409,7 +409,7 @@ private struct FoundRow: View {
         var bold = AttributeContainer()
         bold.font = theme.typography.head14
         return Button(action: onClick) {
-            Text(Compose.annotatedString(found.name, found.matches.map { Compose.TextSpan($0.lowerBound..<$0.upperBound + 1, bold) }))
+            Text(annotatedString(found.name, found.matches.map { TextSpan($0.lowerBound..<$0.upperBound + 1, bold) }))
                 .foregroundStyle(theme.colors.text)
                 .font(theme.typography.body14)
                 .multilineTextAlignment(.leading)
@@ -429,94 +429,5 @@ private struct FoundRowStyle: ButtonStyle {
         configuration.label
             .background(configuration.isPressed ? theme.colors.accentSelected : Color.clear)
             .contentShape(Rectangle())
-    }
-}
-
-/// What Kotlin's strings and Compose's buildAnnotatedString { append(text);
-/// addStyle(style, start, end) } give the search, as core/ui's compose/
-/// (KotlinStrings.swift, AnnotatedText.swift) has them for its own views alone.
-private enum Compose {
-    /// Kotlin's indexOf(other, startIndex, ignoreCase = true): the first UTF-16
-    /// index from `startIndex` where `other` stands in `string`, unit for unit, two
-    /// units alike when their upper or their lower cases are, as Char.equals(ignoreCase)
-    /// compares them; -1 where it does not.
-    static func indexOfIgnoringCase(_ string: String, _ other: String, _ startIndex: Int) -> Int {
-        let units = Array(string.utf16)
-        let target = Array(other.utf16)
-        var start = max(startIndex, 0)
-        while start + target.count <= units.count {
-            var matches = true
-            for offset in 0..<target.count where !unitsEqualIgnoringCase(units[start + offset], target[offset]) {
-                matches = false
-                break
-            }
-            if matches { return start }
-            start += 1
-        }
-        return -1
-    }
-
-    /// Char.equals(other, ignoreCase = true) of two UTF-16 units: alike when their
-    /// upper cases are, or the lower cases of those; a surrogate equals only itself.
-    static func unitsEqualIgnoringCase(_ first: UInt16, _ second: UInt16) -> Bool {
-        if first == second { return true }
-        guard let a = Unicode.Scalar(first), let b = Unicode.Scalar(second) else { return false }
-        let upperA = simpleUppercase(a)
-        let upperB = simpleUppercase(b)
-        return upperA == upperB || simpleLowercase(upperA) == simpleLowercase(upperB)
-    }
-
-    /// Character.toUpperCase() and toLowerCase(), which map a character to one
-    /// character: the full mapping where it gives one scalar, the scalar itself
-    /// where it gives more.
-    static func simpleUppercase(_ scalar: Unicode.Scalar) -> Unicode.Scalar {
-        let mapping = scalar.properties.uppercaseMapping.unicodeScalars
-        return mapping.count == 1 ? mapping.first! : scalar
-    }
-
-    static func simpleLowercase(_ scalar: Unicode.Scalar) -> Unicode.Scalar {
-        let mapping = scalar.properties.lowercaseMapping.unicodeScalars
-        return mapping.count == 1 ? mapping.first! : scalar
-    }
-
-    /// A style over the UTF-16 units `range` of a text: Compose's addStyle(style, start, end).
-    struct TextSpan {
-        let range: Swift.Range<Int>
-        let style: AttributeContainer
-
-        init(_ range: Swift.Range<Int>, _ style: AttributeContainer) {
-            self.range = range
-            self.style = style
-        }
-    }
-
-    /// `text` with the styles of `spans`, a later span over an earlier one, as
-    /// Compose merges them. A code point takes the styles of the spans that hold
-    /// one of its UTF-16 units.
-    static func annotatedString(_ text: String, _ spans: [TextSpan]) -> AttributedString {
-        if spans.isEmpty { return AttributedString(text) }
-        var result = AttributedString()
-        var run = ""
-        var runSpans: [Int] = []
-        func flush() {
-            if run.isEmpty { return }
-            var piece = AttributedString(run)
-            for index in runSpans { piece.mergeAttributes(spans[index].style) }
-            result += piece
-            run = ""
-        }
-        var offset = 0
-        for scalar in text.unicodeScalars {
-            let units = offset..<offset + scalar.utf16.count
-            let applying = spans.indices.filter { spans[$0].range.overlaps(units) }
-            if applying != runSpans {
-                flush()
-                runSpans = applying
-            }
-            run.unicodeScalars.append(scalar)
-            offset = units.upperBound
-        }
-        flush()
-        return result
     }
 }

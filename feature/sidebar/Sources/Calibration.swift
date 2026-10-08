@@ -102,9 +102,9 @@ struct TemperatureCalibrationSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
             TemperatureCalibrationContent(onStart: onStart)
-        })
+        }
     }
 }
 
@@ -135,7 +135,7 @@ private struct TemperatureCalibrationContent: View {
 
     /// validate_text() of a field that loses focus.
     private func validated(_ text: String) -> String {
-        guard var value = Compose.longOrNull(text), value >= 0 else { return text }
+        guard var value = text.toLongOrNull(), value >= 0 else { return text }
         if value > 500 || value < 155 {
             let degrees = catalog.translate("℃")
             message = "Supported range: 170\(degrees) - 500\(degrees)"
@@ -150,8 +150,8 @@ private struct TemperatureCalibrationContent: View {
         start = validated(start)
         end = validated(end)
         if message != nil { return }
-        let first = Compose.longOrNull(start).flatMap { $0 >= 0 ? $0 : nil }
-        let last = Compose.longOrNull(end).flatMap { $0 >= 0 ? $0 : nil }
+        let first = start.toLongOrNull().flatMap { $0 >= 0 ? $0 : nil }
+        let last = end.toLongOrNull().flatMap { $0 >= 0 ? $0 : nil }
         if let first, let last, !(first > 500 || last < 155 || last > first - 5) {
             onStart(CalibrationParams(mode: .tempTower, start: Double(first), end: Double(last)))
         } else {
@@ -162,10 +162,10 @@ private struct TemperatureCalibrationContent: View {
     var body: some View {
         let colors = theme.colors
         let degrees = catalog.translate("℃")
-        Compose.DialogSheet(
+        DialogSheet(
             catalog.translate("Temperature calibration"),
             dismiss: nil,
-            confirm: Compose.DialogButton(catalog.translate("OK"), action: ok)
+            confirm: DialogButton(catalog.translate("OK"), action: ok)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(catalog.translate("Filament type"))
@@ -190,12 +190,7 @@ private struct TemperatureCalibrationContent: View {
                     .padding(.bottom, 12)
             }
         }
-        .modifier(Compose.AlertPresentation(
-            title: "",
-            value: message,
-            actions: { _ in Button(catalog.translate("OK")) { message = nil } },
-            message: { Text($0) }
-        ))
+        .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
         .onDisappear { CalibrationDialogs.temperature = TemperatureFigures(type: type, start: start, end: end) }
     }
 }
@@ -312,9 +307,9 @@ struct RangeCalibrationSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: test, onDismissRequest: onDismiss) { test in
+        content.dialogSheet(value: test, onDismissRequest: onDismiss) { test in
             RangeCalibrationContent(test: test, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -346,9 +341,9 @@ private struct RangeCalibrationContent: View {
     }
 
     private func ok() {
-        let first = Compose.doubleOrNull(start)
-        let last = Compose.doubleOrNull(end)
-        let by = Compose.doubleOrNull(step)
+        let first = start.toDoubleOrNull()
+        let last = end.toDoubleOrNull()
+        let by = step.toDoubleOrNull()
         if let first, let last, let by, test.accepts(first, last, by) {
             onStart(CalibrationParams(mode: test.mode, start: first, end: last, step: by))
         } else {
@@ -359,10 +354,10 @@ private struct RangeCalibrationContent: View {
     var body: some View {
         let colors = theme.colors
         let unit = catalog.translate(test.unit)
-        Compose.DialogSheet(
+        DialogSheet(
             catalog.translate(test.title),
             dismiss: nil,
-            confirm: Compose.DialogButton(catalog.translate("OK"), action: ok)
+            confirm: DialogButton(catalog.translate("OK"), action: ok)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(catalog.translate("Settings"))
@@ -375,12 +370,7 @@ private struct RangeCalibrationContent: View {
                     .padding(.bottom, 12)
             }
         }
-        .modifier(Compose.AlertPresentation(
-            title: "",
-            value: invalid ? true : nil,
-            actions: { _ in Button(catalog.translate("OK")) { invalid = false } },
-            message: { _ in Text(catalog.translate(test.invalidMessage)) }
-        ))
+        .dialogAlert("", value: invalid ? true : nil, actions: { _ in Button(catalog.translate("OK")) { invalid = false } }, message: { _ in Text(catalog.translate(test.invalidMessage)) })
         .onDisappear { CalibrationDialogs.ranges[test] = RangeFigures(start: start, end: end, step: step) }
     }
 }
@@ -461,9 +451,9 @@ struct InputShapingFrequencySheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: printer, onDismissRequest: onDismiss) { printer in
+        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
             InputShapingFrequencyContent(printer: printer, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -489,10 +479,10 @@ private struct InputShapingFrequencyContent: View {
 
     private func ok() {
         let reprap = printer.gcodeFlavor == flavorReprap
-        let x = (Compose.doubleOrNull(startX), Compose.doubleOrNull(endX))
+        let x = (startX.toDoubleOrNull(), endX.toDoubleOrNull())
         // RepRap firmware takes the range of X for both axes.
-        let y = reprap ? x : (Compose.doubleOrNull(startY), Compose.doubleOrNull(endY))
-        let damp = Compose.doubleOrNull(damping)
+        let y = reprap ? x : (startY.toDoubleOrNull(), endY.toDoubleOrNull())
+        let damp = damping.toDoubleOrNull()
         let (fromX, toX) = x
         let (fromY, toY) = y
         guard let fromX, let toX, let fromY, let toY, let damp,
@@ -561,9 +551,9 @@ struct InputShapingDampingSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: printer, onDismissRequest: onDismiss) { printer in
+        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
             InputShapingDampingContent(printer: printer, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -588,11 +578,11 @@ private struct InputShapingDampingContent: View {
 
     private func ok() {
         let reprap = printer.gcodeFlavor == flavorReprap
-        let x = Compose.doubleOrNull(frequencyX)
+        let x = frequencyX.toDoubleOrNull()
         // RepRap firmware takes the frequency of X for both axes.
-        let y = reprap ? x : Compose.doubleOrNull(frequencyY)
-        let from = Compose.doubleOrNull(dampingStart)
-        let to = Compose.doubleOrNull(dampingEnd)
+        let y = reprap ? x : frequencyY.toDoubleOrNull()
+        let from = dampingStart.toDoubleOrNull()
+        let to = dampingEnd.toDoubleOrNull()
         guard let x, let y, let from, let to, !(x < 0 || x > 500 || (!reprap && (y < 0 || y > 500))) else {
             message = catalog.translate("Please input valid values:\n(0 < Freq < 500)")
             return
@@ -654,9 +644,9 @@ struct CorneringSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: printer, onDismissRequest: onDismiss) { printer in
+        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
             CorneringContent(printer: printer, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -689,8 +679,8 @@ private struct CorneringContent: View {
     private var warningThreshold: Double { printer.junctionDeviation ? 0.25 : 20.0 }
 
     private func ok() {
-        let from = Compose.doubleOrNull(start)
-        let to = Compose.doubleOrNull(end)
+        let from = start.toDoubleOrNull()
+        let to = end.toDoubleOrNull()
         if let from, let to, !(from < 0 || to > maxEnd || from >= to) {
             let params = CalibrationParams(mode: .cornering, start: from, end: to, testModel: model)
             if to > warningThreshold { warned = params } else { onStart(params) }
@@ -754,7 +744,7 @@ private struct TestSheet<Content: View>: View {
     }
 
     var body: some View {
-        Compose.DialogSheet(title, dismiss: nil, confirm: Compose.DialogButton(catalog.translate("OK"), action: onOk)) {
+        DialogSheet(title, dismiss: nil, confirm: DialogButton(catalog.translate("OK"), action: onOk)) {
             VStack(alignment: .leading, spacing: 4) {
                 content
                 OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, guide) }, style: .regular)
@@ -875,12 +865,7 @@ private struct CalibrationMessage: ViewModifier {
     @Environment(\.orcaCatalog) private var catalog
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.AlertPresentation(
-            title: "",
-            value: text,
-            actions: { _ in Button(catalog.translate("OK"), action: onDismiss) },
-            message: { Text($0) }
-        ))
+        content.dialogAlert("", value: text, actions: { _ in Button(catalog.translate("OK"), action: onDismiss) }, message: { Text($0) })
     }
 }
 
@@ -935,9 +920,9 @@ struct FlowRateSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
             FlowRateContent(choice: choice, onChoice: onChoice, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -965,10 +950,10 @@ private struct FlowRateContent: View {
     var body: some View {
         let colors = theme.colors
         let choice = choice
-        Compose.DialogSheet(
+        DialogSheet(
             catalog.translate("Flow Ratio Calibration"),
             dismiss: nil,
-            confirm: Compose.DialogButton(catalog.translate("OK")) {
+            confirm: DialogButton(catalog.translate("OK")) {
                 // on_start(): the YOLO tests are linear, and every other type is the second pass.
                 onStart(FlowRateCalibration(linear: choice.type >= 2, pass: choice.type % 2 + 1, topSurfacePattern: flowPatterns[choice.pattern].pattern))
             }
@@ -1156,9 +1141,9 @@ struct PressureAdvanceSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.modifier(Compose.SheetPresentation(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
             PressureAdvanceContent(choice: choice, onChoice: onChoice, onStart: onStart)
-        })
+        }
     }
 }
 
@@ -1225,9 +1210,9 @@ private struct PressureAdvanceContent: View {
     }
 
     private func ok() {
-        let first = Compose.doubleOrNull(start)
-        let last = Compose.doubleOrNull(end)
-        let by = Compose.doubleOrNull(step)
+        let first = start.toDoubleOrNull()
+        let last = end.toDoubleOrNull()
+        let by = step.toDoubleOrNull()
         // ParseStringValues(): the numbers of the comma-separated list above zero.
         let accels = Compose.positives(accelerations)
         let speedList = Compose.positives(speeds)
@@ -1260,10 +1245,10 @@ private struct PressureAdvanceContent: View {
     var body: some View {
         let colors = theme.colors
         let choice = choice
-        Compose.DialogSheet(
+        DialogSheet(
             catalog.translate("PA Calibration"),
             dismiss: nil,
-            confirm: Compose.DialogButton(catalog.translate("OK"), action: ok)
+            confirm: DialogButton(catalog.translate("OK"), action: ok)
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(catalog.translate("Extruder type"))
@@ -1320,12 +1305,7 @@ private struct PressureAdvanceContent: View {
                     .padding(.bottom, 12)
             }
         }
-        .modifier(Compose.AlertPresentation(
-            title: "",
-            value: message,
-            actions: { _ in Button(catalog.translate("OK")) { message = nil } },
-            message: { Text($0) }
-        ))
+        .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
         .onDisappear {
             CalibrationDialogs.accelerations = accelerations
             CalibrationDialogs.speeds = speeds
@@ -1432,242 +1412,8 @@ private struct TemperatureField: View {
 private let calibrationGuide = "https://www.orcaslicer.com/wiki/calibration_guide"
 private let temperatureGuide = "https://www.orcaslicer.com/wiki/temp_calib"
 
-/// How the Android version's dialogs show on iOS and what Kotlin's strings
-/// give it, as core/ui's compose/ has them for its own views alone
-/// (Dialogs.swift, KotlinStrings.swift).
+/// Kotlin's string functions the dialogs' fields use.
 private enum Compose {
-    /// A dialog or a bottom sheet: iOS's sheet of `sheet`, shown while `value`
-    /// is set, with the value it shows, which it keeps while it goes away. A
-    /// swipe down, or a tap outside a form sheet on an iPad, is Compose's
-    /// onDismissRequest, after which the sheet stays away until `value` changes.
-    struct SheetPresentation<Value: Equatable, Sheet: View>: ViewModifier {
-        let value: Value?
-        let onDismissRequest: () -> Void
-        let sheet: (Value) -> Sheet
-        /// The value shown last, which the sheet keeps while it goes away.
-        @State private var shown: Value?
-        /// The user dismissed the sheet of the value.
-        @State private var dismissed = false
-
-        init(value: Value?, onDismissRequest: @escaping () -> Void, @ViewBuilder sheet: @escaping (Value) -> Sheet) {
-            self.value = value
-            self.onDismissRequest = onDismissRequest
-            self.sheet = sheet
-        }
-
-        func body(content: Content) -> some View {
-            content
-                .sheet(
-                    isPresented: Binding(
-                        get: { value != nil && !dismissed },
-                        set: { presented in
-                            // Only the user's dismissal sets it: a sheet the caller's state hides goes by itself.
-                            if !presented, value != nil, !dismissed {
-                                dismissed = true
-                                onDismissRequest()
-                            }
-                        }
-                    )
-                ) {
-                    if let value = value ?? shown { sheet(value) }
-                }
-                .onChange(of: value, initial: true) {
-                    dismissed = false
-                    if let value { shown = value }
-                }
-        }
-    }
-
-    /// AlertDialog with a title, a text and buttons: iOS's alert, shown while
-    /// `value` is set, with the `title` (empty for a dialog without one) and the
-    /// message and buttons of the value it shows, which it keeps while it goes
-    /// away. A button answers it, so it stays away once one was pressed, until
-    /// `value` changes.
-    struct AlertPresentation<Value: Equatable, Actions: View, Message: View>: ViewModifier {
-        let title: String
-        let value: Value?
-        let actions: (Value) -> Actions
-        let message: (Value) -> Message
-        /// The value shown last, which the alert keeps while it goes away.
-        @State private var shown: Value?
-        /// A button answered the alert of the value.
-        @State private var answered = false
-
-        init(
-            title: String,
-            value: Value?,
-            @ViewBuilder actions: @escaping (Value) -> Actions,
-            @ViewBuilder message: @escaping (Value) -> Message
-        ) {
-            self.title = title
-            self.value = value
-            self.actions = actions
-            self.message = message
-        }
-
-        func body(content: Content) -> some View {
-            content
-                .alert(
-                    title,
-                    isPresented: Binding(
-                        get: { value != nil && !answered },
-                        set: { presented in
-                            if !presented { answered = true }
-                        }
-                    ),
-                    presenting: value ?? shown,
-                    actions: actions,
-                    message: message
-                )
-                .onChange(of: value, initial: true) {
-                    answered = false
-                    if let value { shown = value }
-                }
-        }
-    }
-
-    /// A button of a dialog's navigation bar, the OrcaButton of Compose's
-    /// confirmButton or dismissButton: its text, whether it can be pressed, and
-    /// what it does.
-    struct DialogButton {
-        let text: String
-        let enabled: Bool
-        let action: () -> Void
-
-        init(_ text: String, enabled: Bool = true, action: @escaping () -> Void) {
-            self.text = text
-            self.enabled = enabled
-            self.action = action
-        }
-    }
-
-    /// A dialog as iOS shows it: a sheet whose navigation bar holds its title,
-    /// the dismiss button (Cancel) at the start and the confirm button (OK) at
-    /// the end, over its content in OrcaSlicer's colours, which scrolls once it
-    /// is taller than the screen. The sheet is as tall as its content and bars;
-    /// on an iPad it is a form sheet, of the form's size.
-    struct DialogSheet<Content: View>: View {
-        private let title: String
-        private let dismiss: DialogButton?
-        private let confirm: DialogButton?
-        private let content: Content
-        @Environment(\.orcaTheme) private var theme
-        @State private var contentHeight: CGFloat = 0
-        /// The navigation bar above the content and the inset below it.
-        @State private var bars: CGFloat = 0
-
-        init(_ title: String, dismiss: DialogButton?, confirm: DialogButton?, @ViewBuilder content: () -> Content) {
-            self.title = title
-            self.dismiss = dismiss
-            self.confirm = confirm
-            self.content = content()
-        }
-
-        var body: some View {
-            let colors = theme.colors
-            let detents: Set<PresentationDetent> = contentHeight > 0 ? [.height(contentHeight + bars)] : [.medium]
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        content
-                    }
-                    // textContentColor
-                    .foregroundStyle(colors.text)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .background {
-                    // The safe area of the whole sheet: the bar, and the home
-                    // indicator or the keyboard where it covers the sheet.
-                    Color.clear
-                        .ignoresSafeArea()
-                        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { bars = $0 }
-                }
-                .background(colors.window)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if let dismiss {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(dismiss.text, action: dismiss.action)
-                                .disabled(!dismiss.enabled)
-                        }
-                    }
-                    if let confirm {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(confirm.text, action: confirm.action)
-                                .disabled(!confirm.enabled)
-                        }
-                    }
-                }
-            }
-            .tint(colors.accent)
-            .presentationDetents(detents)
-            .presentationSizing(.form)
-            .presentationBackground(colors.window)
-        }
-    }
-
-    /// Kotlin's toDoubleOrNull(): a Java floating-point literal (digits with a
-    /// point and an exponent, a hexadecimal one, NaN or Infinity, with a sign
-    /// and an f or d after it), the control characters and spaces around it
-    /// left out, read as Double.parseDouble() reads it; nil for anything else.
-    static func doubleOrNull(_ string: String) -> Double? {
-        let scalars = Array(string.unicodeScalars)
-        var start = 0
-        var end = scalars.count
-        while start < end && scalars[start].value <= 0x20 { start += 1 }
-        while end > start && scalars[end - 1].value <= 0x20 { end -= 1 }
-        var text = ""
-        text.unicodeScalars.append(contentsOf: scalars[start..<end])
-        guard let match = text.wholeMatch(of: javaFloatLiteral) else { return nil }
-        let sign = match.output.1 == "-" ? -1.0 : 1.0
-        let literal = String(match.output.2)
-        if literal == "NaN" { return .nan }
-        if literal == "Infinity" { return sign * .infinity }
-        // The type suffix f, F, d or D says nothing of the value.
-        let number = literal.last.map { "fFdD".contains($0) } == true ? String(literal.dropLast()) : literal
-        return Double(number).map { sign * $0 }
-    }
-
-    /// Kotlin's ScreenFloatValueRegEx without the spaces around it: the sign, then
-    /// NaN, Infinity, or a decimal or hexadecimal literal with its type suffix.
-    /// Java's \p{Digit} is the ASCII digits alone.
-    nonisolated(unsafe) static let javaFloatLiteral = /([+-]?)(NaN|Infinity|(?:(?:[0-9]+\.?[0-9]*(?:[eE][+-]?[0-9]+)?|\.[0-9]+(?:[eE][+-]?[0-9]+)?|(?:0[xX][0-9a-fA-F]+\.?|0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+)[pP][+-]?[0-9]+)[fFdD]?))/
-
-    /// Kotlin's toLongOrNull(): an optional sign and the decimal digits of any
-    /// script, as Character.digit() reads them, within Kotlin's 64-bit Long; nil
-    /// for anything else.
-    static func longOrNull(_ string: String) -> Int64? {
-        let units = Array(string.utf16)
-        guard let first = units.first else { return nil }
-        var start = 0
-        var negative = false
-        if first < 0x30 {
-            if units.count == 1 { return nil }
-            start = 1
-            if first == 0x2D {
-                negative = true
-            } else if first != 0x2B {
-                return nil
-            }
-        }
-        var result: Int64 = 0
-        for unit in units[start...] {
-            guard let scalar = Unicode.Scalar(unit), scalar.properties.numericType == .decimal,
-                  let value = scalar.properties.numericValue else { return nil }
-            // Accumulated negatively, as Kotlin does, so that Long.MIN_VALUE fits.
-            let (times, overflowTimes) = result.multipliedReportingOverflow(by: 10)
-            let (next, overflowNext) = times.subtractingReportingOverflow(Int64(value))
-            if overflowTimes || overflowNext { return nil }
-            result = next
-        }
-        if negative { return result }
-        return result == Int64.min ? nil : -result
-    }
-
     /// Kotlin's Char.isDigit() of a character Kotlin holds in one Char: a decimal digit of any script.
     static func isKotlinDigit(_ scalar: Unicode.Scalar) -> Bool {
         scalar.value <= 0xFFFF && scalar.properties.generalCategory == .decimalNumber
@@ -1685,7 +1431,7 @@ private enum Compose {
     /// list above zero, each trimmed (split(',').mapNotNull { it.trim().toDoubleOrNull()?.takeIf { > 0 } }).
     static func positives(_ list: String) -> [Double] {
         list.split(separator: ",", omittingEmptySubsequences: false).compactMap { part in
-            doubleOrNull(String(part).trim()).flatMap { $0 > 0 ? $0 : nil }
+            String(part).trim().toDoubleOrNull().flatMap { $0 > 0 ? $0 : nil }
         }
     }
 }
