@@ -23,12 +23,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/AndroidKeyboardShortcuts.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "core/ui/Sources/shortcuts/AppleKeyboardShortcuts.swift"
       ],
       "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
-      "note": "toKeyPress() — для UIPress/UIKey (по HID usage) и SwiftUI.KeyPress (без Shift и с символами раскладки — возвращает nil там, где не уверен), в core/ui. Ctrl — ⌘ или Control. systemShortcutGroups (список Android Meta+/) — позже, как UIKeyCommand для подсказки iPadOS. Возможная ошибка Kotlin: Meta не учитывается, Meta+буква действует как буква."
+      "note": "toKeyPress() — для UIPress/UIKey (по HID usage) и SwiftUI.KeyPress, в core/ui. Ctrl — ⌘ или Control. systemShortcutGroups — список iPadOS (зажатая ⌘) и строка меню как UIMenu из UIKeyCommand: Ctrl показан как ⌘, кроме Ctrl+Tab; сочетание перечислено один раз, строки с клавишами системного меню Edit (⌘X/C/V/A/Z) и уже занятыми раньше опущены; системные меню Format и Find убраны, потому что держали ⌘I, ⌘G, ⇧⌘G. Возможная ошибка Kotlin: Meta не учитывается, Meta+буква действует как буква. Список iPadOS на экране не проверен (iPad не запускался)."
     },
     "app/src/main/java/app/orcinus/shadow/MainActivity.kt": {
       "module": "app",
@@ -36,8 +36,8 @@
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Тема, светлая строка состояния, язык ядра. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9), горячих клавиш (dispatchKeyEvent, onProvideKeyboardShortcuts), смены языка пересозданием (на iOS язык приложения меняет система)."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9, придут через делегат сцены), смены языка пересозданием (на iOS язык приложения меняет система)."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
       "module": "app",
@@ -53,12 +53,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/OrcinusApplication.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Контейнер живёт с процессом. Ранний старт ядра — M2."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Класс приложения UIKit (UIApplication), держит контейнер на всё время процесса; запуск ядра — в делегате приложения."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppContainer.kt": {
       "module": "app",
@@ -104,7 +104,7 @@
         "app/Sources/ui/Workspace.swift"
       ],
       "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
-      "note": "Перенесено на 04a01730, кроме горячих клавиш (WorkspaceShortcuts, ProjectShortcuts, covered), перетаскивания файлов на окно (M9) и страниц ещё не перенесённых фич (настройки пресетов, Preferences, About, Troubleshoot, Network Test, таблица объектов; Home, Device, Project). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Боковая панель: docked/opened как на 04a01730, но «закреплена» = Wide, пока не перенесён SidebarLayout с Medium/Expanded."
+      "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9) и страницы таблицы объектов. AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
       "module": "app",
@@ -117,9 +117,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/ui/WorkspaceShortcuts.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Sources/ui/WorkspaceShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Проверено в симуляторе iPhone аппаратными клавишами (KeyboardShortcutsUITests): ?, Ctrl+Tab, ⌘P, ⌘R, ввод в поле поиска."
     },
     "app/src/main/res/values-ca/strings.xml": {
       "module": "app",
@@ -1405,9 +1408,12 @@
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/shortcuts/KeyboardShortcutsDialog.kt": {
       "module": "core/ui",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/shortcuts/KeyboardShortcutsDialog.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Compose Dialog → dialogSheet; заголовок и Close — в навигационной панели; DialogWidth/Height/Margin — n/a. Сочетания пишутся как в модели («Ctrl+…»), список iPadOS показывает ⌘. Esc и размер листа на iPad не проверены."
     },
     "core/ui/src/main/res/values-ca/strings.xml": {
       "module": "core/ui",
@@ -5416,9 +5422,11 @@
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ProjectShortcuts.kt": {
       "module": "feature/sidebar",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Sources/ProjectShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/sidebar/src/main/res/values-ca/strings.xml": {
       "module": "feature/sidebar",
