@@ -61,7 +61,9 @@ final class ShellUITests: XCTestCase {
     func testWideShell() throws {
         let app = XCUIApplication()
         app.launch()
-        if app.windows.firstMatch.frame.width < 600 {
+        // The sidebar docks in an expanded window, from 840 points: a phone and
+        // an 11-inch iPad are that wide on their sides.
+        if app.windows.firstMatch.frame.width < 840 {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
         app.declineRestore()
