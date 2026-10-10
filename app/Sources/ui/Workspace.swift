@@ -288,7 +288,9 @@ struct Workspace: View {
                 onOpenSidebar: { showSidebar(true) },
                 onOpenSetting: onOpenSetting,
                 onOpenObjectTable: onOpenObjectTable,
-                onAssemblyViewChange: { assemblyShown = $0 }
+                onAssemblyViewChange: { assemblyShown = $0 },
+                // iOS: the page lives under the other tabs, where its keys are not its own.
+                visible: shownTab == .prepare
             )
         case .preview:
             // Drawn only while it shows, as the Android version's back stack

@@ -3749,7 +3749,7 @@
       "ios": [
         "feature/prepare/Sources/CutPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/LayerEditingPanel.kt": {
       "module": "feature/prepare",
@@ -3789,7 +3789,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareScreen.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "declarations": {
         "PrepareRoute": "done",
         "PaintingActions": "done",
@@ -3862,9 +3862,12 @@
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareShortcuts.kt": {
       "module": "feature/prepare",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/PrepareShortcuts.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: страница живёт под другими вкладками, поэтому prepareEntry получил visible: обработчик клавиш включён, только пока вкладка показана, и холст снова берёт фокус при возврате."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareUiState.kt": {
       "module": "feature/prepare",
@@ -3881,7 +3884,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareViewModel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "declarations": {
         "PrepareViewModel": "done",
         "MeasureChange": "done",
@@ -4293,7 +4296,7 @@
       "ios": [
         "feature/prepare/Sources/TextPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Kotlin: ряд Alignment окна текста требует 392 dp (440 с кнопкой отката) — шире окна телефона, Compose сжимает последние кнопки до наложения; в Swift шесть кнопок сужаются поровну. Поворот без угла показывает «-0.00 °» (Math.toDegrees(-0.0)) — перенесено. KDoc typefaceOf обещает null для незагружаемого шрифта, а Android берёт шрифт по умолчанию."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/navigation/PrepareNavigation.kt": {
