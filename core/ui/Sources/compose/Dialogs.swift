@@ -184,11 +184,13 @@ public struct DialogSheet<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background {
-                // The safe area of the whole sheet: the bar, and the home
-                // indicator or the keyboard where it covers the sheet.
+                // The safe area of the sheet but the keyboard's: the bar and the
+                // home indicator. The keyboard's part follows the sheet's height,
+                // which would follow it in turn and never settle; iOS lifts the
+                // sheet over the keyboard itself.
                 Color.clear
-                    .ignoresSafeArea()
                     .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { bars = $0 }
+                    .ignoresSafeArea(.keyboard)
             }
             .background(colors.window)
             .navigationTitle(title)
