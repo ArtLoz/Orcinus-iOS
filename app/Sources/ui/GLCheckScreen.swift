@@ -203,10 +203,9 @@ struct GLCheckScreen: View {
             status = "The toolpaths could not be read"
             return
         }
-        let view = glView
-        layer.setOnChanged { [weak view] in
-            Task { @MainActor in view?.requestRender() }
-        }
+        // requestRender() is the view's to call from any thread.
+        nonisolated(unsafe) weak let view = glView
+        layer.setOnChanged { view?.requestRender() }
         renderer.show(layer)
         glView?.requestRender()
         try? await Task.sleep(for: .seconds(2))
