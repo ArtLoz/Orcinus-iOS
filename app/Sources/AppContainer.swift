@@ -8,6 +8,7 @@ import Domain
 import FeatureAbout
 import FeatureDevice
 import FeatureHome
+import FeatureObjectTable
 import FeaturePreferences
 import FeaturePrepare
 import FeaturePreview
@@ -985,6 +986,22 @@ final class AppContainer: AboutViewModelFactory {
             objectColumns: ObjectListColumnsUseCase(sceneFiles: sceneFiles, repository: plateRepository, placePlateObject: placePlateObject),
             canvasRequests: canvasRequests,
             preferences: appPreferences
+        )
+    }
+
+    // The Parameter Table (ObjectTableDialog), which the sidebar and the object menus open.
+    func objectTableViewModel() -> ObjectTableViewModel {
+        ObjectTableViewModel(
+            observePlate: observePlate,
+            table: ObjectTableUseCase(
+                repository: plateRepository,
+                settingsTabs: settingsTabs,
+                selectPlateObject: selectPlateObject,
+                selectObjectPart: selectObjectPart,
+                setPlateObjectPrintable: setPlateObjectPrintable,
+                renamePlateItem: renamePlateItem
+            ),
+            settingsTabs: settingsTabs
         )
     }
 

@@ -8,6 +8,7 @@ import CoreModel
 import CoreUI
 import Domain
 import FeatureAbout
+import FeatureObjectTable
 import FeaturePreferences
 import FeatureSettings
 import FeatureSetup
@@ -218,7 +219,7 @@ enum AppPage: Hashable {
     case about(AboutEntryKey)
     case preferences
     /// ObjectTableNavKey.of(item): the Parameter Table, on the row of the item or on none.
-    case objectTable(SettingsItem?)
+    case objectTable(ObjectTableNavKey)
 }
 
 /// The app: the workspace at the root of a navigation stack, and pages pushed
@@ -300,7 +301,7 @@ struct OrcinusApp: View {
                 onOpenAbout: { backStack.append(.about(AboutEntryKey(AboutNavKey()))) },
                 onOpenPreferences: { backStack.append(.preferences) },
                 onOpenTroubleshoot: { backStack.append(.about(AboutEntryKey(TroubleshootNavKey()))) },
-                onOpenObjectTable: { item in backStack.append(.objectTable(item)) },
+                onOpenObjectTable: { item in backStack.append(.objectTable(ObjectTableNavKey.of(item))) },
                 onOpenNetworkTest: { backStack.append(.about(AboutEntryKey(NetworkTestNavKey()))) },
                 createPrinterPending: createPrinterPending,
                 onCreatePrinterTaken: { createPrinterPending = false }
@@ -361,10 +362,12 @@ struct OrcinusApp: View {
                 onNavigate: { backStack.append(.about($0)) },
                 onBack: { backStack.removeLast() }
             )
-        default:
-            OrcaPage(title: page.title) {
-                PagePlaceholder(page: page)
-            }
+        case .objectTable(let key):
+            objectTableEntry(
+                key,
+                createViewModel: { [container] in container.objectTableViewModel() },
+                onBack: { backStack.removeLast() }
+            )
         }
     }
 }
@@ -372,16 +375,6 @@ struct OrcinusApp: View {
 private extension AppPage {
     var isSetup: Bool {
         if case .setup = self { true } else { false }
-    }
-
-    var title: String {
-        switch self {
-        case .setup: "Setup Wizard"
-        case .presetSettings: "Settings"
-        case .about: "About"
-        case .preferences: "Preferences"
-        case .objectTable: "Object Table"
-        }
     }
 }
 
@@ -417,36 +410,5 @@ private struct AppLogo: View {
         .frame(width: 88, height: 88)
         .clipShape(RoundedRectangle(cornerRadius: 20))
         .accessibilityHidden(true)
-    }
-}
-
-/// A page over the workspace: the Android version's OrcaPageTopBar is iOS's
-/// navigation bar, in the tab bar's colours, with the system's back button.
-struct OrcaPage<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-    @Environment(\.orcaTheme) private var theme
-
-    var body: some View {
-        content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(theme.colors.window)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(theme.colors.tabBar, for: .navigationBar)
-            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-    }
-}
-
-/// A page until its feature arrives.
-private struct PagePlaceholder: View {
-    let page: AppPage
-    @Environment(\.orcaTheme) private var theme
-
-    var body: some View {
-        Text(verbatim: "\(page)")
-            .font(theme.typography.body14)
-            .foregroundStyle(theme.colors.textSide)
     }
 }

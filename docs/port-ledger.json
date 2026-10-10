@@ -67,8 +67,8 @@
         "app/Sources/AppContainer.swift",
         "app/Sources/di/PrinterStageStandIns.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Все члены в порядке Kotlin, кроме фабрик view model ещё не перенесённых фич (настройки пресетов, Preferences, таблица объектов, Device) и appLanguage (AndroidAppLanguage.kt). Принтеры и сеть до M8 — заглушки PrinterStageStandIns."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть до M8 — заглушки PrinterStageStandIns. iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
@@ -104,7 +104,7 @@
         "app/Sources/ui/Workspace.swift"
       ],
       "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
-      "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9) и страницы таблицы объектов. AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка."
+      "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
       "module": "app",
@@ -3274,21 +3274,28 @@
     },
     "feature/objecttable/src/main/kotlin/app/orcinus/shadow/feature/objecttable/ObjectTableScreen.kt": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Sources/ObjectTableScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Таблица: горизонтальный ScrollView с шапкой и вертикальным LazyVStack строк; колонка имён закреплена у начала (visualEffect). Панель настроек строки — рядом (340 pt) в Expanded, иначе orcaSheet. Списки филамента и каймы — меню iOS. SelectionSaver/OrderSaver, отступы окна, overlayPageMetadata, своя кнопка «Назад» — n/a. Замечания к Kotlin: toColor() подставляет Color.Green, хотя комментарий говорит о зелёном OrcaSlicer; таблица, открытая на строке (openOn), выбирает её без колонки, и первое касание имени сразу открывает Rename. Проверено в симуляторе iPhone на стенде вне приложения (светлая/тёмная, 3000 строк); в приложении с живым ядром и на iPad не проверено."
     },
     "feature/objecttable/src/main/kotlin/app/orcinus/shadow/feature/objecttable/ObjectTableViewModel.kt": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Sources/ObjectTableViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/objecttable/src/main/kotlin/app/orcinus/shadow/feature/objecttable/navigation/ObjectTableNavigation.kt": {
       "module": "feature/objecttable",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/objecttable/Sources/navigation/ObjectTableNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/objecttable/src/main/res/values-ca/strings.xml": {
       "module": "feature/objecttable",

@@ -93,6 +93,8 @@ targets:
       - package: feature
         product: FeatureHome
       - package: feature
+        product: FeatureObjectTable
+      - package: feature
         product: FeaturePreferences
       - package: feature
         product: FeaturePrepare
