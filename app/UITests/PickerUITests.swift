@@ -57,8 +57,12 @@ final class PickerUITests: XCTestCase {
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: save)
         waitForExpectations(timeout: 20)
         save.tap()
-        // The system's "Save as" with the name the project offers; it has no Cancel.
-        XCTAssertTrue(app.textFields["DOCPicker.filenameTextField"].waitForExistence(timeout: 15), "The file picker did not open")
+        // The system's "Save as" with the name the project offers; it has no
+        // Cancel. iOS 26 names the field of the name; iOS 18 names the picker.
+        let picker = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'DOCPicker.filenameTextField' OR identifier == 'Browse View (Picker)'")
+        ).firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 15), "The file picker did not open")
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = "picker-save-as"
         attachment.lifetime = .keepAlways
