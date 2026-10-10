@@ -7,9 +7,11 @@ import DataPlate
 import Domain
 import FeatureAbout
 import FeatureHome
+import FeaturePreferences
 import FeaturePrepare
 import FeaturePreview
 import FeatureProject
+import FeatureSettings
 import FeatureSetup
 import FeatureSidebar
 import Foundation
@@ -863,6 +865,13 @@ final class AppContainer: AboutViewModelFactory {
         }
     }
 
+    /// The language the app shows, which iOS keeps for it.
+    let appLanguage = AppleAppLanguage()
+
+    func preferencesViewModel() -> PreferencesViewModel {
+        PreferencesViewModel(preferences: appPreferences, setPreference: setPreference, appLanguage: appLanguage.port)
+    }
+
     func sidebarViewModel() -> SidebarViewModel {
         SidebarViewModel(
             observePlate: observePlate,
@@ -964,6 +973,17 @@ final class AppContainer: AboutViewModelFactory {
             objectColumns: ObjectListColumnsUseCase(sceneFiles: sceneFiles, repository: plateRepository, placePlateObject: placePlateObject),
             canvasRequests: canvasRequests,
             preferences: appPreferences
+        )
+    }
+
+    func presetSettingsViewModel(kind: PresetKind) -> PresetSettingsViewModel {
+        PresetSettingsViewModel(
+            kind: kind,
+            observePlate: observePlate,
+            selectPreset: selectPreset,
+            settingsTabs: settingsTabs,
+            setBedShape: setBedShape,
+            bedShapeFiles: bedShapeFiles
         )
     }
 

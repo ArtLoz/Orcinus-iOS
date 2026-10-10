@@ -71,11 +71,15 @@ targets:
       - package: feature
         product: FeatureHome
       - package: feature
+        product: FeaturePreferences
+      - package: feature
         product: FeaturePrepare
       - package: feature
         product: FeaturePreview
       - package: feature
         product: FeatureProject
+      - package: feature
+        product: FeatureSettings
       - package: feature
         product: FeatureSidebar
       - package: feature

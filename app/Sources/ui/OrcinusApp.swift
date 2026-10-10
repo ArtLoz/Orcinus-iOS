@@ -8,6 +8,8 @@ import CoreModel
 import CoreUI
 import Domain
 import FeatureAbout
+import FeaturePreferences
+import FeatureSettings
 import FeatureSetup
 import FeatureSidebar
 import SwiftUI
@@ -211,8 +213,7 @@ struct ShellPlate: Equatable, Sendable {
 /// their names meanwhile.
 enum AppPage: Hashable {
     case setup(SetupNavKey)
-    /// PresetSettingsNavKey: the tab of `kind`, at the setting `optionId` on its page `page`.
-    case presetSettings(kind: PresetKind, optionId: String? = nil, page: String? = nil)
+    case presetSettings(PresetSettingsNavKey)
     /// The About page, the licence pages it opens, the Troubleshoot Center and the Network Test.
     case about(AboutEntryKey)
     case preferences
@@ -285,11 +286,11 @@ struct OrcinusApp: View {
                     }
                     backStack.append(.setup(SetupNavKey(start: start)))
                 },
-                onOpenSettings: { kind in backStack.append(.presetSettings(kind: kind)) },
+                onOpenSettings: { kind in backStack.append(.presetSettings(PresetSettingsNavKey(kind: kind))) },
                 // The search of the process panel opens the page of the
                 // setting it found (Tab::activate_option).
                 onOpenSetting: { option in
-                    backStack.append(.presetSettings(kind: option.kind, optionId: option.id, page: option.page.first?.msgid))
+                    backStack.append(.presetSettings(PresetSettingsNavKey(kind: option.kind, option: option.id, page: option.page.first?.msgid)))
                 },
                 onOpenAbout: { backStack.append(.about(AboutEntryKey(AboutNavKey()))) },
                 onOpenPreferences: { backStack.append(.preferences) },
@@ -324,7 +325,27 @@ struct OrcinusApp: View {
                 covered: !(backStack.last?.isSetup ?? false),
                 // Plater::priv::on_modify_filament(): the filament tab opens over
                 // the wizard on the preset, in just-edit mode.
-                onEditFilamentPreset: { _, _ in backStack.append(.presetSettings(kind: .filament)) }
+                onEditFilamentPreset: { filament, preset in
+                    backStack.append(.presetSettings(PresetSettingsNavKey(kind: .filament, editingFilament: filament, editedPreset: preset)))
+                }
+            )
+        case .presetSettings(let key):
+            presetSettingsEntry(
+                key,
+                createViewModel: { [container] kind in container.presetSettingsViewModel(kind: kind) },
+                onBack: { backStack.removeLast() },
+                // A setting the search found on another tab opens that tab in
+                // its place, as the desktop app's search jumps between tabs.
+                onOpenTab: { option in
+                    backStack.removeLast()
+                    backStack.append(.presetSettings(PresetSettingsNavKey(kind: option.kind, option: option.id, page: option.page.first?.msgid)))
+                }
+            )
+        case .preferences:
+            preferencesEntry(
+                createViewModel: { [container] in container.preferencesViewModel() },
+                onBack: { backStack.removeLast() },
+                onOpenNetworkTest: { backStack.append(.about(AboutEntryKey(NetworkTestNavKey()))) }
             )
         case .about(let key):
             aboutEntries(
@@ -351,7 +372,7 @@ private extension AppPage {
     var title: String {
         switch self {
         case .setup: "Setup Wizard"
-        case .presetSettings(let kind, _, _): "\(kind)"
+        case .presetSettings: "Settings"
         case .about: "About"
         case .preferences: "Preferences"
         case .objectTable: "Object Table"
