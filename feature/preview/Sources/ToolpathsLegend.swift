@@ -51,7 +51,6 @@ internal struct ToolpathsSheet: View {
     private let navigationBar: CGFloat
     private let screenHeight: CGFloat
     @State private var contentHeight: CGFloat = 0
-    @Environment(\.orcaTheme) private var theme
 
     init(
         view: ToolpathsView,
@@ -87,61 +86,28 @@ internal struct ToolpathsSheet: View {
     }
 
     var body: some View {
-        // render_legend() takes the estimated time of the time mode, or the viewer's own.
-        let modeTime = statistics.timeIn(view.timeMode)
-        let totalTime = modeTime > 0 ? modeTime : view.estimatedTime
-        let colors = theme.colors
+        let totalTime = legendTotalTime(view, statistics)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 OrcaSheetHandle()
                     .frame(maxWidth: .infinity)
-                OrcaSummaryRow([
-                    OrcaSummaryItem(icon: .monitorItemPrediction, value: LegendFormat.shortTime(totalTime), caption: PreviewStrings.summaryTime),
-                    OrcaSummaryItem(
-                        icon: .filament,
-                        value: LegendFormat.spacedMeters(statistics.totalUsedFilament / 1_000.0, imperial: imperial),
-                        caption: LegendFormat.compactWeight(statistics.totalWeight, imperial: imperial)
-                    ),
-                    OrcaSummaryItem(icon: .paramLayerHeight, value: String(view.layerZs.count), caption: PreviewStrings.summaryLayers),
-                ])
+                LegendSummary(view: view, statistics: statistics, imperial: imperial, totalTime: totalTime)
                 // Collapsed, the sheet ends here, above the navigation bar.
                 Color.clear.frame(height: summaryBottom + navigationBar)
-                HStack(alignment: .center, spacing: 0) {
-                    OrcaChoiceChips(
-                        legendViewTypes.map { viewTypeName($0) },
-                        selected: max(legendViewTypes.firstIndex(of: view.viewType) ?? -1, 0),
-                        onSelect: { onViewTypeChange(legendViewTypes[$0]) }
-                    )
-                    .frame(maxWidth: .infinity)
-                    // The legend's G-code button beside the view types, lit while the window shows.
-                    OrcaIconButton(
-                        .imCode,
-                        contentDescription: PreviewStrings.gcodeWindow,
-                        onClick: { onGcodeWindowChange(!gcodeWindow) },
-                        tint: gcodeWindow ? colors.accent : colors.textSide
-                    )
-                    .padding(.trailing, 8)
-                }
-                switch view.viewType {
-                case .featureType:
-                    FeatureTypes(view: view, statistics: statistics, totalTime: totalTime, imperial: imperial, onRoleVisibleChange: onRoleVisibleChange, onOptionVisibleChange: onOptionVisibleChange)
-                case .summary:
-                    Summary(statistics: statistics, timeMode: view.timeMode, imperial: imperial)
-                case .colorPrint:
-                    ColorPrint(view: view, statistics: statistics, imperial: imperial)
-                case .tool:
-                    EmptyView()
-                default:
-                    ColorRange(view: view, onOptionVisibleChange: onOptionVisibleChange)
-                }
-                if let gcodeSettings, view.viewType == .featureType || view.viewType == .tool {
-                    Settings(view: view, settings: gcodeSettings)
-                }
-                CustomGcodes(view: view, codes: layerGcodes)
-                Estimation(view: view, statistics: statistics, imperial: imperial, onTimeModeChange: onTimeModeChange)
-                if view.viewType == .colorPrint {
-                    Options(view: view, onOptionVisibleChange: onOptionVisibleChange)
-                }
+                LegendContent(
+                    view: view,
+                    statistics: statistics,
+                    imperial: imperial,
+                    totalTime: totalTime,
+                    onViewTypeChange: onViewTypeChange,
+                    onRoleVisibleChange: onRoleVisibleChange,
+                    onOptionVisibleChange: onOptionVisibleChange,
+                    gcodeWindow: gcodeWindow,
+                    onGcodeWindowChange: onGcodeWindowChange,
+                    layerGcodes: layerGcodes,
+                    onTimeModeChange: onTimeModeChange,
+                    gcodeSettings: gcodeSettings
+                )
                 Color.clear.frame(height: 16 + navigationBar)
             }
             .frame(maxWidth: .infinity)
@@ -152,6 +118,211 @@ internal struct ToolpathsSheet: View {
         .frame(height: min(contentHeight, screenHeight * CGFloat(maxSheetFraction)))
     }
 }
+
+/// The legend of a wide canvas as a panel over it at the side, as OrcaSlicer
+/// floats its legend over the canvas (GCodeViewer::render_legend()) with the
+/// print's estimate in it: [actions] at the top, as the print and export
+/// buttons that stand at the top on desktop, the print's time, filament and
+/// layers under them, which fold the legend away or show it, and the legend's
+/// content below, which scrolls when it is taller than the canvas leaves.
+///
+/// iOS: the page places the panel, as Kotlin's `modifier` does. VoiceOver reads
+/// the summary as one button, which folds the legend or shows it; SwiftUI has
+/// no expanded state for it, which Compose's collapse and expand actions give.
+internal struct ToolpathsLegendPanel: View {
+    private let view: ToolpathsView
+    private let statistics: ToolpathsStatistics
+    private let imperial: Bool
+    private let onViewTypeChange: (ToolpathsViewType) -> Void
+    private let onRoleVisibleChange: (ToolpathsRole, Bool) -> Void
+    private let onOptionVisibleChange: (ToolpathsOption, Bool) -> Void
+    private let expanded: Bool
+    private let onExpandedChange: (Bool) -> Void
+    private let gcodeWindow: Bool
+    private let onGcodeWindowChange: (Bool) -> Void
+    private let layerGcodes: [LayerGcode]
+    private let onTimeModeChange: (ToolpathsTimeMode) -> Void
+    private let gcodeSettings: GcodeSettingsIds?
+    private let actions: AnyView
+    // The height of the content under the summary, which its scroll view takes while the panel leaves it the room.
+    @State private var contentHeight: CGFloat = 0
+    @Environment(\.orcaTheme) private var theme
+
+    init(
+        view: ToolpathsView,
+        statistics: ToolpathsStatistics,
+        imperial: Bool,
+        onViewTypeChange: @escaping (ToolpathsViewType) -> Void,
+        onRoleVisibleChange: @escaping (ToolpathsRole, Bool) -> Void,
+        onOptionVisibleChange: @escaping (ToolpathsOption, Bool) -> Void,
+        expanded: Bool,
+        onExpandedChange: @escaping (Bool) -> Void,
+        gcodeWindow: Bool = true,
+        onGcodeWindowChange: @escaping (Bool) -> Void = { _ in },
+        layerGcodes: [LayerGcode] = [],
+        onTimeModeChange: @escaping (ToolpathsTimeMode) -> Void = { _ in },
+        gcodeSettings: GcodeSettingsIds? = nil,
+        actions: AnyView = AnyView(EmptyView())
+    ) {
+        self.view = view
+        self.statistics = statistics
+        self.imperial = imperial
+        self.onViewTypeChange = onViewTypeChange
+        self.onRoleVisibleChange = onRoleVisibleChange
+        self.onOptionVisibleChange = onOptionVisibleChange
+        self.expanded = expanded
+        self.onExpandedChange = onExpandedChange
+        self.gcodeWindow = gcodeWindow
+        self.onGcodeWindowChange = onGcodeWindowChange
+        self.layerGcodes = layerGcodes
+        self.onTimeModeChange = onTimeModeChange
+        self.gcodeSettings = gcodeSettings
+        self.actions = actions
+    }
+
+    var body: some View {
+        let totalTime = legendTotalTime(view, statistics)
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            actions
+            Button(action: { onExpandedChange(!expanded) }) {
+                HStack(alignment: .center, spacing: 0) {
+                    // weight(1f): the summary takes what the icon leaves.
+                    LegendSummary(view: view, statistics: statistics, imperial: imperial, totalTime: totalTime)
+                    OrcaIconView(.dropDown, tint: colors.textSide, size: theme.dimensions.icon)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                        .padding(.trailing, 12)
+                }
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.orcaPlain)
+            if expanded {
+                // weight(1f, fill = false).verticalScroll(): as tall as the content, at most the room the panel leaves.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        LegendContent(
+                            view: view,
+                            statistics: statistics,
+                            imperial: imperial,
+                            totalTime: totalTime,
+                            onViewTypeChange: onViewTypeChange,
+                            onRoleVisibleChange: onRoleVisibleChange,
+                            onOptionVisibleChange: onOptionVisibleChange,
+                            gcodeWindow: gcodeWindow,
+                            onGcodeWindowChange: onGcodeWindowChange,
+                            layerGcodes: layerGcodes,
+                            onTimeModeChange: onTimeModeChange,
+                            gcodeSettings: gcodeSettings
+                        )
+                        Color.clear.frame(height: 12)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: contentHeight)
+            }
+        }
+        .frame(maxWidth: legendPanelWidth)
+        // The sheet's content colour, which the panel's texts take as the sheet's do.
+        .foregroundStyle(colors.text)
+        .orcaSurface(colors.window.opacity(legendPanelAlpha), in: legendPanelShape, elevation: 2)
+    }
+}
+
+/// render_legend() takes the estimated time of the time mode, or the viewer's own.
+private func legendTotalTime(_ view: ToolpathsView, _ statistics: ToolpathsStatistics) -> Float {
+    let modeTime = statistics.timeIn(view.timeMode)
+    return modeTime > 0 ? modeTime : view.estimatedTime
+}
+
+/// The print's time, filament and layers, which the collapsed legend shows.
+private struct LegendSummary: View {
+    let view: ToolpathsView
+    let statistics: ToolpathsStatistics
+    let imperial: Bool
+    let totalTime: Float
+
+    var body: some View {
+        OrcaSummaryRow([
+            OrcaSummaryItem(icon: .monitorItemPrediction, value: LegendFormat.shortTime(totalTime), caption: PreviewStrings.summaryTime),
+            OrcaSummaryItem(
+                icon: .filament,
+                value: LegendFormat.spacedMeters(statistics.totalUsedFilament / 1_000.0, imperial: imperial),
+                caption: LegendFormat.compactWeight(statistics.totalWeight, imperial: imperial)
+            ),
+            OrcaSummaryItem(icon: .paramLayerHeight, value: String(view.layerZs.count), caption: PreviewStrings.summaryLayers),
+        ])
+    }
+}
+
+/// The view types, what the view colours, the estimation and the options: the legend under its summary.
+///
+/// iOS: its views stand in the column of the sheet or the panel it is drawn in, as the Android version's do.
+private struct LegendContent: View {
+    let view: ToolpathsView
+    let statistics: ToolpathsStatistics
+    let imperial: Bool
+    let totalTime: Float
+    let onViewTypeChange: (ToolpathsViewType) -> Void
+    let onRoleVisibleChange: (ToolpathsRole, Bool) -> Void
+    let onOptionVisibleChange: (ToolpathsOption, Bool) -> Void
+    let gcodeWindow: Bool
+    let onGcodeWindowChange: (Bool) -> Void
+    let layerGcodes: [LayerGcode]
+    let onTimeModeChange: (ToolpathsTimeMode) -> Void
+    let gcodeSettings: GcodeSettingsIds?
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        HStack(alignment: .center, spacing: 0) {
+            OrcaChoiceChips(
+                legendViewTypes.map { viewTypeName($0) },
+                selected: max(legendViewTypes.firstIndex(of: view.viewType) ?? -1, 0),
+                onSelect: { onViewTypeChange(legendViewTypes[$0]) }
+            )
+            .frame(maxWidth: .infinity)
+            // The legend's G-code button beside the view types, lit while the window shows.
+            OrcaIconButton(
+                .imCode,
+                contentDescription: PreviewStrings.gcodeWindow,
+                onClick: { onGcodeWindowChange(!gcodeWindow) },
+                tint: gcodeWindow ? colors.accent : colors.textSide
+            )
+            .padding(.trailing, 8)
+        }
+        switch view.viewType {
+        case .featureType:
+            FeatureTypes(view: view, statistics: statistics, totalTime: totalTime, imperial: imperial, onRoleVisibleChange: onRoleVisibleChange, onOptionVisibleChange: onOptionVisibleChange)
+        case .summary:
+            Summary(statistics: statistics, timeMode: view.timeMode, imperial: imperial)
+        case .colorPrint:
+            ColorPrint(view: view, statistics: statistics, imperial: imperial)
+        case .tool:
+            EmptyView()
+        default:
+            ColorRange(view: view, onOptionVisibleChange: onOptionVisibleChange)
+        }
+        if let gcodeSettings, view.viewType == .featureType || view.viewType == .tool {
+            Settings(view: view, settings: gcodeSettings)
+        }
+        CustomGcodes(view: view, codes: layerGcodes)
+        Estimation(view: view, statistics: statistics, imperial: imperial, onTimeModeChange: onTimeModeChange)
+        if view.viewType == .colorPrint {
+            Options(view: view, onOptionVisibleChange: onOptionVisibleChange)
+        }
+    }
+}
+
+/// The legend panel's width at most: a phone's sheet, for which the legend's rows are made.
+private let legendPanelWidth: CGFloat = 360
+
+/// render_legend()'s window: rounded 8 and SetNextWindowBgAlpha(0.8f), a little less see-through for its buttons.
+private let legendPanelShape = RoundedRectangle(cornerRadius: 8, style: .circular)
+private let legendPanelAlpha = 0.92
 
 /// The collapsed sheet's height, its handle and summary included; the page peeks at this.
 internal let sheetPeekHeight: CGFloat = 76

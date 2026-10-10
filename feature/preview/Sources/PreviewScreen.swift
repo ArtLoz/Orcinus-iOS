@@ -18,6 +18,7 @@ struct PreviewRoute: View {
     private let onOpenPrepare: () -> Void
     private let onOpenSetting: (SearchOption) -> Void
     @Environment(\.orcaWindowLayout) private var layout
+    @Environment(\.orcaWindowTall) private var tall
 
     init(
         viewModel: PreviewViewModel,
@@ -105,7 +106,8 @@ struct PreviewRoute: View {
                 name: { viewModel.slicedName() },
                 nameError: { viewModel.slicedNameError() },
                 export: { await viewModel.exportSliced($0) }
-            )
+            ),
+            tall: tall
         )
         .task(id: ObjectIdentifier(viewModel)) {
             for await option in viewModel.settingToOpen { onOpenSetting(option) }
@@ -240,15 +242,18 @@ private let inspection = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_
 
 /// OrcaSlicer's Preview page. The canvas fills the window edge to edge with the
 /// plate and the sliced toolpaths. The legend is a bottom sheet whose collapsed
-/// part sums the print up, and the layer and move controls float over the
-/// canvas. Until the toolpaths are read, the slicing result sits at the bottom,
-/// as the "Sliced Info" box at the bottom of OrcaSlicer's sidebar.
+/// part sums the print up, or on a wide canvas a panel at its side that folds
+/// up to that sum, and the layer and move controls float over the canvas.
+/// Until the toolpaths are read, the slicing result sits at the bottom, as the
+/// "Sliced Info" box at the bottom of OrcaSlicer's sidebar.
 ///
 /// iOS: the legend is BottomSheetScaffold's sheet drawn over the page
 /// (ScaffoldSheet), not iOS's sheet: iOS shows one sheet at a time, which would
 /// keep the page's dialogs from showing over it, and an iPad shows a sheet as a
 /// form in the middle of the screen. The page measures the window's insets and
-/// height, which Compose reads from the window.
+/// height, which Compose reads from the window. The canvas keeps its place
+/// whether the sheet or the panel shows, so a window that changes size keeps
+/// what the canvas shows and holds, where Compose builds it anew.
 struct PreviewScreen: View {
     private let state: PreviewUiState
     private let layout: OrcaWindowLayout
@@ -273,8 +278,11 @@ struct PreviewScreen: View {
     private let onSetCanvas: (_ key: String, _ value: String) -> Void
     private let notifications: PreviewNotificationActions
     private let slicedExport: SlicedExport
+    private let tall: Bool
 
     @State private var viewCamera = rememberPlateViewCamera()
+    // GLCanvas3D's wxGLCanvas, which holds the keyboard focus as the page shows and as it is pressed.
+    @State private var shortcutCanvas = rememberShortcutCanvas(.preview)
     @State private var sending = false
     // A printer on Wi-Fi is a device of the local network, so the sheet opens
     // once Android 17 has asked the user for it.
@@ -303,6 +311,12 @@ struct PreviewScreen: View {
     // The plate view owns the layer once it has it; it starts from what the G-code before left.
     @State private var layer: ToolpathsLayer?
     @State private var layerView: LayerView?
+    // A wide canvas: the size of the navigator and its buttons in the top right corner, which
+    // the layer slider and the notifications keep clear of, where the plate bar ends, under
+    // which the legend stands, and whether the legend is folded away.
+    @State private var navigatorSize = CGSize.zero
+    @State private var plateBarBottom: CGFloat = 0
+    @State private var legendExpanded = true
     // BottomSheetScaffold's sheet state: partially expanded first.
     @State private var sheetExpanded = false
     @Environment(\.orcaTheme) private var theme
@@ -345,7 +359,9 @@ struct PreviewScreen: View {
         /// An item of the canvas's View menu, which OrcaSlicer.conf keeps.
         onSetCanvas: @escaping (_ key: String, _ value: String) -> Void = { _, _ in },
         notifications: PreviewNotificationActions = .none,
-        slicedExport: SlicedExport = .none
+        slicedExport: SlicedExport = .none,
+        /// The window has the height for the legend beside the canvas; a phone in landscape keeps the sheet.
+        tall: Bool = true
     ) {
         self.state = state
         self.layout = layout
@@ -370,6 +386,7 @@ struct PreviewScreen: View {
         self.onSetCanvas = onSetCanvas
         self.notifications = notifications
         self.slicedExport = slicedExport
+        self.tall = tall
         _uploadJobs = State(initialValue: printers.jobs.value)
     }
 
@@ -425,8 +442,20 @@ struct PreviewScreen: View {
         state.filamentColors.map { value in parseFilamentColor(value).map(swatch) ?? theme.colors.accent }
     }
 
+    // A wide canvas with the height for it: the legend at its side instead of the sheet.
+    private var legendBeside: Bool { layout.wide && tall }
+
     var body: some View {
         dialogs(content)
+            .previewShortcuts(
+                camera: viewCamera,
+                canvas: canvas,
+                onSetCanvas: onSetCanvas,
+                printPlate: printPlateEnabled ? {
+                    sendingAll = false
+                    send()
+                } : nil
+            )
     }
 
     private var content: some View {
@@ -497,9 +526,12 @@ struct PreviewScreen: View {
             OrcaCanvas {
                 canvasContent(insets: insets, shown: shown, view: view, peek: peek)
             }
-            if let shown, let view {
+            .coordinateSpace(.named(previewCanvasSpace))
+            .shortcutCanvas(shortcutCanvas)
+            // A wide canvas with the height for it has the legend at its side instead.
+            if !legendBeside, let shown, let view {
                 ScaffoldSheet(peek: peek, expanded: $sheetExpanded) {
-                    sheetHeader
+                    printActions
                 } content: {
                     ToolpathsSheet(
                         view: view,
@@ -522,13 +554,16 @@ struct PreviewScreen: View {
         }
     }
 
-    // PrintHost::upload: the sliced plate goes to a printer of the
-    // user, which the desktop app sends from its sidebar.
-    // A code changed on the slider makes the slice invalid
-    // (PartPlate::update_slice_result_valid_state): the plate is sliced again first.
+    // The print button's exports, the upload and the share sheet, or the slice button while the codes on the
+    // layers wait for a new slice: the top of the legend's sheet, or of its panel on a wide canvas, as the
+    // print and export buttons stand at the top of the desktop window.
     @ViewBuilder
-    private var sheetHeader: some View {
+    private var printActions: some View {
         let colors = theme.colors
+        // PrintHost::upload: the sliced plate goes to a printer of the
+        // user, which the desktop app sends from its sidebar.
+        // A code changed on the slider makes the slice invalid
+        // (PartPlate::update_slice_result_valid_state): the plate is sliced again first.
         if state.outdated {
             Text(PreviewStrings.layerCodesOutdated)
                 .foregroundStyle(colors.textSide)
@@ -669,26 +704,37 @@ struct PreviewScreen: View {
             plateView(shown: shown, view: view)
             // The 3D navigator and the canvas toolbar (View menu and zoom button) under it; the layer
             // slider takes the right side and the legend and the move slider the bottom, so they stand
-            // under the sidebar's button.
-            VStack(alignment: .center, spacing: 8) {
-                if canvas.navigator { PlateNavigator(camera: viewCamera, faceLabels: navigatorFaceLabels(catalog: catalog)) }
-                CanvasViewButtons(
-                    canvas: canvas,
-                    onView: { view in
-                        if let view { viewCamera.selectView(view) } else { viewCamera.defaultView() }
-                    },
-                    onSet: { key, value in
-                        onSetCanvas(key, value)
-                        // MainFrame's camera menu items run update_ui_from_settings().
-                        if key == AppConfigKeys.usePerspectiveCamera { viewCamera.applyFreeCameraCorrection() }
-                    },
-                    onZoom: { viewCamera.zoomToFit() },
-                    preview: true
-                )
+            // under the sidebar's button. A wide canvas has the legend at the left, and them in the
+            // top right corner as on the Prepare page, the buttons beside the navigator as OrcaSlicer
+            // sets them (GLCanvas3D::_render_canvas_toolbar() at m_canvas_toolbar_pos), the layer
+            // slider under them.
+            let navigator = canvas.navigator ? PlateNavigator(camera: viewCamera, faceLabels: navigatorFaceLabels(catalog: catalog)) : nil
+            let viewButtons = CanvasViewButtons(
+                canvas: canvas,
+                onView: { view in
+                    if let view { viewCamera.selectView(view) } else { viewCamera.defaultView() }
+                },
+                onSet: { key, value in
+                    onSetCanvas(key, value)
+                    // MainFrame's camera menu items run update_ui_from_settings().
+                    if key == AppConfigKeys.usePerspectiveCamera { viewCamera.applyFreeCameraCorrection() }
+                },
+                onZoom: { viewCamera.zoomToFit() },
+                preview: true
+            )
+            NavigatorStack(row: legendBeside, spacing: 8) {
+                navigator
+                viewButtons
             }
-            .padding(.leading, insets.leading + 12)
-            .padding(.top, 56)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
+                if legendBeside { navigatorSize = size }
+            }
+            .padding(
+                legendBeside
+                    ? EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: insets.trailing + 12)
+                    : EdgeInsets(top: 56, leading: insets.leading + 12, bottom: 0, trailing: 0)
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: legendBeside ? .topTrailing : .topLeading)
         }
         if allPlatesShown, let allPlates = state.allPlates {
             AllPlatesStatsPanel(
@@ -702,10 +748,17 @@ struct PreviewScreen: View {
         }
         // The notifications of the preview's canvas, under the plate bar, beside the
         // navigator and clear of the layer slider and of the label of its top layer.
+        // A wide canvas has them beside the navigator in the top right corner, over the
+        // legend where the canvas is too narrow for both.
         canvasNotifications
-            .frame(maxWidth: .infinity)
-            .padding(EdgeInsets(top: 112, leading: insets.leading + 96, bottom: 0, trailing: insets.trailing + 72))
+            .frame(maxWidth: .infinity, alignment: legendBeside ? .trailing : .center)
+            .padding(
+                legendBeside
+                    ? EdgeInsets(top: 12, leading: insets.leading + OrcaSidebarToggleSpace, bottom: 0, trailing: insets.trailing + navigatorSize.width + 24)
+                    : EdgeInsets(top: 112, leading: insets.leading + 96, bottom: 0, trailing: insets.trailing + 72)
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .zIndex(legendBeside ? 1 : 0)
         // The preview's plate bar (GLCanvas3D::_render_imgui_select_plate_toolbar), with how far each plate is sliced.
         if state.plateBar {
             PlateStrip(
@@ -723,6 +776,8 @@ struct PreviewScreen: View {
                     if let slice = state.plateSlices.getOrNull(index) { PlateSliceMark(slice: slice) }
                 }
             )
+            // onGloballyPositioned { boundsInParent().bottom }: where the strip ends in the canvas.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(previewCanvasSpace)).maxY } action: { plateBarBottom = $0 }
             .padding(.leading, insets.leading + OrcaSidebarToggleSpace)
             .padding(.trailing, insets.trailing)
             .padding(.top, 12)
@@ -778,7 +833,8 @@ struct PreviewScreen: View {
             bedType: state.bedType,
             // Preview::load_print_as_fff(): the shells, more see-through once the G-code shows.
             shells: PlateShells(objects: state.shells, alpha: view != nil ? shellAlphaGcode : shellAlpha),
-            toolMarker: view?.marker
+            toolMarker: view?.marker,
+            onPress: { shortcutCanvas.requestFocus() }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -789,7 +845,7 @@ struct PreviewScreen: View {
         // The slicing progress Orca shows on the preview's canvas once Slice moved there.
         let progress = state.slicingProgress
         let job = state.slicingJob
-        return VStack(alignment: .center, spacing: 8) {
+        return VStack(alignment: legendBeside ? .trailing : .center, spacing: 8) {
             SliceCompletedNotification(completions: state.slicesCompleted, sliceRunning: progress != nil && job != nil) {
                 DailyTipsPanel(expanded: showHints, onExpand: keepHints)
             }
@@ -901,7 +957,8 @@ struct PreviewScreen: View {
             ToolpathsControls(
                 layer: shown,
                 view: view,
-                bottomInset: peek,
+                // A wide canvas has no sheet: the controls keep clear of the navigation bar alone.
+                bottomInset: legendBeside ? insets.bottom : peek,
                 layerGcodes: LayerGcodeUi(
                     codes: state.layerGcodes,
                     rules: result.layerGcodeRules,
@@ -918,7 +975,32 @@ struct PreviewScreen: View {
                 positionWindow: view.vertex.map { vertex in
                     AnyView(ToolPositionWindow(vertex: vertex, viewType: view.viewType, propertiesShown: propertiesShown, onPropertiesShownChange: { propertiesShown = $0 }))
                 },
-                positionDetails: view.vertex.flatMap { vertex in propertiesShown ? AnyView(positionDetails(vertex, view)) : nil }
+                positionDetails: view.vertex.flatMap { vertex in propertiesShown ? AnyView(positionDetails(vertex, view)) : nil },
+                wide: layout.wide,
+                topInset: legendBeside && navigatorSize.height > 0 ? navigatorSize.height + 12 : 0,
+                // The legend at the left under the plate bar, or under the sidebar's button.
+                legend: legendBeside
+                    ? AnyView(
+                        ToolpathsLegendPanel(
+                            view: view,
+                            statistics: shown.statistics,
+                            imperial: canvas.imperialUnits,
+                            onViewTypeChange: { shown.setViewType($0) },
+                            onRoleVisibleChange: { shown.setRoleVisible($0, $1) },
+                            onOptionVisibleChange: { shown.setOptionVisible($0, $1) },
+                            expanded: legendExpanded,
+                            onExpandedChange: { legendExpanded = $0 },
+                            gcodeWindow: canvas.gcodeWindow,
+                            onGcodeWindowChange: { onSetCanvas(AppConfigKeys.showGcodeWindow, String($0)) },
+                            layerGcodes: state.layerGcodes,
+                            onTimeModeChange: { shown.setTimeMode($0) },
+                            // m_only_gcode_in_preview: the presets the G-code names.
+                            gcodeSettings: state.previewOnly == .gcode ? result.settingsIds : nil,
+                            actions: AnyView(printActions)
+                        )
+                    )
+                    : nil,
+                legendTop: state.plateBar ? plateBarBottom + 8 : OrcaSidebarToggleSpace
             )
             .padding(.leading, insets.leading)
             .padding(.trailing, insets.trailing)
@@ -1153,6 +1235,46 @@ private struct ScaffoldSheet<Header: View, Content: View>: View {
     }
 }
 
+/// The canvas's own coordinates, in which the plate bar tells where it ends (Compose's boundsInParent()).
+private let previewCanvasSpace = "PreviewCanvas"
+
+/// The Android version's Column of the navigator over the canvas toolbar's
+/// buttons, centred, or on a wide canvas (`row`) its Row of the buttons and the
+/// navigator after them, tops aligned, `spacing` apart. The subviews are the
+/// navigator, while it shows, and the buttons.
+///
+/// iOS: one arrangement for both, so the navigator and the View menu keep their
+/// places in the page as the canvas changes between them, where Compose builds
+/// them anew: a navigator made anew would let go of its square after the new
+/// one took it (PlateNavigator), and the menu's sheet would close.
+private struct NavigatorStack: Layout {
+    let row: Bool
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let gaps = spacing * CGFloat(max(sizes.count - 1, 0))
+        return row
+            ? CGSize(width: sizes.reduce(0) { $0 + $1.width } + gaps, height: sizes.map(\.height).max() ?? 0)
+            : CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.reduce(0) { $0 + $1.height } + gaps)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var at = row ? bounds.minX : bounds.minY
+        // The row has the buttons first, the navigator at the corner.
+        for subview in row ? Array(subviews.reversed()) : Array(subviews) {
+            let size = subview.sizeThatFits(.unspecified)
+            if row {
+                subview.place(at: CGPoint(x: at, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(size))
+                at += size.width + spacing
+            } else {
+                subview.place(at: CGPoint(x: bounds.midX, y: at), anchor: .top, proposal: ProposedViewSize(size))
+                at += size.height + spacing
+            }
+        }
+    }
+}
+
 private struct SlicedInfo: View {
     let result: PlateSliceResult
 
@@ -1213,7 +1335,7 @@ private let previewResult = PlateSliceResult(
         .orcinusTheme(darkTheme: true)
 }
 
-#Preview("Wide") {
+#Preview("Expanded") {
     PreviewScreen(state: PreviewUiState(plate: nil, result: previewResult, canSlice: true), layout: .expanded, onSlice: {})
         .frame(width: 1000, height: 640)
         .orcinusTheme(darkTheme: false)

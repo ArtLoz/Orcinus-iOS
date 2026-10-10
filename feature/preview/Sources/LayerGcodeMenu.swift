@@ -44,13 +44,14 @@ internal func layerGcodeLabel(_ type: LayerGcodeType, _ catalog: OrcaCatalog) ->
 
 /// IMSlider::render_add_menu() and render_edit_menu() for the layer at
 /// [printZ], which the desktop slider opens with a right click on its handle;
-/// a phone lists them in a sheet. A layer without a code offers a pause, G-code
+/// a phone lists them in a sheet, a larger window in a dialog the size of a
+/// menu (the slider does not say where its handle is). A layer without a code offers a pause, G-code
 /// of the user's own, the printer's template, a jump to another layer and, with
 /// several filaments, a filament change; a layer with one offers to change or
 /// delete it. A print by object offers nothing but the jump.
 ///
-/// iOS: a sheet that opens half way, shown while `layerNumber` is set; the
-/// layer's height and code go with it while it goes away.
+/// iOS: OrcaSheet, shown while `layerNumber` is set; the layer's height and
+/// code go with it while it goes away.
 internal struct LayerGcodeSheet: ViewModifier {
     let layerNumber: Int?
     let printZ: Double
@@ -63,21 +64,20 @@ internal struct LayerGcodeSheet: ViewModifier {
     let onDismiss: () -> Void
 
     func body(content: Content) -> some View {
-        content.dialogSheet(
+        content.orcaSheet(
             value: layerNumber.map { LayerOfMenu(layerNumber: $0, printZ: printZ, code: code) },
-            onDismissRequest: onDismiss
+            onDismissRequest: onDismiss,
+            dialogWidth: OrcaDialogWidth.small
         ) { layer in
-            BottomSheet {
-                LayerGcodeItems(
-                    layer: layer,
-                    rules: rules,
-                    filamentColors: filamentColors,
-                    actions: actions,
-                    onEditCustom: onEditCustom,
-                    onJumpToLayer: onJumpToLayer,
-                    onDismiss: onDismiss
-                )
-            }
+            LayerGcodeItems(
+                layer: layer,
+                rules: rules,
+                filamentColors: filamentColors,
+                actions: actions,
+                onEditCustom: onEditCustom,
+                onJumpToLayer: onJumpToLayer,
+                onDismiss: onDismiss
+            )
         }
     }
 }
@@ -118,7 +118,7 @@ private struct LayerOfMenu: Equatable {
     let code: LayerGcode?
 }
 
-/// The content of LayerGcodeSheet's ModalBottomSheet.
+/// The content of LayerGcodeSheet's OrcaSheet.
 private struct LayerGcodeItems: View {
     let layer: LayerOfMenu
     let rules: LayerGcodeRules
