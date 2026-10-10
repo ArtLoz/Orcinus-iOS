@@ -14,9 +14,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/AndroidAppLanguage.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "app/Sources/di/AppleAppLanguage.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "iOS: язык приложения — AppleLanguages в настройках приложения, действует со следующего запуска (как просит сообщение OrcaSlicer о перезапуске). changes и wrap (до Android 13) — n/a. На живом перезапуске не проверено."
     },
     "app/src/main/java/app/orcinus/shadow/AndroidKeyboardShortcuts.kt": {
       "module": "app",
@@ -3477,27 +3480,36 @@
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/PreferenceItems.kt": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Sources/PreferenceItems.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Замечание к Kotlin: у drc_bits диапазон 8..30, а подсказка говорит «0 = lossless compression» — ноль выставить нельзя."
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/PreferencesScreen.kt": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Sources/PreferencesScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/PreferencesViewModel.kt": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Sources/PreferencesViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/navigation/PreferencesNavigation.kt": {
       "module": "feature/preferences",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/preferences/Sources/navigation/PreferencesNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/preferences/src/main/res/values-ca/strings.xml": {
       "module": "feature/preferences",
@@ -4841,15 +4853,20 @@
     },
     "feature/settings/src/main/kotlin/app/orcinus/shadow/feature/settings/PresetSettingsScreen.kt": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Sources/PresetSettingsScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Страница филамента прячет системную «Назад» и рисует свою (BackHandler Kotlin: проверка температур перед закрытием); у процесса и принтера — системная."
     },
     "feature/settings/src/main/kotlin/app/orcinus/shadow/feature/settings/navigation/SettingsNavigation.kt": {
       "module": "feature/settings",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/settings/Sources/navigation/SettingsNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/settings/src/main/res/values-ca/strings.xml": {
       "module": "feature/settings",
