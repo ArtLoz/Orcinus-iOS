@@ -21,7 +21,11 @@ public struct PrepareNavKey: Hashable, Sendable, Codable {
 /// model is made once, the first time the page is drawn, and lives as long as
 /// the page, as Navigation 3's entry keeps it in its ViewModelStore. The
 /// documents the page's pickers hand it become references by the
-/// `documentReference` environment value the app's root sets.
+/// `documentReference` environment value the app's root sets. The workspace
+/// keeps the page under its other tabs, where the Android version's back stack
+/// composes it only while it shows, so it tells the page whether it is the
+/// tab shown (`visible`): the page takes OrcaSlicer's keys, and its canvas the
+/// keyboard focus, only then.
 @MainActor
 public func prepareEntry(
     createViewModel: @escaping @MainActor () -> PrepareViewModel,
@@ -34,7 +38,9 @@ public func prepareEntry(
     /// The object menus' "Edit in Parameter Table": the table opens on the row of the item, or on none.
     onOpenObjectTable: @escaping (SettingsItem?) -> Void = { _ in },
     /// The assembly view shows in the 3D view's place, or no longer (Plater::is_view3D_shown()).
-    onAssemblyViewChange: @escaping (Bool) -> Void = { _ in }
+    onAssemblyViewChange: @escaping (Bool) -> Void = { _ in },
+    /// iOS: the page is the workspace's tab shown.
+    visible: Bool = true
 ) -> some View {
     PrepareEntry(
         createViewModel: createViewModel,
@@ -43,7 +49,8 @@ public func prepareEntry(
         onOpenSidebar: onOpenSidebar,
         onOpenSetting: onOpenSetting,
         onOpenObjectTable: onOpenObjectTable,
-        onAssemblyViewChange: onAssemblyViewChange
+        onAssemblyViewChange: onAssemblyViewChange,
+        visible: visible
     )
 }
 
@@ -56,6 +63,7 @@ private struct PrepareEntry: View {
     let onOpenSetting: (SearchOption) -> Void
     let onOpenObjectTable: (SettingsItem?) -> Void
     let onAssemblyViewChange: (Bool) -> Void
+    let visible: Bool
     /// viewModel { createViewModel() }
     @State private var store = ViewModelStore()
 
@@ -67,7 +75,8 @@ private struct PrepareEntry: View {
             onOpenSidebar: onOpenSidebar,
             onOpenSetting: onOpenSetting,
             onOpenObjectTable: onOpenObjectTable,
-            onAssemblyViewChange: onAssemblyViewChange
+            onAssemblyViewChange: onAssemblyViewChange,
+            visible: visible
         )
     }
 }

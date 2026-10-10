@@ -136,10 +136,11 @@ final class TextActions: @unchecked Sendable {
 /// sliders, with the values beside them, and the fields for the sizes. While
 /// the font is one the phone has not, only another font can be chosen.
 ///
-/// The font and style lists are sheets at half the screen or all of it; the
-/// names of a style ask in a sheet, as an alert takes no warning under its
-/// field. A style the list chose over a modified one asks its question once
-/// the list went away, as iOS presents one thing at a time.
+/// The font and style lists are sheets at half the screen or all of it on a
+/// phone, and drop down from their combo boxes on a larger window
+/// (OrcaPickerSheet); the names of a style ask in a sheet, as an alert takes
+/// no warning under its field. A style the list chose over a modified one asks
+/// its question once the list went away, as iOS presents one thing at a time.
 struct TextPanel: View {
     private let mode: TextMode
     private let families: [TextFontFamily]
@@ -149,6 +150,9 @@ struct TextPanel: View {
     private let modifiersOffered: Bool
     @State private var choosingFont = false
     @State private var choosingStyle = false
+    // The combo boxes the lists of fonts and styles drop down from on a large window.
+    @State private var fontAnchor = rememberOrcaPickerAnchor()
+    @State private var styleAnchor = rememberOrcaPickerAnchor()
     @State private var naming: StyleNaming?
     // draw_style_list()'s question before a modified style is left.
     @State private var leavingFor: Int?
@@ -209,26 +213,36 @@ struct TextPanel: View {
             OrcaButton(catalog.translate("Reset"), onClick: actions.reset, style: .regular, size: .compact, enabled: editable && mode.resettable)
                 .padding(.top, 8)
         }
-        .sheet(isPresented: $choosingFont) {
-            FontSheet(families: families, current: family, sample: mode.text, onChoose: { chosen in
+        .fontSheet(
+            isPresented: choosingFont,
+            families: families,
+            current: family,
+            sample: mode.text,
+            anchor: fontAnchor,
+            onDismiss: { choosingFont = false },
+            onChoose: { chosen in
                 choosingFont = false
                 actions.setFont(chosen)
-            })
-        }
-        .sheet(
-            isPresented: $choosingStyle,
-            onDismiss: {
+            }
+        )
+        .styleSheet(
+            isPresented: choosingStyle,
+            mode: mode,
+            sample: mode.text,
+            anchor: styleAnchor,
+            onDismiss: { choosingStyle = false },
+            onSwap: actions.swapStyles,
+            onChoose: { index in
+                choosingStyle = false
+                // Check whether user wants lose actual style modification
+                if mode.styleModified { chosenStyle = index } else { actions.selectStyle(index) }
+            },
+            // iOS: the list went away, and the question of the style it chose shows.
+            onGone: {
                 if let index = chosenStyle {
                     chosenStyle = nil
                     leavingFor = index
                 }
-            },
-            content: {
-                StyleSheet(mode: mode, sample: mode.text, onSwap: actions.swapStyles, onChoose: { index in
-                    choosingStyle = false
-                    // Check whether user wants lose actual style modification
-                    if mode.styleModified { chosenStyle = index } else { actions.selectStyle(index) }
-                })
             }
         )
         .modifier(StyleDialogs(mode: mode, naming: naming, leavingFor: leavingFor, onNamed: { naming = nil }, onLeft: { leavingFor = nil }, actions: actions))
@@ -265,6 +279,7 @@ struct TextPanel: View {
                 onClick: { choosingStyle = true }
             )
             .frame(maxWidth: .infinity)
+            .orcaPickerAnchor(styleAnchor)
         }
         StyleButtons(mode: mode, editable: editable, onRename: { naming = .rename }, onSaveAs: { naming = .saveAs }, actions: actions)
     }
@@ -279,6 +294,7 @@ struct TextPanel: View {
         TextRow(label: catalog.translate("Font"), labelColor: fontModified || stored == nil ? colors.labelModified : colors.onCanvasPanel) {
             OrcaComboField(family?.name ?? style.faceName.ifEmpty(" --- "), onClick: { choosingFont = true })
                 .frame(maxWidth: .infinity)
+                .orcaPickerAnchor(fontAnchor)
             let italic = style.skew != nil || face?.italic == true
             OrcaIconButton(
                 italic ? .makeUnitalic : .makeItalic,
@@ -596,29 +612,28 @@ private struct StyleNameDialog: View {
 
 /// draw_style_list()'s combo box: the stored styles, the text written in each
 /// one's font (init_style_images()), the tool's marked. After a long press a
-/// style is dragged over its neighbours, as the desktop list reorders them.
+/// style is dragged over its neighbours, as the desktop list reorders them. A
+/// phone shows it as a sheet; a larger window drops it down from the combo box.
 ///
-/// The sheet's content: a swipe down closes it, as the Android sheet's onDismiss does.
-private struct StyleSheet: View {
+/// iOS: shown while `isPresented`; a swipe down, or a tap beside the
+/// drop-down, is `onDismiss`. `onGone` runs once the list went away, however
+/// it did, which is when iOS can show a question about what it chose.
+private struct StyleSheet: ViewModifier {
+    let isPresented: Bool
     let mode: TextMode
     let sample: String
+    let anchor: OrcaPickerAnchor
+    let onDismiss: () -> Void
     let onSwap: (Int, Int) -> Void
     let onChoose: (Int) -> Void
+    let onGone: () -> Void
     @Environment(\.orcaCatalog) private var catalog
-    @Environment(\.orcaTheme) private var theme
 
-    var body: some View {
-        let colors = theme.colors
+    func body(content: Content) -> some View {
         let count = mode.styles.count
-        BottomSheet {
+        content.orcaPickerSheet(isPresented: isPresented, anchor: anchor, onDismissRequest: onDismiss, title: catalog.translate("Style")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(catalog.translate("Style"))
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.head16)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                        .accessibilityAddTraits(.isHeader)
                     ForEach(Array(mode.styles.enumerated()), id: \.element.name) { index, item in
                         StyleSheetRow(
                             item: item,
@@ -632,7 +647,35 @@ private struct StyleSheet: View {
                     }
                 }
             }
+            .onDisappear(perform: onGone)
         }
+    }
+}
+
+extension View {
+    /// StyleSheet while `isPresented`.
+    fileprivate func styleSheet(
+        isPresented: Bool,
+        mode: TextMode,
+        sample: String,
+        anchor: OrcaPickerAnchor,
+        onDismiss: @escaping () -> Void,
+        onSwap: @escaping (Int, Int) -> Void,
+        onChoose: @escaping (Int) -> Void,
+        onGone: @escaping () -> Void
+    ) -> some View {
+        modifier(
+            StyleSheet(
+                isPresented: isPresented,
+                mode: mode,
+                sample: sample,
+                anchor: anchor,
+                onDismiss: onDismiss,
+                onSwap: onSwap,
+                onChoose: onChoose,
+                onGone: onGone
+            )
+        )
     }
 }
 
@@ -1334,11 +1377,47 @@ struct Warning: View {
 
 /// draw_font_list(): the phone's fonts by family, each name written in its
 /// own font (draw_font_preview()), with a filter as the desktop combo box has.
+/// A phone shows it as a sheet; a larger window drops it down from the combo box.
 ///
-/// The sheet's content: a swipe down closes it, as the Android sheet's
-/// onDismiss does; the list takes the sheet's height, where the Android
-/// sheet's stops at 480 points.
-private struct FontSheet: View {
+/// iOS: shown while `isPresented`; a swipe down, or a tap beside the
+/// drop-down, is `onDismiss`. The list takes the rest of a phone's sheet, and
+/// stops at 480 points in the drop-down, which is as tall as its content.
+private struct FontSheet: ViewModifier {
+    let isPresented: Bool
+    let families: [TextFontFamily]
+    let current: TextFontFamily?
+    let sample: String
+    let anchor: OrcaPickerAnchor
+    let onDismiss: () -> Void
+    let onChoose: (TextFontFamily) -> Void
+    @Environment(\.orcaCatalog) private var catalog
+
+    func body(content: Content) -> some View {
+        content.orcaPickerSheet(isPresented: isPresented, anchor: anchor, onDismissRequest: onDismiss, title: catalog.translate("Font")) {
+            FontSheetContent(families: families, current: current, sample: sample, onChoose: onChoose)
+        }
+    }
+}
+
+extension View {
+    /// FontSheet while `isPresented`.
+    fileprivate func fontSheet(
+        isPresented: Bool,
+        families: [TextFontFamily],
+        current: TextFontFamily?,
+        sample: String,
+        anchor: OrcaPickerAnchor,
+        onDismiss: @escaping () -> Void,
+        onChoose: @escaping (TextFontFamily) -> Void
+    ) -> some View {
+        modifier(
+            FontSheet(isPresented: isPresented, families: families, current: current, sample: sample, anchor: anchor, onDismiss: onDismiss, onChoose: onChoose)
+        )
+    }
+}
+
+/// The inside of FontSheet, which keeps the filter while the list shows.
+private struct FontSheetContent: View {
     let families: [TextFontFamily]
     let current: TextFontFamily?
     let sample: String
@@ -1351,13 +1430,7 @@ private struct FontSheet: View {
     var body: some View {
         let colors = theme.colors
         let shown = families.filter { $0.name.containsIgnoreCase(filter.trim()) }
-        BottomSheet {
-            Text(catalog.translate("Font"))
-                .foregroundStyle(colors.text)
-                .font(theme.typography.head16)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
             OrcaTextField(filter, onValueChange: { filter = $0 }, hint: catalog.translate("Search"))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
@@ -1389,6 +1462,7 @@ private struct FontSheet: View {
                     }
                 }
             }
+            .sheetListHeight(max: 480)
         }
     }
 }

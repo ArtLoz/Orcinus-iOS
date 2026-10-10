@@ -41,6 +41,8 @@ final class CutActions: @unchecked Sendable {
     let line: (CutLineEvent) -> Void
     /// "Reset" of the planar cut: the plane reset and the connectors removed, in one step of Undo.
     let reset: () -> Void
+    /// GLGizmoCut3D::shift_cut() of the Up and Down keys: the plane moves along its normal, in millimetres.
+    let shift: (Double) -> Void
 
     init(
         toggle: @escaping () -> Void,
@@ -62,7 +64,8 @@ final class CutActions: @unchecked Sendable {
         selectPart: @escaping (_ origin: Vector3, _ direction: Vector3) -> Void = { _, _ in },
         drawLine: @escaping (Bool) -> Void = { _ in },
         line: @escaping (CutLineEvent) -> Void = { _ in },
-        reset: @escaping () -> Void = {}
+        reset: @escaping () -> Void = {},
+        shift: @escaping (Double) -> Void = { _ in }
     ) {
         self.toggle = toggle
         self.setPlane = setPlane
@@ -84,6 +87,7 @@ final class CutActions: @unchecked Sendable {
         self.drawLine = drawLine
         self.line = line
         self.reset = reset
+        self.shift = shift
     }
 
     static let none = CutActions(

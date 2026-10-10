@@ -21,6 +21,8 @@ struct PrepareRoute: View {
     private let onOpenObjectTable: (SettingsItem?) -> Void
     /// The assembly view shows in the 3D view's place, or no longer, which the Calibration menu goes by.
     private let onAssemblyViewChange: (Bool) -> Void
+    /// iOS: the page is the workspace's tab shown; the workspace keeps it under its other tabs.
+    private let visible: Bool
     // select_view_3D("3D") once the workspace switched to the page; a page made anew,
     // or turned with the phone, has seen the switches before it.
     @State private var seenShown: Int
@@ -51,6 +53,8 @@ struct PrepareRoute: View {
     @State private var creating = false
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaWindowLayout) private var layout
+    /// currentOrcaWindowTall()
+    @Environment(\.orcaWindowTall) private var tall
     @Environment(\.documentReference) private var documentReference
 
     init(
@@ -60,7 +64,8 @@ struct PrepareRoute: View {
         onOpenSidebar: @escaping () -> Void = {},
         onOpenSetting: @escaping (SearchOption) -> Void = { _ in },
         onOpenObjectTable: @escaping (SettingsItem?) -> Void = { _ in },
-        onAssemblyViewChange: @escaping (Bool) -> Void = { _ in }
+        onAssemblyViewChange: @escaping (Bool) -> Void = { _ in },
+        visible: Bool = true
     ) {
         self.viewModel = viewModel
         self.shown = shown
@@ -69,6 +74,7 @@ struct PrepareRoute: View {
         self.onOpenSetting = onOpenSetting
         self.onOpenObjectTable = onOpenObjectTable
         self.onAssemblyViewChange = onAssemblyViewChange
+        self.visible = visible
         _seenShown = State(initialValue: shown)
     }
 
@@ -160,7 +166,9 @@ struct PrepareRoute: View {
             onToggleSelected: { viewModel.toggleSelected($0) },
             onAddToSelection: { viewModel.addToSelection($0) },
             onDoubleTap: { viewModel.switchSettingsScope() },
-            onDropFiles: { viewModel.dropFiles($0, $1, $2, $3) }
+            onDropFiles: { viewModel.dropFiles($0, $1, $2, $3) },
+            tall: tall,
+            visible: visible
         )
         // LaunchedEffect(viewModel) { viewModel.settingToOpen.collect(onOpenSetting) }
         .task(id: ObjectIdentifier(viewModel)) {
@@ -506,7 +514,8 @@ struct PrepareRoute: View {
             selectPart: { viewModel.selectCutPart($0, $1) },
             drawLine: { viewModel.setCutLineDrawing($0) },
             line: { viewModel.cutLineEvent($0) },
-            reset: { viewModel.resetCut() }
+            reset: { viewModel.resetCut() },
+            shift: { viewModel.shiftCutPlane($0) }
         )
     }
 
@@ -822,7 +831,16 @@ struct PrepareScreen: View {
     private let onDoubleTap: () -> Void
     /// Documents dropped on the 3D view, with the copy at the drop and where it was hit, or the bed's point there.
     private let onDropFiles: (_ documents: [String], _ copy: Int?, _ hit: SurfaceHit?, _ bedPoint: Point2?) -> Void
+    /// The window has the height for the gizmos' column of a wide canvas; a phone in landscape keeps one row.
+    private let tall: Bool
+    /// iOS: the page is the workspace's tab shown. The workspace keeps the page
+    /// under its other tabs, where the Android version composes it only while
+    /// it shows: its keys are its own, and its canvas takes the keyboard
+    /// focus, while it is.
+    private let visible: Bool
 
+    // GLCanvas3D's wxGLCanvas, which holds the keyboard focus as the page shows and as it is pressed.
+    @State private var shortcutCanvas = rememberShortcutCanvas(.prepare)
     @State private var viewCamera = rememberPlateViewCamera()
     @State private var objectMenu: ObjectMenu?
     // _render_assemble_info(): the size of the assembly view's selection, which its view tells.
@@ -913,7 +931,9 @@ struct PrepareScreen: View {
         onToggleSelected: @escaping (Int) -> Void = { _ in },
         onAddToSelection: @escaping (Set<Int>) -> Void = { _ in },
         onDoubleTap: @escaping () -> Void = {},
-        onDropFiles: @escaping (_ documents: [String], _ copy: Int?, _ hit: SurfaceHit?, _ bedPoint: Point2?) -> Void = { _, _, _, _ in }
+        onDropFiles: @escaping (_ documents: [String], _ copy: Int?, _ hit: SurfaceHit?, _ bedPoint: Point2?) -> Void = { _, _, _, _ in },
+        tall: Bool = true,
+        visible: Bool = true
     ) {
         self.state = state
         self.layout = layout
@@ -970,6 +990,8 @@ struct PrepareScreen: View {
         self.onAddToSelection = onAddToSelection
         self.onDoubleTap = onDoubleTap
         self.onDropFiles = onDropFiles
+        self.tall = tall
+        self.visible = visible
         _zoomedToSelection = State(initialValue: state.zoomToSelection)
         _projectViewed = State(initialValue: state.projectResets)
     }
@@ -995,6 +1017,13 @@ struct PrepareScreen: View {
             }
             controls(defaultText)
         }
+        .shortcutCanvas(shortcutCanvas)
+        // LaunchedEffect(canvas) { canvas.requestFocus() } of a page composed as it shows:
+        // iOS keeps the page under the other tabs, and the canvas takes the focus as its tab shows again.
+        .onChange(of: visible) {
+            if visible { shortcutCanvas.requestFocus() }
+        }
+        .prepareShortcuts(state: state, canvas: canvas, camera: viewCamera, actions: shortcutActions, enabled: visible)
         .renameDialog(
             name: renamingVolume?.name,
             onDismiss: { renamingVolume = nil },
@@ -1115,6 +1144,39 @@ struct PrepareScreen: View {
         // "Return", the measuring tool by its own buttons.
     }
 
+    /// OrcaSlicer's keys on the canvas, through the actions the toolbar, the menus and the tools' windows run.
+    private var shortcutActions: PrepareShortcutActions {
+        PrepareShortcutActions(
+            selectObject: onSelectObject,
+            deleteObject: onDeleteObject,
+            objectMenu: objectMenuActions,
+            paste: onPaste,
+            plateMenu: plateMenuActions,
+            plate: plateActions,
+            arrange: arrangeActions,
+            autoOrient: onAutoOrient,
+            addInstance: onAddInstance,
+            removeInstance: onRemoveInstance,
+            undo: onUndo,
+            redo: onRedo,
+            toggleGizmo: onToggleGizmo,
+            closeGizmo: onCloseGizmo,
+            togglePainting: onTogglePainting,
+            painting: paintingActions,
+            cut: cutActions,
+            text: textActions,
+            svg: svgActions,
+            measure: measureActions,
+            assembly: assemblyActions,
+            assemblyView: assemblyViewActions,
+            brimEars: brimEarsActions,
+            meshBoolean: meshBooleanActions,
+            simplify: simplifyActions,
+            setCanvas: onSetCanvas,
+            askClone: { cloning = $0 }
+        )
+    }
+
     /// GLCanvas3D::handle_sidebar_focus_event(): the field of a gizmo window being edited, or no longer.
     private func onFieldFocus(_ field: SidebarField, _ axis: Int, _ focused: Bool) {
         if focused {
@@ -1187,13 +1249,14 @@ struct PrepareScreen: View {
             freeCamera: canvas.freeCamera,
             zoomToFingers: canvas.zoomToMouse,
             antialiasingSamples: canvas.antialiasingSamples,
-            // The FPS overlay under the toolbar's left end; the navigator takes the top right corner.
+            // The FPS overlay under the toolbar's left end, beside the gizmos' column of a wide canvas;
+            // the navigator takes the top right corner.
             graphics: PlateGraphics(
                 fxaa: canvas.fxaa,
                 fpsCap: canvas.fpsCap,
                 fpsOverlay: canvas.fpsOverlay,
                 fpsAlignment: .topLeading,
-                fpsPadding: EdgeInsets(top: CanvasNavigatorTop, leading: CanvasMargin, bottom: 0, trailing: 0)
+                fpsPadding: EdgeInsets(top: CanvasNavigatorTop, leading: layout.wide && tall ? OrcaSidebarToggleSpace : CanvasMargin, bottom: 0, trailing: 0)
             ),
             options: PlateViewOptions(
                 perspective: canvas.perspective,
@@ -1278,7 +1341,9 @@ struct PrepareScreen: View {
             onGroupSphere: onGroupSphere,
             selectedVolumeScale: state.volumeScale,
             onPaintSection: paintingActions.sectionPlane,
-            onPlaceVolume: onPlaceVolume
+            onPlaceVolume: onPlaceVolume,
+            onPress: { shortcutCanvas.requestFocus() },
+            onToolWheel: { wheel in toolWheel(wheel, state, shortcutActions) }
         )
         // The canvas runs under the system bars, and under the keyboard.
         .ignoresSafeArea(edges: [.bottom, .horizontal])
@@ -1438,12 +1503,22 @@ struct PrepareScreen: View {
     // The canvas runs under the system bars; its controls stay clear of them.
     @ViewBuilder
     private func controls(_ defaultText: String) -> some View {
+        // A wide canvas lays its toolbars out as OrcaSlicer's: the main toolbar along the top
+        // (GLCanvas3D::_render_main_toolbar()) and the gizmos down the left edge under the sidebar
+        // button, as GLGizmosManager stands without BBS_TOOLBAR_ON_TOP, and a gizmo's window at the
+        // top beside them, as GLGizmoBase::render_input_window() opens it by the toolbar. A phone
+        // has them all in one row.
+        let toolColumn = layout.wide && tall && state.assemblyView == nil
         ZStack(alignment: .topLeading) {
             // OrcaSlicer's 3D navigator and canvas toolbar (the View menu and the zoom button) of its
             // bottom-left corner; a phone keeps them in the top right corner under the toolbar, as
             // mobile CAD apps place their view cube, clear of the plates, Undo and the slice button.
-            // The gizmo windows open over them.
-            VStack(alignment: .center, spacing: 8) {
+            // A wide canvas sets the buttons beside the navigator, as OrcaSlicer does
+            // (GLCanvas3D::_render_canvas_toolbar() at m_canvas_toolbar_pos), and the preview
+            // keeps them in the same corner. The gizmo windows open over them.
+            // iOS: one stack that lays the two out either way, so that the navigator's place and
+            // the buttons' menu stay as the window grows or shrinks.
+            NavigatorStack(row: layout.wide, spacing: 8) {
                 if canvas.navigator { PlateNavigator(camera: viewCamera, faceLabels: navigatorFaceLabels(catalog: catalog)) }
                 CanvasViewButtons(
                     canvas: canvas,
@@ -1463,11 +1538,31 @@ struct PrepareScreen: View {
             .padding(.top, CanvasNavigatorTop)
             .padding(.trailing, CanvasMargin)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            topControls(defaultText)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(controlsSpace)).maxY } action: { topControlsBottom = $0 }
-                .padding(.top, 12)
-                .padding(.horizontal, CanvasMargin)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if toolColumn {
+                canvasToolbar(toolColumn, defaultText)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(controlsSpace)).maxY } action: { topControlsBottom = $0 }
+                    .padding(.top, 12)
+                    .padding(.leading, OrcaSidebarToggleSpace)
+                    .padding(.trailing, CanvasMargin)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // Centred under the sidebar button, and down to the bottom, as the plates and Undo stand beside it.
+                OrcaFittedCanvasToolbar(vertical: true) {
+                    gizmoTools(defaultText)
+                }
+                .padding(.leading, (OrcaSidebarToggleSpace - theme.dimensions.minimumTouchTarget) / 2)
+                .padding(.top, OrcaSidebarToggleSpace)
+                .padding(.bottom, CanvasMargin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            topControls(toolColumn, defaultText)
+                // onGloballyPositioned { if (!toolColumn) topControlsBottom = … }: nil while the toolbar above tells it.
+                .onGeometryChange(for: CGFloat?.self) { toolColumn ? nil : $0.frame(in: .named(controlsSpace)).maxY } action: { bottom in
+                    if let bottom { topControlsBottom = bottom }
+                }
+                .padding(.top, toolColumn ? CanvasNavigatorTop : 12)
+                .padding(.leading, toolColumn ? OrcaSidebarToggleSpace : CanvasMargin)
+                .padding(.trailing, CanvasMargin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: toolColumn ? .topLeading : .top)
                 // A tool's window stands over the notifications, which its
                 // buttons would otherwise lie under on a phone.
                 .zIndex(1)
@@ -1511,61 +1606,78 @@ struct PrepareScreen: View {
             // The plates and Undo at the bottom left, the notifications and the
             // slice button beside them at the bottom right, never over each other;
             // the assembly view's controls over them (_render_assemble_control()).
+            // Beside the gizmos' column of a wide canvas.
             bottomControls
                 .frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(controlsSpace)).minY } action: { bottomControlsTop = $0 }
-                .padding(12)
+                .padding(EdgeInsets(top: 12, leading: toolColumn ? OrcaSidebarToggleSpace : 12, bottom: 12, trailing: 12))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
         .coordinateSpace(.named(controlsSpace))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// val gizmoTools: @Composable () -> Unit
+    private func gizmoTools(_ defaultText: String) -> GizmoTools {
+        GizmoTools(
+            state: state,
+            onTogglePainting: onTogglePainting,
+            onToggleGizmo: onToggleGizmo,
+            onToggleCut: cutActions.toggle,
+            onToggleText: {
+                // GLGizmoEmboss::on_shortcut_key(): on the selected copy, where its volume nearest the view's centre is hit.
+                let hit = state.selectedObject.flatMap { viewCamera.surfaceHit($0) }
+                textActions.toggle(hit, viewCamera.bedPoint(), defaultText)
+            },
+            onToggleMeasure: measureActions.toggle,
+            onToggleBrimEars: brimEarsActions.toggle,
+            onToggleMeshBoolean: meshBooleanActions.toggle,
+            onToggleAssembly: assemblyActions.toggle
+        )
+    }
+
+    /// val canvasToolbar: @Composable (Modifier) -> Unit; the page applies the modifiers where it places it.
+    private func canvasToolbar(_ toolColumn: Bool, _ defaultText: String) -> CanvasToolbar {
+        CanvasToolbar(
+            state: state,
+            onAddModel: onAddModel,
+            onAddCalibrationCube: onAddCalibrationCube,
+            onAddPlate: plateActions.add,
+            onAutoOrient: onAutoOrient,
+            onAddInstance: onAddInstance,
+            onRemoveInstance: onRemoveInstance,
+            onSplit: { edit in if let selected = state.selectedObject { objectMenuActions.edit(selected, edit) } },
+            onToggleArrange: arrangeActions.toggle,
+            onToggleLayerEditing: layerActions.toggle,
+            gizmoTools: toolColumn ? nil : gizmoTools(defaultText),
+            onOpenAssemblyView: assemblyViewActions.open,
+            selectionMode: selectionMode,
+            onToggleSelectionMode: { selectionMode.toggle() },
+            fitted: toolColumn
+        )
+    }
+
     @ViewBuilder
-    private func topControls(_ defaultText: String) -> some View {
-        VStack(alignment: .center, spacing: 8) {
+    private func topControls(_ toolColumn: Bool, _ defaultText: String) -> some View {
+        VStack(alignment: toolColumn ? .leading : .center, spacing: 8) {
             // The toolbar starts after the sidebar button; the gizmo windows below may use the whole width.
-            Group {
-                if state.assemblyView != nil {
-                    AssemblyViewToolbar(
-                        state: state,
-                        actions: assemblyViewActions,
-                        onToggleGizmo: onToggleGizmo,
-                        onToggleMeasure: measureActions.toggle,
-                        onToggleAssembly: assemblyActions.toggle,
-                        onTogglePainting: onTogglePainting
-                    )
-                } else {
-                    CanvasToolbar(
-                        state: state,
-                        onTogglePainting: onTogglePainting,
-                        onAddModel: onAddModel,
-                        onAddCalibrationCube: onAddCalibrationCube,
-                        onAddPlate: plateActions.add,
-                        onAutoOrient: onAutoOrient,
-                        onAddInstance: onAddInstance,
-                        onRemoveInstance: onRemoveInstance,
-                        onSplit: { edit in if let selected = state.selectedObject { objectMenuActions.edit(selected, edit) } },
-                        onToggleArrange: arrangeActions.toggle,
-                        onToggleGizmo: onToggleGizmo,
-                        onToggleCut: cutActions.toggle,
-                        onToggleLayerEditing: layerActions.toggle,
-                        onToggleText: {
-                            // GLGizmoEmboss::on_shortcut_key(): on the selected copy, where its volume nearest the view's centre is hit.
-                            let hit = state.selectedObject.flatMap { viewCamera.surfaceHit($0) }
-                            textActions.toggle(hit, viewCamera.bedPoint(), defaultText)
-                        },
-                        onToggleMeasure: measureActions.toggle,
-                        onToggleBrimEars: brimEarsActions.toggle,
-                        onToggleMeshBoolean: meshBooleanActions.toggle,
-                        onToggleAssembly: assemblyActions.toggle,
-                        onOpenAssemblyView: assemblyViewActions.open,
-                        selectionMode: selectionMode,
-                        onToggleSelectionMode: { selectionMode.toggle() }
-                    )
+            if !toolColumn {
+                Group {
+                    if state.assemblyView != nil {
+                        AssemblyViewToolbar(
+                            state: state,
+                            actions: assemblyViewActions,
+                            onToggleGizmo: onToggleGizmo,
+                            onToggleMeasure: measureActions.toggle,
+                            onToggleAssembly: assemblyActions.toggle,
+                            onTogglePainting: onTogglePainting
+                        )
+                    } else {
+                        canvasToolbar(toolColumn, defaultText)
+                    }
                 }
+                .padding(.leading, OrcaSidebarToggleSpace - CanvasMargin)
             }
-            .padding(.leading, OrcaSidebarToggleSpace - CanvasMargin)
             // _render_paint_toolbar(): the assembly view's filament buttons.
             if state.assemblyView != nil { AssemblyPaintToolbar(state: state, onFill: assemblyViewActions.fillColor) }
             toolWindow
@@ -2617,10 +2729,11 @@ private struct ObjectInfoNotification: View {
 /// (GLCanvas3D::_init_main_toolbar), a separator, the gizmos a single-filament
 /// FFF printer shows (GLGizmosManager::get_selectable_idxs), a separator, and
 /// the assembly view toolbar. The calibration cube follows Add. Tools whose
-/// features the app does not have yet stay disabled.
+/// features the app does not have yet stay disabled. The [gizmoTools] stand
+/// in their own column on a wide canvas, and the row then shrinks its tools to
+/// fit ([fitted]).
 private struct CanvasToolbar: View {
     let state: PrepareUiState
-    let onTogglePainting: (PaintKind) -> Void
     let onAddModel: () -> Void
     let onAddCalibrationCube: () -> Void
     let onAddPlate: () -> Void
@@ -2629,17 +2742,150 @@ private struct CanvasToolbar: View {
     let onRemoveInstance: () -> Void
     let onSplit: (ObjectEdit) -> Void
     let onToggleArrange: () -> Void
-    let onToggleGizmo: (PlateGizmo) -> Void
-    var onToggleCut: () -> Void = {}
     var onToggleLayerEditing: () -> Void = {}
-    var onToggleText: () -> Void = {}
-    var onToggleMeasure: () -> Void = {}
-    var onToggleBrimEars: () -> Void = {}
-    var onToggleMeshBoolean: () -> Void = {}
-    var onToggleAssembly: () -> Void = {}
+    var gizmoTools: GizmoTools? = nil
     var onOpenAssemblyView: () -> Void = {}
     var selectionMode: Bool = false
     var onToggleSelectionMode: () -> Void = {}
+    var fitted: Bool = false
+
+    var body: some View {
+        if fitted {
+            OrcaFittedCanvasToolbar(vertical: false) {
+                mainTools
+            }
+        } else {
+            OrcaCanvasToolbar {
+                mainTools
+            }
+        }
+    }
+
+    private var mainTools: MainTools {
+        MainTools(
+            state: state,
+            onAddModel: onAddModel,
+            onAddCalibrationCube: onAddCalibrationCube,
+            onAddPlate: onAddPlate,
+            onAutoOrient: onAutoOrient,
+            onAddInstance: onAddInstance,
+            onRemoveInstance: onRemoveInstance,
+            onSplit: onSplit,
+            onToggleArrange: onToggleArrange,
+            onToggleLayerEditing: onToggleLayerEditing,
+            gizmoTools: gizmoTools,
+            onOpenAssemblyView: onOpenAssemblyView,
+            selectionMode: selectionMode,
+            onToggleSelectionMode: onToggleSelectionMode,
+            fitted: fitted
+        )
+    }
+}
+
+/// The tools of [CanvasToolbar], in a row of either kind.
+///
+/// iOS: `fitted` tells the module's own tool, the selection mode's, that the
+/// row gives the tools their size, which the design system's tools know of
+/// their toolbar.
+private struct MainTools: View {
+    let state: PrepareUiState
+    let onAddModel: () -> Void
+    let onAddCalibrationCube: () -> Void
+    let onAddPlate: () -> Void
+    let onAutoOrient: () -> Void
+    let onAddInstance: () -> Void
+    let onRemoveInstance: () -> Void
+    let onSplit: (ObjectEdit) -> Void
+    let onToggleArrange: () -> Void
+    let onToggleLayerEditing: () -> Void
+    let gizmoTools: GizmoTools?
+    let onOpenAssemblyView: () -> Void
+    let selectionMode: Bool
+    let onToggleSelectionMode: () -> Void
+    let fitted: Bool
+
+    var body: some View {
+        // A phone's Ctrl and Shift for the canvas's selection: a tap adds a copy or takes it out,
+        // and a finger over empty space draws the selection rectangle (GLSelectionRectangle).
+        ModuleCanvasTool(
+            image: Image(selectionModeIcon, bundle: .module),
+            contentDescription: PrepareStrings.toolbarSelectionMode,
+            onClick: onToggleSelectionMode,
+            selected: selectionMode,
+            fitted: fitted
+        )
+        OrcaCanvasToolbarSeparator()
+        OrcaCanvasTool(.toolbarOpen, contentDescription: PrepareStrings.addModel, onClick: onAddModel, enabled: state.canEditPlate)
+        OrcaCanvasTool(.tab3dActive, contentDescription: PrepareStrings.addCalibrationCube, onClick: onAddCalibrationCube, enabled: state.canEditPlate)
+        OrcaCanvasTool(.toolbarAddPlate, contentDescription: PrepareStrings.toolbarAddPlate, onClick: onAddPlate, enabled: state.canAddPlate)
+        OrcaCanvasTool(.toolbarOrient, contentDescription: PrepareStrings.toolbarOrient, onClick: onAutoOrient, enabled: state.canArrange)
+        OrcaCanvasTool(
+            .toolbarArrange,
+            contentDescription: PrepareStrings.toolbarArrange,
+            onClick: onToggleArrange,
+            enabled: state.canArrange,
+            selected: state.arrangeOptionsOpen
+        )
+        OrcaCanvasToolbarSeparator()
+        OrcaCanvasTool(
+            .instanceAdd,
+            contentDescription: PrepareStrings.toolbarAddInstance,
+            onClick: onAddInstance,
+            enabled: state.canCopy
+        )
+        OrcaCanvasTool(
+            .instanceRemove,
+            contentDescription: PrepareStrings.toolbarRemoveInstance,
+            onClick: onRemoveInstance,
+            enabled: state.canRemoveCopy
+        )
+        // Plater::split_object() and split_volume() of the selected object.
+        OrcaCanvasTool(
+            .splitObjects,
+            contentDescription: PrepareStrings.toolbarSplitObjects,
+            onClick: { onSplit(.splitToObjects) },
+            enabled: state.canSplitToObjects
+        )
+        OrcaCanvasTool(
+            .splitParts,
+            contentDescription: PrepareStrings.toolbarSplitParts,
+            onClick: { onSplit(.splitToParts) },
+            enabled: state.canSplitToParts
+        )
+        // Plater::can_layers_editing(): one object selected, standing above the bed.
+        OrcaCanvasTool(
+            .toolbarVariableLayerHeight,
+            contentDescription: PrepareStrings.toolbarVariableLayerHeight,
+            onClick: onToggleLayerEditing,
+            enabled: state.canEditLayers || state.layerEditing != nil,
+            selected: state.layerEditing != nil
+        )
+        if let gizmoTools {
+            OrcaCanvasToolbarSeparator()
+            gizmoTools
+        }
+        OrcaCanvasToolbarSeparator()
+        // The assembly view toolbar's "Assembly View" (EVT_GLVIEWTOOLBAR_ASSEMBLE), which Plater::has_assmeble_view() enables.
+        OrcaCanvasTool(
+            .toolbarAssemble,
+            contentDescription: PrepareStrings.toolbarAssemblyView,
+            onClick: onOpenAssemblyView,
+            enabled: state.canOpenAssemblyView
+        )
+    }
+}
+
+/// The gizmos a single-filament FFF printer shows (GLGizmosManager::get_selectable_idxs), in a row or a column.
+private struct GizmoTools: View {
+    let state: PrepareUiState
+    let onTogglePainting: (PaintKind) -> Void
+    let onToggleGizmo: (PlateGizmo) -> Void
+    let onToggleCut: () -> Void
+    let onToggleText: () -> Void
+    let onToggleMeasure: () -> Void
+    let onToggleBrimEars: () -> Void
+    let onToggleMeshBoolean: () -> Void
+    let onToggleAssembly: () -> Void
 
     private func gizmo(_ icon: OrcaIconName, _ name: String, _ gizmo: PlateGizmo?) -> OrcaCanvasTool {
         OrcaCanvasTool(
@@ -2652,161 +2898,96 @@ private struct CanvasToolbar: View {
     }
 
     var body: some View {
-        OrcaCanvasToolbar {
-            // A phone's Ctrl and Shift for the canvas's selection: a tap adds a copy or takes it out,
-            // and a finger over empty space draws the selection rectangle (GLSelectionRectangle).
-            ModuleCanvasTool(
-                image: Image(selectionModeIcon, bundle: .module),
-                contentDescription: PrepareStrings.toolbarSelectionMode,
-                onClick: onToggleSelectionMode,
-                selected: selectionMode
-            )
-            OrcaCanvasToolbarSeparator()
-            OrcaCanvasTool(.toolbarOpen, contentDescription: PrepareStrings.addModel, onClick: onAddModel, enabled: state.canEditPlate)
-            OrcaCanvasTool(.tab3dActive, contentDescription: PrepareStrings.addCalibrationCube, onClick: onAddCalibrationCube, enabled: state.canEditPlate)
-            OrcaCanvasTool(.toolbarAddPlate, contentDescription: PrepareStrings.toolbarAddPlate, onClick: onAddPlate, enabled: state.canAddPlate)
-            OrcaCanvasTool(.toolbarOrient, contentDescription: PrepareStrings.toolbarOrient, onClick: onAutoOrient, enabled: state.canArrange)
+        gizmo(.toolbarMove, PrepareStrings.gizmoMove, .move)
+        gizmo(.toolbarRotate, PrepareStrings.gizmoRotate, .rotate)
+        gizmo(.toolbarScale, PrepareStrings.gizmoScale, .scale)
+        gizmo(.toolbarFlatten, PrepareStrings.gizmoLayOnFace, .layOnFace)
+        // GLGizmoCut3D: on_is_activable() is a single full instance selected,
+        // but for the dowel a cut made an object of; simple mode has no Cut.
+        if state.cutSelectable {
             OrcaCanvasTool(
-                .toolbarArrange,
-                contentDescription: PrepareStrings.toolbarArrange,
-                onClick: onToggleArrange,
-                enabled: state.canArrange,
-                selected: state.arrangeOptionsOpen
-            )
-            OrcaCanvasToolbarSeparator()
-            OrcaCanvasTool(
-                .instanceAdd,
-                contentDescription: PrepareStrings.toolbarAddInstance,
-                onClick: onAddInstance,
-                enabled: state.canCopy
-            )
-            OrcaCanvasTool(
-                .instanceRemove,
-                contentDescription: PrepareStrings.toolbarRemoveInstance,
-                onClick: onRemoveInstance,
-                enabled: state.canRemoveCopy
-            )
-            // Plater::split_object() and split_volume() of the selected object.
-            OrcaCanvasTool(
-                .splitObjects,
-                contentDescription: PrepareStrings.toolbarSplitObjects,
-                onClick: { onSplit(.splitToObjects) },
-                enabled: state.canSplitToObjects
-            )
-            OrcaCanvasTool(
-                .splitParts,
-                contentDescription: PrepareStrings.toolbarSplitParts,
-                onClick: { onSplit(.splitToParts) },
-                enabled: state.canSplitToParts
-            )
-            // Plater::can_layers_editing(): one object selected, standing above the bed.
-            OrcaCanvasTool(
-                .toolbarVariableLayerHeight,
-                contentDescription: PrepareStrings.toolbarVariableLayerHeight,
-                onClick: onToggleLayerEditing,
-                enabled: state.canEditLayers || state.layerEditing != nil,
-                selected: state.layerEditing != nil
-            )
-            OrcaCanvasToolbarSeparator()
-            gizmo(.toolbarMove, PrepareStrings.gizmoMove, .move)
-            gizmo(.toolbarRotate, PrepareStrings.gizmoRotate, .rotate)
-            gizmo(.toolbarScale, PrepareStrings.gizmoScale, .scale)
-            gizmo(.toolbarFlatten, PrepareStrings.gizmoLayOnFace, .layOnFace)
-            // GLGizmoCut3D: on_is_activable() is a single full instance selected,
-            // but for the dowel a cut made an object of; simple mode has no Cut.
-            if state.cutSelectable {
-                OrcaCanvasTool(
-                    .toolbarCut,
-                    contentDescription: PrepareStrings.gizmoCut,
-                    onClick: onToggleCut,
-                    enabled: state.canCut,
-                    selected: state.cut != nil
-                )
-            }
-            // GLGizmoMeshBoolean: two volumes of the selected copy joined, subtracted or intersected.
-            OrcaCanvasTool(
-                .toolbarMeshboolean,
-                contentDescription: PrepareStrings.gizmoMeshBoolean,
-                onClick: onToggleMeshBoolean,
-                enabled: state.canMeshBoolean || state.meshBoolean != nil,
-                selected: state.meshBoolean != nil
-            )
-            // GLGizmoFdmSupports: supports are enforced or blocked where they are painted.
-            OrcaCanvasTool(
-                .toolbarSupport,
-                contentDescription: PrepareStrings.gizmoSupportPainting,
-                onClick: { onTogglePainting(.supports) },
-                enabled: state.canPaintFacets,
-                selected: state.painting?.kind == .supports
-            )
-            // GLGizmoSeam: the seam is enforced or blocked where it is painted.
-            OrcaCanvasTool(
-                .toolbarSeam,
-                contentDescription: PrepareStrings.gizmoSeamPainting,
-                onClick: { onTogglePainting(.seam) },
-                enabled: state.canPaintFacets,
-                selected: state.painting?.kind == .seam
-            )
-            // GLGizmoFuzzySkin: the walls get fuzzy skin where it is painted.
-            OrcaCanvasTool(
-                .toolbarFuzzySkinPaint,
-                contentDescription: PrepareStrings.gizmoFuzzySkinPainting,
-                onClick: { onTogglePainting(.fuzzySkin) },
-                enabled: state.canPaintFacets,
-                selected: state.painting?.kind == .fuzzySkin
-            )
-            // GLGizmoMmuSegmentation: the object is painted with the filaments of the plate;
-            // on_is_selectable(): the toolbar has it with more than one filament.
-            if state.filamentColors.count > 1 {
-                OrcaCanvasTool(
-                    .mmuSegmentation,
-                    contentDescription: PrepareStrings.gizmoColorPainting,
-                    onClick: { onTogglePainting(.color) },
-                    enabled: state.canPaint,
-                    selected: state.painting?.kind == .color
-                )
-            }
-            // GLGizmoEmboss: the tool opens on the selected text, or adds a text.
-            OrcaCanvasTool(
-                .toolbarText,
-                contentDescription: PrepareStrings.gizmoEmboss,
-                onClick: onToggleText,
-                enabled: state.canEditPlate,
-                selected: state.text != nil
-            )
-            // GLGizmoMeasure: the selected volumes are measured.
-            OrcaCanvasTool(
-                .toolbarMeasure,
-                contentDescription: PrepareStrings.gizmoMeasure,
-                onClick: onToggleMeasure,
-                enabled: state.canMeasure,
-                selected: state.measure != nil && state.measure?.assembly == nil
-            )
-            // GLGizmoAssembly: two selected volumes are assembled.
-            OrcaCanvasTool(
-                .toolbarAssembly,
-                contentDescription: PrepareStrings.gizmoAssembly,
-                onClick: onToggleAssembly,
-                enabled: state.canAssemble,
-                selected: state.measure?.assembly != nil
-            )
-            // GLGizmoBrimEars: ears of the brim placed under the selected copy.
-            OrcaCanvasTool(
-                .toolbarBrimears,
-                contentDescription: PrepareStrings.gizmoBrimEars,
-                onClick: onToggleBrimEars,
-                enabled: state.canEditBrimEars,
-                selected: state.brimEars != nil
-            )
-            OrcaCanvasToolbarSeparator()
-            // The assembly view toolbar's "Assembly View" (EVT_GLVIEWTOOLBAR_ASSEMBLE), which Plater::has_assmeble_view() enables.
-            OrcaCanvasTool(
-                .toolbarAssemble,
-                contentDescription: PrepareStrings.toolbarAssemblyView,
-                onClick: onOpenAssemblyView,
-                enabled: state.canOpenAssemblyView
+                .toolbarCut,
+                contentDescription: PrepareStrings.gizmoCut,
+                onClick: onToggleCut,
+                enabled: state.canCut,
+                selected: state.cut != nil
             )
         }
+        // GLGizmoMeshBoolean: two volumes of the selected copy joined, subtracted or intersected.
+        OrcaCanvasTool(
+            .toolbarMeshboolean,
+            contentDescription: PrepareStrings.gizmoMeshBoolean,
+            onClick: onToggleMeshBoolean,
+            enabled: state.canMeshBoolean || state.meshBoolean != nil,
+            selected: state.meshBoolean != nil
+        )
+        // GLGizmoFdmSupports: supports are enforced or blocked where they are painted.
+        OrcaCanvasTool(
+            .toolbarSupport,
+            contentDescription: PrepareStrings.gizmoSupportPainting,
+            onClick: { onTogglePainting(.supports) },
+            enabled: state.canPaintFacets,
+            selected: state.painting?.kind == .supports
+        )
+        // GLGizmoSeam: the seam is enforced or blocked where it is painted.
+        OrcaCanvasTool(
+            .toolbarSeam,
+            contentDescription: PrepareStrings.gizmoSeamPainting,
+            onClick: { onTogglePainting(.seam) },
+            enabled: state.canPaintFacets,
+            selected: state.painting?.kind == .seam
+        )
+        // GLGizmoFuzzySkin: the walls get fuzzy skin where it is painted.
+        OrcaCanvasTool(
+            .toolbarFuzzySkinPaint,
+            contentDescription: PrepareStrings.gizmoFuzzySkinPainting,
+            onClick: { onTogglePainting(.fuzzySkin) },
+            enabled: state.canPaintFacets,
+            selected: state.painting?.kind == .fuzzySkin
+        )
+        // GLGizmoMmuSegmentation: the object is painted with the filaments of the plate;
+        // on_is_selectable(): the toolbar has it with more than one filament.
+        if state.filamentColors.count > 1 {
+            OrcaCanvasTool(
+                .mmuSegmentation,
+                contentDescription: PrepareStrings.gizmoColorPainting,
+                onClick: { onTogglePainting(.color) },
+                enabled: state.canPaint,
+                selected: state.painting?.kind == .color
+            )
+        }
+        // GLGizmoEmboss: the tool opens on the selected text, or adds a text.
+        OrcaCanvasTool(
+            .toolbarText,
+            contentDescription: PrepareStrings.gizmoEmboss,
+            onClick: onToggleText,
+            enabled: state.canEditPlate,
+            selected: state.text != nil
+        )
+        // GLGizmoMeasure: the selected volumes are measured.
+        OrcaCanvasTool(
+            .toolbarMeasure,
+            contentDescription: PrepareStrings.gizmoMeasure,
+            onClick: onToggleMeasure,
+            enabled: state.canMeasure,
+            selected: state.measure != nil && state.measure?.assembly == nil
+        )
+        // GLGizmoAssembly: two selected volumes are assembled.
+        OrcaCanvasTool(
+            .toolbarAssembly,
+            contentDescription: PrepareStrings.gizmoAssembly,
+            onClick: onToggleAssembly,
+            enabled: state.canAssemble,
+            selected: state.measure?.assembly != nil
+        )
+        // GLGizmoBrimEars: ears of the brim placed under the selected copy.
+        OrcaCanvasTool(
+            .toolbarBrimears,
+            contentDescription: PrepareStrings.gizmoBrimEars,
+            onClick: onToggleBrimEars,
+            enabled: state.canEditBrimEars,
+            selected: state.brimEars != nil
+        )
     }
 }
 
@@ -4080,7 +4261,7 @@ private func preparePreview(_ state: PrepareUiState, _ layout: OrcaWindowLayout)
         .orcinusTheme(darkTheme: true)
 }
 
-#Preview("Wide", traits: .fixedLayout(width: 1000, height: 640)) {
+#Preview("Expanded", traits: .fixedLayout(width: 1000, height: 640)) {
     var state = previewState
     state.slicing = nil
     state.selectedObject = 0
@@ -4277,20 +4458,61 @@ private struct ModuleCanvasTool: View {
     let onClick: () -> Void
     var enabled: Bool = true
     var selected: Bool = false
+    /// The tool stands in an OrcaFittedCanvasToolbar, which gives it its size.
+    var fitted: Bool = false
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
         let colors = theme.colors
         let tint: Color? = if !enabled { colors.textDisabledOnBox } else if selected { nil } else { colors.onCanvasPanel }
         Button(action: onClick) {
-            OrcaIconView(image: image, tint: tint, size: theme.dimensions.iconLarge)
-                .frame(width: 40, height: 40)
-                .orcaMinimumTouchTarget()
+            if fitted {
+                OrcaIconView(image: image, tint: tint, size: theme.dimensions.iconLarge)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                OrcaIconView(image: image, tint: tint, size: theme.dimensions.iconLarge)
+                    .frame(width: 40, height: 40)
+                    .orcaMinimumTouchTarget()
+            }
         }
         .buttonStyle(.orcaPlain)
         .disabled(!enabled)
         .accessibilityLabel(contentDescription)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The navigator and the canvas's buttons at the top right corner: in a row on
+/// a wide canvas, the buttons first and the navigator at the corner, and in a
+/// column on a phone, the navigator over the buttons, centred. Kotlin calls a
+/// Row or a Column of the two; one layout of both keeps the two views as the
+/// window changes, so the navigator's place is not given up for a moment and
+/// an open menu of the buttons stays. The Preview page has the same.
+private struct NavigatorStack: Layout {
+    let row: Bool
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let gaps = spacing * CGFloat(max(sizes.count - 1, 0))
+        return row
+            ? CGSize(width: sizes.reduce(0) { $0 + $1.width } + gaps, height: sizes.map(\.height).max() ?? 0)
+            : CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.reduce(0) { $0 + $1.height } + gaps)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var at = row ? bounds.minX : bounds.minY
+        // The row has the buttons first, the navigator at the corner.
+        for subview in row ? Array(subviews.reversed()) : Array(subviews) {
+            let size = subview.sizeThatFits(.unspecified)
+            if row {
+                subview.place(at: CGPoint(x: at, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(size))
+                at += size.width + spacing
+            } else {
+                subview.place(at: CGPoint(x: bounds.midX, y: at), anchor: .top, proposal: ProposedViewSize(size))
+                at += size.height + spacing
+            }
+        }
     }
 }
 

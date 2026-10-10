@@ -1596,6 +1596,20 @@ public final class PrepareViewModel {
         }
     }
 
+    /// GLGizmoCut3D::shift_cut(): Up and Down move the plane by [delta] millimetres along its normal, as one step of Undo.
+    public func shiftCutPlane(_ delta: Double) {
+        guard let mode = view.value.cut else { return }
+        guard let plane = mode.plane else { return }
+        let center = CutPlanes.center(plane)
+        let normal = CutPlanes.normal(plane)
+        guard let moved = movedCut(mode, Vector3(x: center.x + normal.x * delta, y: center.y + normal.y * delta, z: center.z + normal.z * delta)) else { return }
+        updateCut(snapshot: true) { cut in
+            var cut = cut
+            cut.plane = moved
+            return cut
+        }
+    }
+
     /// "Reset cutting plane": reset_cut_plane().
     public func resetCutPlane() {
         guard let center = view.value.cut?.boundsCenter else { return }
