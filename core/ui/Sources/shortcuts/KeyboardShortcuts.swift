@@ -270,19 +270,27 @@ private struct ShortcutCanvasFocus: ViewModifier {
             // canvas.requester.requestFocus()
             .onChange(of: canvas.focusRequests) { requestFocus() }
             // LaunchedEffect(canvas) { canvas.requestFocus() }
-            .onAppear { requestFocus() }
+            // iOS: SwiftUI tells that the view appears again whenever it lays the
+            // page out anew, as when a text field of the sidebar takes the keyboard
+            // or a page over the workspace closes: the field being edited keeps
+            // the focus then, which only the canvas asked for takes from it.
+            .onAppear { requestFocus(fromField: false) }
             // DisposableEffect(canvas) { onDispose { shortcuts?.setCanvasFocused(page, false) } }
             .onDisappear { shortcuts?.setCanvasFocused(canvas.page, false) }
     }
 
     /// FocusRequester.requestFocus(), which takes the focus from a text field
-    /// too. SwiftUI moves no focus from a text field (UIKit's first responder)
-    /// to a view that types nothing: it lets the field go and focuses nothing.
-    /// So a field lets go of the keyboard first, then the canvas takes it.
-    private func requestFocus() {
+    /// too (`fromField`). SwiftUI moves no focus from a text field (UIKit's
+    /// first responder) to a view that types nothing: it lets the field go and
+    /// focuses nothing. So a field lets go of the keyboard first, then the
+    /// canvas takes it.
+    private func requestFocus(fromField: Bool = true) {
         if focused { return }
         #if canImport(UIKit)
-        if let field = FirstResponder.current, field is UITextInput { field.resignFirstResponder() }
+        if let field = FirstResponder.current, field is UITextInput {
+            if !fromField { return }
+            field.resignFirstResponder()
+        }
         #endif
         focused = true
     }
