@@ -2996,27 +2996,38 @@
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/DeviceScreen.kt": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Sources/DeviceScreen.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "WebView — WKWebView. Нет аналога у WebKit: страницы ошибки (недоступная страница — пустой белый вид), запрета масштабирования, режима mixed content, вывода консоли. Выбор файла — UIDocumentPickerViewController. Ошибки Kotlin, не перенесённые: нет onShowFileChooser (у WebKit свой выбор файла); onCreateWindow читает hitTestResult, поэтому window.open() вне ссылки ничего не открывает."
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/DeviceViewModel.kt": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Sources/DeviceViewModel.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Замечания к Kotlin (перенесено): reload() в LaunchedEffect повторяет загрузку из init (для Elegoo — два запроса серийного номера); смена Developer mode доходит до &dev=true только при следующей загрузке."
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/ElegooPageBridge.kt": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Sources/ElegooPageBridge.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "addJavascriptInterface — WKScriptMessageHandler «wx» со скриптом document-start. Ошибки Kotlin (перенесено): мост создаётся при каждой рекомпозиции, флаг uploading сбрасывается; второй open_file_dialog при открытом выборе оставляет первый без ответа. Скрипт API-ключа не добавляет заголовок, когда страница передаёт объект Headers."
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/navigation/DeviceNavigation.kt": {
       "module": "feature/device",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "feature/device/Sources/navigation/DeviceNavigation.swift"
+      ],
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "feature/device/src/main/res/values-ca/strings.xml": {
       "module": "feature/device",
