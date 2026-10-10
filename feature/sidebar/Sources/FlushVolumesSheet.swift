@@ -9,17 +9,23 @@ import SwiftUI
 /// the print changes from one filament to another, a volume per pair. The
 /// desktop dialog is a table with a row and a column per filament; a phone shows
 /// the same table, scrolled sideways when the plate has many filaments, with the
-/// filament of every row and column marked by its colour.
+/// filament of every row and column marked by its colour. A larger window shows
+/// it as a dialog as wide as the table, as WipingDialog sizes itself to its
+/// table (at least FromDIP(350), the table at most FromDIP(1000)).
 ///
-/// iOS: a sheet, shown while `volumes` is set, as tall as the table, with its
-/// title and OK in the sheet's bar; Re-calculate stays under the table. A
-/// swipe down is `onDismiss`.
+/// iOS: the design system's OrcaSheet, shown while `volumes` is set: a bottom
+/// sheet on a phone, the dialog on a larger window. Its column is Kotlin's:
+/// the title first, and Re-calculate and OK side by side under the table; the
+/// column scrolls where the table is taller than the sheet. A swipe down, or a
+/// tap beside the dialog, is `onDismiss`.
 struct FlushVolumesSheet: ViewModifier {
     let volumes: FlushVolumes?
     /// The colour of every filament of the plate, as the sidebar shows them.
     let colors: [Color]
     let onDismiss: () -> Void
     let onApply: (_ matrix: [Double], _ multipliers: [Double]) -> Void
+    /// iOS: the filaments of the table shown last, whose width the dialog keeps while it goes away.
+    @State private var filaments = 0
 
     init(
         volumes: FlushVolumes?,
@@ -34,9 +40,15 @@ struct FlushVolumesSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: volumes, onDismissRequest: onDismiss) { volumes in
-            FlushVolumesContent(volumes: volumes, colors: colors, onApply: onApply)
-        }
+        // WipingDialog: the table's width with the dialog's fixed overhead of FromDIP(100).
+        let dialogWidth = min(headerWidth + cellWidth * CGFloat(volumes?.filaments ?? filaments), maxTableWidth) + dialogOverhead
+        content
+            .orcaSheet(value: volumes, onDismissRequest: onDismiss, dialogWidth: max(dialogWidth, minDialogWidth)) { volumes in
+                FlushVolumesContent(volumes: volumes, colors: colors, onApply: onApply)
+            }
+            .onChange(of: volumes?.filaments, initial: true) {
+                if let count = volumes?.filaments { filaments = count }
+            }
     }
 }
 
@@ -83,85 +95,92 @@ private struct FlushVolumesContent: View {
         let filaments = volumes.filaments
         // A printer with one nozzle has a single table, as the desktop dialog shows.
         let nozzle = 0
-        DialogSheet(
-            catalog.translate("Flushing volumes"),
-            dismiss: nil,
-            confirm: DialogButton(catalog.translate("OK"), action: apply)
-        ) {
-            Text(catalog.translate("Flushing volume (mm³) for each filament pair."))
-                .foregroundStyle(themeColors.textSide)
-                .font(theme.typography.body12)
-            Text(String(format: catalog.translate("Suggestion: Flushing Volume in range [%d, %d]"), locale: locale, 0, suggestedMax))
-                .foregroundStyle(themeColors.textSide)
-                .font(theme.typography.body12)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(catalog.translate("Flushing volumes"))
+                    .foregroundStyle(themeColors.text)
+                    .font(theme.typography.head16)
+                    .padding(.vertical, 4)
+                Text(catalog.translate("Flushing volume (mm³) for each filament pair."))
+                    .foregroundStyle(themeColors.textSide)
+                    .font(theme.typography.body12)
+                Text(String(format: catalog.translate("Suggestion: Flushing Volume in range [%d, %d]"), locale: locale, 0, suggestedMax))
+                    .foregroundStyle(themeColors.textSide)
+                    .font(theme.typography.body12)
+                    .padding(.bottom, 8)
+
+                HStack(alignment: .center, spacing: 0) {
+                    Text(catalog.translate("Multiplier"))
+                        .foregroundStyle(themeColors.text)
+                        .font(theme.typography.body14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    OrcaTextField(
+                        multipliers.getOrNull(nozzle) ?? "1.00",
+                        onValueChange: { typed in multipliers = replaced(multipliers, nozzle, typed) }
+                    )
+                    .keyboardType(.decimalPad)
+                    .submitLabel(.done)
+                    .frame(width: 120)
+                }
                 .padding(.bottom, 8)
 
-            HStack(alignment: .center, spacing: 0) {
-                Text(catalog.translate("Multiplier"))
-                    .foregroundStyle(themeColors.text)
-                    .font(theme.typography.body14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                OrcaTextField(
-                    multipliers.getOrNull(nozzle) ?? "1.00",
-                    onValueChange: { typed in multipliers = replaced(multipliers, nozzle, typed) }
-                )
-                .keyboardType(.decimalPad)
-                .submitLabel(.done)
-                .frame(width: 120)
-            }
-            .padding(.bottom, 8)
-
-            // The table: a column per filament printed into, a row per filament
-            // printed from, as the desktop dialog lays it out.
-            ScrollView(.horizontal) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: 0) {
-                        Color.clear.frame(width: headerWidth, height: 0)
-                        ForEach(0..<filaments, id: \.self) { to in FilamentHeader(to, colors) }
-                    }
-                    ForEach(0..<filaments, id: \.self) { from in
+                // The table: a column per filament printed into, a row per filament
+                // printed from, as the desktop dialog lays it out.
+                ScrollView(.horizontal) {
+                    VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .center, spacing: 0) {
-                            // Compose's width(72.dp) of the header is held to the 40 dp of its box.
-                            FilamentHeader(from, colors, width: headerWidth)
-                                .frame(width: headerWidth, alignment: .leading)
-                            ForEach(0..<filaments, id: \.self) { to in
-                                let at = nozzle * filaments * filaments + from * filaments + to
-                                if from == to {
-                                    // A filament is never flushed into itself.
-                                    Text("—")
-                                        .foregroundStyle(themeColors.textDisabled)
-                                        .font(theme.typography.body14)
-                                        .multilineTextAlignment(.center)
+                            Color.clear.frame(width: headerWidth, height: 0)
+                            ForEach(0..<filaments, id: \.self) { to in FilamentHeader(to, colors) }
+                        }
+                        ForEach(0..<filaments, id: \.self) { from in
+                            HStack(alignment: .center, spacing: 0) {
+                                // Compose's width(72.dp) of the header is held to the 40 dp of its box.
+                                FilamentHeader(from, colors, width: headerWidth)
+                                    .frame(width: headerWidth, alignment: .leading)
+                                ForEach(0..<filaments, id: \.self) { to in
+                                    let at = nozzle * filaments * filaments + from * filaments + to
+                                    if from == to {
+                                        // A filament is never flushed into itself.
+                                        Text("—")
+                                            .foregroundStyle(themeColors.textDisabled)
+                                            .font(theme.typography.body14)
+                                            .multilineTextAlignment(.center)
+                                            .frame(width: cellWidth)
+                                    } else {
+                                        OrcaTextField(
+                                            cells.getOrNull(at) ?? "0",
+                                            onValueChange: { typed in cells = replaced(cells, at, typed) }
+                                        )
+                                        .keyboardType(.numberPad)
+                                        .submitLabel(.next)
+                                        .padding(.horizontal, 2)
                                         .frame(width: cellWidth)
-                                } else {
-                                    OrcaTextField(
-                                        cells.getOrNull(at) ?? "0",
-                                        onValueChange: { typed in cells = replaced(cells, at, typed) }
-                                    )
-                                    .keyboardType(.numberPad)
-                                    .submitLabel(.next)
-                                    .padding(.horizontal, 2)
-                                    .frame(width: cellWidth)
+                                    }
                                 }
                             }
+                            .padding(.top, 6)
                         }
-                        .padding(.top, 6)
                     }
                 }
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
 
-            HStack(spacing: 8) {
-                // The desktop dialog works the volumes out from the filament
-                // colours again (CalcFlushingVolumes). The table holds the
-                // volumes themselves; the multiplier is applied when the print
-                // changes filament, not here.
-                OrcaButton(catalog.translate("Re-calculate"), onClick: { cells = volumes.automatic.map(formatVolume) }, style: .regular)
-                    .orcaButtonFillsWidth()
+                HStack(spacing: 8) {
+                    // The desktop dialog works the volumes out from the filament
+                    // colours again (CalcFlushingVolumes). The table holds the
+                    // volumes themselves; the multiplier is applied when the print
+                    // changes filament, not here.
+                    OrcaButton(catalog.translate("Re-calculate"), onClick: { cells = volumes.automatic.map(formatVolume) }, style: .regular)
+                        .orcaButtonFillsWidth()
+                    OrcaButton(catalog.translate("OK"), onClick: apply)
+                        .orcaButtonFillsWidth()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         // remember(volumes): the table of other volumes starts again.
         .onChange(of: volumes) {
             cells = volumes.matrix.map(formatVolume)
@@ -211,6 +230,11 @@ private let maxMultiplier = 3.0
 
 private let cellWidth: CGFloat = 72
 private let headerWidth: CGFloat = 40
+
+/// WipingDialog's sizes: the table at most FromDIP(1000) wide, FromDIP(100) around it, the dialog at least FromDIP(350).
+private let maxTableWidth: CGFloat = 1000
+private let dialogOverhead: CGFloat = 100
+private let minDialogWidth: CGFloat = 350
 
 /// Kotlin's coerceIn(): `value` within `minimum` and `maximum`; NaN as it is.
 private func coerceIn(_ value: Double, _ minimum: Double, _ maximum: Double) -> Double {

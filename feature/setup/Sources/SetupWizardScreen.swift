@@ -363,18 +363,23 @@ private struct StealthPageContent: View {
                 .toggleStyle(RowToggleStyle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .orcaContentWidth(OrcaPageWidth.text)
             .padding(16)
         }
     }
 }
 
+/// The filament page (guide/22): the custom filaments, the filters and the
+/// filaments they list. A phone has them in one list; a larger window lays the
+/// filaments out in columns, and a large one puts the filters in a pane beside
+/// them, as the desktop page has its filter block over a wide table.
 private struct FilamentPageContent: View {
     let page: FilamentPageState
     let viewModel: SetupWizardViewModel
     let covered: Bool
     let onEditFilamentPreset: (_ filamentId: String, _ preset: String) -> Void
-    @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
+    @Environment(\.orcaWindowLayout) private var layout
 
     var body: some View {
         ZStack {
@@ -389,138 +394,252 @@ private struct FilamentPageContent: View {
         .modifier(CustomFilamentDialogs(viewModel: viewModel, covered: covered, onEditFilamentPreset: onEditFilamentPreset))
     }
 
-    private var list: some View {
-        let colors = theme.colors
+    /// iOS: LazyVerticalGrid's items of the whole line (GridItemSpan(maxLineSpan))
+    /// are the header of the grid's section, which spans its columns.
+    @ViewBuilder private var list: some View {
         let listed = page.listedLines
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                // item(key = "custom")
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 0) {
-                        Text(SetupStrings.customFilaments)
-                            .foregroundStyle(colors.text)
-                            .font(theme.typography.head15)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        OrcaButton(
-                            SetupStrings.createNewFilament,
-                            onClick: { viewModel.openCreateFilament() },
-                            style: .regular
-                        )
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                    ForEach(viewModel.custom.indices, id: \.self) { index in
-                        let filament = viewModel.custom[index]
-                        HStack(spacing: 0) {
-                            Text(filament.name)
-                                .foregroundStyle(colors.text)
-                                .font(theme.typography.body13)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            OrcaIconButton(
-                                .edit,
-                                contentDescription: catalog.translate("Edit Filament"),
-                                onClick: { viewModel.editFilament(filament.id) }
-                            )
-                        }
-                        .padding(.leading, 16)
-                        .padding(.trailing, 4)
-                    }
+        // GridCells.Adaptive(minSize = FILAMENT_COLUMN_WIDTH)
+        let columns = [GridItem(.adaptive(minimum: filamentColumnWidth), spacing: 0, alignment: .topLeading)]
+        switch layout {
+        case .compact:
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    // item(key = "custom")
+                    CustomFilaments(viewModel: viewModel)
+                    // item(key = "filters")
+                    FilamentFilters(page: page, visible: listed.count, viewModel: viewModel, wrap: false)
+                    if listed.isEmpty { NothingFound() }
+                    ForEach(listed, id: \.self) { index in FilamentLineRow(page: page, index: index, viewModel: viewModel) }
                 }
-                .padding(.top, 4)
-                // item(key = "filters")
-                VStack(alignment: .leading, spacing: 0) {
-                    FilterChips(
-                        title: SetupStrings.printer,
-                        items: Array(page.models.indices),
-                        label: { page.models[$0].id },
-                        checked: { page.machines.contains($0) },
-                        allChecked: page.machines.count == page.models.count,
-                        onToggle: { viewModel.toggleMachine($0) },
-                        onToggleAll: { viewModel.toggleAllMachines() }
-                    )
-                    FilterChips(
-                        title: SetupStrings.filamentType,
-                        items: page.types,
-                        label: { $0 },
-                        checked: { page.checkedTypes.contains($0) },
-                        allChecked: page.checkedTypes.count == page.types.count,
-                        onToggle: { viewModel.toggleType($0) },
-                        onToggleAll: { viewModel.toggleAllTypes() }
-                    )
-                    FilterChips(
-                        title: SetupStrings.vendor,
-                        items: page.vendors,
-                        label: { $0 },
-                        checked: { page.checkedVendors.contains($0) },
-                        allChecked: page.checkedVendors.count == page.vendors.count,
-                        onToggle: { viewModel.toggleFilamentVendor($0) },
-                        onToggleAll: { viewModel.toggleAllFilamentVendors() }
-                    )
-                    SearchField(value: page.search, onValueChange: { viewModel.setSearch($0) })
-                        .padding(.horizontal, 12)
-                        .padding(.top, 8)
-                    OrcaChoiceChips(
-                        [SetupStrings.showAll, SetupStrings.showChecked, SetupStrings.showUnchecked],
-                        selected: page.filter.ordinal,
-                        onSelect: { viewModel.setFilter(FilamentFilter.allCases[$0]) }
-                    )
-                    .padding(.top, 8)
-                    // UpdateStats(): checked / all [shown].
-                    HStack(spacing: 0) {
-                        let visible = listed.count
-                        Text(
-                            page.lines.count > visible
-                                ? SetupStrings.selectedCountFiltered(page.checked.count, page.lines.count, visible)
-                                : SetupStrings.selectedCount(page.checked.count, page.lines.count)
-                        )
-                        .foregroundStyle(colors.textSide)
-                        .font(theme.typography.body12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        OrcaLink(SetupStrings.all, onClick: { viewModel.checkListed(true) })
-                        Spacer()
-                            .frame(width: 16)
-                        OrcaLink(SetupStrings.clearAll, onClick: { viewModel.checkListed(false) })
-                    }
-                    .padding(.horizontal, 16)
-                    Rectangle()
-                        .fill(colors.separator)
-                        .frame(height: 1)
-                }
-                .padding(.top, 4)
-                if listed.isEmpty {
-                    Text(SetupStrings.nothingFound)
-                        .foregroundStyle(colors.textSide)
-                        .font(theme.typography.body14)
-                        .padding(16)
-                }
-                ForEach(listed, id: \.self) { index in
-                    let line = page.lines[index]
-                    Toggle(isOn: Binding(get: { page.checked.contains(index) }, set: { _ in viewModel.toggleLine(index) })) {
-                        HStack(spacing: 0) {
-                            OrcaCheckBox(checked: page.checked.contains(index), onCheckedChange: nil)
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(line.name)
-                                    .foregroundStyle(colors.text)
-                                    .font(theme.typography.body14)
-                                    .lineLimit(1)
-                                Text(verbatim: "\(line.vendor) · \(line.type)")
-                                    .foregroundStyle(colors.textSide)
-                                    .font(theme.typography.body11)
-                                    .orcaFirstLine()
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.leading, 4)
-                        .padding(.trailing, 16)
-                        .frame(maxWidth: .infinity, minHeight: theme.dimensions.minimumTouchTarget, alignment: .leading)
-                    }
-                    .toggleStyle(RowToggleStyle())
-                }
+                .padding(.bottom, 12)
             }
-            .padding(.bottom, 12)
+        case .medium:
+            ScrollView {
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
+                    Section {
+                        ForEach(listed, id: \.self) { index in FilamentLineRow(page: page, index: index, viewModel: viewModel) }
+                    } header: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            // item(key = "custom")
+                            CustomFilaments(viewModel: viewModel)
+                            // item(key = "filters")
+                            FilamentFilters(page: page, visible: listed.count, viewModel: viewModel, wrap: false)
+                            if listed.isEmpty { NothingFound() }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.bottom, 12)
+            }
+        case .expanded:
+            HStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        CustomFilaments(viewModel: viewModel)
+                        FilamentFilters(page: page, visible: listed.count, viewModel: viewModel, wrap: true)
+                    }
+                    .padding(.bottom, 12)
+                }
+                .frame(width: filterPaneWidth)
+                .frame(maxHeight: .infinity)
+                // VerticalDivider
+                Rectangle()
+                    .fill(theme.colors.separator)
+                    .frame(width: 1)
+                    .frame(maxHeight: .infinity)
+                ScrollView {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
+                        Section {
+                            ForEach(listed, id: \.self) { index in FilamentLineRow(page: page, index: index, viewModel: viewModel) }
+                        } header: {
+                            if listed.isEmpty {
+                                NothingFound()
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                    .padding(.top, 4)
+                    .padding(.bottom, 12)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 }
+
+/// "Custom Filaments" with its "Create New" and the filaments the user made, each with its edit button.
+private struct CustomFilaments: View {
+    let viewModel: SetupWizardViewModel
+    @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(SetupStrings.customFilaments)
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head15)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                OrcaButton(
+                    SetupStrings.createNewFilament,
+                    onClick: { viewModel.openCreateFilament() },
+                    style: .regular
+                )
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            ForEach(viewModel.custom.indices, id: \.self) { index in
+                let filament = viewModel.custom[index]
+                HStack(spacing: 0) {
+                    Text(filament.name)
+                        .foregroundStyle(colors.text)
+                        .font(theme.typography.body13)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    OrcaIconButton(
+                        .edit,
+                        contentDescription: catalog.translate("Edit Filament"),
+                        onClick: { viewModel.editFilament(filament.id) }
+                    )
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+/// The filters of the page (printer, type, vendor), the search, which lines
+/// show, and UpdateStats()'s count with "All" and "Clear all". `wrap` lays the
+/// chips out in lines, as the pane beside the filaments has the height for them.
+private struct FilamentFilters: View {
+    let page: FilamentPageState
+    let visible: Int
+    let viewModel: SetupWizardViewModel
+    let wrap: Bool
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            FilterChips(
+                title: SetupStrings.printer,
+                items: Array(page.models.indices),
+                label: { page.models[$0].id },
+                checked: { page.machines.contains($0) },
+                allChecked: page.machines.count == page.models.count,
+                onToggle: { viewModel.toggleMachine($0) },
+                onToggleAll: { viewModel.toggleAllMachines() },
+                wrap: wrap
+            )
+            FilterChips(
+                title: SetupStrings.filamentType,
+                items: page.types,
+                label: { $0 },
+                checked: { page.checkedTypes.contains($0) },
+                allChecked: page.checkedTypes.count == page.types.count,
+                onToggle: { viewModel.toggleType($0) },
+                onToggleAll: { viewModel.toggleAllTypes() },
+                wrap: wrap
+            )
+            FilterChips(
+                title: SetupStrings.vendor,
+                items: page.vendors,
+                label: { $0 },
+                checked: { page.checkedVendors.contains($0) },
+                allChecked: page.checkedVendors.count == page.vendors.count,
+                onToggle: { viewModel.toggleFilamentVendor($0) },
+                onToggleAll: { viewModel.toggleAllFilamentVendors() },
+                wrap: wrap
+            )
+            SearchField(value: page.search, onValueChange: { viewModel.setSearch($0) })
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+            OrcaChoiceChips(
+                [SetupStrings.showAll, SetupStrings.showChecked, SetupStrings.showUnchecked],
+                selected: page.filter.ordinal,
+                onSelect: { viewModel.setFilter(FilamentFilter.allCases[$0]) }
+            )
+            .padding(.top, 8)
+            // UpdateStats(): checked / all [shown].
+            HStack(spacing: 0) {
+                Text(
+                    page.lines.count > visible
+                        ? SetupStrings.selectedCountFiltered(page.checked.count, page.lines.count, visible)
+                        : SetupStrings.selectedCount(page.checked.count, page.lines.count)
+                )
+                .foregroundStyle(colors.textSide)
+                .font(theme.typography.body12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                OrcaLink(SetupStrings.all, onClick: { viewModel.checkListed(true) })
+                Spacer()
+                    .frame(width: 16)
+                OrcaLink(SetupStrings.clearAll, onClick: { viewModel.checkListed(false) })
+            }
+            .padding(.horizontal, 16)
+            if !wrap {
+                Rectangle()
+                    .fill(colors.separator)
+                    .frame(height: 1)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+/// A filament of the list: its check box, name, vendor and type.
+///
+/// iOS: Kotlin's composable FilamentLine; a Swift type cannot share the name
+/// of the page's FilamentLine (SetupPages.swift), as a Kotlin function can.
+private struct FilamentLineRow: View {
+    let page: FilamentPageState
+    let index: Int
+    let viewModel: SetupWizardViewModel
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        let line = page.lines[index]
+        Toggle(isOn: Binding(get: { page.checked.contains(index) }, set: { _ in viewModel.toggleLine(index) })) {
+            HStack(spacing: 0) {
+                OrcaCheckBox(checked: page.checked.contains(index), onCheckedChange: nil)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(line.name)
+                        .foregroundStyle(colors.text)
+                        .font(theme.typography.body14)
+                        .lineLimit(1)
+                    Text(verbatim: "\(line.vendor) · \(line.type)")
+                        .foregroundStyle(colors.textSide)
+                        .font(theme.typography.body11)
+                        .orcaFirstLine()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.leading, 4)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, minHeight: theme.dimensions.minimumTouchTarget, alignment: .leading)
+        }
+        .toggleStyle(RowToggleStyle())
+    }
+}
+
+private struct NothingFound: View {
+    @Environment(\.orcaTheme) private var theme
+
+    var body: some View {
+        Text(SetupStrings.nothingFound)
+            .foregroundStyle(theme.colors.textSide)
+            .font(theme.typography.body14)
+            .padding(16)
+    }
+}
+
+/// The least width of a column of filaments, which a name and its vendor fit.
+private let filamentColumnWidth: CGFloat = 280
+
+/// The pane of the filters beside the filaments.
+private let filterPaneWidth: CGFloat = 360
 
 /// The dialog on top of the filament page, which presents what shows over it:
 /// iOS presents an alert or a sheet over a sheet only from within it.
@@ -624,7 +743,7 @@ private struct FilamentPrompts: ViewModifier {
     }
 }
 
-/// A filter of the filament page: "All" and a chip per value.
+/// A filter of the filament page: "All" and a chip per value, in one scrolling line or, with `wrap`, in lines.
 private struct FilterChips<T: Hashable>: View {
     let title: String
     let items: [T]
@@ -633,6 +752,7 @@ private struct FilterChips<T: Hashable>: View {
     let allChecked: Bool
     let onToggle: (T) -> Void
     let onToggleAll: () -> Void
+    var wrap = false
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
@@ -643,16 +763,24 @@ private struct FilterChips<T: Hashable>: View {
             .padding(.leading, 16)
             .padding(.top, 8)
             .padding(.bottom, 4)
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ToggleChip(label: SetupStrings.all, checked: allChecked, onClick: onToggleAll)
-                ForEach(items, id: \.self) { item in
-                    ToggleChip(label: label(item), checked: checked(item), onClick: { onToggle(item) })
-                }
+        if wrap {
+            FlowRow(horizontalSpacing: 8, verticalSpacing: 8) { chips }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) { chips }
+                    .padding(.horizontal, 12)
             }
-            .padding(.horizontal, 12)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    @ViewBuilder private var chips: some View {
+        ToggleChip(label: SetupStrings.all, checked: allChecked, onClick: onToggleAll)
+        ForEach(items, id: \.self) { item in
+            ToggleChip(label: label(item), checked: checked(item), onClick: { onToggle(item) })
+        }
     }
 }
 

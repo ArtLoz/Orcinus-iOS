@@ -1,9 +1,11 @@
 // Port of :feature:sidebar Calibration.kt of the Android version.
 //
-// iOS: the dialogs of the tests are sheets with their title and OK in the
-// sheet's bar (core/ui's DialogSheet, copied below), shown while their value
-// is set; a swipe down is the sheet's onDismiss. The guide stays under the
-// fields. Their messages are iOS's alerts.
+// iOS: the dialogs of the tests are the design system's OrcaSheet, shown while
+// their value is set: a bottom sheet at the whole screen on a phone, a dialog
+// of a form's width in the middle of a larger window. Each draws Kotlin's
+// column: its title first, and the guide and OK in a row at the bottom. A
+// swipe down, or a tap beside the dialog, is the sheet's onDismiss. Their
+// messages are iOS's alerts.
 
 import CoreDesignSystem
 import CoreModel
@@ -71,6 +73,11 @@ struct CalibrationMenuItems: OrcaMenuComponent {
     }
 }
 
+/// The calibration dialogs of calib_dlg.cpp size to their labels and fields
+/// (FromDIP(120) each) with Fit(); a larger window shows them at the width of a
+/// dialog of a form.
+private let calibrationDialogWidth = OrcaDialogWidth.medium
+
 /// The filament types of Temp_Calibration_Dlg with the temperatures each starts and ends at (on_filament_type_changed).
 private let filamentTypes: [(name: String, start: Int, end: Int)] = [
     ("PLA", 230, 190),
@@ -102,7 +109,7 @@ struct TemperatureCalibrationSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) {
             TemperatureCalibrationContent(onStart: onStart)
         }
     }
@@ -162,12 +169,11 @@ private struct TemperatureCalibrationContent: View {
     var body: some View {
         let colors = theme.colors
         let degrees = catalog.translate("℃")
-        DialogSheet(
-            catalog.translate("Temperature calibration"),
-            dismiss: nil,
-            confirm: DialogButton(catalog.translate("OK"), action: ok)
-        ) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(catalog.translate("Temperature calibration"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
                 Text(catalog.translate("Filament type"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
@@ -186,10 +192,18 @@ private struct TemperatureCalibrationContent: View {
                 TemperatureField(catalog.translate("Start temp: "), start, degrees, onChange: { start = $0 }, onLeave: { start = validated(start) })
                 TemperatureField(catalog.translate("End temp: "), end, degrees, onChange: { end = $0 }, onLeave: { end = validated(end) })
                 TemperatureField(catalog.translate("Temp step: "), "5", degrees, enabled: false)
-                OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, temperatureGuide) }, style: .regular)
-                    .padding(.bottom, 12)
+                HStack(alignment: .center, spacing: 0) {
+                    OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, temperatureGuide) }, style: .regular)
+                    Spacer(minLength: 0)
+                    OrcaButton(catalog.translate("OK"), onClick: ok)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
         .onDisappear { CalibrationDialogs.temperature = TemperatureFigures(type: type, start: start, end: end) }
     }
@@ -292,7 +306,8 @@ enum RangeTest: Hashable, Sendable, CaseIterable {
     }
 }
 
-/// The dialog of a [RangeTest], as a sheet: its start, end and step, and OK once they are valid.
+/// The dialog of a [RangeTest], as a sheet on a phone and a dialog on a larger
+/// window: its start, end and step, and OK once they are valid.
 ///
 /// iOS: shown while `test` is set.
 struct RangeCalibrationSheet: ViewModifier {
@@ -307,7 +322,7 @@ struct RangeCalibrationSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: test, onDismissRequest: onDismiss) { test in
+        content.orcaSheet(value: test, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) { test in
             RangeCalibrationContent(test: test, onStart: onStart)
         }
     }
@@ -354,22 +369,29 @@ private struct RangeCalibrationContent: View {
     var body: some View {
         let colors = theme.colors
         let unit = catalog.translate(test.unit)
-        DialogSheet(
-            catalog.translate(test.title),
-            dismiss: nil,
-            confirm: DialogButton(catalog.translate("OK"), action: ok)
-        ) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(catalog.translate(test.title))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
                 Text(catalog.translate("Settings"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
                 NumberField(catalog.translate(test.startLabel), start, unit) { start = $0 }
                 NumberField(catalog.translate(test.endLabel), end, unit) { end = $0 }
                 NumberField(catalog.translate("Step") + ": ", step, unit) { step = $0 }
-                OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, test.guide) }, style: .regular)
-                    .padding(.bottom, 12)
+                HStack(alignment: .center, spacing: 0) {
+                    OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, test.guide) }, style: .regular)
+                    Spacer(minLength: 0)
+                    OrcaButton(catalog.translate("OK"), onClick: ok)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .dialogAlert("", value: invalid ? true : nil, actions: { _ in Button(catalog.translate("OK")) { invalid = false } }, message: { _ in Text(catalog.translate(test.invalidMessage)) })
         .onDisappear { CalibrationDialogs.ranges[test] = RangeFigures(start: start, end: end, step: step) }
     }
@@ -451,7 +473,7 @@ struct InputShapingFrequencySheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
+        content.orcaSheet(value: printer, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) { printer in
             InputShapingFrequencyContent(printer: printer, onStart: onStart)
         }
     }
@@ -551,7 +573,7 @@ struct InputShapingDampingSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
+        content.orcaSheet(value: printer, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) { printer in
             InputShapingDampingContent(printer: printer, onStart: onStart)
         }
     }
@@ -644,7 +666,7 @@ struct CorneringSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: printer, onDismissRequest: onDismiss) { printer in
+        content.orcaSheet(value: printer, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) { printer in
             CorneringContent(printer: printer, onStart: onStart)
         }
     }
@@ -724,16 +746,17 @@ private struct CorneringContent: View {
     }
 }
 
-/// A sheet of a test's dialog: its title, its content, and the guide and OK at the bottom.
+/// A sheet of a test's dialog, a dialog on a larger window: its title, its content, and the guide and OK at the bottom.
 ///
-/// iOS: the title and OK stand in the sheet's bar, the guide under the
-/// content; the sheet's swipe, Kotlin's `onDismiss`, is its modifier's.
+/// iOS: the column of the sheet its test's modifier presents (orcaSheet),
+/// whose swipe is Kotlin's `onDismiss`.
 private struct TestSheet<Content: View>: View {
     let title: String
     let guide: String
     let onOk: () -> Void
     let content: Content
     @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
     @Environment(\.openURL) private var openURL
 
     init(title: String, guide: String, onOk: @escaping () -> Void, @ViewBuilder content: () -> Content) {
@@ -744,14 +767,25 @@ private struct TestSheet<Content: View>: View {
     }
 
     var body: some View {
-        DialogSheet(title, dismiss: nil, confirm: DialogButton(catalog.translate("OK"), action: onOk)) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .foregroundStyle(theme.colors.text)
+                    .font(theme.typography.head16)
                 content
-                OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, guide) }, style: .regular)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                HStack(alignment: .center, spacing: 0) {
+                    OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, guide) }, style: .regular)
+                    Spacer(minLength: 0)
+                    OrcaButton(catalog.translate("OK"), onClick: onOk)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
@@ -920,7 +954,7 @@ struct FlowRateSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) {
             FlowRateContent(choice: choice, onChoice: onChoice, onStart: onStart)
         }
     }
@@ -950,15 +984,11 @@ private struct FlowRateContent: View {
     var body: some View {
         let colors = theme.colors
         let choice = choice
-        DialogSheet(
-            catalog.translate("Flow Ratio Calibration"),
-            dismiss: nil,
-            confirm: DialogButton(catalog.translate("OK")) {
-                // on_start(): the YOLO tests are linear, and every other type is the second pass.
-                onStart(FlowRateCalibration(linear: choice.type >= 2, pass: choice.type % 2 + 1, topSurfacePattern: flowPatterns[choice.pattern].pattern))
-            }
-        ) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 4) {
+                Text(catalog.translate("Flow Ratio Calibration"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
                 Text(catalog.translate("Calibration Test Type"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
@@ -986,11 +1016,22 @@ private struct FlowRateContent: View {
                         icon: OrcaIcon.image(flowPatterns[index].icon)
                     )
                 }
-                OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, flowRateGuide) }, style: .regular)
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
+                HStack(alignment: .center, spacing: 0) {
+                    OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, flowRateGuide) }, style: .regular)
+                    Spacer(minLength: 0)
+                    OrcaButton(catalog.translate("OK"), onClick: {
+                        // on_start(): the YOLO tests are linear, and every other type is the second pass.
+                        onStart(FlowRateCalibration(linear: choice.type >= 2, pass: choice.type % 2 + 1, topSurfacePattern: flowPatterns[choice.pattern].pattern))
+                    })
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
@@ -1141,7 +1182,7 @@ struct PressureAdvanceSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: isPresented ? true : nil, onDismissRequest: onDismiss) { _ in
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) {
             PressureAdvanceContent(choice: choice, onChoice: onChoice, onStart: onStart)
         }
     }
@@ -1245,12 +1286,11 @@ private struct PressureAdvanceContent: View {
     var body: some View {
         let colors = theme.colors
         let choice = choice
-        DialogSheet(
-            catalog.translate("PA Calibration"),
-            dismiss: nil,
-            confirm: DialogButton(catalog.translate("OK"), action: ok)
-        ) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(catalog.translate("PA Calibration"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
                 Text(catalog.translate("Extruder type"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
@@ -1301,10 +1341,18 @@ private struct PressureAdvanceContent: View {
                     catalog.translate("Comma-separated list of printing speeds"),
                     choice.method == paPattern
                 ) { speeds = $0 }
-                OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, pressureAdvanceGuide) }, style: .regular)
-                    .padding(.bottom, 12)
+                HStack(alignment: .center, spacing: 0) {
+                    OrcaButton(catalog.translate("Wiki Guide"), onClick: { openInBrowser(openURL, pressureAdvanceGuide) }, style: .regular)
+                    Spacer(minLength: 0)
+                    OrcaButton(catalog.translate("OK"), onClick: ok)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 12)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
         .onDisappear {
             CalibrationDialogs.accelerations = accelerations

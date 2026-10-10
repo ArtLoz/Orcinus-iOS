@@ -15,9 +15,11 @@ import UIKit
 /// The heights a range spans (ObjectList::edit_layer_range), which the desktop
 /// app edits in two fields of its object list.
 ///
-/// A sheet, shown while `range` is set, as tall as its fields, with Apply in
-/// its bar; a swipe down is `onDismiss`. The fields start from the heights of
-/// the range shown, as rememberSaveable(range) starts them.
+/// Shown while `range` is set: a bottom sheet on a phone, a small dialog of its
+/// own on a larger window, with Kotlin's column, the title first and Apply
+/// across it under the fields. A swipe down, or a tap beside the dialog, is
+/// `onDismiss`. The fields start from the heights of the range shown, as
+/// rememberSaveable(range) starts them.
 private struct LayerRangeSheet: ViewModifier {
     let range: LayerRange?
     let onFocus: (LayerRangeEditor) -> Void
@@ -25,7 +27,8 @@ private struct LayerRangeSheet: ViewModifier {
     let onApply: (Double, Double) -> Void
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: range, onDismissRequest: onDismiss) { range in
+        // A small dialog of its own on a large window (OrcaSheet).
+        content.orcaSheet(value: range, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.small) { range in
             LayerRangeContent(range: range, onFocus: onFocus, onApply: onApply)
                 .id(range)
         }
@@ -79,34 +82,47 @@ private struct LayerRangeContent: View {
 
     var body: some View {
         let colors = theme.colors
-        DialogSheet(SidebarStrings.objectMenuEditRange, dismiss: nil, confirm: DialogButton(SidebarStrings.objectRangeApply, action: apply)) {
-            ForEach([true, false], id: \.self) { isBottom in
-                HStack(alignment: .center, spacing: 0) {
-                    Text(isBottom ? SidebarStrings.objectRangeBottom : SidebarStrings.objectRangeTop)
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.body14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    OrcaTextField(
-                        isBottom ? bottom : top,
-                        onValueChange: { if isBottom { bottom = $0 } else { top = $0 } },
-                        unit: SidebarStrings.objectRangeUnit
-                    )
-                    // KeyboardType.Decimal with ImeAction.Done: iOS's decimal pad has no Done key.
-                    .keyboardType(.numbersAndPunctuation)
-                    .submitLabel(.done)
-                    .onSubmit(apply)
-                    .focused($focus, equals: isBottom ? .bottom : .top)
-                    .frame(width: 160)
+        // iOS: the column scrolls where the keyboard leaves it too little of the sheet.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(SidebarStrings.objectMenuEditRange)
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
+                    .padding(.vertical, 4)
+                ForEach([true, false], id: \.self) { isBottom in
+                    HStack(alignment: .center, spacing: 0) {
+                        Text(isBottom ? SidebarStrings.objectRangeBottom : SidebarStrings.objectRangeTop)
+                            .foregroundStyle(colors.text)
+                            .font(theme.typography.body14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        OrcaTextField(
+                            isBottom ? bottom : top,
+                            onValueChange: { if isBottom { bottom = $0 } else { top = $0 } },
+                            unit: SidebarStrings.objectRangeUnit
+                        )
+                        // KeyboardType.Decimal with ImeAction.Done: iOS's decimal pad has no Done key.
+                        .keyboardType(.numbersAndPunctuation)
+                        .submitLabel(.done)
+                        .onSubmit(apply)
+                        .focused($focus, equals: isBottom ? .bottom : .top)
+                        .frame(width: 160)
+                    }
+                    .padding(.vertical, 6)
                 }
-                .padding(.vertical, 6)
+                // show_error() of LayerRangeEditor::get_value(), which a phone shows under the fields.
+                if invalid {
+                    Text(catalog.translate("Invalid numeric."))
+                        .foregroundStyle(colors.error)
+                        .font(theme.typography.body14)
+                }
+                OrcaButton(SidebarStrings.objectRangeApply, onClick: apply)
+                    .orcaButtonFillsWidth()
+                    .padding(.vertical, 12)
             }
-            // show_error() of LayerRangeEditor::get_value(), which a phone shows under the fields.
-            if invalid {
-                Text(catalog.translate("Invalid numeric."))
-                    .foregroundStyle(colors.error)
-                    .font(theme.typography.body14)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
         }
+        .scrollBounceBehavior(.basedOnSize)
         // LayerRangeEditor's wxEVT_SET_FOCUS: the 3D view shows this height's plane solid.
         .onChange(of: focus) {
             switch focus {
@@ -1395,7 +1411,8 @@ private enum PresetList: Hashable { case printers, filaments, processes }
 ///
 /// iOS: Compose's LazyColumn is a LazyVStack in a ScrollView, whose rows keep
 /// Kotlin's keys as their ids, which the list scrolls by; the dialogs are as
-/// core/ui presents them, the preset lists bottom sheets.
+/// core/ui presents them, the preset lists bottom sheets on a phone and
+/// drop-downs from their combo boxes on a larger window.
 struct PlateSidebarContent: View {
     let state: SidebarUiState
     let onChoose: (PresetChoice) -> Void
@@ -1475,6 +1492,14 @@ struct PlateSidebarContent: View {
     @State private var filamentsFolded = false
     // Sidebar::add_filament() and delete_filament(): the list unfolds, and shows its end once the count changes.
     @State private var revealFilaments = false
+    // The combo boxes the preset lists drop down from on a large window.
+    @State private var printerAnchor = rememberOrcaPickerAnchor()
+    @State private var processAnchor = rememberOrcaPickerAnchor()
+    // The search button, which Search::SearchDialog pops up under.
+    @State private var searchAnchor = rememberOrcaPickerAnchor()
+    // remember(slotCount) { List(slotCount) { OrcaPickerAnchor() } }: an anchor
+    // per slot, asked for by the slots there are (filamentAnchor(_:slotCount:)).
+    @State private var filamentAnchors = PickerAnchors<Int>()
     // ParamsPanel::switch_to_object(true): its Highlighter blinks the arrow at
     // the switch, shown and hidden every 300 ms until it has turned 11 times.
     @State private var arrowHints: Int
@@ -1486,6 +1511,8 @@ struct PlateSidebarContent: View {
     @State private var scroll = SidebarScroll()
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
+    // LocalKeyboardShortcuts.current
+    @Environment(\.keyboardShortcuts) private var shortcuts
 
     init(
         state: SidebarUiState,
@@ -1726,6 +1753,7 @@ struct PlateSidebarContent: View {
                         PrinterThumbnail(presets?.printerCover ?? "")
                         Color.clear.frame(width: 8, height: 0)
                         OrcaComboField(printerLabel, enabled: enabled, onClick: { openList = .printers })
+                            .orcaPickerAnchor(printerAnchor)
                         // The edit button of the sidebar, which opens the tab of the preset.
                         OrcaIconButton(.edit, contentDescription: catalog.translate("Click to edit preset"), onClick: { onOpenSettings(.printer) }, enabled: enabled)
                     }
@@ -1887,6 +1915,8 @@ struct PlateSidebarContent: View {
                 OrcaFilamentSlot(index + 1, color: color).hidden()
                 Color.clear.frame(width: 8, height: 0)
             }
+            // filamentAnchors.getOrNull(index): the row is one of the slots.
+            .orcaPickerAnchor(filamentAnchors(index))
             .overlay(alignment: .leading) {
                 // PresetComboBox's clr_picker: the swatch picks the filament's colour.
                 Button { pickingColor = index } label: {
@@ -1943,6 +1973,7 @@ struct PlateSidebarContent: View {
                 // The search button of the tab (Tab::m_btn_search), which finds a
                 // setting and opens its page.
                 OrcaIconButton(.search, contentDescription: catalog.translate("Search in preset"), onClick: { searching = true }, enabled: enabled)
+                    .orcaPickerAnchor(searchAnchor)
                 // ParamsPanel's compare button (m_compare_btn).
                 OrcaIconButton(.compare, contentDescription: catalog.translate("Compare presets"), onClick: { comparing = true }, enabled: enabled)
             }
@@ -1953,6 +1984,7 @@ struct PlateSidebarContent: View {
                         enabled: enabled,
                         onClick: { openList = .processes }
                     )
+                    .orcaPickerAnchor(processAnchor)
                     if let processSettings = process.settings {
                         SettingsPresetButtons(kind: .print, settings: processSettings, enabled: enabled, actions: settings)
                     }
@@ -2020,7 +2052,11 @@ struct PlateSidebarContent: View {
             SidebarAction(.cog, catalog.translate("Preferences"), onClick: onOpenPreferences)
             // Its Preset Bundle, after Preferences (MainFrame's top menu).
             SidebarAction(.menuEditPreset, catalog.translate("Preset Bundle"), onClick: onOpenPresetBundles)
-            // Help's "Setup Wizard" (GUI_App::ShowUserGuide()), first of generate_help_menu()'s items here.
+            // Help's "Keyboard Shortcuts" (GUI_App::keyboard_shortcuts()), first of generate_help_menu()'s items.
+            if let shortcuts {
+                SidebarAction(.help, catalog.translate("Keyboard Shortcuts")) { shortcuts.perform(.showShortcuts) }
+            }
+            // Its "Setup Wizard" (GUI_App::ShowUserGuide()).
             SidebarAction(.help, catalog.translate("Setup Wizard")) { onOpenWizard(.guide) }
             // Its "Troubleshoot Center" and "Open Network Test", before "Show Tip of the Day".
             SidebarAction(.help, SidebarStrings.troubleshoot, onClick: onOpenTroubleshoot)
@@ -2085,7 +2121,8 @@ struct PlateSidebarContent: View {
                 onDismiss: { searching = false },
                 // Tab::m_btn_search of the process tab (or of an object's, which
                 // edits process settings): Plater::search(false, m_type).
-                kind: .print
+                kind: .print,
+                anchor: searchAnchor
             )
     }
 
@@ -2149,7 +2186,8 @@ struct PlateSidebarContent: View {
                 onSecondAction: {
                     openList = nil
                     printers.open()
-                }
+                },
+                anchor: printerAnchor
             )
             .presetListSheet(
                 isPresented: presets != nil && openList == .filaments,
@@ -2172,7 +2210,8 @@ struct PlateSidebarContent: View {
                 onAction: {
                     openList = nil
                     onOpenWizard(.filaments)
-                }
+                },
+                anchor: filamentAnchor(editingSlot, slotCount: presets?.selection.allFilaments.count ?? 0)
             )
             .presetListSheet(
                 isPresented: presets != nil && openList == .processes,
@@ -2182,9 +2221,15 @@ struct PlateSidebarContent: View {
                 onChoose: { item in
                     openList = nil
                     onChoose(.process(PresetChoice.Process(preset: ProfileId(item.name))))
-                }
+                },
+                anchor: processAnchor
             )
             .presetChangeDialog(change: state.presetChange, presets: presets, actions: presetChange, settings: settings)
+    }
+
+    /// filamentAnchors.getOrNull(slot): the anchor of a slot's combo box, none for a slot the plate has not.
+    private func filamentAnchor(_ slot: Int, slotCount: Int) -> OrcaPickerAnchor? {
+        slot >= 0 && slot < slotCount ? filamentAnchors(slot) : nil
     }
 
     /// The dialogs the object list asks for: a range's heights, the copies, a clone, a name and a part's shape.
