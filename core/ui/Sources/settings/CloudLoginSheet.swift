@@ -12,11 +12,14 @@ import WebKit
 /// login_token, and any message it sends closes the dialog; `onClose` gets the
 /// token, or an empty one when the page gave none or the sheet was closed —
 /// the dialog's GetApiKey() then, which the desktop writes into the key field
-/// either way.
+/// either way. A phone shows it as a sheet, a larger window as the dialog,
+/// FromDIP(650) wide.
 ///
-/// A bottom sheet, shown while `url` is set, at the whole screen, the page
-/// filling it under the title (the Android sheet holds it at 560 dp); a swipe
-/// down closes it without a token. The page is WKWebView's, which gets its
+/// Shown while `url` is set: on a phone a bottom sheet at the whole screen,
+/// the page filling it under the title (the Android sheet holds it at 560
+/// points); on a larger window a dialog 650 points wide in its middle, the
+/// page 560 points high under the title. A swipe down, or a tap beside the
+/// dialog, closes it without a token. The page is WKWebView's, which gets its
 /// window.wx as the desktop's wxWebView gives it (AddScriptMessageHandler):
 /// the page's window.wx.postMessage() reaches the app's handler of that name.
 struct CloudLoginSheet: ViewModifier {
@@ -29,7 +32,7 @@ struct CloudLoginSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(value: url, onDismissRequest: { onClose("") }) { url in
+        content.orcaSheet(value: url, onDismissRequest: { onClose("") }, dialogWidth: loginWidth, skipPartiallyExpanded: true) { url in
             CloudLoginContent(url: url, onClose: onClose)
         }
     }
@@ -49,7 +52,7 @@ private struct CloudLoginContent: View {
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
-        BottomSheet(detents: [.large]) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(catalog.translate("Login"))
                 .foregroundStyle(theme.colors.text)
                 .font(theme.typography.head16)
@@ -57,7 +60,8 @@ private struct CloudLoginContent: View {
                 .padding(.vertical, 4)
             #if os(iOS)
             LoginPage(url: url) { message in onClose(loginToken(message)) }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // height(LOGIN_HEIGHT) in the dialog, which is as tall as its content; the rest of a phone's sheet.
+                .frame(maxWidth: .infinity, idealHeight: loginHeight, maxHeight: .infinity)
             #endif
         }
     }
@@ -143,3 +147,7 @@ private func optString(_ object: [String: Any], _ name: String) -> String {
         return ""
     }
 }
+
+/// PrinterCloudAuthDialog: FromDIP(wxSize(650, 840)); the height near it on a phone's sheet.
+private let loginWidth: CGFloat = 650
+private let loginHeight: CGFloat = 560

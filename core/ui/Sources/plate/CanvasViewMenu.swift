@@ -6,11 +6,13 @@ import SwiftUI
 
 /// GLCanvas3D::_render_canvas_toolbar(): the menu button and, while "Zoom
 /// button" is on, the zoom button under it, which frames the selection or the
-/// plate. A phone has no menu bar, so the menu, a sheet, also holds what the
-/// desktop app's View menu does: the camera's views
+/// plate. A phone has no menu bar, so the menu also holds what the desktop
+/// app's View menu does: the camera's views
 /// (add_common_view_menu_items(), `onView` with nil for "Default View") and
 /// the projection, above the canvas menu's items. What an item changes
-/// OrcaSlicer.conf keeps (`onSet`).
+/// OrcaSlicer.conf keeps (`onSet`). A phone opens the menu as a sheet; a larger
+/// window drops it down from its button, as the desktop's ImGui menu opens at
+/// the canvas toolbar.
 public struct CanvasViewButtons: View {
     private let canvas: CanvasPreferences
     private let onView: (CameraView?) -> Void
@@ -19,6 +21,7 @@ public struct CanvasViewButtons: View {
     private let preview: Bool
     private let assembly: Bool
     @State private var open = false
+    @State private var anchor = rememberOrcaPickerAnchor()
     @Environment(\.orcaCatalog) private var catalog
 
     public init(
@@ -42,11 +45,13 @@ public struct CanvasViewButtons: View {
     public var body: some View {
         VStack(alignment: .center, spacing: 0) {
             OrcaCanvasRoundButton(.canvasMenu, contentDescription: catalog.translate("View"), onClick: { open = true })
+                .orcaPickerAnchor(anchor)
             if canvas.zoomButton {
                 OrcaCanvasRoundButton(.canvasZoom, contentDescription: catalog.translate("Fit camera to scene or selected object."), onClick: onZoom)
             }
         }
-        .dialogSheet(isPresented: open, onDismissRequest: { open = false }) {
+        // CanvasViewSheet's OrcaPickerSheet.
+        .orcaPickerSheet(isPresented: open, anchor: anchor, onDismissRequest: { open = false }, title: catalog.translate("View"), minPopupWidth: menuWidth) {
             CanvasViewSheet(
                 canvas: canvas,
                 preview: preview,
@@ -74,7 +79,11 @@ public func navigatorFaceLabels(catalog: OrcaCatalog) -> [String] {
     ]
 }
 
-/// A bottom sheet at half the screen or all of it; a swipe down closes it.
+/// On a phone a bottom sheet at half the screen or all of it, under "View"; on
+/// a larger window the drop-down of the menu button, 360 points wide, which
+/// iOS's popover places beside the button where there is room. A swipe down,
+/// or a tap beside the drop-down, closes it. CanvasViewButtons presents it
+/// with the button's anchor.
 private struct CanvasViewSheet: View {
     let canvas: CanvasPreferences
     let preview: Bool
@@ -82,79 +91,70 @@ private struct CanvasViewSheet: View {
     let onView: (CameraView?) -> Void
     let onSet: (_ key: String, _ value: String) -> Void
     @Environment(\.orcaCatalog) private var catalog
-    @Environment(\.orcaTheme) private var theme
 
     var body: some View {
-        let colors = theme.colors
-        BottomSheet {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(catalog.translate("View"))
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.head16)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                    // add_common_view_menu_items()
-                    FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
-                        ForEach(views.indices, id: \.self) { index in
-                            let (label, context, view) = views[index]
-                            OrcaButton(
-                                catalog.translate(label, context: context),
-                                onClick: { onView(view) },
-                                style: .regular,
-                                size: .compact
-                            )
-                        }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                // add_common_view_menu_items()
+                FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
+                    ForEach(views.indices, id: \.self) { index in
+                        let (label, context, view) = views[index]
+                        OrcaButton(
+                            catalog.translate(label, context: context),
+                            onClick: { onView(view) },
+                            style: .regular,
+                            size: .compact
+                        )
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    Separator()
-                    // Use Perspective View, Use Orthogonal View and Auto Perspective.
-                    RadioRow(catalog.translate("Use Perspective View"), selected: canvas.perspective) {
-                        onSet(AppConfigKeys.usePerspectiveCamera, "true")
-                    }
-                    RadioRow(catalog.translate("Use Orthogonal View"), selected: !canvas.perspective) {
-                        onSet(AppConfigKeys.usePerspectiveCamera, "false")
-                    }
-                    SwitchRow(
-                        catalog.translate("Auto Perspective"),
-                        detail: catalog.translate("Automatically switch between orthographic and perspective when changing from top/bottom/side views."),
-                        checked: canvas.autoPerspective
-                    ) { onSet(AppConfigKeys.autoPerspective, String($0)) }
-                    Separator()
-                    // The canvas menu (CanvasToolbarMenu), in its order.
-                    // "not work on assembly"
-                    SwitchRow(catalog.translate("3D Navigator"), detail: nil, checked: canvas.navigator, enabled: !assembly) {
-                        onSet(AppConfigKeys.show3dNavigator, String($0))
-                    }
-                    SwitchRow(catalog.translate("Zoom button"), detail: nil, checked: canvas.zoomButton) {
-                        onSet(AppConfigKeys.showCanvasZoomButton, String($0))
-                    }
-                    Separator()
-                    // Plater::priv::is_view3D_overhang_shown(): off while the preview or the assembly view is shown.
-                    SwitchRow(catalog.translate("Overhangs"), detail: nil, checked: canvas.overhang && !preview && !assembly, enabled: !preview && !assembly) {
-                        onSet(AppConfigKeys.showOverhang, String($0))
-                    }
-                    SwitchRow(catalog.translate("Outline"), detail: nil, checked: canvas.outline, enabled: !preview) {
-                        onSet(AppConfigKeys.showOutline, String($0))
-                    }
-                    SwitchRow(catalog.translate("Realistic View"), detail: nil, checked: canvas.realistic) {
-                        onSet(AppConfigKeys.openglRealisticMode, String($0))
-                    }
-                    Separator()
-                    SwitchRow(catalog.translate("Axes"), detail: nil, checked: canvas.axes, enabled: !assembly) {
-                        onSet(AppConfigKeys.showAxes, String($0))
-                    }
-                    SwitchRow(catalog.translate("Gridlines"), detail: nil, checked: canvas.gridlines, enabled: !assembly) {
-                        onSet(AppConfigKeys.showPlateGridlines, String($0))
-                    }
-                    Separator()
-                    // Plater::priv::are_view3D_labels_shown(): off while the preview or the assembly view is shown.
-                    SwitchRow(catalog.translate("Labels"), detail: nil, checked: canvas.labels && !preview && !assembly, enabled: !preview && !assembly) {
-                        onSet(AppConfigKeys.showLabels, String($0))
-                    }
-                    Color.clear.frame(height: 8)
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                Separator()
+                // Use Perspective View, Use Orthogonal View and Auto Perspective.
+                RadioRow(catalog.translate("Use Perspective View"), selected: canvas.perspective) {
+                    onSet(AppConfigKeys.usePerspectiveCamera, "true")
+                }
+                RadioRow(catalog.translate("Use Orthogonal View"), selected: !canvas.perspective) {
+                    onSet(AppConfigKeys.usePerspectiveCamera, "false")
+                }
+                SwitchRow(
+                    catalog.translate("Auto Perspective"),
+                    detail: catalog.translate("Automatically switch between orthographic and perspective when changing from top/bottom/side views."),
+                    checked: canvas.autoPerspective
+                ) { onSet(AppConfigKeys.autoPerspective, String($0)) }
+                Separator()
+                // The canvas menu (CanvasToolbarMenu), in its order.
+                // "not work on assembly"
+                SwitchRow(catalog.translate("3D Navigator"), detail: nil, checked: canvas.navigator, enabled: !assembly) {
+                    onSet(AppConfigKeys.show3dNavigator, String($0))
+                }
+                SwitchRow(catalog.translate("Zoom button"), detail: nil, checked: canvas.zoomButton) {
+                    onSet(AppConfigKeys.showCanvasZoomButton, String($0))
+                }
+                Separator()
+                // Plater::priv::is_view3D_overhang_shown(): off while the preview or the assembly view is shown.
+                SwitchRow(catalog.translate("Overhangs"), detail: nil, checked: canvas.overhang && !preview && !assembly, enabled: !preview && !assembly) {
+                    onSet(AppConfigKeys.showOverhang, String($0))
+                }
+                SwitchRow(catalog.translate("Outline"), detail: nil, checked: canvas.outline, enabled: !preview) {
+                    onSet(AppConfigKeys.showOutline, String($0))
+                }
+                SwitchRow(catalog.translate("Realistic View"), detail: nil, checked: canvas.realistic) {
+                    onSet(AppConfigKeys.openglRealisticMode, String($0))
+                }
+                Separator()
+                SwitchRow(catalog.translate("Axes"), detail: nil, checked: canvas.axes, enabled: !assembly) {
+                    onSet(AppConfigKeys.showAxes, String($0))
+                }
+                SwitchRow(catalog.translate("Gridlines"), detail: nil, checked: canvas.gridlines, enabled: !assembly) {
+                    onSet(AppConfigKeys.showPlateGridlines, String($0))
+                }
+                Separator()
+                // Plater::priv::are_view3D_labels_shown(): off while the preview or the assembly view is shown.
+                SwitchRow(catalog.translate("Labels"), detail: nil, checked: canvas.labels && !preview && !assembly, enabled: !preview && !assembly) {
+                    onSet(AppConfigKeys.showLabels, String($0))
+                }
+                Color.clear.frame(height: 8)
             }
         }
     }
@@ -251,3 +251,6 @@ private let views: [(String, String, CameraView?)] = [
     ("Left", "Camera", .left),
     ("Right", "Camera", .right),
 ]
+
+/// The drop-down's width, wide enough for the views' buttons in three rows and the switches' details.
+private let menuWidth: CGFloat = 360

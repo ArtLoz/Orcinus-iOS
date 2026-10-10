@@ -10,8 +10,7 @@ import SwiftUI
 /// version, the desktop list's columns. A tap on one takes its address, as the
 /// dialog's OK does.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it;
-/// a swipe down is `onDismiss`.
+/// Shown while `isPresented`, as DiscoverySheet shows the lookups.
 struct BonjourLookupSheet: ViewModifier {
     let isPresented: Bool
     let lookup: @MainActor () -> AsyncStream<[BonjourReply]>
@@ -31,7 +30,8 @@ struct BonjourLookupSheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // DiscoverySheet's OrcaSheet.
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.medium) {
             BonjourLookupContent(lookup: lookup, onChoose: onChoose)
         }
     }
@@ -104,8 +104,8 @@ private struct BonjourLookupContent: View {
 /// with Scan, and lists every printer by its model, host name and IP. A tap on
 /// one takes it, as Use Selected does.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it,
-/// with Scan at its foot; a swipe down is `onDismiss`.
+/// Shown while `isPresented`, as DiscoverySheet shows the lookups, with Scan at
+/// its foot.
 struct CrealityDiscoverySheet: ViewModifier {
     let isPresented: Bool
     let scan: @MainActor () async -> [CrealityHost]
@@ -125,7 +125,8 @@ struct CrealityDiscoverySheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // DiscoverySheet's OrcaSheet.
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.medium) {
             CrealityDiscoveryContent(scan: scan, onChoose: onChoose)
         }
     }
@@ -200,8 +201,7 @@ private struct CrealityDiscoveryContent: View {
 /// takes the address and the serial number; nothing found is the error the
 /// desktop shows.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it;
-/// a swipe down is `onDismiss`.
+/// Shown while `isPresented`, as DiscoverySheet shows the lookups.
 struct FlashforgeDiscoverySheet: ViewModifier {
     let isPresented: Bool
     let discover: @MainActor () async -> FlashforgeDiscoveryOutcome
@@ -221,7 +221,8 @@ struct FlashforgeDiscoverySheet: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // DiscoverySheet's OrcaSheet.
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.medium) {
             FlashforgeDiscoveryContent(discover: discover, onChoose: onChoose)
         }
     }
@@ -270,6 +271,15 @@ private struct FlashforgeDiscoveryContent: View {
     }
 }
 
+/// The sheet of the lookups; a larger window shows it as a dialog. The desktop
+/// dialogs are tables of a column per detail (BonjourDialog's list 80 em wide,
+/// CrealityDiscoveryDialog's 50 em); a row here holds the details on a line
+/// under the name, which a dialog of a list's width has room for.
+///
+/// The lookups' modifiers present it with OrcaSheet: on a phone a bottom sheet
+/// at half the screen or all of it, the list taking the rest of it; on a
+/// larger window a dialog 560 points wide in its middle, the list up to 420
+/// points high. A swipe down, or a tap beside the dialog, is `onDismiss`.
 private struct DiscoverySheet<Footer: View, Rows: View>: View {
     let title: String
     let status: String
@@ -288,7 +298,7 @@ private struct DiscoverySheet<Footer: View, Rows: View>: View {
 
     var body: some View {
         let colors = theme.colors
-        BottomSheet {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 .foregroundStyle(colors.text)
                 .font(theme.typography.head16)
@@ -308,12 +318,12 @@ private struct DiscoverySheet<Footer: View, Rows: View>: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
             }
-            // The list takes the sheet's height, where the Android sheet's stops at 420 points.
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     rows
                 }
             }
+            .sheetListHeight(max: 420)
             footer
         }
     }

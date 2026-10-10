@@ -103,10 +103,13 @@ public struct DailyTipsPanel: View {
 
 /// DailyTipsWindow of Help's "Show Tip of the Day": "Daily Tips" over the
 /// hint the panel is on (retrieve_data_from_hint_database(Curr)), its number
-/// of all and the arrows; a sheet in place of the window over the canvas.
+/// of all and the arrows; a sheet on a phone, and on a larger window a dialog
+/// in the middle as DailyTipsWindow::render() centres its window over the
+/// canvas, its panel 400 wide with 25 of padding at each side.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of
-/// it; a swipe down is `onDismiss`.
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, on a larger window a dialog 450 points wide in its middle, as
+/// tall as the hint; a swipe down, or a tap beside the dialog, is `onDismiss`.
 public struct DailyTipsWindow: ViewModifier {
     let isPresented: Bool
     let onDismiss: () -> Void
@@ -117,7 +120,7 @@ public struct DailyTipsWindow: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: tipsWindowWidth) {
             DailyTipsWindowContent()
         }
     }
@@ -137,30 +140,28 @@ private struct DailyTipsWindowContent: View {
 
     var body: some View {
         let colors = theme.colors
-        BottomSheet {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(catalog.translate("Daily Tips"))
-                    .foregroundStyle(colors.text)
-                    .font(theme.typography.head16)
-                    .padding(.bottom, 12)
-                if let hint = hints.getOrNull(DailyTips.current(hints.count)) {
-                    HintText(hint, textColor: colors.text)
-                }
-                if !hints.isEmpty {
-                    HStack(alignment: .center, spacing: 0) {
-                        Spacer(minLength: 0)
-                        Text("\(DailyTips.current(hints.count) + 1)/\(hints.count)")
-                            .foregroundStyle(colors.text)
-                            .font(theme.typography.body13)
-                        Arrow(.notificationArrowLeft) { DailyTips.previous(hints.count) }
-                        Arrow(.notificationArrowRight) { DailyTips.next(hints.count) }
-                    }
-                    .padding(.top, 12)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(catalog.translate("Daily Tips"))
+                .foregroundStyle(colors.text)
+                .font(theme.typography.head16)
+                .padding(.bottom, 12)
+            if let hint = hints.getOrNull(DailyTips.current(hints.count)) {
+                HintText(hint, textColor: colors.text)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            if !hints.isEmpty {
+                HStack(alignment: .center, spacing: 0) {
+                    Spacer(minLength: 0)
+                    Text("\(DailyTips.current(hints.count) + 1)/\(hints.count)")
+                        .foregroundStyle(colors.text)
+                        .font(theme.typography.body13)
+                    Arrow(.notificationArrowLeft) { DailyTips.previous(hints.count) }
+                    Arrow(.notificationArrowRight) { DailyTips.next(hints.count) }
+                }
+                .padding(.top, 12)
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
         .task { hints = await OrcaHintsFile.load() }
     }
 }
@@ -260,3 +261,6 @@ private struct Arrow: View {
         .padding(.leading, 8)
     }
 }
+
+/// DailyTipsWindow::render(): the panel's 400 and the window's padding of 25 at each side.
+private let tipsWindowWidth: CGFloat = 450

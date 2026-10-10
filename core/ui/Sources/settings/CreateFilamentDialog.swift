@@ -10,11 +10,14 @@ import SwiftUI
 /// presets of a filament ("Create Based on Current Filament") or, for each
 /// printer, a preset of that type it chooses ("Copy Current Filament Preset").
 ///
-/// A sheet of the screen's height, shown while `isPresented`, with Cancel and
-/// Create in its bar; a swipe down is `onDismiss`. The lists of its combo
-/// boxes are bottom sheets over it. `above` is what the caller shows over the
-/// dialog, such as the question OrcaSlicer asks while it creates the filament:
-/// iOS presents an alert or a sheet over this one only from within it.
+/// Shown while `isPresented`: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 640 × 720 points in its middle, with Cancel and
+/// Create in its bar; on a larger window a swipe down, or a tap beside it, is
+/// `onDismiss`. The lists of its combo boxes are bottom sheets over it on a
+/// phone, and drop down from their combo boxes on a larger window. `above` is
+/// what the caller shows over the dialog, such as the question OrcaSlicer asks
+/// while it creates the filament: iOS presents an alert or a sheet over this
+/// one only from within it.
 public struct CreateFilamentDialog<Above: ViewModifier>: ViewModifier {
     let isPresented: Bool
     let loadOptions: @MainActor (_ type: String, _ baseFilament: String) async -> CreateFilamentOptionsOutcome
@@ -37,7 +40,9 @@ public struct CreateFilamentDialog<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // CreateFilamentPresetDialog::CreateFilamentPresetDialog(): SetSize(FromDIP(600), FromDIP(480)),
+        // and its preset list grows to FromDIP(350) under it.
+        content.orcaFullScreenDialog(isPresented: isPresented, onDismissRequest: onDismiss, width: 640, height: 720) {
             CreateFilamentContent(loadOptions: loadOptions, onCreate: onCreate, onDismiss: onDismiss)
                 .modifier(above)
         }
@@ -111,6 +116,10 @@ private struct CreateFilamentContent: View {
     @State private var choosingCopyFor: String?
     /// The printer whose list was shown last, which its sheet keeps while it goes away.
     @State private var shownCopyFor = ""
+    // The combo boxes the lists drop down from on a large window: one of each
+    // FilamentChoice, and one of each printer (remember(copyPrinters)).
+    @State private var anchors = PickerAnchors<FilamentChoice>()
+    @State private var copyAnchors = PickerAnchors<String>()
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -160,6 +169,7 @@ private struct CreateFilamentContent: View {
                                 OrcaTextField(customVendorName, onValueChange: { customVendorName = $0 }, hint: catalog.translate("Input Custom Vendor"))
                             } else {
                                 OrcaComboField(vendor.ifEmpty(catalog.translate("Select Vendor")), onClick: { choosing = .vendor })
+                                    .orcaPickerAnchor(anchors(.vendor))
                             }
                         }
                         Toggle(isOn: $customVendor) {
@@ -176,6 +186,7 @@ private struct CreateFilamentContent: View {
                         .toggleStyle(RowToggleStyle())
                         FieldRow(catalog.translate("Type")) {
                             OrcaComboField(type.ifEmpty(catalog.translate("Select Type")), onClick: { choosing = .type })
+                                .orcaPickerAnchor(anchors(.type))
                         }
                         FieldRow(catalog.translate("Serial")) {
                             OrcaTextField(serial, onValueChange: { serial = $0 }, hint: catalog.translate("e.g. Basic, Matte, Silk, Marble"))
@@ -192,6 +203,7 @@ private struct CreateFilamentContent: View {
                                     enabled: !type.isEmpty,
                                     onClick: { choosing = .baseFilament }
                                 )
+                                .orcaPickerAnchor(anchors(.baseFilament))
                             }
                         }
                         RadioLine(text: catalog.translate("Copy Current Filament Preset "), selected: copyPreset) { copyPreset = true }
@@ -236,6 +248,7 @@ private struct CreateFilamentContent: View {
                                         .foregroundStyle(colors.text)
                                         .font(theme.typography.body13)
                                     OrcaComboField(chosenCopies[printer] ?? catalog.translate("Select filament preset"), onClick: { choosingCopyFor = printer })
+                                        .orcaPickerAnchor(copyAnchors(printer))
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.leading, 4)
@@ -290,6 +303,8 @@ private struct CreateFilamentContent: View {
         .onChange(of: choosingCopyFor) {
             if let choosingCopyFor { shownCopyFor = choosingCopyFor }
         }
+        // The lists open in the dialog's window, so on a large window they drop
+        // down from their combo boxes inside it.
         .choiceListSheet(
             isPresented: choosingCopyFor != nil,
             title: choosingCopyFor ?? shownCopyFor,
@@ -305,7 +320,8 @@ private struct CreateFilamentContent: View {
                 checks[printer] = true
                 copyChecked.set(checks, copyKeys)
                 redraws += 1
-            }
+            },
+            anchor: choosingCopyFor.map { copyAnchors($0) }
         )
         .background {
             // The other lists hang on a view of their own, which keeps the two sheets' presentations apart.
@@ -336,7 +352,8 @@ private struct CreateFilamentContent: View {
                     case .baseFilament:
                         baseFilament = picked
                     }
-                }
+                },
+                anchor: anchors(which)
             )
         }
     }

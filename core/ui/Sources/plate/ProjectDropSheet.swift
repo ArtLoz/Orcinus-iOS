@@ -6,10 +6,12 @@ import SwiftUI
 
 /// ProjectDropDialog: what a 3MF file picked for a plate with objects loads as.
 /// The desktop dialog chooses with radio buttons and OK; a phone lists the two
-/// actions in a sheet, and dismissing it is Cancel.
+/// actions in a sheet, a larger window in a small dialog (the dialog wraps the
+/// file name at FromDIP(300)), and dismissing it is Cancel.
 ///
-/// A bottom sheet, shown while `fileName` is set, at half the screen or all of
-/// it; a swipe down is Cancel.
+/// Shown while `fileName` is set: on a phone a bottom sheet at half the screen
+/// or all of it, on a larger window a small dialog in its middle; a swipe
+/// down, or a tap beside the dialog, is Cancel.
 public struct ProjectDropSheet: ViewModifier {
     let fileName: String?
     let onChoose: (ModelLoad?) -> Void
@@ -22,9 +24,9 @@ public struct ProjectDropSheet: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: fileName, onDismissRequest: { onChoose(nil) }) { fileName in
+        content.orcaSheet(value: fileName, onDismissRequest: { onChoose(nil) }, dialogWidth: OrcaDialogWidth.small) { fileName in
             let colors = theme.colors
-            BottomSheet {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(catalog.translate("Please select an action"))
                     .foregroundStyle(colors.textSide)
                     .font(theme.typography.body14)

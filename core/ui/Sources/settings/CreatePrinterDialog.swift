@@ -85,10 +85,13 @@ public final class CustomPrinterActions: @unchecked Sendable {
 /// made from, whether its presets come from the templates or from that
 /// printer, and the filament and process presets it gets.
 ///
-/// A sheet of the screen's height, shown while `actions.creating`, with Cancel
-/// and OK (Create on the second page) in its bar; a swipe down is
-/// `actions.close`. The lists of its combo boxes are bottom sheets over it,
-/// Load... the system's document picker, and its message boxes iOS's alerts.
+/// Shown while `actions.creating`: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 720 × 760 points in its middle, with Cancel and OK
+/// (Create on the second page) in its bar; on a larger window a swipe down, or
+/// a tap beside it, is `actions.close`. The lists of its combo boxes are bottom
+/// sheets over it on a phone and drop down from their combo boxes on a larger
+/// window, Load... is the system's document picker, and its message boxes are
+/// iOS's alerts.
 /// `above` is what the caller shows over the dialog, such as OrcaSlicer's
 /// question (`actions.question`, answered with `actions.answer`): iOS
 /// presents an alert or a sheet over this one only from within it.
@@ -102,7 +105,9 @@ public struct CreatePrinterDialog<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: actions.creating, onDismissRequest: actions.close) {
+        // CreatePrinterPresetDialog takes the size of its pages: the template panel
+        // FromDIP(660) wide (create_printer_page2()) in a scrolled window up to 600 high.
+        content.orcaFullScreenDialog(isPresented: actions.creating, onDismissRequest: actions.close, width: 720, height: 760) {
             CreatePrinterContent(actions: actions)
                 .modifier(above)
         }
@@ -189,6 +194,8 @@ private struct CreatePrinterContent: View {
     // it is open, and whether it picks the texture or the model.
     @State private var bedFilePicker = false
     @State private var pickingTexture = false
+    // The combo boxes the lists drop down from on a large window.
+    @State private var anchors = PickerAnchors<PrinterChoice>()
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -327,6 +334,8 @@ private struct CreatePrinterContent: View {
                 }
             }
         }
+        // The lists open in the dialog's window, so on a large window they drop
+        // down from their combo boxes inside it.
         .modifier(choiceList(options: options, nozzleUnit: nozzleUnit))
         .modifier(CreatePrinterAlert(title: catalog.translate("Info"), message: actions.message.map { catalog.translate($0) }, onDismiss: actions.dismissMessage))
         .background {
@@ -346,6 +355,7 @@ private struct CreatePrinterContent: View {
         PrinterField(catalog.translate("Printer")) {
             if createNozzle {
                 OrcaComboField(existingPrinter.ifEmpty(catalog.translate("Select Printer")), onClick: { choosing = .existingPrinter })
+                    .orcaPickerAnchor(anchors(.existingPrinter))
             } else {
                 if customPrinter {
                     OrcaTextField(
@@ -361,8 +371,10 @@ private struct CreatePrinterContent: View {
                     )
                 } else {
                     OrcaComboField(vendor.ifEmpty(catalog.translate("Select Vendor")), onClick: { choosing = .vendor })
+                        .orcaPickerAnchor(anchors(.vendor))
                     Spacer().frame(height: 6)
                     OrcaComboField(model.ifEmpty(catalog.translate("Select Model")), onClick: { choosing = .model })
+                        .orcaPickerAnchor(anchors(.model))
                 }
                 CheckLine(text: catalog.translate("Can't find my printer model"), checked: customPrinter) { customPrinter = $0 }
             }
@@ -378,6 +390,7 @@ private struct CreatePrinterContent: View {
                 )
             } else {
                 OrcaComboField(nozzle.isEmpty ? "" : "\(nozzle) \(nozzleUnit)", onClick: { choosing = .nozzle })
+                    .orcaPickerAnchor(anchors(.nozzle))
             }
             CheckLine(text: catalog.translate("Can't find my nozzle diameter"), checked: customNozzle) { customNozzle = $0 }
         }
@@ -427,8 +440,10 @@ private struct CreatePrinterContent: View {
                     .font(theme.typography.body13)
                     .padding(.bottom, 4)
                 OrcaComboField(presetVendor.ifEmpty(catalog.translate("Select Vendor")), onClick: { choosing = .presetVendor })
+                    .orcaPickerAnchor(anchors(.presetVendor))
                 Spacer().frame(height: 6)
                 OrcaComboField(printerPreset.ifEmpty(catalog.translate("Select Model")), onClick: { choosing = .printerPreset })
+                    .orcaPickerAnchor(anchors(.printerPreset))
             }
             PrinterField(catalog.translate("Presets")) {
                 RadioLine(
@@ -499,7 +514,8 @@ private struct CreatePrinterContent: View {
                 case .printerPreset:
                     printerPreset = picked
                 }
-            }
+            },
+            anchor: anchors(which)
         )
     }
 }

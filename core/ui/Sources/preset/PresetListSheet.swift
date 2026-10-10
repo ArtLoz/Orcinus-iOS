@@ -64,13 +64,17 @@ private enum SheetRow: Identifiable {
     }
 }
 
-/// The drop-down list of an OrcaSlicer preset combo box as a bottom sheet: its
-/// sections ("User presets", "System presets"), the submenus of their entries,
-/// and the selected entry marked. A long list can be searched. `action` is the
-/// list's last entry, such as "Select/Remove printers (system presets)".
+/// The drop-down list of an OrcaSlicer preset combo box: its sections ("User
+/// presets", "System presets"), the submenus of their entries, and the selected
+/// entry marked. A long list can be searched. `action` is the list's last
+/// entry, such as "Select/Remove printers (system presets)". A phone shows it as
+/// a bottom sheet; a larger window drops it down from the combo box of
+/// `anchor`, as the desktop's PresetComboBox does.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it,
-/// a long list at all of it; a swipe down is `onDismiss`.
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, a long list at all of it, under `title`; on a larger window iOS's
+/// popover from the combo box of `anchor`, or without one a dialog in its
+/// middle under `title`. A swipe down, or a tap beside it, is `onDismiss`.
 public struct PresetListSheet: ViewModifier {
     let isPresented: Bool
     let title: String
@@ -81,6 +85,7 @@ public struct PresetListSheet: ViewModifier {
     let onAction: () -> Void
     let secondAction: String?
     let onSecondAction: () -> Void
+    let anchor: OrcaPickerAnchor?
 
     public init(
         isPresented: Bool,
@@ -92,7 +97,9 @@ public struct PresetListSheet: ViewModifier {
         onAction: @escaping () -> Void = {},
         /// A second entry under it, as the printer list has two.
         secondAction: String? = nil,
-        onSecondAction: @escaping () -> Void = {}
+        onSecondAction: @escaping () -> Void = {},
+        /// The combo box the list belongs to.
+        anchor: OrcaPickerAnchor? = nil
     ) {
         self.isPresented = isPresented
         self.title = title
@@ -103,12 +110,18 @@ public struct PresetListSheet: ViewModifier {
         self.onAction = onAction
         self.secondAction = secondAction
         self.onSecondAction = onSecondAction
+        self.anchor = anchor
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaPickerSheet(
+            isPresented: isPresented,
+            anchor: anchor,
+            onDismissRequest: onDismiss,
+            title: title,
+            skipPartiallyExpanded: items.count > searchThreshold
+        ) {
             PresetListContent(
-                title: title,
                 items: items,
                 onChoose: onChoose,
                 action: action,
@@ -131,7 +144,8 @@ extension View {
         action: String? = nil,
         onAction: @escaping () -> Void = {},
         secondAction: String? = nil,
-        onSecondAction: @escaping () -> Void = {}
+        onSecondAction: @escaping () -> Void = {},
+        anchor: OrcaPickerAnchor? = nil
     ) -> some View {
         modifier(
             PresetListSheet(
@@ -143,14 +157,14 @@ extension View {
                 action: action,
                 onAction: onAction,
                 secondAction: secondAction,
-                onSecondAction: onSecondAction
+                onSecondAction: onSecondAction,
+                anchor: anchor
             )
         )
     }
 }
 
 private struct PresetListContent: View {
-    let title: String
     let items: [PresetListItem]
     let onChoose: (PresetListItem) -> Void
     let action: String?
@@ -164,13 +178,7 @@ private struct PresetListContent: View {
     var body: some View {
         let colors = theme.colors
         let rows = sheetRows(items, search)
-        BottomSheet(detents: items.count > searchThreshold ? [.large] : [.medium, .large]) {
-            Text(title)
-                .foregroundStyle(colors.text)
-                .font(theme.typography.head16)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
             if items.count > searchThreshold {
                 SearchField(value: search, onValueChange: { search = $0 })
                     .padding(.horizontal, 12)

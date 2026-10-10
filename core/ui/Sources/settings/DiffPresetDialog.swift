@@ -34,9 +34,11 @@ public final class PresetComparisonActions: @unchecked Sendable {
 /// The desktop dialog is a tree with a column per value; on a phone the two
 /// values of a setting sit under its name, and the tree's rows are a list's.
 ///
-/// A sheet of the screen's height, shown while `isPresented`, with Cancel and,
-/// while values can be picked, Transfer in its bar; a swipe down closes it.
-/// The preset lists are bottom sheets over it.
+/// Shown while `isPresented`: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 900 × 760 points in its middle, with Cancel and,
+/// while values can be picked, Transfer in its bar; on a larger window a swipe
+/// down, or a tap beside it, closes it. The preset lists are bottom sheets
+/// over it on a phone, and drop down from their combo boxes on a larger window.
 public struct DiffPresetDialog: ViewModifier {
     let isPresented: Bool
     let actions: PresetComparisonActions
@@ -49,7 +51,8 @@ public struct DiffPresetDialog: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // DiffPresetDialog::DiffPresetDialog(): SetMinSize(80 em, 30 em), growing with its tree.
+        content.orcaFullScreenDialog(isPresented: isPresented, onDismissRequest: onDismiss, width: 900, height: 760) {
             DiffPresetContent(actions: actions, onDismiss: onDismiss)
         }
     }
@@ -70,7 +73,7 @@ private struct Compared: Equatable {
 }
 
 /// The open preset list: the kind of the combo box, and whether it is the left one.
-private struct Choosing {
+private struct Choosing: Hashable {
     let kind: PresetKind
     let isLeft: Bool
 }
@@ -88,6 +91,9 @@ private struct DiffPresetContent: View {
     // m_tree->Clear(): every row is picked again whenever the tree is built.
     @State private var picked = Remembered(PickedOptions())
     @State private var redraws = 0
+    // The combo boxes the preset lists drop down from on a large window, by kind and side.
+    @State private var anchors = PickerAnchors<Choosing>()
+    @Environment(\.orcaWindowLayout) private var layout
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -109,6 +115,9 @@ private struct DiffPresetContent: View {
         // modified, or into the very preset it edits.
         let canTransfer = compared.allSatisfy { !$0.editedDirty || $0.edited == $0.right }
         let choosingRow = choosing.flatMap { choosing in compared.first { $0.kind == choosing.kind } }
+        let anchorOf: (PresetKind, Bool) -> OrcaPickerAnchor = { kind, isLeft in anchors(Choosing(kind: kind, isLeft: isLeft)) }
+        // A window wider than a phone has room for the tree's value columns beside the option's name.
+        let columns = layout != .compact
 
         FullScreenDialog {
             FullScreenDialogTopBar(
@@ -149,6 +158,7 @@ private struct DiffPresetContent: View {
                     ForEach(compared, id: \.kind) { kind in
                         ComparedPresetsRow(
                             compared: kind,
+                            anchorOf: { isLeft in anchorOf(kind.kind, isLeft) },
                             onChoose: { isLeft in choosing = Choosing(kind: kind.kind, isLeft: isLeft) },
                             // The equal button: the right box selects the left preset.
                             onCopy: { right = right.with(kind.kind, kind.left) }
@@ -185,6 +195,7 @@ private struct DiffPresetContent: View {
                         case .option(let option):
                             ComparedValueRow(
                                 change: option.change,
+                                columns: columns,
                                 checked: picks.isPicked(option.kind, option.change.id),
                                 onCheckedChange: useForTransfer ? { checked in pick(option.kind, [option.change.id], checked) } : nil
                             )
@@ -206,6 +217,8 @@ private struct DiffPresetContent: View {
             if Task.isCancelled { return }
             outcome = compared
         }
+        // The list opens in the dialog's window, so on a large window it drops
+        // down from its combo box inside it.
         .presetListSheet(
             isPresented: choosingRow != nil,
             title: catalog.translate(choosing?.kind.title ?? ""),
@@ -215,7 +228,8 @@ private struct DiffPresetContent: View {
                 guard let chosen = choosing else { return }
                 choosing = nil
                 if chosen.isLeft { left = left.with(chosen.kind, item.name) } else { right = right.with(chosen.kind, item.name) }
-            }
+            },
+            anchor: choosing.map { anchorOf($0.kind, $0.isLeft) }
         )
     }
 }
@@ -319,6 +333,7 @@ extension PresetKind {
 /// The presets of one kind the dialog selects, with the equal button between them.
 private struct ComparedPresetsRow: View {
     let compared: PresetKindComparison
+    let anchorOf: (_ isLeft: Bool) -> OrcaPickerAnchor
     let onChoose: (Bool) -> Void
     let onCopy: () -> Void
     @Environment(\.orcaCatalog) private var catalog
@@ -334,6 +349,7 @@ private struct ComparedPresetsRow: View {
             HStack(alignment: .center, spacing: 0) {
                 OrcaComboField(compared.leftPresets.labelOf(compared.left), onClick: { onChoose(true) })
                     .frame(maxWidth: .infinity)
+                    .orcaPickerAnchor(anchorOf(true))
                 OrcaIconButton(
                     !compared.problem.isEmpty ? .question : compared.changes.isEmpty ? .equal : .notEqual,
                     contentDescription: CoreUIStrings.presetCompareCopy,
@@ -341,6 +357,7 @@ private struct ComparedPresetsRow: View {
                 )
                 OrcaComboField(compared.rightPresets.labelOf(compared.right), onClick: { onChoose(false) })
                     .frame(maxWidth: .infinity)
+                    .orcaPickerAnchor(anchorOf(false))
             }
         }
         .padding(.horizontal, 12)
@@ -376,11 +393,14 @@ private struct TreeRow: View {
     }
 }
 
-/// One setting the presets differ in: its name, and the value each preset holds.
-/// A value too long for its column is cut short (DiffViewCtrl::Append()), and
-/// the row opens FullCompareDialog on it (DiffViewCtrl::context_menu()).
+/// One setting the presets differ in: its name, and the value each preset holds,
+/// under the name on a phone and in `columns` beside it otherwise, as the
+/// desktop tree's "Left Preset Value" and "Right Preset Value" columns. A value
+/// too long for its column is cut short (DiffViewCtrl::Append()), and the row
+/// opens FullCompareDialog on it (DiffViewCtrl::context_menu()).
 private struct ComparedValueRow: View {
     let change: PresetChange
+    let columns: Bool
     let checked: Bool
     let onCheckedChange: ((Bool) -> Void)?
     @State private var comparing = false
@@ -397,25 +417,29 @@ private struct ComparedValueRow: View {
             if let onCheckedChange {
                 OrcaCheckBox(checked: checked, onCheckedChange: onCheckedChange)
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(label)
-                    .foregroundStyle(colors.text)
-                    .font(theme.typography.body13)
-                HStack(alignment: .top, spacing: 8) {
-                    // The "Left Preset Value" and "Right Preset Value" columns.
-                    Text(FullCompare.shortValue(left))
-                        .foregroundStyle(colors.textLabel)
-                        .font(theme.typography.body12)
+            if columns {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(label)
+                        .foregroundStyle(colors.text)
+                        .font(theme.typography.body13)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(FullCompare.shortValue(right))
-                        .foregroundStyle(colors.labelModified)
-                        .font(theme.typography.body12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    values(left, right)
                 }
-                .padding(.top, 2)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(label)
+                        .foregroundStyle(colors.text)
+                        .font(theme.typography.body13)
+                    HStack(alignment: .top, spacing: 8) {
+                        values(left, right)
+                    }
+                    .padding(.top, 2)
+                }
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, 6)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.leading, 36)
         .padding(.trailing, 12)
@@ -442,6 +466,20 @@ private struct ComparedValueRow: View {
         Rectangle()
             .fill(colors.separator)
             .frame(height: 1)
+    }
+
+    /// The "Left Preset Value" and "Right Preset Value" columns.
+    @ViewBuilder
+    private func values(_ left: String, _ right: String) -> some View {
+        let colors = theme.colors
+        Text(FullCompare.shortValue(left))
+            .foregroundStyle(colors.textLabel)
+            .font(theme.typography.body12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        Text(FullCompare.shortValue(right))
+            .foregroundStyle(colors.labelModified)
+            .font(theme.typography.body12)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -11,11 +11,13 @@ import SwiftUI
 /// the whole filament; the desktop dialog shows the presets as a tree, a phone
 /// as a list. The presets are asked for again whenever `revision` changes.
 ///
-/// A sheet of the screen's height, shown while `filamentId` is set, with
-/// Cancel in its bar and Delete and OK under the list; a swipe down is
-/// `onDismiss`. `above` is what the caller shows over the dialog, such as
-/// AddFilamentPresetDialog and the question OrcaSlicer asks while it deletes:
-/// iOS presents an alert or a sheet over this one only from within it.
+/// Shown while `filamentId` is set: on a phone a cover of the whole screen, on
+/// a larger window a sheet of 640 × 640 points in its middle, with Cancel in
+/// its bar and Delete and OK under the list; on a larger window a swipe down,
+/// or a tap beside it, is `onDismiss`. `above` is what the caller shows over
+/// the dialog, such as AddFilamentPresetDialog and the question OrcaSlicer
+/// asks while it deletes: iOS presents an alert or a sheet over this one only
+/// from within it.
 public struct EditFilamentDialog<Above: ViewModifier>: ViewModifier {
     let filamentId: String?
     let loadPresets: @MainActor (String) async -> FilamentPresetsOutcome
@@ -50,7 +52,9 @@ public struct EditFilamentDialog<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: filamentId, onDismissRequest: onDismiss) { filamentId in
+        // EditFilamentPresetDialog::EditFilamentPresetDialog(): SetMinSize(FromDIP(600), -1), and
+        // its preset tree up to 400 high (update_preset_tree()).
+        content.orcaFullScreenDialog(value: filamentId, onDismissRequest: onDismiss, width: 640, height: 640) { filamentId in
             EditFilamentContent(
                 filamentId: filamentId,
                 loadPresets: loadPresets,
@@ -274,11 +278,13 @@ extension FilamentPresetChoice {
 /// copied from a filament preset of the same type that printer can print with.
 /// Choosing a printer offers its presets, the first one chosen.
 ///
-/// A sheet of the screen's height, shown while `filamentId` is set, with
-/// Cancel and OK in its bar; a swipe down is `onDismiss`. The lists of its
-/// combo boxes are bottom sheets over it. `above` is what the caller shows
-/// over the dialog, such as the question OrcaSlicer asks while it adds the
-/// preset.
+/// Shown while `filamentId` is set: on a phone a cover of the whole screen, on
+/// a larger window a sheet of 480 × 320 points in its middle, with Cancel and
+/// OK in its bar; on a larger window a swipe down, or a tap beside it, is
+/// `onDismiss`. The lists of its combo boxes are bottom sheets over it on a
+/// phone, and drop down from their combo boxes on a larger window. `above` is
+/// what the caller shows over the dialog, such as the question OrcaSlicer asks
+/// while it adds the preset.
 public struct AddFilamentPresetDialog<Above: ViewModifier>: ViewModifier {
     let filamentId: String?
     let loadSources: @MainActor (String) async -> FilamentPresetsOutcome
@@ -301,7 +307,8 @@ public struct AddFilamentPresetDialog<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: filamentId, onDismissRequest: onDismiss) { filamentId in
+        // CreatePresetForPrinterDialog: as large as its two combo boxes under their labels.
+        content.orcaFullScreenDialog(value: filamentId, onDismissRequest: onDismiss, width: 480, height: 320) { filamentId in
             AddFilamentPresetContent(filamentId: filamentId, loadSources: loadSources, onAdd: onAdd, onDismiss: onDismiss)
                 .modifier(above)
         }
@@ -353,6 +360,9 @@ private struct AddFilamentPresetContent: View {
     @State private var preset = ""
     @State private var choosingPrinter = false
     @State private var choosingPreset = false
+    // The combo boxes the lists drop down from on a large window.
+    @State private var printerAnchor = rememberOrcaPickerAnchor()
+    @State private var presetAnchor = rememberOrcaPickerAnchor()
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -388,12 +398,14 @@ private struct AddFilamentPresetContent: View {
                     .font(theme.typography.body12)
                     .padding(.leading, 4)
                 OrcaComboField(printer, enabled: !printers.isEmpty, onClick: { choosingPrinter = true })
+                    .orcaPickerAnchor(printerAnchor)
                 Text(catalog.translate("Copy preset from filament"))
                     .foregroundStyle(colors.textSide)
                     .font(theme.typography.body12)
                     .padding(.leading, 4)
                     .padding(.top, 8)
                 OrcaComboField(preset, enabled: !presets.isEmpty, onClick: { choosingPreset = true })
+                    .orcaPickerAnchor(presetAnchor)
             }
             .padding(.horizontal, 12)
         }
@@ -403,6 +415,8 @@ private struct AddFilamentPresetContent: View {
             if Task.isCancelled { return }
             outcome = answer
         }
+        // The lists open in the dialog's window, so on a large window they drop
+        // down from their combo boxes inside it.
         .choiceListSheet(
             isPresented: choosingPrinter,
             title: catalog.translate("Printer"),
@@ -413,7 +427,8 @@ private struct AddFilamentPresetContent: View {
                 printer = picked
                 // The filament combo box lists the printer's presets with the first one selected.
                 preset = sources.first { $0.printer == picked }?.preset ?? ""
-            }
+            },
+            anchor: printerAnchor
         )
         .background {
             // The second list hangs on a view of its own, which keeps the two sheets' presentations apart.
@@ -425,7 +440,8 @@ private struct AddFilamentPresetContent: View {
                 onChoose: { picked in
                     choosingPreset = false
                     preset = picked
-                }
+                },
+                anchor: presetAnchor
             )
         }
     }

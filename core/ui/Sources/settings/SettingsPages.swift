@@ -30,6 +30,38 @@ public struct SettingsPageTabs: View {
     }
 }
 
+/// The tab's pages down the side of a large window, as Tab::m_tabctrl lists
+/// them beside the page, with the icon each page is added with
+/// (Tab::add_options_page()) and the colour of a modified one
+/// (Tab::update_changed_tree_ui()). It stands for `settingsTabItems`' row of
+/// page tabs, which the list then leaves out.
+public struct SettingsPageList: View {
+    private let ui: SettingsTabUi
+    @Environment(\.orcaCatalog) private var catalog
+
+    public init(ui: SettingsTabUi) {
+        self.ui = ui
+    }
+
+    public var body: some View {
+        if let view = ui.view, let page = ui.page {
+            let pages = view.visiblePages
+            OrcaPageList(
+                titles: pages.map { catalog.format($0.label) },
+                selectedIndex: max(pages.firstIndex(of: page) ?? -1, 0),
+                onSelect: { ui.request(.selectPage(SettingsRequest.SelectPage(page: pages[$0].title))) },
+                modified: pages.map(\.modified),
+                icons: pages.map { OrcaIconName(rawValue: $0.icon) }
+            )
+            // As the row of tabs: the engine is asked for the page it shows when that
+            // page is not among the visible ones.
+            .onChange(of: [view.settings.activePage, page.title], initial: true) {
+                if view.settings.activePage != page.title { ui.request(.selectPage(SettingsRequest.SelectPage(page: page.title))) }
+            }
+        }
+    }
+}
+
 /// The option groups of one page as rows of the screen's list: every group's
 /// header and the lines it shows, as ConfigManipulation toggles them. A label
 /// tells whether its value is the parent preset's, saved, or modified, and shows
@@ -540,6 +572,15 @@ private struct CommitTextField: View {
         .submitLabel(.done)
         .onSubmit { focused = false }
         .focused($focused)
+        // A keyboard's Esc drops the edit, as a wxTextCtrl's does: the field shows the
+        // setting's value again and lets the focus go with nothing to commit. Enter is the
+        // IME action, and Tab moves on to the next field, both committing as the focus leaves.
+        .onKeyPress(.escape) {
+            if !focused { return .ignored }
+            text = value
+            focused = false
+            return .handled
+        }
         .onChange(of: focused) { wasFocused, isFocused in
             if wasFocused && !isFocused && text != value { onCommit(text) }
         }

@@ -42,14 +42,17 @@ public struct PrintHostQueueButton: View {
     }
 }
 
-/// PrintHostQueueDialog as a sheet: every upload since the app started, its
+/// PrintHostQueueDialog as a sheet on a phone, and as the dialog, 60 em wide
+/// (wxSize(HEIGHT * em, WIDTH * em)), on a larger window: every upload since the app started, its
 /// file, host and size, its status and progress; one that waits or goes out
 /// can be cancelled, and one that failed shows its error message.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it;
-/// a swipe down is `onDismiss`. The error is iOS's alert over it. `above` is
-/// what the caller shows over the sheet, such as PrintHostJobsReport: iOS
-/// presents an alert or a sheet over this one only from within it.
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, on a larger window a dialog 600 points wide in its middle, as
+/// tall as the queue within the window; a swipe down, or a tap beside the
+/// dialog, is `onDismiss`. The error is iOS's alert over it. `above` is what
+/// the caller shows over the sheet, such as PrintHostJobsReport: iOS presents
+/// an alert or a sheet over this one only from within it.
 public struct PrintHostQueueSheet<Above: ViewModifier>: ViewModifier {
     let isPresented: Bool
     let jobs: [PrintHostJob]
@@ -66,7 +69,7 @@ public struct PrintHostQueueSheet<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: queueDialogWidth) {
             PrintHostQueueContent(jobs: jobs, onCancel: onCancel)
                 .modifier(above)
         }
@@ -105,7 +108,7 @@ private struct PrintHostQueueContent: View {
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
-        BottomSheet {
+        VStack(alignment: .leading, spacing: 0) {
             Text(catalog.translate("Print host upload queue"))
                 .foregroundStyle(theme.colors.text)
                 .font(theme.typography.head16)
@@ -272,6 +275,9 @@ private struct EndedKey: Hashable {
     let id: Int?
     let state: PrintHostJobState?
 }
+
+/// PrintHostQueueDialog: HEIGHT (60) em wide.
+private let queueDialogWidth: CGFloat = 600
 
 /// Material 3's CircularProgressIndicator as the Android version draws it
 /// around the queue's button: a 2 point ring, the progress from the top in

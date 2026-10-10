@@ -14,8 +14,15 @@ import SwiftUI
 /// ("Search in preset", Plater::search(false, m_type)) finds the settings of
 /// its `kind` alone, and without a query lists only them.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it;
-/// a swipe down is `onDismiss`. The results fill it below the field.
+/// A phone shows it as a sheet; a larger window drops it down from the search
+/// button of `anchor`, as SearchDialog pops up under the sidebar's search, 41 em
+/// wide (POPUP_WIDTH), or shows it as a dialog of that width without one.
+///
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, the results filling it below the field; on a larger window iOS's
+/// popover from the search button of `anchor`, at least 410 points wide, or
+/// without one a dialog in its middle, the results up to 420 points high. A
+/// swipe down, or a tap beside it, is `onDismiss`.
 public struct SettingsSearchSheet: ViewModifier {
     let isPresented: Bool
     let mode: SettingsMode
@@ -23,6 +30,7 @@ public struct SettingsSearchSheet: ViewModifier {
     let onChoose: (SearchOption) -> Void
     let onDismiss: () -> Void
     let kind: PresetKind?
+    let anchor: OrcaPickerAnchor?
 
     public init(
         isPresented: Bool,
@@ -30,7 +38,8 @@ public struct SettingsSearchSheet: ViewModifier {
         loadCatalog: @escaping @MainActor () async -> SearchCatalogOutcome,
         onChoose: @escaping (SearchOption) -> Void,
         onDismiss: @escaping () -> Void,
-        kind: PresetKind? = nil
+        kind: PresetKind? = nil,
+        anchor: OrcaPickerAnchor? = nil
     ) {
         self.isPresented = isPresented
         self.mode = mode
@@ -38,10 +47,11 @@ public struct SettingsSearchSheet: ViewModifier {
         self.onChoose = onChoose
         self.onDismiss = onDismiss
         self.kind = kind
+        self.anchor = anchor
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaPickerSheet(isPresented: isPresented, anchor: anchor, onDismissRequest: onDismiss, minPopupWidth: searchPopupWidth) {
             SettingsSearchContent(mode: mode, loadCatalog: loadCatalog, onChoose: onChoose, kind: kind)
         }
     }
@@ -55,9 +65,10 @@ extension View {
         loadCatalog: @escaping @MainActor () async -> SearchCatalogOutcome,
         onChoose: @escaping (SearchOption) -> Void,
         onDismiss: @escaping () -> Void,
-        kind: PresetKind? = nil
+        kind: PresetKind? = nil,
+        anchor: OrcaPickerAnchor? = nil
     ) -> some View {
-        modifier(SettingsSearchSheet(isPresented: isPresented, mode: mode, loadCatalog: loadCatalog, onChoose: onChoose, onDismiss: onDismiss, kind: kind))
+        modifier(SettingsSearchSheet(isPresented: isPresented, mode: mode, loadCatalog: loadCatalog, onChoose: onChoose, onDismiss: onDismiss, kind: kind, anchor: anchor))
     }
 }
 
@@ -78,7 +89,7 @@ private struct SettingsSearchContent: View {
         let colors = theme.colors
         let catalog = options
         let results = catalog.map { SettingsSearch.search(query, $0, mode, { texts.format($0) }) } ?? []
-        BottomSheet {
+        VStack(alignment: .leading, spacing: 0) {
             OrcaTextField(query, onValueChange: { query = $0 }, enabled: catalog != nil)
                 .submitLabel(.search)
                 .onSubmit {}
@@ -108,6 +119,7 @@ private struct SettingsSearchContent: View {
                         }
                     }
                 }
+                .sheetListHeight(max: 420)
             }
         }
         .task {
@@ -157,3 +169,6 @@ private struct SearchResultRow: View {
         .buttonStyle(.orcaPlain)
     }
 }
+
+/// SearchDialog's POPUP_WIDTH: 41 em.
+private let searchPopupWidth: CGFloat = 410

@@ -8,30 +8,50 @@ import SwiftUI
 private let searchThreshold = 12
 
 /// The drop-down list of a combo box that offers plain texts, such as the vendor
-/// and the type of a filament the user creates, as a bottom sheet. A long list
+/// and the type of a filament the user creates: a bottom sheet on a phone, and
+/// on a larger window the drop-down of the combo box of `anchor`. A long list
 /// can be searched.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it,
-/// a long list at all of it; the list takes the sheet's height, where the
-/// Android sheet's stops at 420 points. A swipe down is `onDismiss`.
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, a long list at all of it, under `title`; on a larger window iOS's
+/// popover from the combo box of `anchor`, or without one a dialog in its
+/// middle under `title`. A swipe down, or a tap beside it, is `onDismiss`. The
+/// list takes the rest of a phone's sheet, and stops at 420 points in the
+/// drop-down and the dialog, which are as tall as their content.
 public struct ChoiceListSheet: ViewModifier {
     let isPresented: Bool
     let title: String
     let items: [String]
     let onDismiss: () -> Void
     let onChoose: (String) -> Void
+    let anchor: OrcaPickerAnchor?
 
-    public init(isPresented: Bool, title: String, items: [String], onDismiss: @escaping () -> Void, onChoose: @escaping (String) -> Void) {
+    public init(
+        isPresented: Bool,
+        title: String,
+        items: [String],
+        onDismiss: @escaping () -> Void,
+        onChoose: @escaping (String) -> Void,
+        /// The combo box the list belongs to.
+        anchor: OrcaPickerAnchor? = nil
+    ) {
         self.isPresented = isPresented
         self.title = title
         self.items = items
         self.onDismiss = onDismiss
         self.onChoose = onChoose
+        self.anchor = anchor
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
-            ChoiceListContent(title: title, items: items, onChoose: onChoose)
+        content.orcaPickerSheet(
+            isPresented: isPresented,
+            anchor: anchor,
+            onDismissRequest: onDismiss,
+            title: title,
+            skipPartiallyExpanded: items.count > searchThreshold
+        ) {
+            ChoiceListContent(items: items, onChoose: onChoose)
         }
     }
 }
@@ -43,14 +63,14 @@ extension View {
         title: String,
         items: [String],
         onDismiss: @escaping () -> Void,
-        onChoose: @escaping (String) -> Void
+        onChoose: @escaping (String) -> Void,
+        anchor: OrcaPickerAnchor? = nil
     ) -> some View {
-        modifier(ChoiceListSheet(isPresented: isPresented, title: title, items: items, onDismiss: onDismiss, onChoose: onChoose))
+        modifier(ChoiceListSheet(isPresented: isPresented, title: title, items: items, onDismiss: onDismiss, onChoose: onChoose, anchor: anchor))
     }
 }
 
 private struct ChoiceListContent: View {
-    let title: String
     let items: [String]
     let onChoose: (String) -> Void
     @State private var search = ""
@@ -60,13 +80,7 @@ private struct ChoiceListContent: View {
     var body: some View {
         let colors = theme.colors
         let shown = search.isBlank ? items : items.filter { $0.containsIgnoreCase(search.trim()) }
-        BottomSheet(detents: items.count > searchThreshold ? [.large] : [.medium, .large]) {
-            Text(title)
-                .foregroundStyle(colors.text)
-                .font(theme.typography.head16)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
             // A long list is searched, as the preset list of a combo box is.
             if items.count > searchThreshold {
                 OrcaTextField(search, onValueChange: { search = $0 }, hint: catalog.translate("Search"))
@@ -91,6 +105,7 @@ private struct ChoiceListContent: View {
                     }
                 }
             }
+            .sheetListHeight(max: 420)
         }
     }
 }

@@ -8,10 +8,12 @@ import SwiftUI
 /// files under the folders they sit in, each with its check box, and a
 /// folder's check box for every file under it; "All" and "None" pick every
 /// file or none, "Open" loads those picked. A phone shows the tree as a list
-/// in a sheet, and dismissing it is Cancel.
+/// in a sheet, a larger window as a dialog 45 em wide (FileArchiveDialog's
+/// SetSize()), and dismissing it is Cancel.
 ///
-/// A bottom sheet, shown while `preview` is set, at half the screen or all of
-/// it; a swipe down is Cancel.
+/// Shown while `preview` is set: on a phone a bottom sheet at half the screen
+/// or all of it, on a larger window a dialog in its middle, as tall as the
+/// tree within the window; a swipe down, or a tap beside the dialog, is Cancel.
 public struct ArchivePreviewSheet: ViewModifier {
     let preview: ArchivePreview?
     let onAnswer: ([ArchiveEntry]?) -> Void
@@ -22,7 +24,7 @@ public struct ArchivePreviewSheet: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: preview, onDismissRequest: { onAnswer(nil) }) { preview in
+        content.orcaSheet(value: preview, onDismissRequest: { onAnswer(nil) }, dialogWidth: archiveDialogWidth) { preview in
             ArchivePreviewContent(preview: preview, onAnswer: onAnswer)
         }
     }
@@ -68,7 +70,7 @@ private struct ArchivePreviewContent: View {
         let items: [ArchiveItem] = folders.flatMap { folder, files -> [ArchiveItem] in
             (folder.isEmpty ? [] : [.folder(folder)]) + files.map { .file($0, depth: folder.isEmpty ? 0 : 1) }
         }
-        BottomSheet {
+        VStack(alignment: .leading, spacing: 0) {
             Text(catalog.translate("Archive preview"))
                 .foregroundStyle(colors.text)
                 .font(theme.typography.head16)
@@ -144,3 +146,6 @@ private struct ArchiveRow: View {
         .frame(maxWidth: .infinity, minHeight: theme.dimensions.minimumTouchTarget, alignment: .leading)
     }
 }
+
+/// FileArchiveDialog's SetSize(): 45 em.
+private let archiveDialogWidth: CGFloat = 460

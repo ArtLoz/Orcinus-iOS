@@ -12,7 +12,8 @@ import SwiftUI
 /// waits for. The combo boxes open searchable lists, since the cloud's lists
 /// can be long.
 ///
-/// The lists are bottom sheets over the sheet the page stands in.
+/// The lists are bottom sheets over the sheet the page stands in on a phone,
+/// and drop down from their fields on a larger window.
 struct Printer3dOsSendPage: View {
     let printer: PhysicalPrinter
     let loadLists: @MainActor (PhysicalPrinter) async -> Printer3dOsListsOutcome
@@ -25,6 +26,9 @@ struct Printer3dOsSendPage: View {
     @State private var printerType: Int?
     @State private var choosingProject = false
     @State private var choosingType = false
+    // The fields the lists of projects and printer types drop down from on a large window.
+    @State private var projectAnchor = rememberOrcaPickerAnchor()
+    @State private var typeAnchor = rememberOrcaPickerAnchor()
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -72,6 +76,7 @@ struct Printer3dOsSendPage: View {
                     Label(catalog.translate("Project:"))
                     if answer.projects.isEmpty {
                         OrcaTextField(project, onValueChange: { project = $0 })
+                            .orcaPickerAnchor(projectAnchor)
                     } else {
                         OrcaTextField(project, onValueChange: { project = $0 }, trailing: {
                             Button { choosingProject = true } label: {
@@ -81,6 +86,7 @@ struct Printer3dOsSendPage: View {
                             .buttonStyle(.orcaPlain)
                             .accessibilityLabel(catalog.translate("Project:"))
                         })
+                        .orcaPickerAnchor(projectAnchor)
                     }
                 }
                 Label(catalog.translate("Printer type:"))
@@ -89,6 +95,7 @@ struct Printer3dOsSendPage: View {
                     enabled: !answer.printerTypes.isEmpty,
                     onClick: { choosingType = true }
                 )
+                .orcaPickerAnchor(typeAnchor)
                 if answer.asksForPrinterType {
                     Text(catalog.translate("Printer type not found, please select manually."))
                         .foregroundStyle(colors.error)
@@ -125,7 +132,8 @@ struct Printer3dOsSendPage: View {
             onChoose: {
                 choosingProject = false
                 project = $0
-            }
+            },
+            anchor: projectAnchor
         )
         .background {
             // The second list hangs on a view of its own, as SwiftUI presents one sheet per view.
@@ -138,7 +146,8 @@ struct Printer3dOsSendPage: View {
                 onChoose: { picked in
                     choosingType = false
                     printerType = descriptions.firstIndex(of: picked)
-                }
+                },
+                anchor: typeAnchor
             )
         }
     }

@@ -245,3 +245,45 @@ public struct BottomSheet<Content: View>: View {
         .presentationBackground(theme.colors.window)
     }
 }
+
+extension View {
+    /// Compose's `heightIn(max = maxHeight)` of a list in an OrcaSheet or an
+    /// OrcaPickerSheet. The drop-down and the dialog of a larger window are as
+    /// tall as their content, and the list stops at `maxHeight` in them as in
+    /// the Android version; Android's sheet of a phone is as tall as its
+    /// content too, but iOS's is as tall as its detent, and the list takes
+    /// the rest of it.
+    public func sheetListHeight(max maxHeight: CGFloat) -> some View {
+        modifier(SheetListHeight(maxHeight: maxHeight))
+    }
+}
+
+private struct SheetListHeight: ViewModifier {
+    let maxHeight: CGFloat
+    @Environment(\.orcaWindowLayout) private var layout
+
+    func body(content: Content) -> some View {
+        // OrcaSheet and OrcaPickerSheet are iOS's bottom sheet on a compact window alone.
+        content.frame(maxHeight: layout == .compact ? .infinity : maxHeight)
+    }
+}
+
+/// The OrcaPickerAnchors of a form's combo boxes by `Key`, each made the first
+/// time it is asked for and kept while the form is shown: Compose's
+/// `remember { keys.associateWith { OrcaPickerAnchor() } }`, or a remembered
+/// HashMap filled with getOrPut. A view keeps it in its state,
+/// `@State private var anchors = PickerAnchors<Key>()`.
+@MainActor
+public final class PickerAnchors<Key: Hashable> {
+    private var anchors: [Key: OrcaPickerAnchor] = [:]
+
+    public init() {}
+
+    /// The anchor of `key`'s combo box.
+    public func callAsFunction(_ key: Key) -> OrcaPickerAnchor {
+        if let anchor = anchors[key] { return anchor }
+        let anchor = OrcaPickerAnchor()
+        anchors[key] = anchor
+        return anchor
+    }
+}

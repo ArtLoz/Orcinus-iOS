@@ -13,10 +13,12 @@ import SwiftUI
 /// screen a switch replaces the Ctrl key the desktop app holds for a constant
 /// flow rate. OK writes the parameters the dialog built (`onApply`).
 ///
-/// A sheet of the screen's height, shown while `parameters` is set, with
-/// Cancel and OK in its bar; a swipe down closes it. The warning is iOS's
-/// alert over it. A drag that starts on the chart moves the point it starts
-/// at, and does not scroll the dialog.
+/// Shown while `parameters` is set: on a phone a cover of the whole screen,
+/// the parameters under the chart; on a larger window a sheet of 900 × 600
+/// points in its middle, the parameters beside the chart. Cancel and OK are in
+/// its bar, and on a larger window a swipe down, or a tap beside it, closes
+/// it. The warning is iOS's alert over it. A drag that starts on the chart
+/// moves the point it starts at, and does not scroll the dialog.
 public struct RammingDialog: ViewModifier {
     let parameters: String?
     let onApply: (String) -> Void
@@ -29,7 +31,9 @@ public struct RammingDialog: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: parameters, onDismissRequest: onDismiss) { parameters in
+        // RammingDialog fits its panel: the chart scale(480) × scale(360) and the
+        // parameters beside it (RammingPanel::RammingPanel()).
+        content.orcaFullScreenDialog(value: parameters, onDismissRequest: onDismiss, width: 900, height: 600) { parameters in
             RammingContent(parameters: parameters, onApply: onApply, onDismiss: onDismiss)
         }
     }
@@ -52,6 +56,7 @@ private struct RammingContent: View {
     @State private var revision = 0
     @State private var uniform = false
     @State private var warned = false
+    @Environment(\.orcaWindowLayout) private var layout
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -63,8 +68,9 @@ private struct RammingContent: View {
     }
 
     var body: some View {
-        let colors = theme.colors
         let _ = revision
+        // RammingPanel: the chart and the parameters beside it where there is room.
+        let sideBySide = layout != .compact
         FullScreenDialog {
             FullScreenDialogTopBar(
                 title: catalog.translate("Ramming customization"),
@@ -73,40 +79,21 @@ private struct RammingContent: View {
                 onOk: { onApply(chart.parameters()) }
             )
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    RammingChartView(chart: chart, revision: revision, uniform: uniform, onChanged: { revision += 1 })
-                    HStack(alignment: .center, spacing: 0) {
-                        Text(CoreUIStrings.rammingConstantFlow)
-                            .foregroundStyle(colors.text)
-                            .font(theme.typography.body14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        OrcaSwitch(checked: uniform, onCheckedChange: { uniform = $0 })
+                if sideBySide {
+                    WeightedRow(weights: [1.5, 1], spacing: 16) {
+                        RammingChartView(chart: chart, revision: revision, uniform: uniform, onChanged: { revision += 1 })
+                        VStack(alignment: .leading, spacing: 0) {
+                            parameterColumn()
+                        }
                     }
-                    .padding(.vertical, 8)
-
-                    // Total ramming: the time sets the chart's width; the volume only shows.
-                    let time = (chart.time * 1000).toInt()
-                    let volume = chart.volume.toInt()
-                    RammingTitle(text: catalog.translate("Total ramming"))
-                    RammingSpin(label: catalog.translate("Time"), value: time, range: 0...5000, step: 250, unit: catalog.translate("ms")) {
-                        chart.setTime($0)
-                        revision += 1
+                    .padding(12)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        RammingChartView(chart: chart, revision: revision, uniform: uniform, onChanged: { revision += 1 })
+                        parameterColumn()
                     }
-                    RammingSpin(label: catalog.translate("Volume"), value: volume, range: 0...10000, step: 1, unit: catalog.translate("mm³"), enabled: false) { _ in }
-
-                    let lineWidth = chart.lineWidth
-                    let lineSpacing = chart.lineSpacing
-                    RammingTitle(text: catalog.translate("Ramming line"), top: 16)
-                    RammingSpin(label: catalog.translate("Width"), value: lineWidth, range: 10...300, step: 1, unit: "%") {
-                        chart.lineWidth = $0
-                        revision += 1
-                    }
-                    RammingSpin(label: catalog.translate("Spacing"), value: lineSpacing, range: 10...300, step: 1, unit: "%") {
-                        chart.lineSpacing = $0
-                        revision += 1
-                    }
+                    .padding(12)
                 }
-                .padding(12)
             }
         }
         .onChange(of: parameters) { chart = RammingChart.parse(parameters) }
@@ -115,6 +102,72 @@ private struct RammingContent: View {
         } message: {
             Text(catalog.translate(rammingWarning))
         }
+    }
+
+    /// The parameters RammingPanel lists in sizer_param.
+    @ViewBuilder
+    private func parameterColumn() -> some View {
+        let colors = theme.colors
+        HStack(alignment: .center, spacing: 0) {
+            Text(CoreUIStrings.rammingConstantFlow)
+                .foregroundStyle(colors.text)
+                .font(theme.typography.body14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            OrcaSwitch(checked: uniform, onCheckedChange: { uniform = $0 })
+        }
+        .padding(.vertical, 8)
+
+        // Total ramming: the time sets the chart's width; the volume only shows.
+        let time = (chart.time * 1000).toInt()
+        let volume = chart.volume.toInt()
+        RammingTitle(text: catalog.translate("Total ramming"))
+        RammingSpin(label: catalog.translate("Time"), value: time, range: 0...5000, step: 250, unit: catalog.translate("ms")) {
+            chart.setTime($0)
+            revision += 1
+        }
+        RammingSpin(label: catalog.translate("Volume"), value: volume, range: 0...10000, step: 1, unit: catalog.translate("mm³"), enabled: false) { _ in }
+
+        let lineWidth = chart.lineWidth
+        let lineSpacing = chart.lineSpacing
+        RammingTitle(text: catalog.translate("Ramming line"), top: 16)
+        RammingSpin(label: catalog.translate("Width"), value: lineWidth, range: 10...300, step: 1, unit: "%") {
+            chart.lineWidth = $0
+            revision += 1
+        }
+        RammingSpin(label: catalog.translate("Spacing"), value: lineSpacing, range: 10...300, step: 1, unit: "%") {
+            chart.lineSpacing = $0
+            revision += 1
+        }
+    }
+}
+
+/// Compose's Row of children with `weight(...)`, `spacing` apart, at the top:
+/// the width less the spacing is shared among the children by their weights,
+/// and the row is as tall as its tallest child.
+private struct WeightedRow: Layout {
+    let weights: [CGFloat]
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let widths = widths(proposal.width, subviews)
+        let height = zip(subviews, widths).map { subview, width in subview.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height }.max() ?? 0
+        return CGSize(width: widths.reduce(0, +) + spacing * CGFloat(max(subviews.count - 1, 0)), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths(bounds.width, subviews)) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + spacing
+        }
+    }
+
+    /// The children's widths: their shares of `width` by weight, or their own without a width.
+    private func widths(_ width: CGFloat?, _ subviews: Subviews) -> [CGFloat] {
+        guard let width else { return subviews.map { $0.sizeThatFits(.unspecified).width } }
+        let shared = max(width - spacing * CGFloat(max(subviews.count - 1, 0)), 0)
+        let total = weights.prefix(subviews.count).reduce(0, +)
+        return subviews.indices.map { index in total > 0 && index < weights.count ? shared * weights[index] / total : 0 }
     }
 }
 

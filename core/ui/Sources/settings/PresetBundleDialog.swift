@@ -13,9 +13,11 @@ import SwiftUI
 /// bundle" asks first. The page's own words stay English, as the desktop page
 /// does not translate them.
 ///
-/// A sheet of the screen's height, shown while `isPresented`, with Cancel in
-/// its bar and Close under the lists; a swipe down closes it. The menu is
-/// iOS's, at the bundle's row; the question and the failure are iOS's alerts.
+/// Shown while `isPresented`: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 860 × 700 points in its middle, with Cancel in its
+/// bar and Close under the lists; on a larger window a swipe down, or a tap
+/// beside it, closes it. The menu is iOS's, at the bundle's row; the question
+/// and the failure are iOS's alerts.
 public struct PresetBundleDialog: ViewModifier {
     let isPresented: Bool
     let load: @MainActor () async -> PresetBundlesOutcome
@@ -35,7 +37,9 @@ public struct PresetBundleDialog: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // PresetBundleDialog::PresetBundleDialog(): SetSize(FromDIP(wxSize(820, 660))), its two
+        // panes one over the other as there.
+        content.orcaFullScreenDialog(isPresented: isPresented, onDismissRequest: onDismiss, width: 860, height: 700) {
             PresetBundleContent(load: load, delete: delete, onDismiss: onDismiss)
         }
     }

@@ -15,13 +15,16 @@ import UIKit
 /// saved as a copy of its own, "<name> - Copy". The desktop dialog lays out the
 /// whole "Print Host upload" group; a phone shows the fields the hosts the app
 /// sends to take — the kind of host, its address and page, its key or login.
+/// A phone shows it as a sheet, a larger window as the dialog, 45 em wide.
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it,
-/// its form scrolling; a swipe down is `onDismiss`. The lists of its combo
-/// boxes, the lookups of Browse, a host's login and the wait for it are sheets
-/// over it, its questions iOS's alerts, and the Browse of the CA file the
-/// system's document picker. Next on the keyboard goes to the next field, as
-/// ImeAction.Next does.
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, on a larger window a dialog 460 points wide in its middle, as
+/// tall as its form within the window; its form scrolls, and a swipe down, or
+/// a tap beside the dialog, is `onDismiss`. The lookups of Browse, a host's
+/// login and the wait for it are sheets over it, the lists of its combo boxes
+/// too on a phone, which drop down from them on a larger window; its questions
+/// are iOS's alerts, and the Browse of the CA file the system's document
+/// picker. Next on the keyboard goes to the next field, as ImeAction.Next does.
 public struct PrinterConnectionSheet: ViewModifier {
     let isPresented: Bool
     let load: @MainActor () async -> PrinterConnectionOutcome
@@ -86,7 +89,7 @@ public struct PrinterConnectionSheet: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: dialog45Em) {
             PrinterConnectionContent(sheet: self)
         }
     }
@@ -144,43 +147,41 @@ private struct PrinterConnectionContent: View {
 
     var body: some View {
         let colors = theme.colors
-        BottomSheet {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(catalog.translate("Physical Printer"))
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.head16)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(catalog.translate("Physical Printer"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                if let problem {
+                    Text(problem)
+                        .foregroundStyle(colors.error)
+                        .font(theme.typography.body13)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                    if let problem {
-                        Text(problem)
-                            .foregroundStyle(colors.error)
-                            .font(theme.typography.body13)
-                            .padding(.horizontal, 16)
-                    }
-                    if let notice = sheet.notice {
-                        LocalNetworkNotice(notice)
-                            .padding(.horizontal, 16)
-                    }
-                    if let loaded = connection {
-                        ConnectionForm(
-                            connection: loaded,
-                            checkName: sheet.checkName,
-                            onSave: sheet.onSave,
-                            onTest: sheet.onTest,
-                            lookup: sheet.lookup,
-                            scanCreality: sheet.scanCreality,
-                            loadPrinters: sheet.loadPrinters,
-                            discoverFlashforge: sheet.discoverFlashforge,
-                            cloud: CloudActions(login: sheet.cloudLogin, loggedIn: sheet.cloudLoggedIn, logOut: sheet.cloudLogOut),
-                            keepCaFile: sheet.keepCaFile,
-                            catalog: catalog
-                        )
-                    } else if problem == nil {
-                        ProgressView()
-                            .tint(colors.accent)
-                            .padding(16)
-                    }
+                }
+                if let notice = sheet.notice {
+                    LocalNetworkNotice(notice)
+                        .padding(.horizontal, 16)
+                }
+                if let loaded = connection {
+                    ConnectionForm(
+                        connection: loaded,
+                        checkName: sheet.checkName,
+                        onSave: sheet.onSave,
+                        onTest: sheet.onTest,
+                        lookup: sheet.lookup,
+                        scanCreality: sheet.scanCreality,
+                        loadPrinters: sheet.loadPrinters,
+                        discoverFlashforge: sheet.discoverFlashforge,
+                        cloud: CloudActions(login: sheet.cloudLogin, loggedIn: sheet.cloudLoggedIn, logOut: sheet.cloudLogOut),
+                        keepCaFile: sheet.keepCaFile,
+                        catalog: catalog
+                    )
+                } else if problem == nil {
+                    ProgressView()
+                        .tint(colors.accent)
+                        .padding(16)
                 }
             }
         }
@@ -251,6 +252,9 @@ private struct ConnectionForm: View {
     @State private var browsing = false
     // update_printers(): what the Refresh button found, or why it found nothing.
     @State private var hostPrinters: [String]?
+    // The fields the lists of the host types and of the server's printers drop down from on a large window.
+    @State private var typeAnchor = rememberOrcaPickerAnchor()
+    @State private var printersAnchor = rememberOrcaPickerAnchor()
     @State private var printersProblem: String?
     @State private var refreshing = false
     // A cloud host whose Test asks for a login first (PrinterCloudAuthDialog), with what the test said.
@@ -417,6 +421,7 @@ private struct ConnectionForm: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             OrcaComboField(catalog.translate(type.label), onClick: { choosingType = true })
                 .frame(width: 200)
+                .orcaPickerAnchor(typeAnchor)
         }
         .padding(.vertical, 6)
         Field(label: catalog.translate("Hostname, IP or URL"), value: printer.host, enabled: type.hostEditable) { set("print_host", $0.trim()) }
@@ -540,6 +545,7 @@ private struct ConnectionForm: View {
                 enabled: !printer.host.isBlank && !refreshing,
                 icon: .monitorSignalStrong
             )
+            .orcaPickerAnchor(printersAnchor)
             .padding(.vertical, 4)
             if let printersProblem {
                 Text(catalog.translate("Connection to printers connected via the print host failed.") + "\n\n" + printersProblem)
@@ -570,9 +576,11 @@ private struct ConnectionForm: View {
     /// The logins the Test button starts and the questions of the form, over `content`.
     private func questions(_ content: some View, _ printer: PhysicalPrinter) -> some View {
         content
-            .dialogSheet(
+            // CloudAuthorizingSheet's OrcaSheet.
+            .orcaSheet(
                 value: authorizing,
-                onDismissRequest: { if let authorizing { finishLogin(authorizing, .failure(CloudLoginOutcome.Failure(message: loginWords(authorizing).canceled))) } }
+                onDismissRequest: { if let authorizing { finishLogin(authorizing, .failure(CloudLoginOutcome.Failure(message: loginWords(authorizing).canceled))) } },
+                dialogWidth: dialog45Em
             ) { loginPrinter in
                 let words = loginWords(loginPrinter)
                 CloudAuthorizingSheet(
@@ -655,7 +663,8 @@ private struct ConnectionForm: View {
                 onChoose: { label in
                     choosingType = false
                     if let chosen = typeLabels.firstIndex(of: label).flatMap({ types.getOrNull($0) }) { set("host_type", chosen.key) }
-                }
+                },
+                anchor: typeAnchor
             )
             .background {
                 Color.clear.choiceListSheet(
@@ -666,7 +675,9 @@ private struct ConnectionForm: View {
                     onChoose: { slug in
                         hostPrinters = nil
                         set("printhost_port", slug)
-                    }
+                    },
+                    // The server's printers drop down from the Refresh button that listed them.
+                    anchor: printersAnchor
                 )
             }
             // A Creality printer is found by its own scan, which the dialog gives an address of http://<ip>.
@@ -859,10 +870,13 @@ private let loginCallbackScheme = "orcinus-login"
 
 /// OAuthDialog: "Authorizing..." with Cancel while the login page is open in
 /// the browser and the app waits for it to come back; Cancel stops the wait,
-/// which the desktop reports as "User canceled.".
+/// which the desktop reports as "User canceled.". A larger window shows it as
+/// the dialog, 45 em wide.
 ///
-/// A bottom sheet, at half the screen or all of it, under the login's browser;
-/// a swipe down is Cancel.
+/// On a phone a bottom sheet at half the screen or all of it, on a larger
+/// window a dialog 460 points wide in its middle, under the login's browser; a
+/// swipe down, or a tap beside the dialog, is Cancel. ConnectionForm presents
+/// it.
 private struct CloudAuthorizingSheet: View {
     let title: String
     let canceled: String
@@ -877,28 +891,26 @@ private struct CloudAuthorizingSheet: View {
 
     var body: some View {
         let colors = theme.colors
-        BottomSheet {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .foregroundStyle(colors.text)
+                .font(theme.typography.head16)
+                .padding(.vertical, 4)
+            HStack(alignment: .center, spacing: 0) {
+                ProgressView()
+                    .tint(colors.accent)
+                    .frame(width: 20, height: 20)
+                Text(catalog.translate("Authorizing..."))
                     .foregroundStyle(colors.text)
-                    .font(theme.typography.head16)
-                    .padding(.vertical, 4)
-                HStack(alignment: .center, spacing: 0) {
-                    ProgressView()
-                        .tint(colors.accent)
-                        .frame(width: 20, height: 20)
-                    Text(catalog.translate("Authorizing..."))
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.body14)
-                        .padding(.leading, 8)
-                }
-                .padding(.vertical, 8)
-                OrcaButton(catalog.translate("Cancel"), onClick: { onDone(.failure(CloudLoginOutcome.Failure(message: canceled))) }, style: .regular)
-                    .orcaButtonFillsWidth()
-                    .padding(.vertical, 12)
+                    .font(theme.typography.body14)
+                    .padding(.leading, 8)
             }
-            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            OrcaButton(catalog.translate("Cancel"), onClick: { onDone(.failure(CloudLoginOutcome.Failure(message: canceled))) }, style: .regular)
+                .orcaButtonFillsWidth()
+                .padding(.vertical, 12)
         }
+        .padding(.horizontal, 16)
         .onAppear {
             if launched { return }
             launched = true
@@ -914,12 +926,17 @@ private struct CloudAuthorizingSheet: View {
 /// Plater::send_gcode_legacy(): the G-code of the plate goes to the host of the
 /// printer preset, with a switch for starting the print at once
 /// (PrintHostPostUploadAction::StartPrint). A preset without a host has
-/// nothing to send to; its host is set up with the Connection button.
+/// nothing to send to; its host is set up with the Connection button. A larger
+/// window shows it as a dialog of PrintHostSendDialog's width (the Flashforge
+/// one's SetMinSize(560, 420)).
 ///
-/// A bottom sheet, shown while `isPresented`, at half the screen or all of it,
-/// its content scrolling; a swipe down is `onDismiss`. Its questions are iOS's
-/// alerts, and the lists of the printer's pages bottom sheets over it. `above`
-/// is what the caller shows over the sheet, such as PrintHostJobsReport: iOS
+/// Shown while `isPresented`: on a phone a bottom sheet at half the screen or
+/// all of it, on a larger window a dialog 560 points wide in its middle, as
+/// tall as its content within the window; its content scrolls, and a swipe
+/// down, or a tap beside the dialog, is `onDismiss`. Its questions are iOS's
+/// alerts, and the lists of the printer's pages bottom sheets over it on a
+/// phone, which drop down from their fields on a larger window. `above` is
+/// what the caller shows over the sheet, such as PrintHostJobsReport: iOS
 /// presents an alert or a sheet over this one only from within it.
 public struct SendToPrinterSheet<Above: ViewModifier>: ViewModifier {
     let isPresented: Bool
@@ -994,7 +1011,7 @@ public struct SendToPrinterSheet<Above: ViewModifier>: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.medium) {
             SendToPrinterContent(
                 load: load,
                 onSend: onSend,
@@ -1274,31 +1291,29 @@ private struct SendToPrinterContent: View {
 
     var body: some View {
         let colors = theme.colors
-        BottomSheet {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(catalog.translate("Send G-code to printer host"))
-                        .foregroundStyle(colors.text)
-                        .font(theme.typography.head16)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(catalog.translate("Send G-code to printer host"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+                if let problem {
+                    Text(problem)
+                        .foregroundStyle(colors.error)
+                        .font(theme.typography.body13)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                    if let problem {
-                        Text(problem)
-                            .foregroundStyle(colors.error)
-                            .font(theme.typography.body13)
-                            .padding(.horizontal, 16)
-                    }
-                    if let notice {
-                        LocalNetworkNotice(notice)
-                            .padding(.horizontal, 16)
-                    }
-                    if let host = printer {
-                        page(host)
-                    } else if problem == nil {
-                        ProgressView()
-                            .tint(colors.accent)
-                            .padding(16)
-                    }
+                }
+                if let notice {
+                    LocalNetworkNotice(notice)
+                        .padding(.horizontal, 16)
+                }
+                if let host = printer {
+                    page(host)
+                } else if problem == nil {
+                    ProgressView()
+                        .tint(colors.accent)
+                        .padding(16)
                 }
             }
         }
@@ -1856,6 +1871,9 @@ private struct Field: View {
 }
 
 private let nameCheckDelayMillis = 150
+
+/// PhysicalPrinterDialog and OAuthDialog: wxSize(45 * em_unit(), -1).
+private let dialog45Em: CGFloat = 460
 
 /// rememberCoroutineScope(), kept in a view's @State: the work the view
 /// starts, cancelled once the view goes and its state with it, as a

@@ -10,8 +10,9 @@ import SwiftUI
 /// it. The folder is asked for afterwards, as the desktop app asks for it when
 /// the dialog is accepted.
 ///
-/// A sheet of the screen's height, shown while `isPresented`, with Cancel and
-/// OK in its bar; a swipe down closes it.
+/// Shown while `isPresented`: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 640 × 680 points in its middle, with Cancel and OK
+/// in its bar; on a larger window a swipe down, or a tap beside it, closes it.
 public struct ExportConfigsDialog: ViewModifier {
     let isPresented: Bool
     let loadOptions: @MainActor (ConfigExportKind) async -> ConfigExportOptionsOutcome
@@ -31,7 +32,8 @@ public struct ExportConfigsDialog: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: onDismiss) {
+        // ExportConfigsDialog::ExportConfigsDialog(): SetSize(FromDIP(600), FromDIP(600)), with room for touch.
+        content.orcaFullScreenDialog(isPresented: isPresented, onDismissRequest: onDismiss, width: 640, height: 680) {
             ExportConfigsContent(loadOptions: loadOptions, onExport: onExport, onDismiss: onDismiss)
         }
     }

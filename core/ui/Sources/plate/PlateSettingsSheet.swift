@@ -4,7 +4,8 @@ import CoreDesignSystem
 import CoreModel
 import SwiftUI
 
-/// PlateSettingsDialog, as a sheet: the plate's name, its bed type (the ones
+/// PlateSettingsDialog, as a sheet on a phone and as the dialog, 650 wide, on a
+/// larger window: the plate's name, its bed type (the ones
 /// the printer model supports, chosen for a Bambu Lab printer alone), its print
 /// sequence and spiral vase mode, each "Same as Global" or its own, and the
 /// order the filaments print in on the first layer and on ranges of the other
@@ -15,8 +16,11 @@ import SwiftUI
 /// `onlyLayerSequence` shows the filament sequences alone, as the dialog the
 /// plate tab's "Customize" opens ("only_layer_sequence").
 ///
-/// A sheet, shown while `isPresented`, as tall as its settings, with Cancel
-/// and OK in its bar; a swipe down is Cancel. Its questions are iOS's alerts.
+/// Shown while `isPresented`: on a phone a bottom sheet at the whole screen, on
+/// a larger window a dialog 650 points wide in its middle, as tall as its
+/// settings within the window; the settings scroll, with Cancel and OK under
+/// them, and a swipe down, or a tap beside the dialog, is Cancel. Its
+/// questions are iOS's alerts.
 public struct PlateSettingsSheet: ViewModifier {
     let isPresented: Bool
     let name: String
@@ -61,7 +65,12 @@ public struct PlateSettingsSheet: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(isPresented: isPresented, onDismissRequest: { onDismiss(typed.name) }) {
+        content.orcaSheet(
+            isPresented: isPresented,
+            onDismissRequest: { onDismiss(typed.name) },
+            dialogWidth: plateSettingsWidth,
+            skipPartiallyExpanded: true
+        ) {
             PlateSettingsContent(
                 name: name,
                 choice: choice,
@@ -189,12 +198,11 @@ private struct PlateSettingsContent: View {
         let colors = theme.colors
         let filaments = max(filamentColors.count, 1)
         let plainOrder = Array(1...filaments)
-        DialogSheet(
-            catalog.translate("Plate Settings"),
-            dismiss: DialogButton(catalog.translate("Cancel")) { onDismiss(plateName) },
-            confirm: DialogButton(catalog.translate("OK"), action: confirm)
-        ) {
+        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                Text(catalog.translate("Plate Settings"))
+                    .foregroundStyle(colors.text)
+                    .font(theme.typography.head16)
                 if !onlyLayerSequence {
                     SettingRow(catalog.translate("Plate name")) {
                         OrcaTextField(plateName, onValueChange: { plateName = $0.take(plateNameLength) })
@@ -262,8 +270,15 @@ private struct PlateSettingsContent: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .center)
                 }
+                HStack(alignment: .center, spacing: 8) {
+                    OrcaButton(catalog.translate("Cancel"), onClick: { onDismiss(plateName) }, style: .regular)
+                    OrcaButton(catalog.translate("OK"), onClick: confirm)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.vertical, 8)
             }
             .foregroundStyle(colors.text)
+            .padding(.horizontal, 16)
             .dialogAlert("", isPresented: invalidLayer) {
                 Button(catalog.translate("OK")) { invalidLayer = false }
             } message: {
@@ -517,3 +532,6 @@ private let slotGap: CGFloat = 8
 
 /// The length PlateSettingsDialog's name field takes.
 private let plateNameLength = 250
+
+/// PlateSettingsDialog's m_line_top: FromDIP(650) wide.
+private let plateSettingsWidth: CGFloat = 650

@@ -713,10 +713,13 @@ public func shapeName(_ shape: String) -> String {
 
 /// The submenu of the desktop app's "Add part" items
 /// (MenuFactory::append_submenu_add_generic): "Load..." (ObjectList::load_subobject),
-/// then the shapes a part can have (create_mesh of GUI_ObjectList.cpp).
+/// then the shapes a part can have (create_mesh of GUI_ObjectList.cpp). It
+/// opens once the menu has closed, so a larger window shows it as a small
+/// dialog, the size of a menu, in place of the submenu beside the menu.
 ///
-/// A bottom sheet, shown while `type` is set, at half the screen or all of it;
-/// a swipe down is `onDismiss`.
+/// Shown while `type` is set: on a phone a bottom sheet at half the screen or
+/// all of it, on a larger window a small dialog in its middle, as tall as its
+/// lines; a swipe down, or a tap beside the dialog, is `onDismiss`.
 public struct PartShapeSheet: ViewModifier {
     let type: VolumeType?
     let onDismiss: () -> Void
@@ -744,9 +747,9 @@ public struct PartShapeSheet: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: type, onDismissRequest: onDismiss) { type in
+        content.orcaSheet(value: type, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.small) { type in
             let colors = theme.colors
-            BottomSheet {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(addPartName(type))
                     .foregroundStyle(colors.text)
                     .font(theme.typography.head16)

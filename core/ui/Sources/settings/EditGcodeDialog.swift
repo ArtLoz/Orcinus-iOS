@@ -13,9 +13,11 @@ import SwiftUI
 /// screen and opens the list from its add button. OK writes the G-code into
 /// the preset (`onApply`); closing the dialog otherwise leaves it as it was.
 ///
-/// A sheet of the screen's height, shown while `key` is set, with Cancel and
-/// OK in its bar; a swipe down closes it. The list of a phone is a bottom sheet
-/// over it at its full height.
+/// Shown while `key` is set: on a phone a cover of the whole screen, on a
+/// larger window a sheet of 1000 × 700 points in its middle, within the
+/// window, with Cancel and OK in its bar; on a larger window a swipe down, or
+/// a tap beside it, closes it. The list of a narrow dialog is a bottom sheet
+/// over it at its full height on a phone, and a dialog over it on a tablet.
 public struct EditGcodeDialog: ViewModifier {
     let key: String?
     let loadPlaceholders: @MainActor () async -> GcodePlaceholdersOutcome
@@ -38,7 +40,8 @@ public struct EditGcodeDialog: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content.dialogSheet(value: key, onDismissRequest: onDismiss) { key in
+        // EditGCodeDialog::EditGCodeDialog(): fit_in_display(*this, {100 * em, 70 * em}).
+        content.orcaFullScreenDialog(value: key, onDismissRequest: onDismiss, width: 1000, height: 700) { key in
             EditGcodeContent(
                 key: key,
                 loadPlaceholders: loadPlaceholders,
@@ -175,7 +178,8 @@ private struct EditGcodeContent: View {
                 problem = outcome.message
             }
         }
-        .dialogSheet(isPresented: listOpen && tree != nil && browser != nil, onDismissRequest: { listOpen = false }) {
+        // PlaceholderSheet's OrcaSheet.
+        .orcaSheet(isPresented: listOpen && tree != nil && browser != nil, onDismissRequest: { listOpen = false }, skipPartiallyExpanded: true) {
             if let tree, let browser {
                 PlaceholderSheet(tree: tree, browser: browser, describePlaceholder: describePlaceholder, onInsert: insert)
             }
@@ -183,11 +187,12 @@ private struct EditGcodeContent: View {
     }
 }
 
-/// Compose's full-screen Dialog (usePlatformDefaultWidth = false,
-/// decorFitsSystemWindows = false), whose column fills the window over its
-/// colour: iOS's sheet at the screen's height, a page sheet on an iPad, with
-/// the navigation bar that FullScreenDialogTopBar in the content fills. The
-/// content keeps to the safe area, as the column's windowInsetsPadding does.
+/// The column of an OrcaFullScreenDialog, which fills its window over the
+/// window's colour: a navigation stack, with the navigation bar that
+/// FullScreenDialogTopBar in the content fills. The content keeps to the safe
+/// area, as the column's windowInsetsPadding does. The dialog presents it on
+/// a phone's whole screen and in its sheet on a larger window, and gives it
+/// its size; it sets no presentation of its own.
 struct FullScreenDialog<Content: View>: View {
     private let content: Content
     @Environment(\.orcaTheme) private var theme
@@ -206,13 +211,12 @@ struct FullScreenDialog<Content: View>: View {
             .background(colors.window)
         }
         .tint(colors.accent)
-        .presentationDetents([.large])
-        .presentationSizing(.page)
-        .presentationBackground(colors.window)
     }
 }
 
-/// A full-screen dialog's caption with Cancel and OK (DialogButtons), as a bar over the screen.
+/// A full-screen dialog's caption with Cancel and OK (DialogButtons): a bar over
+/// a phone's screen, and the title bar of the dialog's window on a larger one
+/// (OrcaFullScreenDialog), where no system bar is under it to pad.
 ///
 /// The navigation bar of its FullScreenDialog, in the tab bar's colours as the
 /// Android bar: the title in up to two lines, Cancel at the start where the
@@ -362,7 +366,12 @@ private final class PlaceholderBrowserState {
     }
 }
 
-/// The list as a sheet over the editor of a phone, with the description and the add button under it.
+/// The list as a sheet over the editor of a phone, with the description and the
+/// add button under it; a narrow window of a tablet opens it as a dialog.
+///
+/// On a phone a bottom sheet at the whole screen, the list taking what the
+/// description and the button leave; on a larger window a dialog in its
+/// middle, the list up to 440 points high. EditGcodeContent presents it.
 private struct PlaceholderSheet: View {
     let tree: GcodePlaceholderTree
     let browser: PlaceholderBrowserState
@@ -372,14 +381,13 @@ private struct PlaceholderSheet: View {
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
-        // skipPartiallyExpanded
-        BottomSheet(detents: [.large]) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(catalog.translate("Built-in placeholders (Double click item to add to G-code)") + ":")
                 .foregroundStyle(theme.colors.text)
                 .font(theme.typography.body13)
                 .padding(.horizontal, 16)
             PlaceholderBrowser(tree: tree, browser: browser, onInsert: onInsert)
-                .frame(maxHeight: .infinity)
+                .sheetListHeight(max: 440)
             HStack(alignment: .top, spacing: 0) {
                 PlaceholderDescription(tree: tree, browser: browser, describePlaceholder: describePlaceholder)
                     .frame(maxWidth: .infinity, alignment: .leading)
