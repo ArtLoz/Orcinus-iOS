@@ -11,7 +11,8 @@
 // Ctrl+Tab, as iPadOS keeps ⌘Tab for itself.
 //
 // iOS: systemShortcutGroups(), Android's list of the app's shortcuts (Meta+/),
-// comes with the app's key commands, which iPadOS lists while ⌘ is held.
+// gives the app's main menu its key commands, which iPadOS lists while ⌘ is
+// held; the app performs a command chosen from the list as the press of its keys.
 //
 // The model's KeyPress shares its name with SwiftUI's, so this file writes
 // CoreModel.KeyPress and SwiftUI.KeyPress.
@@ -95,6 +96,117 @@ private let namedKeys: LinkedHashMap<UIKeyboardHIDUsage, ShortcutKey> = [
     .keypadPlus: .plus,
     .keypadHyphen: .minus,
 ]
+
+/// KBShortcutsDialog's pages for iPadOS's list of the app's shortcuts (the
+/// list a held ⌘ shows, Android's Meta+/): the rows a key combination names,
+/// in OrcaSlicer's words through [catalog]; the mouse's rows and the keys
+/// named in words stay in the app's own list.
+///
+/// iOS: a menu of each page for the app's main menu (buildMenu(with:)), whose
+/// key commands perform [action]; the command's shortcutPress is the press its
+/// keys make. iPadOS lists a key combination once, so a row whose keys
+/// [besides] (the main menu built so far) or an earlier page has is left out,
+/// and a page left without rows. Ctrl is ⌘, as OrcaSlicer's Ctrl is on a
+/// Mac, but for Ctrl+Tab, which is Control's: iPadOS keeps ⌘Tab.
+@MainActor
+public func systemShortcutGroups(_ catalog: OrcaCatalog, action: Selector, besides: UIMenu? = nil) -> [UIMenu] {
+    var listed = Set(keyCommands(of: besides).map { KeyCombination($0.input ?? "", $0.modifierFlags) })
+    return OrcaKeyboardShortcuts.groups.enumerated().compactMap { index, group in
+        let items = group.rows.compactMap { row -> UIKeyCommand? in
+            guard case .combo(let combo) = row.keys, let input = keyInput(of: combo.key) else { return nil }
+            let modifiers = modifierFlags(of: combo)
+            guard listed.insert(KeyCombination(input, modifiers)).inserted else { return nil }
+            return UIKeyCommand(
+                title: catalog.translate(row.description),
+                action: action,
+                input: input,
+                modifierFlags: modifiers,
+                propertyList: shortcutPropertyList(of: combo)
+            )
+        }
+        if items.isEmpty { return nil }
+        return UIMenu(title: catalog.translate(group.title), identifier: UIMenu.Identifier("app.orcinus.shortcuts.\(index)"), children: items)
+    }
+}
+
+/// keyCodeOf(): the input of a key command for [key].
+@MainActor
+private func keyInput(of key: ShortcutKey) -> String? {
+    if key.letter { return String(UnicodeScalar(UInt8(ascii: "a") + UInt8(key.ordinal))) }
+    if let digit = key.digit { return String(digit) }
+    switch key {
+    case .tab: return "\t"
+    case .delete: return UIKeyCommand.inputDelete
+    case .backspace: return "\u{8}"
+    case .escape: return UIKeyCommand.inputEscape
+    case .up: return UIKeyCommand.inputUpArrow
+    case .down: return UIKeyCommand.inputDownArrow
+    case .left: return UIKeyCommand.inputLeftArrow
+    case .right: return UIKeyCommand.inputRightArrow
+    case .home: return UIKeyCommand.inputHome
+    case .end: return UIKeyCommand.inputEnd
+    case .pageUp: return UIKeyCommand.inputPageUp
+    case .pageDown: return UIKeyCommand.inputPageDown
+    case .plus: return "+"
+    case .minus: return "-"
+    case .questionMark: return "?"
+    default: return nil
+    }
+}
+
+/// The modifiers of a row's keys: Ctrl is ⌘, but Control with Tab.
+private func modifierFlags(of combo: ShortcutKeys.Combo) -> UIKeyModifierFlags {
+    var modifiers: UIKeyModifierFlags = []
+    if combo.ctrl { modifiers.insert(combo.key == .tab ? .control : .command) }
+    if combo.shift { modifiers.insert(.shift) }
+    if combo.alt { modifiers.insert(.alternate) }
+    return modifiers
+}
+
+/// What a key command of the list keeps of its row's keys, which shortcutPress reads.
+private func shortcutPropertyList(of combo: ShortcutKeys.Combo) -> [String: Any] {
+    [shortcutKeyEntry: combo.key.ordinal, "ctrl": combo.ctrl, "shift": combo.shift, "alt": combo.alt]
+}
+
+private let shortcutKeyEntry = "shortcutKey"
+
+extension UICommand {
+    /// The press a key command of systemShortcutGroups() stands for, going
+    /// down, as the row's keys make it; null for any other command.
+    public var shortcutPress: CoreModel.KeyPress? {
+        guard let entries = propertyList as? [String: Any], let ordinal = entries[shortcutKeyEntry] as? Int,
+              ShortcutKey.allCases.indices.contains(ordinal) else { return nil }
+        return CoreModel.KeyPress(
+            key: ShortcutKey.allCases[ordinal],
+            ctrl: entries["ctrl"] as? Bool ?? false,
+            shift: entries["shift"] as? Bool ?? false,
+            alt: entries["alt"] as? Bool ?? false
+        )
+    }
+}
+
+/// A key combination as iPadOS's list tells them apart: its input, in either
+/// case, and its modifier keys.
+private struct KeyCombination: Hashable {
+    let input: String
+    let modifiers: Int
+
+    init(_ input: String, _ modifiers: UIKeyModifierFlags) {
+        self.input = input.lowercased()
+        self.modifiers = modifiers.intersection([.command, .control, .alternate, .shift]).rawValue
+    }
+}
+
+/// The key commands of [menu] and of the menus in it.
+@MainActor
+private func keyCommands(of menu: UIMenu?) -> [UIKeyCommand] {
+    guard let menu else { return [] }
+    return menu.children.flatMap { child -> [UIKeyCommand] in
+        if let submenu = child as? UIMenu { return keyCommands(of: submenu) }
+        if let command = child as? UIKeyCommand { return [command] }
+        return []
+    }
+}
 #endif
 
 extension SwiftUI.KeyPress {

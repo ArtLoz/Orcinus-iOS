@@ -86,12 +86,19 @@ struct Workspace: View {
     @State private var assemblyShown = false
     /// The sidebar's view model, which the workspace keeps: OrcaSidebarLayout
     /// drops the sidebar whenever it is hidden, where the Android version's
-    /// activity keeps its view model in the ViewModelStore.
+    /// activity keeps its view model in the ViewModelStore. ProjectShortcuts
+    /// shares it, as it shares the activity's.
     @State private var sidebarStore = SidebarStore()
 
     var body: some View {
         let plate = shell.plate
         let docksSidebar = currentOrcaSidebarDocked
+        let tabIndex = WorkspaceTab.allCases.firstIndex(of: shownTab) ?? 0
+        let shortcutPage: ShortcutPage = switch shownTab {
+        case .prepare: .prepare
+        case .preview: .preview
+        default: .other
+        }
         OrcaSidebarLayout(
             layout: layout,
             sidebarVisible: Binding(get: { sidebarVisible }, set: { showSidebar($0) }),
@@ -99,7 +106,7 @@ struct Workspace: View {
         ) {
             OrcaTabBar(
                 tabs: tabs,
-                selectedIndex: WorkspaceTab.allCases.firstIndex(of: shownTab) ?? 0,
+                selectedIndex: tabIndex,
                 onSelect: { selectTab($0) },
                 fillWidth: layout == .compact
             ) {
@@ -125,6 +132,30 @@ struct Workspace: View {
                         .accessibilityHidden(!shown)
                 }
             }
+        }
+        // The shortcuts draw nothing: they stand behind the workspace.
+        .background {
+            WorkspaceShortcuts(
+                page: shortcutPage,
+                onSwitchTab: { forward in
+                    let count = WorkspaceTab.allCases.count
+                    selectTab(((tabIndex + (forward ? 1 : -1)) % count + count) % count)
+                },
+                onSwitchPrepareAndPreview: {
+                    selectTab(WorkspaceTab.allCases.firstIndex(of: shownTab == .preview ? .prepare : .preview) ?? 0)
+                },
+                onToggleSidebar: { showSidebar(!sidebarVisible) },
+                sliceEnabled: plate.sliceEnabled,
+                onSlicePlate: {
+                    sliceRequested()
+                    container.slicePlate()
+                },
+                onOpenPreferences: onOpenPreferences
+            )
+        }
+        // The File menu's shortcuts, which work with the sidebar collapsed too.
+        .background {
+            ProjectShortcuts(viewModel: sidebarViewModel)
         }
         .modifier(PlateDialogs(shell: shell, reloadPicking: reloadPicking, onPickReloadFile: {
             reloadPicking = true
@@ -218,9 +249,14 @@ struct Workspace: View {
         if currentOrcaSidebarDocked { sidebarDocked = visible } else { sidebarOpened = visible }
     }
 
+    /// The sidebar's view model, which ProjectShortcuts shares.
+    private var sidebarViewModel: SidebarViewModel {
+        sidebarStore.viewModel { container.sidebarViewModel() }
+    }
+
     private var sidebar: some View {
         PlateSidebar(
-            viewModel: sidebarStore.viewModel { container.sidebarViewModel() },
+            viewModel: sidebarViewModel,
             onOpenWizard: { page in
                 sidebarOpened = false
                 onOpenWizard(page)
@@ -336,7 +372,7 @@ struct Workspace: View {
         shownTab = destination
     }
 
-    /// The tab bar's selection.
+    /// The tab bar's selection, which Ctrl+Tab and the canvases' Tab make too.
     private func selectTab(_ index: Int) {
         let destination = WorkspaceTab.allCases[index]
         if destination == .prepare, shell.plate.previewOnly != nil, shownTab != .prepare {
@@ -367,7 +403,7 @@ struct Workspace: View {
 }
 
 /// viewModel { container.sidebarViewModel() }: made once, the first time the
-/// sidebar shows, and kept by the workspace's state.
+/// sidebar or ProjectShortcuts asks for it, and kept by the workspace's state.
 @MainActor
 private final class SidebarStore {
     private var made: SidebarViewModel?

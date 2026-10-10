@@ -1,74 +1,329 @@
+// The app's process and its windows: the Android version's OrcinusApplication
+// and MainActivity.
+//
+// iOS: the app runs UIKit's life cycle rather than SwiftUI's App. SwiftUI's
+// App makes an application object of a class of its own, which neither
+// NSPrincipalClass nor anything else replaces, and only the application object
+// sees every key before the text fields and SwiftUI's views do, as Android's
+// activity sees it in dispatchKeyEvent(). So main() has UIApplicationMain make
+// an OrcinusApplication, whose delegate gives each window's scene an
+// OrcinusScene; the scene shows the SwiftUI content MainActivity sets
+// (OrcinusRoot) in a hosting controller, and gives it the scene's phase,
+// which SwiftUI gives the views of its own scenes alone.
+
 import CoreDesignSystem
+import CoreModel
 import CoreUI
 import Domain
 import SwiftUI
+import UIKit
 
-/// The app, as the Android version's OrcinusApplication and MainActivity: it
-/// holds the composition root for the life of the process and shows the
-/// workspace in OrcaSlicer's theme.
+/// The app, as the Android version's OrcinusApplication: it holds the
+/// composition root for the life of the process, so windows are made again
+/// without reconnecting to the engine.
+///
+/// iOS: UIKit's application object, which every event reaches first: a key
+/// goes to OrcaSlicer's shortcuts of the window it is pressed in before any
+/// view takes it (MainActivity.dispatchKeyEvent()), and the main menu lists
+/// the shortcuts (MainActivity.onProvideKeyboardShortcuts()).
+@main
+final class OrcinusApplication: UIApplication {
+    /// The composition root, which the windows share.
+    private(set) lazy var container = AppContainer()
+
+    /// The catalogue the content shows OrcaSlicer's texts in, for iPadOS's list of the shortcuts.
+    var catalog = OrcaCatalog.empty {
+        didSet {
+            if catalog !== oldValue { UIMenuSystem.main.setNeedsRebuild() }
+        }
+    }
+
+    /// A key goes on to the views, which the key commands of the shortcuts' list keep out of.
+    private var keyPassing = false
+
+    static func main() {
+        _ = UIApplicationMain(
+            CommandLine.argc,
+            CommandLine.unsafeArgv,
+            NSStringFromClass(OrcinusApplication.self),
+            NSStringFromClass(OrcinusAppDelegate.self)
+        )
+    }
+
+    /// onCreate(): the engine loads OrcaSlicer's profiles, which takes seconds
+    /// on a phone. It starts with the process, so the profiles are on their way
+    /// while the first screen is laid out; the UI waits for them anyway.
+    fileprivate func onCreate() {
+        // What iOS tells of earlier runs, a crash of the engine among them.
+        DiagnosticReports.shared.start()
+        // The check screens run the engine themselves.
+        if OrcinusRoot.checkScreenShown { return }
+        container.traceIfAsked()
+        container.startEngineEarly()
+        // MainActivity: the engine's own messages follow the language the app shows.
+        container.setEngineLanguage(
+            EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
+        )
+    }
+
+    /// The keys go to the shortcuts of the window they are pressed in first
+    /// (OrcinusScene.dispatchKeyEvent()): a key a page does goes no further,
+    /// any other one on to the views.
+    override func sendEvent(_ event: UIEvent) {
+        guard let presses = event as? UIPressesEvent else {
+            super.sendEvent(event)
+            return
+        }
+        if dispatchPresses(presses) { return }
+        // The key goes on to the views; UIKit matches the main menu's key commands on its way.
+        keyPassing = true
+        defer { keyPassing = false }
+        super.sendEvent(event)
+    }
+
+    /// Each key that went down or up, to the shortcuts of its window; true when a page took one.
+    private func dispatchPresses(_ event: UIPressesEvent) -> Bool {
+        var taken = false
+        for press in event.allPresses {
+            guard let keyPress = press.toKeyPress(), let scene = scene(of: press.window) else { continue }
+            if scene.dispatchKeyEvent(keyPress) { taken = true }
+        }
+        return taken
+    }
+
+    /// The scene of `window`, or of the key window for none.
+    private func scene(of window: UIWindow?) -> OrcinusScene? {
+        let window = window ?? connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?
+            .keyWindow
+        return window?.windowScene?.delegate as? OrcinusScene
+    }
+
+    /// onProvideKeyboardShortcuts(): iPadOS's list of the app's shortcuts, which
+    /// a held ⌘ shows, KBShortcutsDialog's pages; they come before the Window menu.
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        // The menus of rich text and of the find panel, which the app has neither
+        // of, would keep ⌘I, ⌘G and ⇧⌘G, which are OrcaSlicer's, out of the list.
+        for menu in [UIMenu.Identifier.format, .find] where builder.menu(for: menu) != nil {
+            builder.remove(menu: menu)
+        }
+        let groups = systemShortcutGroups(catalog, action: #selector(performKeyboardShortcut(_:)), besides: builder.menu(for: .root))
+        if builder.menu(for: .window) != nil {
+            for group in groups { builder.insertSibling(group, beforeMenu: .window) }
+        } else {
+            builder.replaceChildren(ofMenu: .root) { $0 + groups }
+        }
+    }
+
+    /// A key command chosen from the list: its keys go down and up in the key
+    /// window, as if they were pressed.
+    @objc func performKeyboardShortcut(_ command: UIKeyCommand) {
+        guard let press = command.shortcutPress, let scene = scene(of: nil) else { return }
+        _ = scene.dispatchKeyEvent(press)
+        var release = press
+        release.down = false
+        _ = scene.dispatchKeyEvent(release)
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // A key that was pressed has been to the shortcuts already: the list's key commands are for
+        // its keys chosen from it. A command nothing performs leaves its key to the views, a text field's too.
+        if action == #selector(performKeyboardShortcut(_:)) { return !keyPassing }
+        return super.canPerformAction(action, withSender: sender)
+    }
+}
+
+/// The application's delegate: the start of the process, and the scene each window is given.
+final class OrcinusAppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        NotificationCenter.default.addObserver(self, selector: #selector(sceneWillConnect(_:)), name: UIScene.willConnectNotification, object: nil)
+        return true
+    }
+
+    /// A window the app had before it ran UIKit's life cycle comes back with the
+    /// scene delegate of SwiftUI's App, which iOS keeps with the window's session
+    /// and which shows nothing: the scene becomes the app's own as it connects.
+    @objc private func sceneWillConnect(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene, !(scene.delegate is OrcinusScene) else { return }
+        let delegate = OrcinusScene()
+        scene.delegate = delegate
+        delegate.connect(scene)
+    }
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        (application as? OrcinusApplication)?.onCreate()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        configuration.delegateClass = OrcinusScene.self
+        return configuration
+    }
+}
+
+/// A window of the app, as the Android version's MainActivity: it shows the
+/// workspace in OrcaSlicer's theme, and hands every key pressed in it to
+/// OrcaSlicer's shortcuts first.
+///
+/// iOS: the delegate of the window's scene, which keeps the window and the
+/// shortcuts for the scene's life.
+final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    /// OrcaSlicer's shortcuts, which the window hands every key to first, as MainFrame's wxEVT_CHAR_HOOK takes it.
+    private let shortcuts = KeyboardShortcuts(resolve: ResolveShortcutUseCase().callAsFunction)
+
+    /// The scene's phase, which the content's views read as a SwiftUI scene's.
+    private let phase = ScenePhaseValue()
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        if let windowScene = scene as? UIWindowScene { connect(windowScene) }
+    }
+
+    /// setContent(): the window of the scene shows the content.
+    func connect(_ scene: UIWindowScene) {
+        guard window == nil, let application = UIApplication.shared as? OrcinusApplication else { return }
+        // Windows another scene delegate made before this one took the scene.
+        for other in scene.windows { other.isHidden = true }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: OrcinusRoot(container: application.container, shortcuts: shortcuts, phase: phase)
+        )
+        self.window = window
+        window.makeKeyAndVisible()
+        if scene.activationState == .foregroundActive { phase.value = .active }
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) { phase.value = .active }
+
+    func sceneWillResignActive(_ scene: UIScene) { phase.value = .inactive }
+
+    func sceneWillEnterForeground(_ scene: UIScene) { phase.value = .inactive }
+
+    func sceneDidEnterBackground(_ scene: UIScene) { phase.value = .background }
+
+    /// Every key goes to OrcaSlicer's shortcuts before the views, as the char
+    /// hook of MainFrame takes it before the focused control: a key a page
+    /// does goes no further, any other one on to the views. The window's own
+    /// dialogs take their keys themselves. A text field being edited
+    /// (onCheckIsTextEditor()) keeps the keys but MainFrame's.
+    ///
+    /// iOS: the application object hands over the window's keys as it gets
+    /// them (sendEvent(_:)). A sheet or an alert stands in the window, where an
+    /// Android dialog has a window of its own: while the window presents one,
+    /// it takes the keys that go down. A key let go still comes here, as the
+    /// one a page took may be let go over the sheet it opened ("?"), and is
+    /// the page's until then. The field being edited is the first responder,
+    /// a UITextInput.
+    func dispatchKeyEvent(_ press: CoreModel.KeyPress) -> Bool {
+        if press.down && window?.rootViewController?.presentedViewController != nil { return false }
+        return shortcuts.dispatch(press, typing: FirstResponder.current is UITextInput)
+    }
+}
+
+/// The phase of a window's scene.
+@MainActor
+@Observable
+final class ScenePhaseValue {
+    var value: ScenePhase = .inactive
+}
+
+/// MainActivity's content: the workspace in OrcaSlicer's theme, with the
+/// window's shortcuts and OrcaSlicer's catalogue.
 ///
 /// Launch arguments open the check screens of stage M0 instead:
 /// -OrcinusIconGallery light|dark, -OrcinusComponents light|dark followed by
 /// the preview to scroll to (chrome, sidebar, canvas, sliders, legend),
 /// -OrcinusGLCheck, -OrcinusEngineCheck, -OrcinusMenuCheck.
-@main
-struct OrcinusApplication: App {
-    @State private var container: AppContainer
+struct OrcinusRoot: View {
+    let container: AppContainer
+    let shortcuts: KeyboardShortcuts
+    let phase: ScenePhaseValue
     /// LocalToolpathsExport: the preview offers the File menu its toolpaths while it shows them.
     @State private var toolpathsExport: ToolpathsWriter?
 
-    init() {
-        // What iOS tells of earlier runs, a crash of the engine among them.
-        DiagnosticReports.shared.start()
-        let container = AppContainer()
-        // The check screens run the engine themselves.
+    /// A check screen shows instead of the workspace.
+    static var checkScreenShown: Bool {
         let checkScreens: Set = ["-OrcinusIconGallery", "-OrcinusComponents", "-OrcinusGLCheck", "-OrcinusEngineCheck", "-OrcinusMenuCheck"]
-        if !ProcessInfo.processInfo.arguments.contains(where: checkScreens.contains) {
-            // The engine loads OrcaSlicer's profiles, which takes seconds on a
-            // phone. It starts with the process, so the profiles are on their way
-            // while the first screen is laid out; the UI waits for them anyway.
-            container.traceIfAsked()
-            container.startEngineEarly()
-            // MainActivity: the engine's own messages follow the language the app shows.
-            container.setEngineLanguage(
-                EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
-            )
-        }
-        _container = State(initialValue: container)
+        return ProcessInfo.processInfo.arguments.contains(where: checkScreens.contains)
     }
 
-    var body: some Scene {
-        WindowGroup {
-            let arguments = ProcessInfo.processInfo.arguments
-            if let index = arguments.firstIndex(of: "-OrcinusIconGallery") {
-                IconGalleryScreen(dark: arguments.dropFirst(index + 1).first == "dark")
-            } else if let index = arguments.firstIndex(of: "-OrcinusComponents") {
-                let options = arguments.dropFirst(index + 1)
-                OrcaComponentPreviews(
-                    dark: options.first == "dark",
-                    section: options.dropFirst().first.flatMap(OrcaComponentPreviews.Section.init(rawValue:))
-                )
-            } else if arguments.contains("-OrcinusGLCheck") {
-                GLCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
-            } else if arguments.contains("-OrcinusEngineCheck") {
-                EngineCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
-            } else if arguments.contains("-OrcinusMenuCheck") {
-                MenuCheckScreen().orcinusTheme()
-            } else {
-                // The notifications' close button, "More" and minimize button in the app's language.
-                ProvideOrcaNotificationLabels {
-                    OrcinusApp(container: container)
-                }
-                .environment(\.toolpathsExport, $toolpathsExport)
-                // A document a page picks becomes a reference the app can open again.
-                .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
-                // OrcaSlicer's own texts, such as its settings, come from its catalogue,
-                // and those of its web pages, such as the Setup Wizard's, from text.js.
-                .orcaCatalog()
-                .orcaWebTexts()
-                .orcinusTheme()
-                .orcaWindowLayout()
+    var body: some View {
+        content
+            .environment(\.scenePhase, phase.value)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-OrcinusIconGallery") {
+            IconGalleryScreen(dark: arguments.dropFirst(index + 1).first == "dark")
+        } else if let index = arguments.firstIndex(of: "-OrcinusComponents") {
+            let options = arguments.dropFirst(index + 1)
+            OrcaComponentPreviews(
+                dark: options.first == "dark",
+                section: options.dropFirst().first.flatMap(OrcaComponentPreviews.Section.init(rawValue:))
+            )
+        } else if arguments.contains("-OrcinusGLCheck") {
+            GLCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
+        } else if arguments.contains("-OrcinusEngineCheck") {
+            EngineCheckScreen(slicerEngine: container.checkScreensEngine, presetManager: container.checkScreensEngine)
+        } else if arguments.contains("-OrcinusMenuCheck") {
+            MenuCheckScreen().orcinusTheme()
+        } else {
+            // The notifications' close button, "More" and minimize button in the app's language.
+            ProvideOrcaNotificationLabels {
+                OrcinusApp(container: container)
             }
+            .environment(\.toolpathsExport, $toolpathsExport)
+            .environment(\.keyboardShortcuts, shortcuts)
+            // A document a page picks becomes a reference the app can open again.
+            .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
+            // SideEffect { catalog = orcaCatalog }: iPadOS's list of the shortcuts in the content's language.
+            .modifier(ShortcutListCatalog())
+            // OrcaSlicer's own texts, such as its settings, come from its catalogue,
+            // and those of its web pages, such as the Setup Wizard's, from text.js.
+            .orcaCatalog()
+            .orcaWebTexts()
+            .orcinusTheme()
+            .orcaWindowLayout()
         }
+    }
+}
+
+/// Gives the application the catalogue of the content, for iPadOS's list of the shortcuts.
+private struct ShortcutListCatalog: ViewModifier {
+    @Environment(\.orcaCatalog) private var catalog
+
+    func body(content: Content) -> some View {
+        content.onChange(of: ObjectIdentifier(catalog), initial: true) {
+            (UIApplication.shared as? OrcinusApplication)?.catalog = catalog
+        }
+    }
+}
+
+/// UIKit's first responder, which an action sent to no target finds first.
+@MainActor
+private enum FirstResponder {
+    static weak var found: UIResponder?
+
+    static var current: UIResponder? {
+        found = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.orcinusFindKeyResponder), to: nil, from: nil, for: nil)
+        return found
+    }
+}
+
+extension UIResponder {
+    @objc fileprivate func orcinusFindKeyResponder() {
+        FirstResponder.found = self
     }
 }

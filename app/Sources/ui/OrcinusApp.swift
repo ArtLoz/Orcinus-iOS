@@ -235,6 +235,7 @@ struct OrcinusApp: View {
     let onDocumentsTaken: () -> Void
     @State private var shell: AppShellViewModel
     @State private var backStack: [AppPage] = []
+    @Environment(\.keyboardShortcuts) private var shortcuts
     // The Setup Wizard's "Create" (user_guide_create_printer): CreatePrinterPresetDialog
     // of the sidebar opens once the wizard has closed.
     @State private var createPrinterPending = false
@@ -271,6 +272,10 @@ struct OrcinusApp: View {
     }
 
     var body: some View {
+        // A page over the workspace keeps its keys, as the desktop app's dialogs do.
+        let covered = !backStack.isEmpty
+        // SideEffect { shortcuts?.covered = covered }
+        let _ = (shortcuts?.covered = covered)
         NavigationStack(path: $backStack) {
             Workspace(
                 container: container,
