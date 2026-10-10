@@ -3,6 +3,7 @@
 import CoreDesignSystem
 import CoreModel
 import CoreUI
+import FeatureDevice
 import FeatureHome
 import FeaturePrepare
 import FeaturePreview
@@ -129,7 +130,9 @@ struct Workspace: View {
             reloadPicking = true
             reloadPicker.launch()
         }))
-        .documentLaunches($documentLaunch)
+        // On a view of their own: a file importer above the tabs would keep
+        // the importers of the pages inside from showing.
+        .background { Color.clear.documentLaunches($documentLaunch) }
         // Save Project's file dialog, when the project to be saved has no document yet.
         .onChange(of: plate.projectPrompt, initial: true) { _, prompt in
             if prompt == .saveAs { saveAsPicker.launch(shell.saveAsName(catalog.translate("Untitled"))) }
@@ -309,7 +312,13 @@ struct Workspace: View {
                 TabPlaceholder(tab: tab)
             }
         case .device:
-            TabPlaceholder(tab: tab)
+            // Drawn only while it shows: the printer's page loads anew at each
+            // visit, and its streams stop behind the other tabs, as on Android.
+            if shownTab == .device {
+                deviceEntry(createViewModel: { [container] in container.deviceViewModel() })
+            } else {
+                TabPlaceholder(tab: tab)
+            }
         }
     }
 

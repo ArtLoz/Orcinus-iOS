@@ -6,5 +6,14 @@
 	<string>$(ORCINUS_SOURCE_URL)</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<!-- Printers are reached at the address the user gives, most over plain HTTP on
+	     the local network, as the Android version's usesCleartextTraffic allows. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Orcinus reaches your 3D printers on the local network to show their pages, send them G-code and find them.</string>
 </dict>
 </plist>

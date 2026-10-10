@@ -6,6 +6,7 @@ import DataNotices
 import DataPlate
 import Domain
 import FeatureAbout
+import FeatureDevice
 import FeatureHome
 import FeaturePreferences
 import FeaturePrepare
@@ -853,6 +854,10 @@ final class AppContainer: AboutViewModelFactory {
             findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
             saveProject: saveProject
         )
+    }
+
+    func deviceViewModel() -> DeviceViewModel {
+        DeviceViewModel(observePlate: observePlate, devicePage: devicePage, preferences: appPreferences)
     }
 
     func homeViewModel() -> HomeViewModel {
