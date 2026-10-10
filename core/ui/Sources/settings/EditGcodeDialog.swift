@@ -262,13 +262,18 @@ struct FullScreenDialogTopBar: View {
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                 }
+                // The bar is dark in the light theme too, where iOS would write its buttons in the dark text colour.
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(catalog.translate("Cancel"), action: onCancel)
+                    Button(action: onCancel) {
+                        Text(catalog.translate("Cancel")).foregroundStyle(colors.onTabBar)
+                    }
                 }
                 if showOk {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(okText ?? catalog.translate("OK"), action: onOk)
-                            .disabled(!okEnabled)
+                        Button(action: onOk) {
+                            Text(okText ?? catalog.translate("OK")).foregroundStyle(colors.onTabBar.opacity(okEnabled ? 1 : 0.4))
+                        }
+                        .disabled(!okEnabled)
                     }
                 }
             }
