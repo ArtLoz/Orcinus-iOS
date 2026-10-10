@@ -76,6 +76,37 @@ SWIFT_PACKAGES = {
         "LICENSE.txt",
         "",
     ),
+    # Firebase Analytics and Crashlytics of the published builds (app/Sources/Telemetry.swift),
+    # and what they link.
+    "firebase-ios-sdk": (
+        "Firebase Apple SDK",
+        "Apache License 2.0",
+        "LICENSE",
+        "Firebase Core, Installations, Sessions, Analytics and Crashlytics.",
+    ),
+    "googleappmeasurement": (
+        "Google Analytics for Firebase (GoogleAppMeasurement)",
+        "Apache License 2.0",
+        "LICENSE",
+        "",
+    ),
+    "googledatatransport": ("GoogleDataTransport", "Apache License 2.0", "LICENSE", ""),
+    "googleutilities": ("GoogleUtilities", "Apache License 2.0", "LICENSE", ""),
+    "promises": ("Google Promises", "Apache License 2.0", "LICENSE", ""),
+    "nanopb": ("Nanopb", "zlib License", "LICENSE.txt", ""),
+}
+
+# Packages the Firebase SDK's manifest names for its other products (Firestore,
+# App Check, Auth, the advertising conversions of the full Analytics), which
+# Package.resolved pins and the app does not link.
+UNLINKED_SWIFT_PACKAGES = {
+    "abseil-cpp-binary",
+    "app-check",
+    "google-ads-on-device-conversion-ios-sdk",
+    "grpc-binary",
+    "gtm-session-fetcher",
+    "interop-ios-for-google-sdks",
+    "leveldb",
 }
 
 
@@ -166,8 +197,11 @@ class SwiftPackage:
 def swift_packages() -> list[SwiftPackage]:
     """The remote packages every Package.resolved pins, each at one version, with its checkout."""
     pins: dict[str, dict] = {}
+    # The packages' own, and app/Package.resolved, the app's with Firebase.
     for resolved in sorted(REPO.glob("*/Package.resolved")):
         for pin in json.loads(read(resolved)).get("pins", []):
+            if pin["identity"] in UNLINKED_SWIFT_PACKAGES:
+                continue
             seen = pins.setdefault(pin["identity"], pin)
             if seen["state"] != pin["state"]:
                 sys.exit(f"{resolved.relative_to(REPO)} pins {pin['identity']} at {pin['state']}, another package at {seen['state']}")

@@ -10,6 +10,11 @@ options:
     iOS: "18.0"
   createIntermediateGroups: true
   developmentLanguage: en
+  # The versions of the remote packages the app builds with, kept in git as
+  # app/Package.resolved: the generated project takes them, so every build
+  # resolves the same ones. After changing a package's version, copy the
+  # project's Package.resolved back and run scripts/update-notices.py.
+  postGenCommand: mkdir -p Orcinus.xcodeproj/project.xcworkspace/xcshareddata/swiftpm && cp app/Package.resolved Orcinus.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -33,6 +38,11 @@ packages:
     path: data
   storage:
     path: storage
+  # Firebase Analytics and Crashlytics, as the Android version's Play builds
+  # have them (app/Sources/Telemetry.swift).
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 13.0.1
 targets:
   Orcinus:
     type: application
@@ -46,6 +56,16 @@ targets:
       # page and the Troubleshoot Center show: the Android version's Gradle
       # reads them from this file into BuildConfig.
       - path: upstream/orca.lock.json
+        buildPhase: resources
+      # The Firebase project's configuration, which the published builds have
+      # and the repository does not (the Android version's
+      # app/google-services.json). Without it the app builds and runs with
+      # Analytics and Crashlytics off.
+      - path: app/GoogleService-Info.plist
+        buildPhase: resources
+        optional: true
+      # What the app collects, for Xcode's privacy report.
+      - path: app/PrivacyInfo.xcprivacy
         buildPhase: resources
     dependencies:
       - package: core
@@ -94,6 +114,11 @@ targets:
         product: RenderScene
       - package: render
         product: RenderGCode
+      # Analytics without the advertising identifier: the app shows no ads.
+      - package: Firebase
+        product: FirebaseAnalyticsCore
+      - package: Firebase
+        product: FirebaseCrashlytics
     settings:
       base:
         PRODUCT_NAME: Orcinus
@@ -123,6 +148,16 @@ targets:
     scheme:
       testTargets:
         - OrcinusUITests
+    postBuildScripts:
+      # An archive that has the Firebase configuration sends its symbols, so its
+      # crash reports read with names, as the Android version's release build
+      # uploads its native symbols.
+      - name: Upload symbols to Crashlytics
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$ACTION" = "install" ] && [ -f "$SRCROOT/app/GoogleService-Info.plist" ]; then
+            "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
+          fi
     postCompileScripts:
       - name: Copy OrcaSlicer resources
         basedOnDependencyAnalysis: false

@@ -221,6 +221,17 @@ struct Workspace: View {
         }
         // Plater::priv::is_preview_shown()
         .onChange(of: shownTab, initial: true) { shell.showingPreview(shownTab == .preview) }
+        // The tab shown, under a name of its own, which the language does not change.
+        .onChange(of: shownTab, initial: true) {
+            let name = switch shownTab {
+            case .home: "Home"
+            case .prepare: "Prepare"
+            case .preview: "Preview"
+            case .device: "Device"
+            case .project: "Project"
+            }
+            container.telemetry.screen(name)
+        }
         // CreatePrinterPresetDialog of the Setup Wizard's "Create" opens from the docked sidebar.
         // iOS: and from the drawer, which, closed, holds no sidebar to open it.
         .onChange(of: createPrinterPending, initial: true) {

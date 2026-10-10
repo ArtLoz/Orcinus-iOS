@@ -8,6 +8,8 @@ engine/build/
 # The engine framework scripts/package-engine.sh builds; also a link to it in a worktree.
 /slicing/Frameworks
 /Orcinus.xcodeproj/
+# The Firebase project's configuration of the published builds; builds without it have Analytics and Crashlytics off.
+/app/GoogleService-Info.plist
 # Xcode and Swift Package Manager.
 build/
 DerivedData/

@@ -15,5 +15,23 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Orcinus reaches your 3D printers on the local network to show their pages, send them G-code and find them.</string>
+	<!-- Firebase Analytics and Crashlytics collect nothing until Telemetry has read
+	     Stealth mode, which turns them off with every other online request. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+	<!-- No identifier of the device and no advertising signals: the app shows no ads. -->
+	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<!-- Telemetry names the pages itself; SwiftUI's hosting controllers have no names worth reporting. -->
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
+	<!-- Firebase does not stand in for the app delegate: the app uses none of what it
+	     would take there (messaging, sign-in links). -->
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
 </dict>
 </plist>

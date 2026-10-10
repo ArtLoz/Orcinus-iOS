@@ -8426,6 +8426,16 @@
         "storage/api/Sources/SystemFonts.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "app/src/main/java/app/orcinus/shadow/Telemetry.kt": {
+      "module": "app",
+      "status": "done",
+      "ios": [
+        "app/Sources/Telemetry.swift",
+        "app/PrivacyInfo.xcprivacy"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "note": "Firebase Analytics (без IDFA и IDFV) и Crashlytics, выключены до чтения Stealth-режима (ключи в app/Info.plist). Конфигурация app/GoogleService-Info.plist вне репозитория, как google-services.json; без неё Firebase не запускается. startInSlicerProcess — n/a: ядро в процессе приложения. Автоматические screen_view выключены: страницы называет Telemetry.screen. Версии пакетов приложения закреплены в app/Package.resolved."
     }
   }
 }

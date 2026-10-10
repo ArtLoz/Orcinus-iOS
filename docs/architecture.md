@@ -264,6 +264,26 @@ Android ушёл далеко вперёд, и iOS будет переносит
   коммиты Android после этих меток, новые и удалённые файлы, и ничего не теряется.
   План и статус-таблица — в [`docs/work-plan.md`](work-plan.md).
 
+## Телеметрия
+
+Как в Android-версии (`Telemetry.kt`, 7 октября 2026): отчёты о сбоях уходят в
+Firebase Crashlytics, статистика открытых страниц — в Google Analytics for Firebase.
+
+- Конфигурация проекта Firebase — `app/GoogleService-Info.plist`, вне репозитория
+  (как `app/google-services.json` у Android). Сборка без неё работает, Firebase в
+  ней не запускается.
+- Сбор выключен ключами `app/Info.plist` и включается, только когда приложение
+  прочитало настройки и Stealth-режим выключен; Stealth-режим выключает его вместе
+  с остальными сетевыми запросами.
+- Analytics собирается без рекламного идентификатора (`FirebaseAnalyticsCore`) и
+  без IDFV; автоматические события экранов выключены, вкладки называет
+  `Telemetry.screen`.
+- `app/PrivacyInfo.xcprivacy` описывает собираемое для отчёта Xcode о приватности.
+- Архив с конфигурацией отправляет символы в Crashlytics (шаг сборки
+  «Upload symbols to Crashlytics»).
+- Версии удалённых пакетов приложения закреплены в `app/Package.resolved`;
+  `xcodegen generate` кладёт их в проект.
+
 ## Проверки
 
 - Тесты Orca (`libslic3r_tests`, `fff_print_tests`) и интеграционные тесты фасада

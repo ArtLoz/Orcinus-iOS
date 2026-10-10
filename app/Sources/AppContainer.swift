@@ -97,12 +97,19 @@ final class AppContainer: AboutViewModelFactory {
         }
     }
 
+    /// Firebase Analytics and Crashlytics, off in Stealth mode as every other online request.
+    let telemetry = Telemetry.start()
+
     /// Starts the engine as soon as the process does, which loads OrcaSlicer's
     /// profiles (the Android version binds the service of its :slicer process
     /// for it). The app shell calls [startEngine] again when it composes; a
     /// started engine returns at once.
     func startEngineEarly() {
         applicationScope.launch { [startEngine] in await startEngine() }
+        telemetry.follow(
+            appPreferences.values.changes { values in values.isEmpty ? nil : !AppConfigKeys.bool(value: values[AppConfigKeys.stealthMode] ?? "") },
+            applicationScope
+        )
         // The engine works on the plate the app shows.
         EnginePlateSync(inspector: engine, repository: plateRepository, placePlateObjects: placePlateObjects, applicationScope: applicationScope).start()
         // The wipe tower follows the plate, as the desktop canvas rebuilds it.
