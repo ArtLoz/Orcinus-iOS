@@ -980,7 +980,7 @@
       "ios": [
         "core/ui/Sources/plate/ArchivePreviewSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Возможная ошибка Kotlin: ключ списка — путь и размер, два одинаковых элемента архива роняют LazyColumn."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/CanvasViewMenu.kt": {
@@ -989,7 +989,7 @@
       "ios": [
         "core/ui/Sources/plate/CanvasViewMenu.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/DailyTips.kt": {
       "module": "core/ui",
@@ -997,7 +997,7 @@
       "ios": [
         "core/ui/Sources/plate/DailyTips.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/LoadProgressDialog.kt": {
       "module": "core/ui",
@@ -1037,7 +1037,7 @@
       "ios": [
         "core/ui/Sources/plate/ObjectMenu.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Ошибка Kotlin перенесена: objectMenuState сравнивает рамку копии с печатной областью без начала текущего стола (plateOrigins), так что на столах после первого «Center» судится по первому столу, а Flush Options не появляется."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PartMenu.kt": {
@@ -1070,7 +1070,8 @@
       "ios": [
         "core/ui/Sources/plate/PlateSettingsSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "04a01730: на orcaSheet — колонка Kotlin (заголовок, настройки, Cancel и OK под ними) вместо листа с панелью навигации."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PlateStrip.kt": {
       "module": "core/ui",
@@ -1103,7 +1104,7 @@
       "ios": [
         "core/ui/Sources/plate/ProjectDropSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/SelectionMenu.kt": {
       "module": "core/ui",
@@ -1160,7 +1161,7 @@
       "ios": [
         "core/ui/Sources/preset/ChoiceListSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Возможная ошибка Kotlin: ключ списка — сам текст, повтор текста роняет LazyColumn (в SwiftUI — дубли id)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/preset/PresetListSheet.kt": {
@@ -1169,7 +1170,7 @@
       "ios": [
         "core/ui/Sources/preset/PresetListSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/BedShapeSheet.kt": {
       "module": "core/ui",
@@ -1186,7 +1187,7 @@
       "ios": [
         "core/ui/Sources/settings/CloudLoginSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/CreateFilamentDialog.kt": {
       "module": "core/ui",
@@ -1194,7 +1195,7 @@
       "ios": [
         "core/ui/Sources/settings/CreateFilamentDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/CreatePrinterDialog.kt": {
       "module": "core/ui",
@@ -1202,7 +1203,7 @@
       "ios": [
         "core/ui/Sources/settings/CreatePrinterDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/DiffPresetDialog.kt": {
       "module": "core/ui",
@@ -1210,7 +1211,7 @@
       "ios": [
         "core/ui/Sources/settings/DiffPresetDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/EditFilamentDialog.kt": {
       "module": "core/ui",
@@ -1218,7 +1219,7 @@
       "ios": [
         "core/ui/Sources/settings/EditFilamentDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/EditGcodeDialog.kt": {
       "module": "core/ui",
@@ -1226,7 +1227,7 @@
       "ios": [
         "core/ui/Sources/settings/EditGcodeDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/ExportConfigsDialog.kt": {
       "module": "core/ui",
@@ -1234,7 +1235,7 @@
       "ios": [
         "core/ui/Sources/settings/ExportConfigsDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FlashforgeSendPage.kt": {
       "module": "core/ui",
@@ -1281,7 +1282,7 @@
       "ios": [
         "core/ui/Sources/settings/PresetBundleDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrintHostDiscoverySheets.kt": {
       "module": "core/ui",
@@ -1289,7 +1290,7 @@
       "ios": [
         "core/ui/Sources/settings/PrintHostDiscoverySheets.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrintHostQueueSheet.kt": {
       "module": "core/ui",
@@ -1297,7 +1298,7 @@
       "ios": [
         "core/ui/Sources/settings/PrintHostQueueSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/Printer3dOsSendPage.kt": {
       "module": "core/ui",
@@ -1305,7 +1306,7 @@
       "ios": [
         "core/ui/Sources/settings/Printer3dOsSendPage.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrinterConnectionSheet.kt": {
       "module": "core/ui",
@@ -1313,7 +1314,7 @@
       "ios": [
         "core/ui/Sources/settings/PrinterConnectionSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/RammingChart.kt": {
       "module": "core/ui",
@@ -1329,7 +1330,7 @@
       "ios": [
         "core/ui/Sources/settings/RammingDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsDialogs.kt": {
       "module": "core/ui",
@@ -1346,7 +1347,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsPages.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "MultilineTextField в Kotlin берёт для текста не-кода FontFamily.Default (системный), а не шрифт темы — вероятно, ошибка Kotlin; перенесено."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearch.kt": {
@@ -1363,8 +1364,8 @@
       "ios": [
         "core/ui/Sources/settings/SettingsSearchSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Для правки в Android: строка результата выделяет matches как индексы UTF-16, а FuzzyMatch отдаёт индексы кодовых точек — выделение сдвигается после эмодзи. Учесть при переносе экрана (M4)."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Для правки в Android: строка результата выделяет matches как индексы UTF-16, а FuzzyMatch отдаёт индексы кодовых точек — выделение сдвигается после эмодзи. Учесть при переносе экрана (M4). Несоответствие Kotlin (перенесено): KDoc обещает без якоря диалог 41 em, а OrcaPickerSheet всегда даёт OrcaDialogWidth.Medium."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsTabPages.kt": {
       "module": "core/ui",
