@@ -5114,7 +5114,8 @@
       "ios": [
         "feature/setup/Sources/SetupWizardScreen.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "На 04a01730: страница материалов — список (Compact), сетка с колонками от 280 pt (Medium), панель фильтров 360 pt и сетка (Expanded). Composable FilamentLine — FilamentLineRow (имя занято моделью)."
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/SetupWizardViewModel.kt": {
       "module": "feature/setup",
@@ -5356,8 +5357,8 @@
       "ios": [
         "feature/sidebar/Sources/Calibration.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Сообщения OrcaSlicer расходятся с проверками (перенесено как есть): у температуры «Supported range: 170℃ - 500℃» без перевода при пределах 155–500; сообщения RangeTest («start > 0 / step >= 0 / end > start + step») не совпадают с accepts; у Input Shaping «0 < damping <= 1», а проверка принимает 0 и отвергает 1."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Сообщения OrcaSlicer расходятся с проверками (перенесено как есть): у температуры «Supported range: 170℃ - 500℃» без перевода при пределах 155–500; сообщения RangeTest («start > 0 / step >= 0 / end > start + step») не совпадают с accepts; у Input Shaping «0 < damping <= 1», а проверка принимает 0 и отвергает 1. На 04a01730: окна калибровок — orcaSheet шириной medium, заголовок и OK в содержимом. Замечание к Kotlin: KDoc FILAMENT_TYPES оказался над CALIBRATION_DIALOG_WIDTH."
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/FlushVolumesSheet.kt": {
       "module": "feature/sidebar",
@@ -5365,8 +5366,8 @@
       "ios": [
         "feature/sidebar/Sources/FlushVolumesSheet.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Ошибки Kotlin (перенесено как есть): replaced() меняет только существующие элементы, поэтому ввод в ячейку за matrix.count (показана «0») или в множитель при пустом multipliers («1.00») теряется — скрыто, пока ядро присылает полные массивы; введённое «NaN» проходит coerceIn и доходит до onApply."
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "note": "Ошибки Kotlin (перенесено как есть): replaced() меняет только существующие элементы, поэтому ввод в ячейку за matrix.count (показана «0») или в множитель при пустом multipliers («1.00») теряется — скрыто, пока ядро присылает полные массивы; введённое «NaN» проходит coerceIn и доходит до onApply. На 04a01730: orcaSheet шириной по таблице; содержимое в ScrollView (лист iOS высотой с detent)."
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ObjectList.kt": {
       "module": "feature/sidebar",
@@ -5392,7 +5393,7 @@
         "feature/sidebar/Sources/PlateSidebar.swift",
         "feature/sidebar/Sources/DocumentLaunchers.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "declarations": {
         "SidebarUiState": "done",
         "SidebarViewModel": "done",
@@ -5425,7 +5426,7 @@
         "bedTypeThumbnail": "done",
         "PlateSidebarPreview": "done"
       },
-      "note": "Ошибки Kotlin: PrinterThumbnail — produceState(printerCovers.get(path), path) хранит значение без ключа и грузит только при value == null, поэтому после смены принтера остаётся обложка прежнего (перенесено как есть); Skip в диалоге материалов траекторий сохраняет без результата экспорта, а отмена выбора материалов его показывает; KDoc openSettingsOfPart описывает pickPart. iOS: закрытая выдвижная панель Compact не держит сайдбар, поэтому свёртки, режим выбора и цели выбора сбрасываются при каждом открытии; ConfigsOverwriteConfirmDialog — алерт с четырьмя кнопками, его cancelOverwrite (касание снаружи) недостижим."
+      "note": "Ошибки Kotlin: PrinterThumbnail — produceState(printerCovers.get(path), path) хранит значение без ключа и грузит только при value == null, поэтому после смены принтера остаётся обложка прежнего (перенесено как есть); Skip в диалоге материалов траекторий сохраняет без результата экспорта, а отмена выбора материалов его показывает; KDoc openSettingsOfPart описывает pickPart. iOS: закрытая выдвижная панель Compact не держит сайдбар, поэтому свёртки, режим выбора и цели выбора сбрасываются при каждом открытии; ConfigsOverwriteConfirmDialog — алерт с четырьмя кнопками, его cancelOverwrite (касание снаружи) недостижим. На 04a01730: списки пресетов и поиск — выпадающие от своего поля в широком окне (orcaPickerAnchor), строка «Keyboard Shortcuts» в подвале. До переноса на свежий main агент видел зависание при открытии поиска в альбомной ориентации после прокрутки XCUITest; после — не воспроизвелось, причина не найдена."
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ProjectShortcuts.kt": {
       "module": "feature/sidebar",
