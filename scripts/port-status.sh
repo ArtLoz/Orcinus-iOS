@@ -41,12 +41,14 @@ else
     ref="${ref:-HEAD}"
 fi
 
-/usr/bin/python3 -I - "$ledger" "$android" "$ref" "$prefix" "$add_new" <<'EOF'
+/usr/bin/python3 -I - "$ledger" "$android" "$ref" "$prefix" "$add_new" "$repo/upstream/android.lock.json" <<'EOF'
 import json, re, subprocess, sys
 
-ledger_path, android, ref, prefix, add_new = sys.argv[1:6]
+ledger_path, android, ref, prefix, add_new, lock_path = sys.argv[1:7]
 ledger = json.load(open(ledger_path, encoding='utf-8'))
 files = ledger['files']
+# The shared files are the copy in upstream/android, taken whole at the lock's commit.
+vendored = json.load(open(lock_path, encoding='utf-8'))['commit']
 
 def git(*args):
     return subprocess.run(['git', '-C', android, *args], check=True, capture_output=True, text=True).stdout
@@ -64,7 +66,7 @@ print(f"Android {ref} = {head[:10]}, ledger baseline {ledger['android']['baselin
 
 changed = []
 for path, entry in sorted(selected.items()):
-    since = entry.get('android_commit')
+    since = vendored if entry['status'] == 'shared' else entry.get('android_commit')
     if not since or entry['status'] in ('n/a',) or path not in current:
         continue
     log = git('log', '--format=%h %ad %s', '--date=short', f'{since}..{head}', '--', path).strip()
