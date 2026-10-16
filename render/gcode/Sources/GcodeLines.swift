@@ -49,8 +49,10 @@ public final class GcodeLines: Sendable {
             ends.reserveCapacity(initialLines)
             var position: Int64 = 0
             while true {
-                guard let buffer = try? input.read(upToCount: bufferSize) else { return nil }
-                if buffer.isEmpty { break }
+                let read: Data?
+                do { read = try input.read(upToCount: bufferSize) } catch { return nil }
+                // InputStream.read() gives -1 at the end of the file, FileHandle nil.
+                guard let buffer = read, !buffer.isEmpty else { break }
                 buffer.withUnsafeBytes { bytes in
                     for index in 0..<bytes.count where bytes[index] == lineFeed {
                         ends.append(position + Int64(index) + 1)
