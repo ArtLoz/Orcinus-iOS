@@ -9,7 +9,7 @@ final class SliceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "prepare", "-OrcinusTrace"]
         app.launch()
-        app.declineRestore()
+        app.ready()
 
         // The tools are enabled once the engine has described the plate.
         let cube = app.buttons["Add a 20 mm test cube"]

@@ -21,7 +21,7 @@ final class ShellUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         try XCTSkipIf(app.windows.firstMatch.frame.width >= 600, "The window is wide: run on a phone")
-        app.declineRestore()
+        app.ready()
 
         XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Home"].isSelected)
@@ -66,7 +66,7 @@ final class ShellUITests: XCTestCase {
         if app.windows.firstMatch.frame.width < 840 {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
-        app.declineRestore()
+        app.ready()
         XCTAssertTrue(app.buttons["Collapse sidebar"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Printer"].waitForExistence(timeout: 10))
         snapshot("shell-wide")
@@ -87,15 +87,5 @@ final class ShellUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-}
-
-extension XCUIApplication {
-    /// "Previously unsaved items have been detected": a run that ended with
-    /// objects on the plate leaves a backup, which the next start offers back.
-    @MainActor
-    func declineRestore() {
-        let no = alerts.buttons["No"]
-        if no.waitForExistence(timeout: 15) { no.tap() }
     }
 }

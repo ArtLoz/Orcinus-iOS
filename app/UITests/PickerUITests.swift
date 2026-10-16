@@ -10,7 +10,7 @@ final class PickerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "prepare"]
         app.launch()
-        app.declineRestore()
+        app.ready()
 
         let add = app.buttons["Add model"]
         XCTAssertTrue(add.waitForExistence(timeout: 30))
@@ -26,7 +26,7 @@ final class PickerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "home"]
         app.launch()
-        app.declineRestore()
+        app.ready()
 
         let open = app.staticTexts["Open Project"]
         XCTAssertTrue(open.waitForExistence(timeout: 30))
@@ -42,7 +42,7 @@ final class PickerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "prepare"]
         app.launch()
-        app.declineRestore()
+        app.ready()
 
         let cube = app.buttons["Add a 20 mm test cube"]
         XCTAssertTrue(cube.waitForExistence(timeout: 30))

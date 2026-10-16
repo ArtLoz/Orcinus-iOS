@@ -249,6 +249,34 @@ struct OrcinusRoot: View {
     let phase: ScenePhaseValue
     /// LocalToolpathsExport: the preview offers the File menu its toolpaths while it shows them.
     @State private var toolpathsExport: ToolpathsWriter?
+    /// MainActivity's documents another app handed over, which the workspace
+    /// opens once a printer is set up.
+    ///
+    /// iOS: so far those of the launch argument -OrcinusOpen <path>..., which
+    /// the simulator's scenarios open their models with; the documents of
+    /// "Open in" come with stage M9.
+    @State private var openedDocuments: [ExternalDocumentReference]
+
+    init(container: AppContainer, shortcuts: KeyboardShortcuts, phase: ScenePhaseValue) {
+        self.container = container
+        self.shortcuts = shortcuts
+        self.phase = phase
+        _openedDocuments = State(initialValue: Self.launchDocuments(container))
+    }
+
+    /// The paths after -OrcinusOpen, up to the next argument, for the first window alone.
+    @MainActor
+    private static func launchDocuments(_ container: AppContainer) -> [ExternalDocumentReference] {
+        if launchDocumentsTaken { return [] }
+        launchDocumentsTaken = true
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-OrcinusOpen") else { return [] }
+        return arguments.dropFirst(index + 1)
+            .prefix { !$0.hasPrefix("-") }
+            .map { container.documentReference(to: URL(fileURLWithPath: $0)) }
+    }
+
+    @MainActor private static var launchDocumentsTaken = false
 
     /// A check screen shows instead of the workspace.
     static var checkScreenShown: Bool {
@@ -281,7 +309,7 @@ struct OrcinusRoot: View {
         } else {
             // The notifications' close button, "More" and minimize button in the app's language.
             ProvideOrcaNotificationLabels {
-                OrcinusApp(container: container)
+                OrcinusApp(container: container, openedDocuments: openedDocuments, onDocumentsTaken: { openedDocuments = [] })
             }
             .environment(\.toolpathsExport, $toolpathsExport)
             .environment(\.keyboardShortcuts, shortcuts)
