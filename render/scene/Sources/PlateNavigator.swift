@@ -21,6 +21,8 @@ import SwiftUI
 public struct PlateNavigator: View {
     private let camera: PlateViewCamera
     private let faceLabels: [String]
+    /// Where the view was measured last, which the camera gets again as the view shows again.
+    @State private var slot: NavigatorSlot?
 
     public init(camera: PlateViewCamera, faceLabels: [String]) {
         self.camera = camera
@@ -33,10 +35,15 @@ public struct PlateNavigator: View {
             .onGeometryChange(for: NavigatorSlot.self) { coordinates in
                 NavigatorSlot(bounds: coordinates.frame(in: .global), faceLabels: faceLabels)
             } action: { slot in
+                self.slot = slot
                 camera.navigatorSlot = slot
             }
             // DisposableEffect(camera) { onDispose { … } }: the task ends when the view goes or the camera changes.
+            // iOS: SwiftUI also ends it while a page covers the view (a full-screen page on a phone), and
+            // measures the view again only once it moves, so the task gives the camera the slot again as
+            // the view shows again: without it the cube was gone after such a page closed.
             .task(id: ObjectIdentifier(camera)) { [camera] in
+                if let slot { camera.navigatorSlot = slot }
                 while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
                 camera.navigatorSlot = nil
             }
