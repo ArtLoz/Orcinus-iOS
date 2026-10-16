@@ -43,13 +43,15 @@
       "module": "app",
       "status": "todo",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Foreground-сервис сетевых задач Android (отправка на принтер, пока приложение в фоне) — этап M8: на iOS фоновый URLSession для простых загрузок. Сейчас NetworkWorkStandIn."
     },
     "app/src/main/java/app/orcinus/shadow/OrcaSlicerService.kt": {
       "module": "app",
-      "status": "todo",
+      "status": "n/a",
       "ios": [],
-      "android_commit": null
+      "android_commit": null,
+      "note": "Запускает ядро в процессе :slicer; на iOS ядро в процессе приложения (EngineThread)."
     },
     "app/src/main/java/app/orcinus/shadow/OrcinusApplication.kt": {
       "module": "app",
@@ -7976,10 +7978,10 @@
     },
     "slicing/service/src/main/kotlin/app/orcinus/shadow/slicing/service/SliceNotifications.kt": {
       "module": "slicing/service",
-      "status": "n/a",
+      "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+      "note": "Не IPC, а то, что видит пользователь: уведомление о нарезке в фоне с процентом и кнопкой Cancel. На iOS — BGContinuedProcessingTask (iOS 26: системный прогресс с отменой), этап M9. Сейчас SlicingBackgroundTask держит нарезку в фоне около 30 с и ничего не показывает."
     },
     "slicing/service/src/main/kotlin/app/orcinus/shadow/slicing/service/SlicerService.kt": {
       "module": "slicing/service",
@@ -7993,154 +7995,154 @@
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-cs/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-de/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-es/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-fr/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-hu/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-it/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-ja/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-ko/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-lt/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-nl/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-pl/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-pt-rBR/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-ru/strings.xml": {
       "module": "slicing/service",
-      "status": "n/a",
+      "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-sv/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-th/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-tr/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-uk/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-vi/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-zh-rCN/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values-zh-rTW/strings.xml": {
       "module": "slicing/service",
       "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "M9: заголовок «Slicing: %1$s», «Preparing…» и Cancel — тексты BGContinuedProcessingTask iOS 26, как уведомления foreground-сервиса Android."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "slicing/service/src/main/res/values/strings.xml": {
       "module": "slicing/service",
-      "status": "n/a",
+      "status": "todo",
       "ios": [],
       "android_commit": null,
-      "note": "Уведомление о фоновой нарезке: на iOS — фоновая задача, этап M9."
+      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
     },
     "storage/android/build.gradle.kts": {
       "module": "storage/android",

@@ -210,8 +210,7 @@ struct ShellPlate: Equatable, Sendable {
 
 /// A page opened over the whole window on top of the workspace: the keys of
 /// the Android version's root back stack above WorkspaceNavKey, which is the
-/// navigation stack's root here. The pages of features not ported yet show
-/// their names meanwhile.
+/// navigation stack's root here.
 enum AppPage: Hashable {
     case setup(SetupNavKey)
     case presetSettings(PresetSettingsNavKey)
