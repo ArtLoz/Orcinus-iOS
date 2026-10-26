@@ -1,0 +1,209 @@
+import XCTest
+
+/// Several plates (rows 164–170 of the status table, stage M7): the plates'
+/// strip on the canvas, their menus and settings, the object list by plates,
+/// arranging on every plate, the plates in a 3MF, slicing them all and their
+/// statistics. Each step attaches a screenshot.
+final class PlatesScenarios: M7ScenarioCase {
+    /// Row 164: a second plate beside the first, numbered on the strip; a new
+    /// object lands on the current plate, which slices with its own origin; a
+    /// plate is picked on the strip and in 3D, and removed, its object left
+    /// outside the plates, which Undo brings back.
+    @MainActor
+    func testPlatesAreAddedPickedAndRemoved() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        XCTAssertTrue(steps.stripPlates().isEmpty, "One plate has no strip")
+
+        // "Add plate": the view shows both plates, the new one current.
+        steps.addPlate()
+        XCTAssertEqual(steps.stripPlates().map(\.label), ["01", "02"])
+        XCTAssertTrue(steps.stripPlate(2).isSelected, "The new plate is the current one")
+        steps.shot("164-1-two-plates")
+
+        // A new object goes onto the current plate.
+        steps.addCube()
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2": 1, "Outside": 0], "The second cube stands on the second plate")
+        steps.shot("164-2-object-list")
+        steps.closeSidebar()
+
+        // The second plate slices on its own, with its own origin.
+        steps.slicePlate()
+        XCTAssertTrue(steps.shown(.button, "02").isSelected, "The preview shows the second plate")
+        XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '100 · 20.00 mm'")).firstMatch.exists, "The cube has 100 layers")
+        steps.shot("164-3-second-plate-sliced")
+        // Each plate slices into a G-code of its own (get_export_gcode_filename's "_plate_N").
+        let sliced = try XCTUnwrap(M7Files.appGcode, "The app has its G-code folder")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sliced.appendingPathComponent("calibration-cube-20mm_plate_2.gcode").path), "The second plate's G-code")
+        steps.touch(steps.shown(.button, "Save G-code"))
+        let gcode = try XCTUnwrap(steps.saveInPicker(extension: "gcode", shot: "164-4-save-gcode"), "Save G-code writes the plate's G-code")
+        let extent = try XCTUnwrap(extrusionExtent(try String(contentsOf: gcode, encoding: .utf8)))
+        // The cube stands in the middle of its 250 mm plate: the G-code counts from the plate's origin, not the first plate's.
+        XCTAssertTrue(extent.minX > 100 && extent.maxX < 150 && extent.minY > 100 && extent.maxY < 150, "The extrusions stand within the plate: \(extent)")
+        print("M7 164 extrusion extent \(extent)")
+
+        // Picking the first plate in the preview turns the view to it; it is
+        // not sliced, so the preview slices it (PartPlateList::select_plate(need_slice)).
+        steps.touch(steps.stripPlate(1))
+        steps.waitForSliceStartedByItself()
+        XCTAssertTrue(steps.stripPlate(1).isSelected, "The preview shows the first plate")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sliced.appendingPathComponent("calibration-cube-20mm_plate_1.gcode").path), "The first plate's G-code beside the second's")
+        steps.shot("164-5-first-plate")
+        // The second plate's slice is still there: it shows at once.
+        steps.touch(steps.stripPlate(2))
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(2).isSelected && steps.app.descendants(matching: .any)["Layer slider"].exists }, "The second plate keeps its slice")
+        XCTAssertFalse(steps.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Slicing'")).firstMatch.exists, "No slice runs again")
+        steps.shot("164-6-second-plate-again")
+
+        // On Prepare, a plate with its slice ready is picked without the preview opening.
+        steps.app.buttons["Prepare"].tap()
+        steps.touch(steps.stripPlate(1))
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(1).isSelected })
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(steps.app.buttons["Prepare"].isSelected, "Picking a sliced plate stays on Prepare")
+
+        // A touch on the second plate in 3D makes it the current one: its right, clear of its cube.
+        let plate2 = try XCTUnwrap(platePoint(steps, plate: 2))
+        steps.touch(at: plate2)
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(2).isSelected }, "A touch on the plate picks it")
+        steps.shot("164-7-plate-picked-in-3d")
+
+        // Removing the second plate leaves its cube beside the first one, and no strip.
+        steps.plateMenu(2, "Remove current plate (if not last one)")
+        XCTAssertTrue(steps.eventually(10) { steps.stripPlates().isEmpty }, "One plate left: the strip goes")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Outside": 1], "The removed plate's cube stands outside the plates")
+        steps.shot("164-8-plate-removed")
+        steps.closeSidebar()
+
+        // Undo brings the plate back with its cube.
+        steps.touchTool("Undo")
+        XCTAssertTrue(steps.eventually(10) { steps.stripPlates().count == 2 }, "Undo brings the plate back")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2": 1, "Outside": 0])
+        steps.shot("164-9-undone")
+    }
+
+    /// Row 165: the plate's menu on the strip, Orca's icons with their tooltips;
+    /// arranging every plate leaves a locked one alone and takes away the plates
+    /// left empty, which Undo gives back; a plate is renamed, moved to the
+    /// front, arranged and oriented on its own.
+    @MainActor
+    func testPlateActionsAndArrangingOnEveryPlate() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+        steps.addCube()
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2": 2, "Outside": 0])
+        steps.closeSidebar()
+        // Each plate's name, "Untitled" while it has none, over its back left corner.
+        steps.shot("165-1-plates-named")
+
+        // The first plate's menu: everything but moving it to the front.
+        let first = steps.plateMenuItems(1, shot: "165-2-plate-menu")
+        XCTAssertEqual(first["Move plate to the front"], false, "The first plate cannot move to the front")
+        for item in steps.plateMenuLabels where item != "Move plate to the front" {
+            XCTAssertEqual(first[item], true, "\(item) is offered")
+        }
+        XCTAssertEqual(first["Lock current plate"], true)
+
+        // A locked plate keeps its objects through "Arrange all objects".
+        steps.plateMenu(1, "Lock current plate")
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(1).value as? String == "Plate locked" }, "The strip shows the lock")
+        steps.arrangeAll()
+        steps.waitIdle()
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2": 2, "Outside": 0], "The locked plate keeps its cube; the second plate's are arranged on it")
+        steps.shot("165-3-arranged-with-a-locked-plate")
+        steps.closeSidebar()
+
+        // Unlocked, the three cubes fit the first plate, and the second plate, empty, goes.
+        let locked = steps.plateMenuItems(1)
+        XCTAssertNotNil(locked["Unlock current plate"], "A locked plate's menu unlocks it")
+        steps.plateMenu(1, "Unlock current plate")
+        XCTAssertTrue(steps.eventually(5) { (steps.stripPlate(1).value as? String ?? "") == "" }, "The lock goes")
+        steps.arrangeAll()
+        XCTAssertTrue(steps.eventually(15) { steps.stripPlates().isEmpty }, "The plate left empty is removed")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 3, "Outside": 0], "Every cube on the first plate")
+        steps.shot("165-4-arranged-on-one-plate")
+        steps.closeSidebar()
+
+        // Undo gives the two plates back.
+        steps.touchTool("Undo")
+        XCTAssertTrue(steps.eventually(10) { steps.stripPlates().count == 2 }, "Undo brings the second plate back")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2": 2, "Outside": 0])
+        steps.closeSidebar()
+
+        // PlateNameEditDialog: the name shows over the plate and in the object list.
+        steps.plateMenu(2, "Edit current plate name")
+        steps.typeIntoSheet("Brackets", title: "Edit Plate Name")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2 (Brackets)": 2, "Outside": 0])
+        steps.closeSidebar()
+        steps.shot("165-5-plate-renamed")
+
+        // The named plate moves to the front with its cubes, and becomes the current one.
+        steps.plateMenu(2, "Move plate to the front")
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(1).isSelected }, "The plate moved to the front is current")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1 (Brackets)": 2, "Plate 2": 1, "Outside": 0])
+        steps.shot("165-6-moved-to-the-front")
+        steps.closeSidebar()
+
+        // The second plate's own arranging keeps its cube on it; orienting it goes without an error.
+        steps.plateMenu(2, "Arrange objects on current plate")
+        Thread.sleep(forTimeInterval: 3)
+        steps.plateMenu(2, "Auto orient objects on current plate")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(steps.app.staticTexts["Error:"].exists, "Orienting the plate shows no error")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1 (Brackets)": 2, "Plate 2": 1, "Outside": 0], "Each plate keeps its objects")
+        steps.shot("165-7-plate-arranged-and-oriented")
+    }
+
+    /// Where the second plate's right part is on screen, in the 3D view as
+    /// "Add plate" leaves it, showing both plates side by side: the second plate
+    /// fills the right half of the canvas, its cube in its middle.
+    @MainActor
+    private func platePoint(_ steps: M7Steps, plate: Int) -> CGPoint? {
+        let window = steps.window.frame
+        return CGPoint(x: window.width * 0.86, y: window.height * 0.6)
+    }
+}
+
+/// The extent of the extrusions of a G-code: where the moves that extrude go.
+private func extrusionExtent(_ gcode: String) -> (minX: Double, maxX: Double, minY: Double, maxY: Double)? {
+    var x = 0.0, y = 0.0
+    var extent: (minX: Double, maxX: Double, minY: Double, maxY: Double)?
+    for line in gcode.split(separator: "\n") {
+        guard line.hasPrefix("G1 ") || line.hasPrefix("G0 ") else { continue }
+        var nextX = x, nextY = y
+        var extrudes = false
+        for word in line.split(separator: ";").first?.split(separator: " ") ?? [] {
+            guard let axis = word.first, let value = Double(word.dropFirst()) else { continue }
+            switch axis {
+            case "X": nextX = value
+            case "Y": nextY = value
+            case "E": extrudes = value > 0
+            default: break
+            }
+        }
+        if extrudes && (nextX != x || nextY != y) {
+            for (px, py) in [(x, y), (nextX, nextY)] {
+                extent = extent.map { (min($0.minX, px), max($0.maxX, px), min($0.minY, py), max($0.maxY, py)) } ?? (px, px, py, py)
+            }
+        }
+        x = nextX
+        y = nextY
+    }
+    return extent
+}

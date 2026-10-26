@@ -1,0 +1,772 @@
+import Compression
+import CryptoKit
+import UIKit
+import XCTest
+
+/// A scenario of stage M7: it stops at its first failure, and the failure
+/// attaches what the screen showed.
+class M7ScenarioCase: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
+    override func record(_ issue: XCTIssue) {
+        var issue = issue
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = "failure"
+        attachment.lifetime = .keepAlways
+        issue.add(attachment)
+        super.record(issue)
+    }
+}
+
+/// The steps the scenarios of the full preview, the plates and the Home and
+/// Project tabs (stage M7) take: the app they drive and the test they attach
+/// their screenshots to.
+@MainActor
+final class M7Steps {
+    let app = XCUIApplication()
+    private unowned let test: XCTestCase
+
+    init(_ test: XCTestCase) {
+        self.test = test
+    }
+
+    /// Launches the app on `tab`, with `files` handed over as another app's
+    /// documents, and readies it (UITestSupport's ready()).
+    func launch(tab: String = "prepare", open files: [String] = []) {
+        app.launchArguments = ["-OrcinusTab", tab] + (files.isEmpty ? [] : ["-OrcinusOpen"] + files)
+        app.launch()
+        app.ready()
+    }
+
+    var window: XCUIElement { app.windows.firstMatch }
+
+    /// A phone in portrait: the sidebar is a drawer over the whole window.
+    var compact: Bool { window.frame.width < 600 }
+
+    /// The sidebar stands docked beside the canvas, from 840 points.
+    var docked: Bool { window.frame.width >= 840 }
+
+    /// A screenshot of the step, once the sheets and menus have settled.
+    func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.6)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        test.add(attachment)
+    }
+
+    /// Waits until `element` matches `predicate`, failing the test after `timeout`.
+    func wait(_ predicate: String, _ element: XCUIElement, _ timeout: TimeInterval = 30, _ message: @autoclosure () -> String = "") {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
+        let result = XCTWaiter().wait(for: [expectation], timeout: timeout)
+        let text = message()
+        XCTAssertEqual(result, .completed, text.isEmpty ? "\(element.description) never matched \(predicate)" : text)
+    }
+
+    /// Waits until `condition` holds, polling; false after `timeout`.
+    @discardableResult
+    func eventually(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if condition() { return true }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return condition()
+    }
+
+    /// A touch in the middle of `element`: XCUITest finds the 3D view's own
+    /// accessibility element over the canvas's tools, and calls them not hittable.
+    func touch(_ element: XCUIElement) {
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    /// A touch at a point of the window, in points.
+    func touch(at point: CGPoint) {
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
+
+    /// The element of that type and label on the page shown. The tabs behind it
+    /// keep their pages, whose elements XCUITest lists too, and calls the
+    /// canvas's tools not hittable, as the 3D view's element covers them: the
+    /// page's own element is told by `place`, where it stands in the window.
+    func shown(
+        _ type: XCUIElement.ElementType,
+        _ label: String,
+        timeout: TimeInterval = 10,
+        where place: @escaping (CGRect) -> Bool = { _ in true }
+    ) -> XCUIElement {
+        let query = app.descendants(matching: type).matching(NSPredicate(format: "label == %@", label))
+        let bounds = window.frame
+        var found: XCUIElement?
+        eventually(timeout) {
+            found = query.allElementsBoundByIndex.last { element in
+                element.exists && !element.frame.isEmpty && bounds.contains(CGPoint(x: element.frame.midX, y: element.frame.midY)) && place(element.frame)
+            }
+            return found != nil
+        }
+        return found ?? query.firstMatch
+    }
+
+    /// The Preview tab shows, rather than Prepare.
+    var previewShown: Bool { app.buttons["Preview"].isSelected }
+
+    /// Where the plates' strip of the page shown stands: the preview's plate bar
+    /// at the top of its canvas, Prepare's under the thumb at the bottom.
+    private func onStrip(_ frame: CGRect) -> Bool {
+        previewShown ? frame.midY < window.frame.height / 2 : frame.midY > window.frame.height / 2
+    }
+
+    /// The buttons of the plates' strip of the page shown, "01", "02"…, in their order.
+    func stripPlates() -> [XCUIElement] {
+        let bounds = window.frame
+        return app.buttons.matching(NSPredicate(format: "label MATCHES '[0-9][0-9]'")).allElementsBoundByIndex
+            .filter { $0.exists && !$0.frame.isEmpty && bounds.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) && onStrip($0.frame) }
+            .sorted { $0.frame.minX < $1.frame.minX }
+    }
+
+    /// The plate of the strip with that number, "01" for the first.
+    func stripPlate(_ number: Int) -> XCUIElement {
+        shown(.button, String(format: "%02d", number), where: onStrip)
+    }
+
+    // MARK: Prepare
+
+    /// The tools are enabled once the engine has described the plate.
+    func waitForTools() {
+        let cube = app.buttons["Add a 20 mm test cube"]
+        XCTAssertTrue(cube.waitForExistence(timeout: 30), "The Prepare page shows its tools")
+        wait("isEnabled == true", cube, 90, "The engine describes the plate")
+    }
+
+    /// The plate can be edited again: nothing imports, slices or changes it, and
+    /// the engine is on its current plate (PrepareUiState.canEditPlate, which
+    /// enables the canvas's tools, the plates' strip and the object list's rows).
+    func waitIdle(timeout: TimeInterval = 60) {
+        let cube = app.buttons["Add a 20 mm test cube"]
+        // A drawer over the canvas takes the canvas's tools out of the tree, and
+        // the object list's rows do not tell: the drawer closes for the wait,
+        // and the object list shows again.
+        let drawer = !cube.exists && app.buttons["File"].exists
+        if drawer { closeSidebar() }
+        wait("isEnabled == true", cube, timeout, "The plate settles")
+        if drawer { showObjectList() }
+    }
+
+    /// Touches a tool of the canvas once it is enabled.
+    func touchTool(_ label: String) {
+        let tool = app.buttons[label]
+        wait("isEnabled == true", tool, 60, "\(label) is enabled")
+        touch(tool)
+    }
+
+    /// "Arrange all objects": the tool opens the arrange options, whose Arrange
+    /// arranges every plate (ArrangeJob::prepare_all()); the options are closed again.
+    func arrangeAll() {
+        touchTool("Arrange all objects")
+        let arrange = app.buttons.matching(NSPredicate(format: "label == 'Arrange'")).firstMatch
+        XCTAssertTrue(arrange.waitForExistence(timeout: 5), "The arrange options show their Arrange")
+        arrange.tap()
+        Thread.sleep(forTimeInterval: 1)
+        waitIdle()
+        // The options stay open after Arrange: the tool closes them.
+        if arrange.exists { touchTool("Arrange all objects") }
+        XCTAssertTrue(eventually(5) { !arrange.exists }, "The arrange options close")
+    }
+
+    /// The 20 mm test cube onto the current plate, where it becomes the object selected.
+    func addCube() {
+        waitIdle()
+        touch(app.buttons["Add a 20 mm test cube"])
+        XCTAssertTrue(
+            app.staticTexts["Object name: Test cube 20 mm"].waitForExistence(timeout: 15),
+            "The cube is added and selected"
+        )
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// "Add plate" of the canvas's toolbar: the new plate becomes the current one.
+    func addPlate() {
+        let plates = max(stripPlates().count, 1)
+        touchTool("Add plate")
+        XCTAssertTrue(eventually(10) { stripPlates().count == plates + 1 }, "A plate is added to the strip")
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Holds a strip's plate and touches `item` of its menu.
+    func plateMenu(_ number: Int, _ item: String) {
+        waitIdle()
+        let plate = stripPlate(number)
+        plate.press(forDuration: 1.2)
+        let entry = app.buttons[item]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The menu of plate \(number) has \(item)")
+        entry.tap()
+    }
+
+    /// The menu of a strip's plate, open, with its items' enabled states; the menu is closed again.
+    func plateMenuItems(_ number: Int, shot name: String? = nil) -> [String: Bool] {
+        waitIdle()
+        stripPlate(number).press(forDuration: 1.2)
+        let first = app.buttons["Remove current plate (if not last one)"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "The menu of plate \(number) opens")
+        if let name { shot(name) }
+        var items: [String: Bool] = [:]
+        for label in plateMenuLabels {
+            let item = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            if item.exists { items[label] = item.isEnabled }
+        }
+        for label in ["Lock current plate", "Unlock current plate"] {
+            let item = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            if item.exists { items[label] = item.isEnabled }
+        }
+        dismissMenu()
+        return items
+    }
+
+    /// A touch beside an open menu closes it: low in the window, clear of the menus and of the tab bar.
+    func dismissMenu() {
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.985)).tap()
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// The items of PlateMenuItems, without the lock, which changes its label.
+    let plateMenuLabels = [
+        "Remove current plate (if not last one)",
+        "Auto orient objects on current plate",
+        "Arrange objects on current plate",
+        "Customize current plate",
+        "Move plate to the front",
+        "Edit current plate name",
+    ]
+
+    // MARK: Sidebar
+
+    /// The sidebar, opened where it is not docked open.
+    func openSidebar() {
+        let expand = shown(.button, "Expand sidebar", timeout: 2)
+        if expand.exists && expand.isHittable { touch(expand) }
+        XCTAssertTrue(app.buttons["File"].waitForExistence(timeout: 10), "The sidebar shows the project's File menu")
+    }
+
+    /// The sidebar over the canvas closed with a touch on its scrim; a docked one stays.
+    func closeSidebar() {
+        guard !docked, app.buttons["File"].exists else { return }
+        // The drawer and the tablet's panel are at most 360 points wide, at the left.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap()
+        eventually(5) { !app.buttons["File"].exists }
+    }
+
+    /// The File menu of the sidebar's project title, opened.
+    func openFileMenu() {
+        openSidebar()
+        scrollSidebarToTop()
+        app.buttons["File"].tap()
+        XCTAssertTrue(app.buttons["New Project"].waitForExistence(timeout: 5), "The File menu opens")
+    }
+
+    /// An item of the File menu; false when it is disabled, and the menu closed.
+    @discardableResult
+    func fileMenu(_ item: String) -> Bool {
+        openFileMenu()
+        let entry = app.buttons[item]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The File menu has \(item)")
+        if !entry.isEnabled {
+            dismissMenu()
+            return false
+        }
+        entry.tap()
+        return true
+    }
+
+    /// Whether the File menu's items are enabled, the menu closed again.
+    func fileMenuStates(_ items: [String], shot name: String? = nil) -> [String: Bool] {
+        openFileMenu()
+        if let name { shot(name) }
+        var states: [String: Bool] = [:]
+        for item in items {
+            let entry = app.buttons[item]
+            if entry.exists { states[item] = entry.isEnabled }
+        }
+        dismissMenu()
+        return states
+    }
+
+    /// The project's name in the sidebar's title, with the star of unsaved changes.
+    func projectTitle() -> String? {
+        openSidebar()
+        scrollSidebarToTop()
+        // The title stands in the row of the Save button, before it.
+        let save = app.buttons["Save Project"]
+        guard save.exists else { return nil }
+        let row = save.frame
+        return app.staticTexts.allElementsBoundByIndex
+            .first { $0.frame.maxX <= row.minX && abs($0.frame.midY - row.midY) < 12 && !$0.label.isEmpty }?
+            .label
+    }
+
+    /// The sidebar's list scrolled back to its top, where the project's title is.
+    func scrollSidebarToTop() {
+        let file = app.buttons["File"]
+        for _ in 0..<12 where !(file.exists && file.isHittable) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+        }
+    }
+
+    /// The sidebar's Objects mode: the object list, grouped by plates.
+    func showObjectList() {
+        openSidebar()
+        let objects = app.buttons["Objects"]
+        XCTAssertTrue(objects.waitForExistence(timeout: 10))
+        for _ in 0..<10 where !objects.isHittable {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4)))
+        }
+        if !objects.isSelected { objects.tap() }
+        Thread.sleep(forTimeInterval: 0.8)
+        // The list stands under the switch: a drag brings its rows up from the window's edge.
+        let switchTop = objects.frame.minY
+        if switchTop > window.frame.height * 0.3 {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8 - (switchTop / window.frame.height - 0.25))))
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+    }
+
+    /// The rows of the object list as they read top to bottom: the plates, "Outside", and the objects under them.
+    func objectListRows() -> [String] {
+        // The sidebar ends where its File button does.
+        let sidebarEnd = app.buttons["File"].frame.maxX
+        let rows = app.buttons.matching(NSPredicate(format: "label MATCHES '^Plate [0-9]+( \\\\(.*\\\\))?$' OR label == 'Outside' OR label BEGINSWITH 'Test cube' OR label BEGINSWITH 'Cube' OR label BEGINSWITH 'calibration'"))
+            .allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.width > 0 && $0.frame.minX < sidebarEnd }
+        return rows.sorted { $0.frame.minY < $1.frame.minY }.map(\.label)
+    }
+
+    /// A row of the object list by its name.
+    func objectListRow(_ name: String) -> XCUIElement {
+        let sidebarEnd = app.buttons["File"].frame.maxX
+        return app.buttons.matching(NSPredicate(format: "label == %@", name)).allElementsBoundByIndex
+            .first { $0.exists && $0.frame.minX < sidebarEnd } ?? app.buttons[name]
+    }
+
+    /// The objects the object list has under each plate and under "Outside", by the row's name.
+    func objectsByPlate() -> [String: Int] {
+        var groups: [String: Int] = [:]
+        var current: String?
+        for row in objectListRows() {
+            if row.range(of: #"^Plate \d+"#, options: .regularExpression) != nil || row == "Outside" {
+                current = row
+                groups[row] = groups[row] ?? 0
+            } else if let current {
+                groups[current, default: 0] += 1
+            }
+        }
+        return groups
+    }
+
+    /// Holds the object list's row and touches `item` of its menu, and `then` of the submenu `item` opens.
+    func objectListMenu(_ row: String, _ item: String, then subitem: String? = nil) {
+        waitIdle()
+        objectListRow(row).press(forDuration: 1.2)
+        let entry = app.buttons.matching(NSPredicate(format: "label == %@", item)).allElementsBoundByIndex.last ?? app.buttons[item]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5), "The menu of \(row) has \(item)")
+        entry.tap()
+        if let subitem {
+            let next = app.buttons.matching(NSPredicate(format: "label == %@", subitem)).allElementsBoundByIndex.last ?? app.buttons[subitem]
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "\(item) offers \(subitem)")
+            next.tap()
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The items of the object list row's menu, with whether each is enabled; the menu is closed again.
+    func objectListMenuItems(_ row: String, shot name: String? = nil) -> [String: Bool] {
+        waitIdle()
+        objectListRow(row).press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Select All Plates"].waitForExistence(timeout: 5), "The plate's menu opens")
+        if let name { shot(name) }
+        var items: [String: Bool] = [:]
+        for label in ["Select All", "Select All Plates", "Delete All", "Arrange", "Reload All", "Auto Rotate", "Delete Plate", "Lock", "Unlock", "Edit Plate Name"] {
+            let item = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last
+            if let item, item.exists { items[label] = item.isEnabled }
+        }
+        dismissMenu()
+        return items
+    }
+
+    /// Types `text` into the field of the sheet that shows (a name's dialog), in place of what it held, and takes it with OK.
+    func typeIntoSheet(_ text: String, title: String?) {
+        if let title {
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5) || app.navigationBars[title].exists, "\(title) opens")
+        }
+        Thread.sleep(forTimeInterval: 1)
+        let field = app.textFields.allElementsBoundByIndex.last { $0.exists && $0.frame.minY > 0 }
+        guard let field else {
+            XCTFail("The sheet has a field")
+            return
+        }
+        field.tap()
+        let old = field.value as? String ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        if !old.isEmpty && old != placeholder {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        }
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text, "The field holds what was typed")
+        let ok = app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(ok, "The sheet has OK")
+        ok?.tap()
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    // MARK: Slicing
+
+    /// Where Prepare's Slice button stands: at the bottom of its canvas, or in
+    /// the tab bar of a wide window.
+    private func onPrepareSlice(_ frame: CGRect) -> Bool {
+        frame.midY > window.frame.height / 2 || frame.midY < 130
+    }
+
+    /// Prepare's Slice button, "Slice plate" or "Slice all" as its menu chose.
+    func prepareSliceButton(_ label: String = "Slice plate") -> XCUIElement {
+        if !app.buttons["Prepare"].isSelected { app.buttons["Prepare"].tap() }
+        return shown(.button, label, where: onPrepareSlice)
+    }
+
+    /// Slices the current plate from Prepare and waits for the preview of its toolpaths.
+    func slicePlate(timeout: TimeInterval = 180) {
+        let slice = prepareSliceButton()
+        wait("isEnabled == true", slice, 60, "The plate can be sliced")
+        touch(slice)
+        waitForPreview(timeout: timeout)
+    }
+
+    /// The Preview tab with the toolpaths of a slice.
+    func waitForPreview(timeout: TimeInterval = 180) {
+        wait("isSelected == true", app.buttons["Preview"], timeout, "The slice shows its preview")
+        XCTAssertTrue(app.descendants(matching: .any)["Layer slider"].waitForExistence(timeout: timeout), "The preview shows the toolpaths")
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Whether the slicing notification shows ("Slicing: 42%").
+    var slicing: Bool {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Slicing:'")).firstMatch.exists
+    }
+
+    /// A slice that starts by itself, as picking an unsliced plate in the
+    /// preview starts one: its notification shows, then goes with the toolpaths.
+    func waitForSliceStartedByItself(timeout: TimeInterval = 180) {
+        XCTAssertTrue(eventually(15) { slicing }, "The plate starts slicing by itself")
+        XCTAssertTrue(eventually(timeout) { !slicing && app.descendants(matching: .any)["Layer slider"].exists }, "The slice ends with its toolpaths")
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// The slice mode chosen with the arrow of the Slice button: "Slice plate" or "Slice all".
+    func chooseSliceMode(_ mode: String) {
+        if !app.buttons["Prepare"].isSelected { app.buttons["Prepare"].tap() }
+        let arrow = shown(.button, "Slice all, Slice plate", where: onPrepareSlice)
+        touch(arrow)
+        let item = app.buttons.matching(NSPredicate(format: "label == %@", mode)).allElementsBoundByIndex.last
+        XCTAssertNotNil(item, "The Slice button's menu offers \(mode)")
+        item?.tap()
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// The value of the move slider, "145/145".
+    func moveLabel() -> String? {
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Moves of the layer'")).firstMatch
+        return slider.exists ? slider.value as? String : nil
+    }
+
+    /// The lines of the G-code window, top to bottom, as "<number> <text>".
+    func gcodeWindowLines() -> [String] {
+        let height = window.frame.height
+        return app.staticTexts.matching(NSPredicate(format: "label MATCHES '^ *[0-9]+ [A-Z;].*'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.minY >= 0 && $0.frame.maxY <= height }
+            .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.label)
+    }
+
+    /// The number a line of the G-code window starts with.
+    func lineNumber(_ line: String) -> Int? {
+        Int(line.trimmingCharacters(in: .whitespaces).split(separator: " ").first ?? "")
+    }
+
+    // MARK: The system's file picker
+
+    /// The system's "Save as" of an export: it offers `name` (or, without
+    /// `name`, whatever the export names its file, with the extension `ext`),
+    /// and Save writes it into On My iPhone (or iPad), where the app then
+    /// writes the file. Returns the file, once it has its content.
+    @discardableResult
+    func saveInPicker(_ name: String? = nil, extension ext: String? = nil, minimumSize: Int = 1, shot shotName: String? = nil) -> URL? {
+        let field = app.descendants(matching: .any).matching(identifier: "DOCPicker.filenameTextField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 60), "The system's Save as opens")
+        // The field shows the name without its extension.
+        let offered = field.value as? String ?? ""
+        let fileName: String
+        if let name {
+            let stem = (name as NSString).deletingPathExtension
+            XCTAssertTrue(offered == name || offered == stem, "Save as offers \(name), not \(offered)")
+            fileName = name
+        } else {
+            fileName = offered + "." + (ext ?? "")
+        }
+        // An earlier run's file goes, so Save writes this one anew.
+        M7Files.remove([fileName])
+        if let shotName { shot(shotName) }
+        let save = app.navigationBars.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "Save as has its Save")
+        save.tap()
+        // A file of that name already there is replaced.
+        let replace = app.buttons["Replace"]
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        guard let storage = M7Files.onThisDevice else {
+            XCTFail("On My iPhone has no folder in the simulator's data")
+            return nil
+        }
+        let file = storage.appendingPathComponent(fileName)
+        let written = eventually(60) {
+            guard let size = M7Files.size(file), size >= minimumSize else { return false }
+            Thread.sleep(forTimeInterval: 1)
+            return M7Files.size(file) == size
+        }
+        XCTAssertTrue(written, "\(fileName) is written into On My iPhone")
+        return written ? file : nil
+    }
+
+    /// The system's picker of a file to open, at On My iPhone: the file `name` in it.
+    func openInPicker(_ name: String) {
+        let browse = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'DOC.browsingRoot' OR identifier == 'Browse View (Picker)'")).firstMatch
+        XCTAssertTrue(browse.waitForExistence(timeout: 60), "The system's file picker opens")
+        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", (name as NSString).deletingPathExtension)).firstMatch
+        if !item.waitForExistence(timeout: 10) {
+            // The picker opened on its recent files or another place: On My iPhone is among its places.
+            let back = app.navigationBars.buttons["BackButton"].firstMatch
+            if back.exists { back.tap() }
+            let place = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+            if place.waitForExistence(timeout: 10) { place.tap() }
+        }
+        XCTAssertTrue(item.waitForExistence(timeout: 20), "The picker lists \(name)")
+        item.tap()
+        let open = app.navigationBars.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 3) { open.tap() }
+    }
+}
+
+/// The files of "On My iPhone" in the simulator: the Files app's local storage,
+/// a folder of the device's data, which the test runner reads and writes as the
+/// app's exports land there.
+enum M7Files {
+    /// The folder of the local storage (group.com.apple.FileProvider.LocalStorage).
+    static var onThisDevice: URL? {
+        guard let data = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] else { return nil }
+        let groups = URL(fileURLWithPath: data).appendingPathComponent("Containers/Shared/AppGroup")
+        let manager = FileManager.default
+        for group in (try? manager.contentsOfDirectory(at: groups, includingPropertiesForKeys: nil)) ?? [] {
+            let metadata = group.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+            guard let plist = NSDictionary(contentsOf: metadata),
+                  plist["MCMMetadataIdentifier"] as? String == "group.com.apple.FileProvider.LocalStorage" else { continue }
+            let storage = group.appendingPathComponent("File Provider Storage")
+            try? manager.createDirectory(at: storage, withIntermediateDirectories: true)
+            return storage
+        }
+        return nil
+    }
+
+    /// The folder of the G-code the app slices into (filesDir's gcode, in Application Support/orca-app).
+    static var appGcode: URL? {
+        guard let data = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_RESOURCES_DIRECTORY"] else { return nil }
+        let applications = URL(fileURLWithPath: data).appendingPathComponent("Containers/Data/Application")
+        for application in (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? [] {
+            let gcode = application.appendingPathComponent("Library/Application Support/orca-app/gcode")
+            if FileManager.default.fileExists(atPath: gcode.path) { return gcode }
+        }
+        return nil
+    }
+
+    /// The size of the file, nil while there is none.
+    static func size(_ file: URL) -> Int? {
+        (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.intValue
+    }
+
+    /// Removes the files of these names from On My iPhone, so Save as writes them anew.
+    static func remove(_ names: [String]) {
+        guard let storage = onThisDevice else { return }
+        for name in names { try? FileManager.default.removeItem(at: storage.appendingPathComponent(name)) }
+    }
+
+    /// Puts a copy of `source` into On My iPhone under `name`, for the system's picker to offer.
+    @discardableResult
+    static func put(_ source: URL, as name: String) -> URL? {
+        guard let storage = onThisDevice else { return nil }
+        let target = storage.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: target)
+        return (try? FileManager.default.copyItem(at: source, to: target)) != nil ? target : nil
+    }
+
+    /// Writes `data` into On My iPhone under `name`.
+    @discardableResult
+    static func put(_ data: Data, as name: String) -> URL? {
+        guard let storage = onThisDevice else { return nil }
+        let target = storage.appendingPathComponent(name)
+        return (try? data.write(to: target)) != nil ? target : nil
+    }
+}
+
+/// A ZIP archive read whole: a 3MF project's entries, as the test reads them back.
+struct M7Zip {
+    struct Entry {
+        let method: Int
+        let compressedSize: Int
+        let size: Int
+        let localOffset: Int
+    }
+
+    let names: [String]
+    private let entries: [String: Entry]
+    private let bytes: [UInt8]
+
+    init(_ file: URL) throws {
+        let bytes = [UInt8](try Data(contentsOf: file))
+        self.bytes = bytes
+        func u16(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
+        func u32(_ at: Int) -> Int { u16(at) | u16(at + 2) << 16 }
+        func u64(_ at: Int) -> Int { u32(at) | u32(at + 4) << 32 }
+        // The end of the central directory: its signature, searched from the end.
+        var end = bytes.count - 22
+        while end >= 0 && !(bytes[end] == 0x50 && bytes[end + 1] == 0x4B && bytes[end + 2] == 0x05 && bytes[end + 3] == 0x06) { end -= 1 }
+        guard end >= 0 else { throw M7ZipError.notAnArchive }
+        var count = u16(end + 10)
+        var offset = u32(end + 16)
+        // ZIP64's end of the central directory, through its locator before the end record.
+        let locator = end - 20
+        if locator >= 0 && u32(locator) == 0x0706_4B50 {
+            let end64 = u64(locator + 8)
+            count = u64(end64 + 32)
+            offset = u64(end64 + 48)
+        }
+        var names: [String] = []
+        var entries: [String: Entry] = [:]
+        for _ in 0..<count {
+            guard u32(offset) == 0x0201_4B50 else { throw M7ZipError.badDirectory }
+            let method = u16(offset + 10)
+            var compressed = u32(offset + 20)
+            var size = u32(offset + 24)
+            let nameLength = u16(offset + 28)
+            let extraLength = u16(offset + 30)
+            let commentLength = u16(offset + 32)
+            var local = u32(offset + 42)
+            let name = String(decoding: bytes[(offset + 46)..<(offset + 46 + nameLength)], as: UTF8.self)
+            // ZIP64's sizes and offset, in the extra field 0x0001, for the fields that overflowed.
+            var extra = offset + 46 + nameLength
+            let extraEnd = extra + extraLength
+            while extra + 4 <= extraEnd {
+                let id = u16(extra)
+                let length = u16(extra + 2)
+                if id == 1 {
+                    var field = extra + 4
+                    if size == 0xFFFF_FFFF { size = u64(field); field += 8 }
+                    if compressed == 0xFFFF_FFFF { compressed = u64(field); field += 8 }
+                    if local == 0xFFFF_FFFF { local = u64(field) }
+                }
+                extra += 4 + length
+            }
+            names.append(name)
+            entries[name] = Entry(method: method, compressedSize: compressed, size: size, localOffset: local)
+            offset = extraEnd + commentLength
+        }
+        self.names = names
+        self.entries = entries
+    }
+
+    /// The entry's content, inflated.
+    func data(_ name: String) throws -> Data {
+        guard let entry = entries[name] else { throw M7ZipError.missing(name) }
+        func u16(_ at: Int) -> Int { Int(bytes[at]) | Int(bytes[at + 1]) << 8 }
+        let start = entry.localOffset + 30 + u16(entry.localOffset + 26) + u16(entry.localOffset + 28)
+        let stored = Data(bytes[start..<(start + entry.compressedSize)])
+        switch entry.method {
+        case 0:
+            return stored
+        case 8:
+            if entry.size == 0 { return Data() }
+            var output = Data(count: entry.size)
+            let written = output.withUnsafeMutableBytes { target in
+                stored.withUnsafeBytes { source in
+                    // COMPRESSION_ZLIB is raw DEFLATE, as ZIP stores it.
+                    compression_decode_buffer(
+                        target.bindMemory(to: UInt8.self).baseAddress!, entry.size,
+                        source.bindMemory(to: UInt8.self).baseAddress!, stored.count,
+                        nil, COMPRESSION_ZLIB
+                    )
+                }
+            }
+            guard written == entry.size else { throw M7ZipError.inflate(name) }
+            return output
+        default:
+            throw M7ZipError.method(entry.method)
+        }
+    }
+
+    func text(_ name: String) throws -> String {
+        String(decoding: try data(name), as: UTF8.self)
+    }
+}
+
+enum M7ZipError: Error {
+    case notAnArchive
+    case badDirectory
+    case missing(String)
+    case inflate(String)
+    case method(Int)
+}
+
+/// A PNG's pixels, RGBA with 8 bits each (premultiplied: a pixel at full alpha keeps its colour).
+struct M7Pixels {
+    let width: Int
+    let height: Int
+    let rgba: [UInt8]
+
+    init?(_ png: Data) {
+        guard let image = UIImage(data: png)?.cgImage else { return nil }
+        width = image.width
+        height = image.height
+        var rgba = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn: Bool = rgba.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.setBlendMode(.copy)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        guard drawn else { return nil }
+        self.rgba = rgba
+    }
+
+    /// How many pixels match.
+    func count(_ matches: (_ r: UInt8, _ g: UInt8, _ b: UInt8, _ a: UInt8) -> Bool) -> Int {
+        var count = 0
+        for index in stride(from: 0, to: rgba.count, by: 4) where matches(rgba[index], rgba[index + 1], rgba[index + 2], rgba[index + 3]) {
+            count += 1
+        }
+        return count
+    }
+}
+
+/// The hexadecimal MD5 of the data, in capitals, as Orca writes a G-code's.
+func m7MD5(_ data: Data) -> String {
+    Insecure.MD5.hash(data: data).map { String(format: "%02X", $0) }.joined()
+}
+
+/// A metadata value of OrcaSlicer's XML configurations: `<metadata key="key" value="value"/>`.
+func m7Metadata(_ xml: String, _ key: String) -> String? {
+    guard let range = xml.range(of: #"key="\#(key)" value="([^"]*)""#, options: .regularExpression) else { return nil }
+    let match = String(xml[range])
+    return match.components(separatedBy: "value=\"").last.map { String($0.dropLast()) }
+}
