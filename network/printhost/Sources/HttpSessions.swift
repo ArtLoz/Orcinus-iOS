@@ -85,9 +85,9 @@ public final class BackgroundUploads: Sendable {
     }
 
     /// application(_:handleEventsForBackgroundURLSession:completionHandler:):
-    /// [completionHandler] is called once the session has delivered the events
-    /// that woke the app.
-    public func handleEvents(_ completionHandler: @escaping @Sendable () -> Void) {
+    /// [completionHandler] is called on the main thread once the session has
+    /// delivered the events that woke the app.
+    public func handleEvents(_ completionHandler: @escaping @MainActor @Sendable () -> Void) {
         session.delegate.eventsHandler.withLock { $0 = completionHandler }
     }
 }
@@ -241,7 +241,7 @@ final class HttpSessionDelegate: NSObject, URLSessionDataDelegate, Sendable {
     private let transfers = Mutex<[Int: HttpTransfer]>([:])
 
     /// What the app delegate was handed with the background session's events, to call once they are delivered.
-    let eventsHandler = Mutex<(@Sendable () -> Void)?>(nil)
+    let eventsHandler = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
 
     func register(_ transfer: HttpTransfer, for task: URLSessionTask) {
         transfers.withLock { $0[task.taskIdentifier] = transfer }
@@ -359,7 +359,7 @@ final class HttpSessionDelegate: NSObject, URLSessionDataDelegate, Sendable {
             defer { handler = nil }
             return handler
         }
-        if let handler { DispatchQueue.main.async { handler() } }
+        if let handler { Task { @MainActor in handler() } }
     }
 }
 

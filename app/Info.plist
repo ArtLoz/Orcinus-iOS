@@ -15,6 +15,13 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Orcinus reaches your 3D printers on the local network to show their pages, send them G-code and find them.</string>
+	<!-- The Bonjour services the printer dialog's Browse looks for through the
+	     system's mDNS: OctoPrint's, which the hosts built on it announce too
+	     (BrowsePrintHostsUseCase.lookup()). -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_octoprint._tcp</string>
+	</array>
 	<!-- Firebase Analytics and Crashlytics collect nothing until Telemetry has read
 	     Stealth mode, which turns them off with every other online request. -->
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>

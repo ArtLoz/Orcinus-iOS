@@ -34,8 +34,8 @@ import Synchronization
 /// Swift's init gives no closure `self` before every member is set, so these
 /// closures reach the container through `this`, which init fills last. The
 /// view model factories (prepareViewModel() and the rest, AboutViewModelFactory)
-/// come with their features; the printers and the network come with stage M8
-/// and stand in until then (PrinterStageStandIns.swift).
+/// come with their features; the objects Kotlin builds inline over the
+/// printers' network are AppNetwork.swift's.
 @MainActor
 final class AppContainer: AboutViewModelFactory {
     /// Kotlin's applicationContext: the app's own directories, which the
@@ -207,12 +207,10 @@ final class AppContainer: AboutViewModelFactory {
     private let setBedShape: SetBedShapeUseCase
     private let configFiles: AppConfigFiles
     // An upload and a login in the browser go on after the app's screen is left.
-    // Stage M8: the Android version's NetworkWork, its foreground service.
-    private let networkWork = NetworkWorkStandIn()
+    private let networkWork = NetworkWork()
 
     // PrintHost::upload: the sliced G-code goes to the printer over the network.
-    // Stage M8: the Android version's object over PrintHostUploader.
-    private let gcodeSender: any GcodeSender = GcodeSenderStandIn()
+    private let gcodeSender: any GcodeSender
     let printerConnection: ObservePrinterConnectionUseCase
 
     // The Device tab's page; Elegoo's LAN page takes the app's language as OrcaSlicer's code, "ru_RU".
@@ -329,8 +327,7 @@ final class AppContainer: AboutViewModelFactory {
     )
 
     // NetworkTestDialog: Help's "Open Network Test" and the Preferences' "Network test".
-    // Stage M8: the Android version asks NetworkTestClient.
-    private lazy var networkTest = NetworkTestUseCase(appInfo: appInfo, device: AppDeviceInformation().port, probe: networkProbeStandIn)
+    private lazy var networkTest = NetworkTestUseCase(appInfo: appInfo, device: AppDeviceInformation().port, probe: appNetworkProbe())
 
     /// The licence notices of the About page (:data:notices).
     private lazy var noticeCatalog = AboutLibrariesNoticeCatalog(readDefinitions: { AboutLibrariesNoticeCatalog.bundledDefinitions() })
@@ -467,8 +464,7 @@ final class AppContainer: AboutViewModelFactory {
 
         profileUpdates = ProfileUpdatesUseCase(
             updater: engine,
-            // Stage M8: the Android version's object over ProfileUpdateClient.
-            source: ProfileUpdateSourceStandIn(),
+            source: AppProfileUpdateSource(),
             repository: plateRepository,
             platePresets: platePresets.port,
             savePresetChanges: { [projectLifecycle] in await projectLifecycle.savePresetChangesForUpdate() },
@@ -575,6 +571,7 @@ final class AppContainer: AboutViewModelFactory {
         setBedShape = SetBedShapeUseCase(settingsTabs: settingsTabs, presetManager: engine, platePresets: platePresets)
         configFiles = AppConfigFiles(directories: directories)
 
+        gcodeSender = AppGcodeSender(files: directories.files, networkWork: networkWork)
         printerConnection = ObservePrinterConnectionUseCase(engine: engine)
 
         devicePage = DevicePageUseCase(engine: engine, uploader: gcodeSender, preferences: appPreferences) {
@@ -587,8 +584,7 @@ final class AppContainer: AboutViewModelFactory {
         testPhysicalPrinter = TestPhysicalPrinterUseCase(uploader: gcodeSender)
         listHostPrinters = ListHostPrintersUseCase(uploader: gcodeSender)
         cloudLogin = CloudLoginUseCase(uploader: gcodeSender)
-        // Stage M8: the Android version's object over Bonjour, CrealityHostDiscovery and FlashforgeDiscovery.
-        browsePrintHosts = BrowsePrintHostsUseCase(discovery: PrintHostDiscoveryStandIn())
+        browsePrintHosts = BrowsePrintHostsUseCase(discovery: AppPrintHostDiscovery())
         printHostQueue = PrintHostJobQueue(sender: gcodeSender, files: AppUploadFiles(directories: directories), scope: applicationScope) { [networkWork] work in
             await networkWork.keep(AppStrings.networkNotificationUploads) { await work() }
         }

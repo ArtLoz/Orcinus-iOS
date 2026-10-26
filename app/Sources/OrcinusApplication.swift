@@ -158,6 +158,13 @@ final class OrcinusAppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    /// An upload of the background session ended while the app was suspended
+    /// or not running (NetworkWork.swift): the session hands its events to the
+    /// app, which tells the system once they are delivered.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        AppGcodeSender.backgroundUploads.handleEvents { completionHandler() }
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

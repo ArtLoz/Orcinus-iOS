@@ -38,6 +38,8 @@ packages:
     path: data
   storage:
     path: storage
+  network:
+    path: network
   # Firebase Analytics and Crashlytics, as the Android version's Play builds
   # have them (app/Sources/Telemetry.swift).
   Firebase:
@@ -86,6 +88,12 @@ targets:
         product: StorageAPI
       - package: storage
         product: StorageApple
+      # The printers' network (:network:printhost). Its Creality and Flashforge
+      # scans send multicast and broadcast, which iOS allows with Apple's
+      # com.apple.developer.networking.multicast entitlement only; without it
+      # they find nothing and say why in the log (docs/architecture.md, "Сеть").
+      - package: network
+        product: NetworkPrintHost
       - package: feature
         product: FeatureAbout
       - package: feature
