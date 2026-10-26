@@ -396,6 +396,149 @@ final class SettingsScenarios: XCTestCase {
         driver.snapshot("49-02-support-for-both")
         driver.tapButton("Select multiple objects")
     }
+
+    /// Row 50, the instances of an object: the toolbar's Add instance, the
+    /// list's rows of each instance with its check box, and both printed.
+    @MainActor
+    func testInstances() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        let single = Date()
+        driver.slice()
+        let one = SettingsScenarioFiles.filamentLength(try SettingsScenarioFiles.gcode(since: single))
+
+        driver.showTab("Prepare")
+        driver.tapToolbar("Add instance")
+        driver.openSidebar()
+        driver.showObjects()
+        driver.waitFor(driver.row("Instance 2"))
+        XCTAssertTrue(driver.row("Instance 1").exists)
+        XCTAssertNotNil(driver.printable("Instance 1"))
+        XCTAssertNotNil(driver.printable("Instance 2"))
+        driver.snapshot("50-01-instances")
+        let double = Date()
+        driver.slice()
+        let gcode = try SettingsScenarioFiles.gcode(since: double)
+        XCTAssertEqual(gcode.components(separatedBy: "EXCLUDE_OBJECT_DEFINE").count - 1, 2, "Both instances are printed")
+        let two = SettingsScenarioFiles.filamentLength(gcode)
+        XCTAssertEqual(two / max(one, 1), 2, accuracy: 0.1, "Twice the filament: \(one) mm, then \(two) mm")
+        driver.snapshot("50-02-sliced")
+    }
+
+    /// Row 51, the parts of an object: a negative part and a modifier from
+    /// the object's menu with their shapes, the object's own mesh in a row of
+    /// its own, the slice with the part, a part's settings, and its menu's Delete.
+    @MainActor
+    func testParts() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        let whole = Date()
+        driver.slice()
+        let cube = SettingsScenarioFiles.filamentLength(try SettingsScenarioFiles.gcode(since: whole))
+        XCTAssertGreaterThan(cube, 0)
+
+        driver.showTab("Prepare")
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.showObjects()
+        driver.pressRow("Test cube 20 mm")
+        driver.pickMenuItem("Add negative part")
+        driver.tap(driver.button("Cube"))
+        // ObjectList::load_generic_subobject(): the part is named after its shape,
+        // and Orca says where the modifier's settings are edited.
+        driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
+        let negative = driver.row("Generic-Cube")
+        driver.waitFor(negative)
+        // The object's own mesh has a row of its own once it has parts.
+        XCTAssertTrue(driver.row("Test cube 20 mm", 1).exists)
+        driver.closeSidebar()
+        driver.snapshot("51-01-negative-part")
+
+        // ObjectList::load_generic_subobject() pictures the new part on the right
+        // side of the object, where it takes nothing out of it until it is moved:
+        // the plate slices with it, into the whole cube.
+        let cut = Date()
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 100)
+        let sliced = SettingsScenarioFiles.filamentLength(try SettingsScenarioFiles.gcode(since: cut))
+        XCTAssertEqual(sliced, cube, accuracy: 1, "The part beside the cube takes nothing out of it")
+        driver.snapshot("51-02-negative-sliced")
+        driver.showTab("Prepare")
+
+        // A modifier: its settings are the region's, with the object's values.
+        driver.openSidebar()
+        driver.pressRow("Test cube 20 mm")
+        driver.pickMenuItem("Add modifier")
+        driver.tap(driver.button("Cylinder"))
+        driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
+        let modifier = driver.row("Generic-Cylinder")
+        driver.waitFor(modifier)
+        driver.tapRow("Generic-Cylinder")
+        driver.waitUntil(driver.button("Frequent"), "isSelected == true", 10)
+        XCTAssertTrue(driver.label("Sparse infill density").exists)
+        XCTAssertTrue(driver.label("Wall loops").exists)
+        XCTAssertFalse(driver.label("Layer height").exists, "A part has no layer height of its own")
+        driver.setValue("Wall loops", "5")
+        driver.waitFor(driver.button("Undo the change of “Wall loops”"))
+        XCTAssertEqual(driver.lockCount(), 1, "The modifier has settings of its own")
+        driver.snapshot("51-03-modifier-settings")
+        driver.tapButton("Undo the change of “Wall loops”")
+        driver.waitUntil(driver.button("Undo the change of “Wall loops”"), "exists == false", 10)
+        XCTAssertEqual(driver.value(of: "Wall loops"), "3")
+        XCTAssertEqual(driver.lockCount(), 0)
+
+        // Delete from the part's menu.
+        driver.pressRow("Generic-Cylinder")
+        driver.pickMenuItem("Delete")
+        driver.waitUntil(modifier, "exists == false", 10)
+        driver.snapshot("51-04-modifier-deleted")
+    }
+
+    /// Row 52, height ranges: the object's Height range Modifier, a range's
+    /// own layer height in the slice, Edit heights, Add range after and Delete.
+    @MainActor
+    func testHeightRanges() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.showObjects()
+        driver.pressRow("Test cube 20 mm")
+        driver.pickMenuItem("Height Range Modifier")
+        let range = driver.row("Range 0.00-2.00 (mm)")
+        driver.waitFor(range)
+        XCTAssertTrue(driver.row("Layers").exists)
+        driver.tapRow("Range 0.00-2.00 (mm)")
+        driver.setValue("Layer height", "0.1")
+        driver.waitFor(driver.button("Undo the change of “Layer height”"))
+        driver.snapshot("52-01-range")
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 109)
+        driver.snapshot("52-02-sliced")
+
+        // Edit heights: the sheet with the range's bottom and top.
+        driver.showTab("Prepare")
+        driver.openSidebar()
+        driver.pressRow("Range 0.00-2.00 (mm)")
+        driver.pickMenuItem("Edit heights")
+        driver.waitFor(driver.button("Apply"))
+        driver.typeInRow(driver.app.staticTexts["Top"], "5")
+        driver.snapshot("52-03-edit-heights")
+        driver.tap(driver.button("Apply"))
+        driver.waitFor(driver.row("Range 0.00-5.00 (mm)"))
+        // Add range after: the next 2 mm.
+        driver.pressRow("Range 0.00-5.00 (mm)")
+        driver.pickMenuItem("Add range after")
+        driver.waitFor(driver.row("Range 5.00-7.00 (mm)"))
+        driver.snapshot("52-04-range-after")
+        driver.pressRow("Range 5.00-7.00 (mm)")
+        driver.pickMenuItem("Delete")
+        driver.waitUntil(driver.row("Range 5.00-7.00 (mm)"), "exists == false", 10)
+        XCTAssertTrue(driver.row("Range 0.00-5.00 (mm)").exists)
+    }
 }
 
 /// What the scenarios of the settings and the Preferences do in the app: the
@@ -459,14 +602,14 @@ struct SettingsScenarioDriver {
     }
 
     /// A drag that holds still at its end, so the list does not fling on.
-    func drag(from: CGPoint, to: CGPoint) {
+    func drag(from: CGPoint, to: CGPoint, velocity: XCUIGestureVelocity = .default) {
         let origin = window.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: from.x, dy: from.y))
             .press(
                 forDuration: 0.05,
                 thenDragTo: origin.withOffset(CGVector(dx: to.x, dy: to.y)),
-                withVelocity: .default,
-                thenHoldForDuration: 0.2
+                withVelocity: velocity,
+                thenHoldForDuration: 0.3
             )
     }
 
@@ -503,6 +646,15 @@ struct SettingsScenarioDriver {
         if let name { snapshot(name) }
         alert.buttons[button].tap()
         waitUntil(message, "exists == false", 10, file: file, line: line)
+    }
+
+    /// An information dialog of OrcaSlicer (a sheet with OK) that says `text`, if it shows.
+    func answerInfo(_ text: String) {
+        let message = self.text(containing: text)
+        if message.waitForExistence(timeout: 5) {
+            tap(dialogButton("OK"))
+            waitUntil(message, "exists == false", 10)
+        }
     }
 
     // MARK: - The plate
@@ -575,7 +727,7 @@ struct SettingsScenarioDriver {
     /// yet, down while it is above. Where the list ends, in view is enough.
     func reveal(_ element: XCUIElement, above limit: CGFloat? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let height = window.frame.height
-        let top: CGFloat = 120
+        let top: CGFloat = 100
         let bottom = limit ?? height - 40
         var downwards = false
         var last: CGRect?
@@ -738,14 +890,14 @@ struct SettingsScenarioDriver {
         waitFor(element, file: file, line: line)
         let strips = app.scrollViews.containing(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.map(\.frame)
         let strip = strips.min { $0.height < $1.height } ?? window.frame
-        for _ in 0..<8 where element.frame.maxX > strip.maxX || element.frame.minX < strip.minX {
-            let y = strip.midY
+        for _ in 0..<4 where element.frame.maxX > strip.maxX || element.frame.minX < strip.minX {
+            // A slow drag that holds at its end moves the strip by as much as the finger.
             let shift = element.frame.midX - strip.midX
-            let distance = min(abs(shift), strip.width * 0.4)
-            let from = CGPoint(x: strip.midX + (shift > 0 ? distance / 2 : -distance / 2), y: y)
-            let to = CGPoint(x: strip.midX - (shift > 0 ? distance / 2 : -distance / 2), y: y)
-            drag(from: from, to: to)
-            Thread.sleep(forTimeInterval: 0.3)
+            let distance = min(abs(shift), strip.width - 40)
+            let right = CGPoint(x: strip.maxX - 20, y: strip.midY)
+            let left = CGPoint(x: strip.maxX - 20 - distance, y: strip.midY)
+            drag(from: shift > 0 ? right : left, to: shift > 0 ? left : right, velocity: .slow)
+            Thread.sleep(forTimeInterval: 0.6)
         }
         waitUntil(element, "isEnabled == true", 30, file: file, line: line)
         tap(element)
@@ -767,7 +919,7 @@ struct SettingsScenarioDriver {
         var found: [XCUIElementSnapshot] = []
         var stack: [XCUIElementSnapshot] = [root]
         while let node = stack.popLast() {
-            if node.elementType == type { found.append(node) }
+            if type == .any || node.elementType == type { found.append(node) }
             stack.append(contentsOf: node.children)
         }
         return found
@@ -779,7 +931,7 @@ struct SettingsScenarioDriver {
     func control(of label: XCUIElement, _ type: XCUIElement.ElementType) -> RowControl? {
         let row = label.frame
         return snapshots(type)
-            .filter { abs($0.frame.midY - row.midY) < 22 && $0.frame.minX >= row.maxX - 4 && $0.frame.minX < row.maxX + 160 }
+            .filter { abs($0.frame.midY - row.midY) < 22 && $0.frame.minX >= row.maxX - 4 && $0.frame.minX < row.maxX + 280 }
             .min { $0.frame.minX < $1.frame.minX }
             .map { RowControl(frame: $0.frame, value: $0.value as? String, label: $0.label) }
     }
@@ -828,6 +980,16 @@ struct SettingsScenarioDriver {
             return
         }
         replaceText(of: field, with: text)
+    }
+
+    /// The text field in the row of `label`, a text of a dialog, takes the text.
+    func typeInRow(_ label: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(label, file: file, line: line)
+        guard let field = control(of: label, .textField) else {
+            XCTFail("“\(label.label)” has no text field", file: file, line: line)
+            return
+        }
+        replaceText(at: field.frame, holding: field.value ?? "", with: text)
     }
 
     func tapLabel(_ setting: String) {
