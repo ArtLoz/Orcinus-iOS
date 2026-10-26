@@ -59,13 +59,9 @@ targets:
       # reads them from this file into BuildConfig.
       - path: upstream/orca.lock.json
         buildPhase: resources
-      # The Firebase project's configuration, which the published builds have
-      # and the repository does not (the Android version's
-      # app/google-services.json). Without it the app builds and runs with
-      # Analytics and Crashlytics off.
-      - path: app/GoogleService-Info.plist
-        buildPhase: resources
-        optional: true
+      # The Firebase project's configuration is copied by a script after the
+      # compile (postCompileScripts): Xcode 27 fails a build whose resource
+      # file is missing, even one XcodeGen marks optional.
       # What the app collects, for Xcode's privacy report.
       - path: app/PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -169,6 +165,18 @@ targets:
             "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
           fi
     postCompileScripts:
+      # The Firebase project's configuration, which the published builds have
+      # and the repository does not (the Android version's
+      # app/google-services.json). Without it the app builds and runs with
+      # Analytics and Crashlytics off.
+      - name: Copy the Firebase configuration
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ -f "$SRCROOT/app/GoogleService-Info.plist" ]; then
+            cp "$SRCROOT/app/GoogleService-Info.plist" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
+          else
+            rm -f "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist"
+          fi
       - name: Copy OrcaSlicer resources
         basedOnDependencyAnalysis: false
         script: |
