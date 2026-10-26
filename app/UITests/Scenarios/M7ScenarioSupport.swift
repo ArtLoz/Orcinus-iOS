@@ -198,7 +198,7 @@ final class M7Steps {
     func plateMenu(_ number: Int, _ item: String) {
         waitIdle()
         let plate = stripPlate(number)
-        plate.press(forDuration: 1.2)
+        plate.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
         let entry = app.buttons[item]
         XCTAssertTrue(entry.waitForExistence(timeout: 5), "The menu of plate \(number) has \(item)")
         entry.tap()
@@ -207,7 +207,7 @@ final class M7Steps {
     /// The menu of a strip's plate, open, with its items' enabled states; the menu is closed again.
     func plateMenuItems(_ number: Int, shot name: String? = nil) -> [String: Bool] {
         waitIdle()
-        stripPlate(number).press(forDuration: 1.2)
+        stripPlate(number).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2)
         let first = app.buttons["Remove current plate (if not last one)"]
         XCTAssertTrue(first.waitForExistence(timeout: 5), "The menu of plate \(number) opens")
         if let name { shot(name) }
@@ -300,12 +300,13 @@ final class M7Steps {
     func projectTitle() -> String? {
         openSidebar()
         scrollSidebarToTop()
-        // The title stands in the row of the Save button, before it.
-        let save = app.buttons["Save Project"]
-        guard save.exists else { return nil }
-        let row = save.frame
+        // The title follows the project's icon (OrcaSidebarTitle); the tab bar
+        // under a phone's drawer has texts at its height too.
+        let icon = app.images["orca/open_project"]
+        guard icon.exists else { return nil }
+        let mark = icon.frame
         return app.staticTexts.allElementsBoundByIndex
-            .first { $0.frame.maxX <= row.minX && abs($0.frame.midY - row.midY) < 12 && !$0.label.isEmpty }?
+            .first { $0.frame.minX >= mark.maxX && $0.frame.minX < mark.maxX + 24 && abs($0.frame.midY - mark.midY) < 10 && $0.frame.height < 30 && !$0.label.isEmpty }?
             .label
     }
 
@@ -430,6 +431,26 @@ final class M7Steps {
         XCTAssertNotNil(ok, "The sheet has OK")
         ok?.tap()
         Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// A choice of the plate's settings sheet: the field showing `current` opens its options, of which `option` is taken.
+    func choosePlateSetting(_ current: String, _ option: String) {
+        XCTAssertTrue(app.staticTexts["Plate Settings"].waitForExistence(timeout: 5) || app.navigationBars["Plate Settings"].exists, "The plate's settings open")
+        let field = app.buttons.matching(NSPredicate(format: "label == %@", current)).allElementsBoundByIndex.last
+        XCTAssertNotNil(field, "The plate's settings show \(current)")
+        field?.tap()
+        let choice = app.buttons.matching(NSPredicate(format: "label == %@", option)).allElementsBoundByIndex.last
+        XCTAssertTrue(choice?.waitForExistence(timeout: 5) == true, "\(option) is offered")
+        choice?.tap()
+        XCTAssertTrue(eventually(5) { app.buttons.matching(NSPredicate(format: "label == %@", option)).count > 0 && !app.buttons[current].exists }, "\(option) is chosen")
+    }
+
+    /// The plate's settings taken with their OK.
+    func confirmPlateSettings() {
+        let ok = app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(ok, "The plate's settings have OK")
+        ok?.tap()
+        XCTAssertTrue(eventually(5) { !app.staticTexts["Plate Settings"].exists }, "The plate's settings close")
     }
 
     /// The selected object given `filament` with the keyboard's digit (OrcaSlicer's

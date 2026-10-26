@@ -360,6 +360,100 @@ final class PlatesScenarios: M7ScenarioCase {
     }
 
 
+    /// Row 168: a project's plates go into its 3MF, each with its name, lock,
+    /// settings, picture and the objects on it, and come back with them when
+    /// the project opens; renamed and saved as another file, the project takes
+    /// that file's name, its changes saved.
+    @MainActor
+    func testPlatesGoIntoTheProjectAndComeBack() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+        // The second plate: named, locked, printed object by object.
+        steps.plateMenu(2, "Edit current plate name")
+        steps.typeIntoSheet("Brackets", title: "Edit Plate Name")
+        steps.plateMenu(2, "Customize current plate")
+        steps.choosePlateSetting("Same as Global Print Sequence", "By Object")
+        steps.confirmPlateSettings()
+        steps.plateMenu(2, "Lock current plate")
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(2).value as? String == "Plate locked" })
+        steps.shot("168-1-plates-set-up")
+
+        // Save Project as.
+        XCTAssertTrue(steps.fileMenu("Save Project as"), "The project can be saved")
+        let first = try XCTUnwrap(steps.saveInPicker(extension: "3mf", shot: "168-2-save-as"))
+        let saved = try M7Zip(first)
+        let plates = try plateSettings(saved)
+        XCTAssertEqual(plates.count, 2, "Both plates are in the project")
+        XCTAssertEqual(plates.first?["plater_name"] ?? "", "", "The first plate has no name")
+        XCTAssertEqual(plates.last?["plater_name"], "Brackets")
+        XCTAssertEqual(plates.first?["locked"], "false")
+        XCTAssertEqual(plates.last?["locked"], "true")
+        XCTAssertEqual(plates.last?["print_sequence"], "by object")
+        XCTAssertEqual(plates.map { $0["instances"] }, ["1", "1"], "A cube on each plate")
+        XCTAssertTrue(saved.names.contains("Metadata/plate_1.png") && saved.names.contains("Metadata/plate_2.png"), "Each plate's picture")
+        print("M7 168 entries \(saved.names)")
+
+        // The project opens with its plates.
+        steps.app.terminate()
+        steps.launch(open: [first.path])
+        let asProject = steps.app.buttons["Open as project"]
+        if asProject.waitForExistence(timeout: 10) { asProject.tap() }
+        steps.waitIdle(timeout: 90)
+        XCTAssertTrue(steps.eventually(30) { steps.stripPlates().count == 2 }, "Both plates come back")
+        XCTAssertEqual(steps.stripPlate(2).value as? String, "Plate locked", "The second plate is locked")
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate(), ["Plate 1": 1, "Plate 2 (Brackets)": 1, "Outside": 0])
+        steps.shot("168-3-reopened")
+        steps.closeSidebar()
+        let menu = steps.plateMenuItems(2, shot: "168-4-locked-plate-menu")
+        XCTAssertNotNil(menu["Unlock current plate"], "The plate's menu unlocks it")
+        steps.plateMenu(2, "Customize current plate")
+        XCTAssertTrue(steps.app.buttons["By Object"].waitForExistence(timeout: 5), "The plate prints object by object")
+        XCTAssertEqual(steps.app.textFields.allElementsBoundByIndex.last?.value as? String, "Brackets", "The plate's name")
+        steps.shot("168-5-plate-settings")
+        steps.app.buttons.matching(NSPredicate(format: "label == 'Cancel'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(steps.eventually(5) { !steps.app.staticTexts["Plate Settings"].exists }, "The plate's settings close")
+
+        // The first plate named, the project saved as another file: its name, without the star.
+        steps.plateMenu(1, "Edit current plate name")
+        steps.typeIntoSheet("Base", title: "Edit Plate Name")
+        XCTAssertTrue(steps.fileMenu("Save Project as"))
+        let field = steps.app.descendants(matching: .any).matching(identifier: "DOCPicker.filenameTextField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 60))
+        // The name typed anew, from the end of the one offered.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count + 4) + "base-and-brackets")
+        let second = try XCTUnwrap(steps.saveInPicker("base-and-brackets.3mf"))
+        let names = try plateSettings(try M7Zip(second)).map { $0["plater_name"] ?? "" }
+        XCTAssertEqual(names, ["Base", "Brackets"])
+        XCTAssertEqual(steps.projectTitle(), "base-and-brackets", "The project takes the file's name, its changes saved")
+        steps.shot("168-6-saved-as")
+    }
+
+    /// The plates of a project's Metadata/model_settings.config: each plate's
+    /// metadata by key, and how many copies stand on it ("instances").
+    private func plateSettings(_ project: M7Zip) throws -> [[String: String]] {
+        let config = try project.text("Metadata/model_settings.config")
+        return config.components(separatedBy: "<plate>").dropFirst().map { block in
+            let plate = block.components(separatedBy: "</plate>").first ?? ""
+            var values: [String: String] = [:]
+            let pattern = #"<metadata key="([^"]*)" value="([^"]*)"/>"#
+            let regex = try? NSRegularExpression(pattern: pattern)
+            let text = plate.components(separatedBy: "<model_instance>").first ?? plate
+            for match in regex?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? [] {
+                if let key = Range(match.range(at: 1), in: text), let value = Range(match.range(at: 2), in: text) {
+                    values[String(text[key])] = String(text[value])
+                }
+            }
+            values["instances"] = String(plate.components(separatedBy: "<model_instance>").count - 1)
+            return values
+        }
+    }
+
     /// The cubes the object list shows selected.
     @MainActor
     private func selectedCubes(_ steps: M7Steps) -> Int {
