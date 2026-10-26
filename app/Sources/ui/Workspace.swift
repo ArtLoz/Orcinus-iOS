@@ -507,14 +507,15 @@ private struct PlateDialogs: ViewModifier {
     }
 
     /// iOS: the dialog on the screen, which follows `shown`. UIKit presents
-    /// one view controller at a time and drops a presentation asked for while
-    /// another one comes or goes, as SwiftUI asks when one dialog takes
-    /// another's place in a single update, where Compose swaps them at once:
-    /// the restore question of a start, taken over by the question of a
-    /// document handed over with it, left neither on the screen and the plate
-    /// waiting for an answer. So a dialog of another kind comes once the one
-    /// before has gone, and none comes sooner than UIKit's transition after
-    /// the last change.
+    /// one view controller at a time and drops a presentation or a dismissal
+    /// asked for while another one comes or goes, as SwiftUI asks when one
+    /// dialog takes another's place in a single update, where Compose swaps
+    /// them at once: the restore question of a start, taken over by the
+    /// question of a document handed over with it, left neither on the screen
+    /// and the plate waiting for an answer, and a load that ended while its
+    /// progress was still coming left the progress on the screen. So a dialog
+    /// of another kind comes once the one before has gone, and nothing changes
+    /// sooner than UIKit's transition after the last change.
     @State private var presented: Shown?
     @State private var presentedAt = Date.distantPast
 
@@ -563,23 +564,23 @@ private struct PlateDialogs: ViewModifier {
         }
     }
 
-    /// `presented` follows `shown`: at once to nothing or to the same dialog
-    /// with other contents; to another dialog after the one shown has gone.
+    /// `presented` follows `shown`, a change at a time once UIKit's transition
+    /// after the last one is over: to another dialog after the one shown has
+    /// gone, else straight to what is wanted.
     private func follow() async {
-        let target = shown
-        if presented == target { return }
-        if let current = presented, let target, current.kind != target.kind {
-            presented = nil
-            presentedAt = .now
-        }
-        if target != nil && presented == nil {
+        while presented != shown {
             let wait = presentedAt.addingTimeInterval(Self.transition).timeIntervalSinceNow
             if wait > 0 {
                 do { try await Task.sleep(for: .seconds(wait)) } catch { return }
             }
+            let target = shown
+            if let current = presented, let target, current.kind != target.kind {
+                presented = nil
+            } else {
+                presented = target
+            }
+            presentedAt = .now
         }
-        presented = target
-        presentedAt = .now
     }
 
     func body(content: Content) -> some View {
