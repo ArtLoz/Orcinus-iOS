@@ -24,6 +24,17 @@ class CanvasMenuScenarioCase: XCTestCase {
     /// The app launched on the Prepare page, set up, the backup of an earlier run declined.
     @MainActor
     func launchApp(_ arguments: [String] = []) {
+        // A document handed over at launch while a backup waits makes the workspace present the
+        // load's progress and the restore question at once; UIKit refuses both ("while a
+        // presentation is in progress") and the page presents no sheet after. The scenario starts
+        // from a launch that declined the backup, its plate empty.
+        if arguments.contains("-OrcinusOpen") {
+            let clean = XCUIApplication()
+            clean.launchArguments = ["-OrcinusTab", "prepare"]
+            clean.launch()
+            clean.ready()
+            clean.terminate()
+        }
         launched = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "prepare"] + arguments
         app.launch()
@@ -1037,7 +1048,8 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         emptySpot().tap()
         settle(3)
         let region = comparedRegion()
-        let lilac: (CanvasColor) -> Bool = { $0.b > $0.r + 18 && $0.b > $0.g + 18 && abs($0.r - $0.g) < 16 && $0.brightness > 90 }
+        // FILL_COLOR (0.8, 0.8, 1, 0.5) over the plate; the saturated purple of the height limits is no fill.
+        let lilac: (CanvasColor) -> Bool = { $0.b > $0.r + 18 && $0.b < $0.r + 70 && $0.b > $0.g + 18 && abs($0.r - $0.g) < 16 && $0.brightness > 90 }
         snapshot("92-1-clearances")
         let close = pixels().share(in: region, where: lilac)
         XCTAssertGreaterThan(close, 0.004, "The clearances are filled lilac")
