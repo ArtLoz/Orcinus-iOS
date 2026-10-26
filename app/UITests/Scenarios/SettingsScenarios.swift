@@ -1,0 +1,956 @@
+import XCTest
+
+/// The status table's rows of stage M4 that edit profiles and settings, as the
+/// Android version checked them on a phone: the process tab in the sidebar,
+/// the filament and printer tabs on their page, the settings of objects and of
+/// the plate, the object list, search, comparison, and the import and export
+/// of configurations. A setting is judged by what it does to the plate's
+/// slice: the preview's layers and the G-code the slice wrote.
+///
+/// The printer is the Setup Wizard's Generic Klipper Printer (0.4 nozzle,
+/// 250 × 250 mm, layer heights 0.08–0.32 mm) with Generic PLA and 0.20mm
+/// Standard @MyKlipper. An iPad runs the scenarios in landscape, where the
+/// sidebar docks and the dialogs stand in the middle of the window; a phone
+/// runs them in portrait, with the sidebar as a drawer.
+final class SettingsScenarios: XCTestCase {
+    override func setUp() async throws {
+        continueAfterFailure = false
+        await MainActor.run { SettingsScenarioDriver.orient() }
+    }
+
+    override func tearDown() async throws {
+        await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+    }
+
+    /// Row 44, the process settings in the sidebar: the mode switch, a changed
+    /// value and its marks, OrcaSlicer's checks of the layer height, a
+    /// tooltip, saving under a checked name and deleting.
+    @MainActor
+    func testProcessSettingsValues() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.snapshot("44-01-expert")
+
+        // A changed value: its label's colour (on the screenshot), its undo
+        // button, the preset's "*" and the button that resets every change.
+        driver.setValue("Layer height", "0.3")
+        driver.waitFor(driver.button("Undo the change of “Layer height”"))
+        driver.waitFor(driver.button(startingWith: "* 0.20mm Standard"))
+        XCTAssertTrue(driver.button("Click to reset all settings to the last saved preset.").exists)
+        driver.snapshot("44-02-modified")
+
+        // Tab::on_value_change(): a layer height of 0 is set to the printer's
+        // smallest, one above its largest asks, and ConfigManipulation sets it
+        // to the largest when the question is ignored.
+        driver.setValue("Layer height", "0")
+        driver.answer(containing: "Layer height is too small", "OK")
+        XCTAssertEqual(driver.value(of: "Layer height"), "0.08")
+        driver.setValue("Layer height", "0.35")
+        driver.answer(containing: "Adjust to the set range automatically?", "Ignore", snapshot: "44-03-question")
+        driver.answer(containing: "Too large layer height. Reset to 0.320.", "OK", snapshot: "44-04-too-large")
+        XCTAssertEqual(driver.value(of: "Layer height"), "0.32")
+
+        // A tap on the label shows its tooltip: the parameter's name and default.
+        driver.tapLabel("Layer height")
+        let tooltip = driver.text(containing: "parameter name: layer_height")
+        driver.waitFor(tooltip)
+        XCTAssertTrue(tooltip.label.contains("Default: 0.2mm"), tooltip.label)
+        driver.snapshot("44-05-tooltip")
+        driver.tap(driver.button("OK"))
+        driver.waitUntil(tooltip, "exists == false", 10)
+
+        // Save as: a name with characters Orca does not allow leaves OK off.
+        driver.tapButton("Save current Process")
+        driver.waitFor(driver.app.staticTexts["Save Process as"])
+        driver.typeInLastField("Orcinus:test")
+        driver.waitFor(driver.text(containing: "Name is invalid"))
+        XCTAssertFalse(driver.dialogButton("OK").isEnabled, "An invalid name cannot be saved")
+        driver.snapshot("44-06-invalid-name")
+        driver.typeInLastField("Orcinus test")
+        driver.waitUntil(driver.dialogButton("OK"), "isEnabled == true")
+        driver.dialogButton("OK").tap()
+        driver.waitFor(driver.button("Orcinus test"))
+        driver.snapshot("44-07-saved")
+
+        // Delete, with OrcaSlicer's question: the plate goes back to the system preset.
+        driver.tapButton("Delete this preset")
+        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes", snapshot: "44-08-delete")
+        driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
+        XCTAssertEqual(driver.value(of: "Layer height"), "0.2")
+    }
+
+    /// Row 44, the rows that come and go with values: no infill hides its
+    /// pattern, direction and anchors, Lightning shows its own rows, and an
+    /// open combo box takes a value from its list.
+    @MainActor
+    func testProcessSettingsRows() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.openPage("Strength")
+        driver.setValue("Sparse infill density", "0")
+        driver.waitUntil(driver.button("Sparse infill pattern"), "exists == false")
+        XCTAssertFalse(driver.button("Sparse infill anchor length").exists)
+        driver.snapshot("44-09-no-infill")
+        driver.tapButton("Undo the change of “Sparse infill density”")
+        driver.waitFor(driver.button("Sparse infill pattern"))
+        // Lightning shows its own rows.
+        driver.choose("Sparse infill pattern", "Lightning")
+        driver.waitFor(driver.button("Prune angle"))
+        XCTAssertTrue(driver.button("Straightening angle").exists)
+        XCTAssertTrue(driver.button("Lightning overhang angle").exists)
+        // An open combo box: the value picked from its list.
+        driver.chooseFromValues("Sparse infill anchor length", "0 (no open anchors)")
+        driver.waitFor(driver.button("Undo the change of “Sparse infill anchor length”"))
+        XCTAssertEqual(driver.value(of: "Sparse infill anchor length"), "0")
+        driver.snapshot("44-10-lightning")
+        driver.resetAllChanges()
+    }
+
+    /// Row 44, the settings in the slice: spiral vase mode asks to change what
+    /// it needs and slices into 101 layers with its settings in the G-code, a
+    /// reset in the preview takes the slice away, and a layer height of
+    /// 0.3 mm slices into 67 layers.
+    @MainActor
+    func testProcessSettingsSlice() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.openPage("Others")
+        driver.toggle("Spiral vase")
+        driver.answer(containing: "Spiral mode only works when wall loops is 1", "Yes", snapshot: "44-11-vase-question")
+        driver.waitFor(driver.button("Smooth Spiral"))
+        driver.snapshot("44-12-vase")
+        let started = Date()
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 101)
+        let vase = try SettingsScenarioFiles.gcode(since: started)
+        for line in ["; spiral_mode = 1", "; wall_loops = 1", "; top_shell_layers = 0", "; sparse_infill_density = 0%"] {
+            XCTAssertTrue(vase.contains("\n" + line + "\n"), "The G-code has \(line)")
+        }
+        XCTAssertEqual(vase.components(separatedBy: ";LAYER_CHANGE").count - 1, 101)
+        driver.snapshot("44-13-vase-sliced")
+
+        // A reset in the preview takes the slice away.
+        driver.openSidebar()
+        driver.resetAllChanges()
+        driver.closeSidebar()
+        driver.waitUntil(driver.app.descendants(matching: .any)["Layer slider"], "exists == false")
+        driver.snapshot("44-14-reset-in-preview")
+
+        // A layer height of 0.3 mm: 67 layers.
+        driver.openSidebar()
+        driver.openPage("Quality")
+        driver.setValue("Layer height", "0.3")
+        let thick = Date()
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 67)
+        let gcode = try SettingsScenarioFiles.gcode(since: thick)
+        XCTAssertTrue(gcode.contains("\n; layer_height = 0.3\n"))
+        XCTAssertEqual(gcode.components(separatedBy: ";LAYER_CHANGE").count - 1, 67)
+        driver.snapshot("44-15-layer-height-sliced")
+        driver.openSidebar()
+        driver.resetAllChanges()
+    }
+
+    /// Row 45, the filament and printer tabs on their pages: the printer's
+    /// pages (fewer in the simple mode) and its printable space, the
+    /// filament's pages, an override switched on, the compatible printers'
+    /// list, and OrcaSlicer's dialog of unsaved changes on a preset change:
+    /// Save under a name it offers, Transfer to a filament of the same type
+    /// (none to another type, as Tab::select_preset() decides), Discard, and
+    /// the saved preset deleted.
+    @MainActor
+    func testFilamentAndPrinterSettings() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+
+        // The printer: TabPrinter's pages, and the printable space of the Klipper printer.
+        driver.openPresetPage(0, "Machine")
+        let printerPages = driver.pageTitles(besides: "Basic information")
+        for page in ["Basic information", "Machine G-code", "Multimaterial", "Extruder", "Motion ability", "Notes"] {
+            XCTAssertTrue(printerPages.contains(page), "The printer has the page \(page): \(printerPages)")
+        }
+        XCTAssertEqual(driver.value(of: "Printable height"), "250")
+        XCTAssertTrue(driver.button("Set ...").exists, "The printable area is set in its dialog")
+        driver.snapshot("45-01-printer-expert")
+        driver.chooseMode("Simple")
+        let simplePages = driver.pageTitles(besides: "Basic information")
+        XCTAssertLessThan(simplePages.count, printerPages.count, "The simple mode shows fewer pages: \(simplePages)")
+        driver.snapshot("45-02-printer-simple")
+        driver.chooseMode("Expert")
+        driver.closePage("Machine")
+
+        // The filament: TabFilament's pages.
+        driver.openPresetPage(1, "Filament")
+        let filamentPages = driver.pageTitles(besides: "Filament")
+        for page in ["Filament", "Cooling", "Setting Overrides", "Advanced", "Multimaterial", "Dependencies", "Notes"] {
+            XCTAssertTrue(filamentPages.contains(page), "The filament has the page \(page): \(filamentPages)")
+        }
+        // An override shows the printer's value until its switch is on.
+        driver.openPage("Setting Overrides")
+        let length = driver.app.switches["Override “Length”"]
+        driver.waitFor(length)
+        XCTAssertEqual(driver.value(of: "Length"), "0.8")
+        driver.tap(length)
+        driver.waitFor(driver.button("Undo the change of “Length”"))
+        driver.waitFor(driver.button("* Generic PLA @System"))
+        XCTAssertTrue(driver.button("Click to reset all settings to the last saved preset.").exists)
+        driver.snapshot("45-03-override")
+
+        // The compatible printers: all, and a list of each with its check box.
+        driver.openPage("Dependencies")
+        driver.tap(driver.button("All"))
+        let printers = driver.app.navigationBars["Compatible printers"]
+        driver.waitFor(printers)
+        XCTAssertTrue(driver.app.switches["All"].exists)
+        XCTAssertTrue(driver.app.switches["MyKlipper 0.4 nozzle"].exists)
+        driver.snapshot("45-04-compatible-printers")
+        driver.tap(printers.buttons["Cancel"])
+
+        // Another type of filament: Save, Discard and Cancel, no Transfer.
+        let changes = driver.app.navigationBars["Transfer or discard changes"]
+        driver.choosePreset("* Generic PLA @System", "Generic PLA-CF @System")
+        driver.waitFor(changes)
+        driver.waitFor(driver.app.staticTexts["Setting Overrides • Retraction"])
+        XCTAssertTrue(driver.app.staticTexts["Length"].exists)
+        XCTAssertTrue(driver.button("Save").exists)
+        XCTAssertFalse(driver.button("Transfer").exists, "PLA-CF is another type of filament")
+        driver.snapshot("45-05-unsaved-changes")
+        driver.tap(driver.button("Save"))
+        driver.waitFor(driver.app.staticTexts["Save Filament as"])
+        XCTAssertEqual(driver.app.textFields.allElementsBoundByIndex.last?.value as? String, "Generic PLA @System - Copy")
+        driver.snapshot("45-06-save-copy")
+        driver.tap(driver.dialogButton("OK"))
+        driver.waitFor(driver.button("Generic PLA-CF @System"))
+
+        // The saved copy, changed, transfers its change to a filament of its type.
+        driver.choosePreset("Generic PLA-CF @System", "Generic PLA @System - Copy")
+        driver.waitFor(driver.button("Generic PLA @System - Copy"))
+        driver.openPage("Setting Overrides")
+        driver.tap(driver.app.switches["Override “Z-hop height”"])
+        driver.waitFor(driver.button("* Generic PLA @System - Copy"))
+        driver.choosePreset("* Generic PLA @System - Copy", "Generic PLA @System")
+        driver.waitFor(changes)
+        driver.waitFor(driver.button("Transfer"))
+        driver.snapshot("45-07-transfer")
+        driver.tap(driver.button("Transfer"))
+        driver.waitFor(driver.button("* Generic PLA @System"))
+        XCTAssertEqual(driver.app.switches["Override “Z-hop height”"].value as? String, "1", "The change went over")
+        XCTAssertEqual(driver.app.switches["Override “Length”"].value as? String, "0", "Only the change went over")
+        driver.snapshot("45-08-transferred")
+
+        // Discard leaves the change behind.
+        driver.choosePreset("* Generic PLA @System", "Generic PLA-CF @System")
+        driver.waitFor(changes)
+        driver.tap(changes.buttons["Discard"])
+        driver.waitFor(driver.button("Generic PLA-CF @System"))
+
+        // The saved preset goes with OrcaSlicer's question.
+        driver.choosePreset("Generic PLA-CF @System", "Generic PLA @System - Copy")
+        driver.tapButton("Delete this preset")
+        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes", snapshot: "45-09-delete")
+        driver.waitFor(driver.button("Generic PLA @System"))
+        XCTAssertFalse(driver.button("Generic PLA @System - Copy").exists)
+        driver.closePage("Filament")
+    }
+
+    /// Row 47, the settings of an object and of the plate: the Objects side of
+    /// the sidebar, the object's Frequent page with a changed value marked,
+    /// the plate's own settings, and the object's layer height in the slice.
+    @MainActor
+    func testObjectAndPlateSettings() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.showObjects()
+        driver.waitFor(driver.row("Plate 1"))
+        driver.waitUntil(driver.row("Test cube 20 mm"), "isSelected == true", 10)
+        // TabPrintModel: the Frequent page first, with the object's settings of the process.
+        driver.waitUntil(driver.button("Frequent"), "isSelected == true", 10)
+        for setting in ["Layer height", "Sparse infill density", "Wall loops", "Enable support"] {
+            XCTAssertTrue(driver.label(setting).exists, "The Frequent page has \(setting)")
+        }
+        driver.toggle("Enable support")
+        driver.waitFor(driver.button("Undo the change of “Enable support”"))
+        driver.setValue("Layer height", "0.3")
+        driver.waitFor(driver.button("Undo the change of “Layer height”"))
+        driver.snapshot("47-01-object-settings")
+
+        // TabPrintPlate: the plate's own page.
+        driver.tapRow("Plate 1")
+        driver.waitUntil(driver.row("Plate 1"), "isSelected == true", 10)
+        driver.waitFor(driver.label("Bed type"))
+        driver.snapshot("47-02-plate-settings")
+
+        // The object's layer height slices the cube into 67 layers.
+        let started = Date()
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 67)
+        let gcode = try SettingsScenarioFiles.gcode(since: started)
+        XCTAssertEqual(gcode.components(separatedBy: ";LAYER_CHANGE").count - 1, 67)
+        driver.snapshot("47-03-sliced")
+
+        // reset_model_config(): the button beside the switch takes the object's settings away.
+        driver.openSidebar()
+        driver.tapRow("Test cube 20 mm")
+        driver.tapButton("Click the icon to reset all settings of the object")
+        driver.waitUntil(driver.button("Undo the change of “Layer height”"), "exists == false", 10)
+        XCTAssertEqual(driver.value(of: "Layer height"), "0.2")
+        driver.showObjects(false)
+    }
+
+    /// Row 48, the object list: the plate's row and its objects, the
+    /// printable check box that leaves a copy out of the slice, the row of an
+    /// object's own settings, and Delete from the row's menu.
+    @MainActor
+    func testObjectList() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.showObjects()
+        driver.waitFor(driver.row("Test cube 20 mm", 1))
+        XCTAssertTrue(driver.row("Plate 1").exists)
+        XCTAssertTrue(driver.row("Outside").exists)
+
+        // ModelInstance::printable: the second cube stays on the plate and out of the slice.
+        let check = try XCTUnwrap(driver.printable("Test cube 20 mm", 1), "The second cube has its check box")
+        XCTAssertEqual(check.value, "1")
+        driver.tap(at: CGPoint(x: check.frame.midX, y: check.frame.midY))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(driver.printable("Test cube 20 mm", 1)?.value, "0")
+        driver.closeSidebar()
+        driver.snapshot("48-01-unprintable")
+        let started = Date()
+        driver.slice()
+        XCTAssertEqual(driver.layerCount(), 100)
+        let gcode = try SettingsScenarioFiles.gcode(since: started)
+        XCTAssertEqual(gcode.components(separatedBy: "EXCLUDE_OBJECT_DEFINE").count - 1, 1, "One cube is printed")
+        driver.snapshot("48-02-sliced")
+
+        // An object's own settings: the lock on its row (ObjectDataViewModelNode::set_action_icon()),
+        // and the Objects side of the switch in the colour of a modified value.
+        driver.showTab("Prepare")
+        driver.openSidebar()
+        driver.tapRow("Test cube 20 mm", 0)
+        driver.toggle("Enable support")
+        driver.waitFor(driver.button("Undo the change of “Enable support”"))
+        XCTAssertEqual(driver.lockCount(), 1, "The cube's row has the lock of its settings")
+        driver.snapshot("48-03-object-settings-lock")
+
+        // Delete from the row's menu, which opens over Prepare alone
+        // (ObjectList::show_context_menu()): the selection goes to the plate, and its settings show.
+        driver.pressRow("Test cube 20 mm", 1)
+        driver.snapshot("48-04-menu")
+        driver.pickMenuItem("Delete")
+        driver.waitUntil(driver.row("Test cube 20 mm", 1), "exists == false", 10)
+        driver.waitUntil(driver.row("Plate 1"), "isSelected == true", 10)
+        driver.waitFor(driver.label("Bed type"))
+        driver.snapshot("48-05-deleted")
+        driver.showObjects(false)
+    }
+
+    /// Row 49, several objects selected: the list's button that picks several,
+    /// a value written to all of them, and a value they disagree on shown empty.
+    @MainActor
+    func testMultipleSelection() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.showObjects()
+
+        // The first cube alone gets a layer height of its own.
+        driver.tapRow("Test cube 20 mm", 0)
+        driver.setValue("Layer height", "0.3")
+        driver.waitFor(driver.button("Undo the change of “Layer height”"))
+
+        // Both picked: support goes to both of them.
+        driver.tapButton("Select multiple objects")
+        driver.tapRow("Test cube 20 mm", 1)
+        driver.waitUntil(driver.row("Test cube 20 mm", 0), "isSelected == true", 10)
+        driver.waitUntil(driver.row("Test cube 20 mm", 1), "isSelected == true", 10)
+        driver.snapshot("49-01-both-selected")
+        // TabPrintModel's m_null_keys: the layer heights differ and show no value; the rest is shared.
+        XCTAssertEqual(driver.value(of: "Layer height") ?? "", "")
+        XCTAssertEqual(driver.value(of: "Sparse infill density"), "15")
+        XCTAssertEqual(driver.value(of: "Wall loops"), "3")
+        driver.toggle("Enable support")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(driver.lockCount(), 2, "Both cubes have settings of their own")
+        driver.snapshot("49-02-support-for-both")
+        driver.tapButton("Select multiple objects")
+    }
+}
+
+/// What the scenarios of the settings and the Preferences do in the app: the
+/// sidebar, the rows of a settings tab, the alerts, the slice.
+@MainActor
+struct SettingsScenarioDriver {
+    let test: XCTestCase
+    let app = XCUIApplication()
+
+    init(_ test: XCTestCase) {
+        self.test = test
+    }
+
+    /// A phone in portrait, an iPad in landscape.
+    static func orient() {
+        XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
+    }
+
+    var window: XCUIElement { app.windows.firstMatch }
+
+    /// The sidebar stands docked beside the content.
+    var docked: Bool { window.frame.width >= 840 }
+
+    // MARK: - The app
+
+    func launch(tab: String = "prepare", arguments: [String] = []) {
+        app.launchArguments = ["-OrcinusTab", tab] + arguments
+        app.launch()
+        app.ready()
+    }
+
+    func snapshot(_ name: String) {
+        // Sheets and the sidebar animate; the screenshot waits for them to settle.
+        Thread.sleep(forTimeInterval: 0.6)
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        test.add(attachment)
+    }
+
+    func waitFor(_ element: XCUIElement, _ timeout: TimeInterval = 15, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "\(element) did not show", file: file, line: line)
+    }
+
+    func waitUntil(_ element: XCUIElement, _ predicate: String, _ timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
+        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        XCTAssertEqual(result, .completed, "\(element): \(predicate)", file: file, line: line)
+    }
+
+    /// A touch at the middle of the element's frame. XCUITest finds the 3D
+    /// view's own accessibility element over the canvas' buttons, and an
+    /// element whose label changes with the tap is not found again after it.
+    func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(element, file: file, line: line)
+        tap(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
+    func tap(at point: CGPoint) {
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x, dy: point.y)).tap()
+    }
+
+    /// A drag that holds still at its end, so the list does not fling on.
+    func drag(from: CGPoint, to: CGPoint) {
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: from.x, dy: from.y))
+            .press(
+                forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: to.x, dy: to.y)),
+                withVelocity: .default,
+                thenHoldForDuration: 0.2
+            )
+    }
+
+    func button(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    func button(startingWith prefix: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    func text(containing part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// A button of a dialog's navigation bar, which a sheet of the window shows.
+    func dialogButton(_ label: String) -> XCUIElement {
+        app.navigationBars.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// A button of the sidebar or a page, brought into view first.
+    func tapButton(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = button(label)
+        reveal(element, file: file, line: line)
+        tap(element)
+    }
+
+    /// The alert whose message has `part` shows; `button` answers it.
+    func answer(containing part: String, _ button: String, snapshot name: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15), "No alert with “\(part)”", file: file, line: line)
+        let message = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "The alert does not say “\(part)”: \(alert.debugDescription)", file: file, line: line)
+        if let name { snapshot(name) }
+        alert.buttons[button].tap()
+        waitUntil(message, "exists == false", 10, file: file, line: line)
+    }
+
+    // MARK: - The plate
+
+    /// The 20 mm test cube from the toolbar, once the engine has described the plate.
+    func addCube() {
+        let cube = app.buttons["Add a 20 mm test cube"]
+        XCTAssertTrue(cube.waitForExistence(timeout: 30))
+        waitUntil(cube, "isEnabled == true", 60)
+        tap(cube)
+        let slice = app.buttons["Slice plate"]
+        XCTAssertTrue(slice.waitForExistence(timeout: 10))
+        waitUntil(slice, "isEnabled == true", 60)
+    }
+
+    /// A tab of the workspace.
+    func showTab(_ title: String) {
+        closeSidebar()
+        let tab = app.buttons[title]
+        if !tab.isSelected { tap(tab) }
+        waitUntil(tab, "isSelected == true", 10)
+    }
+
+    /// Slices the plate with Prepare's Slice button, and waits for the preview
+    /// to show its layers. Prepare's buttons stay in the tree under Preview,
+    /// where the preview shows its own.
+    func slice() {
+        closeSidebar()
+        if !app.buttons["Prepare"].isSelected {
+            tap(app.buttons["Prepare"])
+            waitUntil(app.buttons["Prepare"], "isSelected == true", 10)
+        }
+        let slice = app.buttons["Slice plate"].firstMatch
+        waitUntil(slice, "isEnabled == true", 60)
+        tap(slice)
+        waitUntil(app.buttons["Preview"], "isSelected == true", 30)
+        waitFor(app.descendants(matching: .any)["Layer slider"], 180)
+    }
+
+    /// The layers of the slice the preview shows: its slider's range "1–N".
+    func layerCount() -> Int? {
+        let slider = app.descendants(matching: .any)["Layer slider"]
+        waitFor(slider)
+        let value = (slider.value as? String) ?? ""
+        return value.split(separator: "–").last.flatMap { Int($0) }
+    }
+
+    // MARK: - The sidebar
+
+    func openSidebar() {
+        let expand = app.buttons["Expand sidebar"]
+        if expand.waitForExistence(timeout: 2) { tap(expand) }
+        waitFor(app.staticTexts["Printer"])
+        // The drawer slides in.
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// A drawer closes with a tap beside it; a docked sidebar stays.
+    func closeSidebar() {
+        if docked || !app.staticTexts["Printer"].exists { return }
+        tap(at: CGPoint(x: window.frame.width - 12, y: window.frame.height * 0.5))
+        waitUntil(app.staticTexts["Printer"], "exists == false", 5)
+    }
+
+    /// Where the sidebar's list is dragged.
+    private var listX: CGFloat { 100 }
+
+    /// Drags the list of the sidebar, or of the page, until the element is
+    /// in view, above `limit` if given: up while it is below or not built
+    /// yet, down while it is above. Where the list ends, in view is enough.
+    func reveal(_ element: XCUIElement, above limit: CGFloat? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let height = window.frame.height
+        let top: CGFloat = 120
+        let bottom = limit ?? height - 40
+        var downwards = false
+        var last: CGRect?
+        for attempt in 0..<16 {
+            var dy = height * 0.3
+            if element.exists {
+                let frame = element.frame
+                if frame.minY >= top && frame.maxY <= bottom { return }
+                if frame == last && frame.minY >= top && frame.maxY <= height - 40 { return }
+                last = frame
+                // Towards the middle of where it should stand.
+                let shift = frame.midY - (top + bottom) / 2
+                downwards = shift < 0
+                dy = min(max(abs(shift), 40), height * 0.35)
+            } else if attempt == 10 {
+                // Not found going down the list: back up it.
+                downwards = true
+            }
+            let low = CGPoint(x: listX, y: height * 0.8)
+            let high = CGPoint(x: listX, y: height * 0.8 - dy)
+            drag(from: downwards ? high : low, to: downwards ? low : high)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        XCTFail("\(element) is not in view", file: file, line: line)
+    }
+
+    /// The process tab's mode switch, tapped round until it shows the mode.
+    func chooseMode(_ mode: String) {
+        let wanted = button("\(mode) settings")
+        let modes = ["Simple settings", "Advanced settings", "Expert settings", "Developer settings"]
+        for _ in 0..<4 where !wanted.exists {
+            let current = app.buttons.matching(NSPredicate(format: "label IN %@", modes)).firstMatch
+            tap(current)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        waitFor(wanted)
+    }
+
+    /// A page of the shown settings tab, its strip scrolled to it first.
+    func openPage(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let page = app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        waitFor(page, file: file, line: line)
+        // The pages stand in a strip under the preset, which scrolls sideways:
+        // the smallest scroll view that holds the page.
+        reveal(page, file: file, line: line)
+        let strips = app.scrollViews.containing(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.map(\.frame)
+        let strip = strips.min { $0.height < $1.height } ?? window.frame
+        for _ in 0..<6 where page.frame.maxX > strip.maxX || page.frame.minX < strip.minX {
+            let y = page.frame.midY
+            let leftwards = page.frame.maxX > strip.maxX
+            let right = CGPoint(x: strip.maxX - 30, y: y)
+            let left = CGPoint(x: max(strip.minX + 30, strip.maxX - 230), y: y)
+            drag(from: leftwards ? right : left, to: leftwards ? left : right)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        tap(page)
+        waitUntil(page, "isSelected == true", 10, file: file, line: line)
+    }
+
+    /// The page of a preset kind, from the sidebar's edit button: 0 for the
+    /// printer's, 1 for the first filament's. Its navigation bar says `title`.
+    func openPresetPage(_ index: Int, _ title: String) {
+        openSidebar()
+        let edit = app.buttons.matching(NSPredicate(format: "label == 'Click to edit preset'")).element(boundBy: index)
+        reveal(edit)
+        tap(edit)
+        waitFor(app.navigationBars[title])
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    /// Back from a page to the workspace.
+    func closePage(_ title: String) {
+        let bar = app.navigationBars[title]
+        tap(bar.buttons["Back"])
+        waitUntil(bar, "exists == false", 10)
+    }
+
+    /// A preset of the combo box that shows `current`, from its list.
+    func choosePreset(_ current: String, _ preset: String, file: StaticString = #filePath, line: UInt = #line) {
+        let combo = button(current)
+        reveal(combo, file: file, line: line)
+        tap(combo)
+        let comboFrame = combo.frame
+        let item = app.buttons.matching(NSPredicate(format: "label == %@", preset)).allElementsBoundByIndex
+            .first { $0.frame != comboFrame }
+        guard let item else {
+            XCTFail("The list has no “\(preset)”", file: file, line: line)
+            return
+        }
+        // XCUITest's own tap scrolls the list to the preset.
+        item.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// The titles of the pages in the strip that has the page `known`.
+    func pageTitles(besides known: String) -> [String] {
+        let strips = app.scrollViews.containing(NSPredicate(format: "label == %@", known)).allElementsBoundByIndex
+        guard let strip = strips.min(by: { $0.frame.height < $1.frame.height }) else { return [] }
+        return strip.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }
+    }
+
+    /// Every change of the process preset undone, with the button by its name.
+    func resetAllChanges() {
+        let reset = button("Click to reset all settings to the last saved preset.")
+        reveal(reset)
+        tap(reset)
+        waitUntil(reset, "exists == false", 15)
+    }
+
+    // MARK: - The object list
+
+    /// The sidebar's switch between the presets' settings and the plate's and objects' ones.
+    func showObjects(_ objects: Bool = true) {
+        let side = button(objects ? "Objects" : "Global")
+        reveal(side)
+        tap(side)
+        waitUntil(side, "isSelected == true", 10)
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// The name of a row of the list, the `index`th with that name.
+    func row(_ name: String, _ index: Int = 0) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@", name)).element(boundBy: index)
+    }
+
+    /// A tap on the row, which selects it.
+    func tapRow(_ name: String, _ index: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
+        let element = row(name, index)
+        reveal(element, file: file, line: line)
+        tap(element)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// A long press on the row, which opens its menu.
+    func pressRow(_ name: String, _ index: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
+        let element = row(name, index)
+        reveal(element, above: window.frame.height * 0.6, file: file, line: line)
+        let frame = element.frame
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).press(forDuration: 1.0)
+        XCTAssertTrue(app.collectionViews.firstMatch.waitForExistence(timeout: 5), "The row's menu did not open", file: file, line: line)
+    }
+
+    /// The locks of the rows whose items have settings of their own.
+    func lockCount() -> Int {
+        snapshots(.button).filter { $0.label == "Click the icon to reset all settings of the object" && $0.frame.minX > 200 }.count
+    }
+
+    /// The printable check box at the end of the row.
+    func printable(_ name: String, _ index: Int = 0) -> RowControl? {
+        let element = row(name, index)
+        reveal(element)
+        return control(of: element, .switch)
+    }
+
+    /// A button of the canvas' toolbar, its strip scrolled to it; a touch where
+    /// it is, as the 3D view's accessibility element lies over the toolbar.
+    func tapToolbar(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        closeSidebar()
+        let element = button(label)
+        waitFor(element, file: file, line: line)
+        let strips = app.scrollViews.containing(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.map(\.frame)
+        let strip = strips.min { $0.height < $1.height } ?? window.frame
+        for _ in 0..<8 where element.frame.maxX > strip.maxX || element.frame.minX < strip.minX {
+            let y = strip.midY
+            let shift = element.frame.midX - strip.midX
+            let distance = min(abs(shift), strip.width * 0.4)
+            let from = CGPoint(x: strip.midX + (shift > 0 ? distance / 2 : -distance / 2), y: y)
+            let to = CGPoint(x: strip.midX - (shift > 0 ? distance / 2 : -distance / 2), y: y)
+            drag(from: from, to: to)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        waitUntil(element, "isEnabled == true", 30, file: file, line: line)
+        tap(element)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    // MARK: - The rows of a settings tab
+
+    /// The label of a setting's row, a button that shows its tooltip: the
+    /// leftmost of the buttons with that text, which a page's tab may share.
+    func label(_ text: String) -> XCUIElement {
+        button(text)
+    }
+
+    /// The elements of a type, as one snapshot of the tree has them: a query
+    /// of each element's frame would take a second each in a long list.
+    func snapshots(_ type: XCUIElement.ElementType) -> [XCUIElementSnapshot] {
+        guard let root = try? app.snapshot() else { return [] }
+        var found: [XCUIElementSnapshot] = []
+        var stack: [XCUIElementSnapshot] = [root]
+        while let node = stack.popLast() {
+            if node.elementType == type { found.append(node) }
+            stack.append(contentsOf: node.children)
+        }
+        return found
+    }
+
+    /// The control of the row: the text field, switch or combo box right of
+    /// its label, the nearest one. The tabs not shown keep their elements in
+    /// the tree, under the one shown.
+    func control(of label: XCUIElement, _ type: XCUIElement.ElementType) -> RowControl? {
+        let row = label.frame
+        return snapshots(type)
+            .filter { abs($0.frame.midY - row.midY) < 22 && $0.frame.minX >= row.maxX - 4 && $0.frame.minX < row.maxX + 160 }
+            .min { $0.frame.minX < $1.frame.minX }
+            .map { RowControl(frame: $0.frame, value: $0.value as? String, label: $0.label) }
+    }
+
+    /// The row's field takes the text, ended with Return as the keyboard's Done ends it.
+    func setValue(_ setting: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let label = label(setting)
+        // Above where the keyboard comes, which would scroll the list under the typing.
+        reveal(label, above: window.frame.height * 0.5, file: file, line: line)
+        guard let field = control(of: label, .textField) else {
+            XCTFail("“\(setting)” has no text field", file: file, line: line)
+            return
+        }
+        replaceText(at: field.frame, holding: field.value ?? "", with: value + "\n")
+        // The engine answers the change.
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The text of the row's field.
+    func value(of setting: String, file: StaticString = #filePath, line: UInt = #line) -> String? {
+        let label = label(setting)
+        reveal(label, file: file, line: line)
+        return control(of: label, .textField)?.value
+    }
+
+    /// Taps the end of the field and types `text` in place of what it holds.
+    func replaceText(of field: XCUIElement, with text: String) {
+        replaceText(at: field.frame, holding: (field.value as? String) ?? "", with: text)
+    }
+
+    /// Taps the end of the field at `frame` and types `text` in place of `old`.
+    func replaceText(at frame: CGRect, holding old: String, with text: String) {
+        tap(at: CGPoint(x: frame.maxX - 3, y: frame.midY))
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        XCTAssertTrue(focused.waitForExistence(timeout: 5), "The field has no keyboard focus")
+        // The keyboard comes up first.
+        Thread.sleep(forTimeInterval: 0.8)
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 3) + text)
+    }
+
+    /// The last text field of the window takes the text: the field of a dialog over the tab.
+    func typeInLastField(_ text: String) {
+        let fields = app.textFields.allElementsBoundByIndex
+        guard let field = fields.last else {
+            XCTFail("No text field")
+            return
+        }
+        replaceText(of: field, with: text)
+    }
+
+    func tapLabel(_ setting: String) {
+        let label = label(setting)
+        reveal(label)
+        tap(label)
+    }
+
+    /// The row's switch, turned over.
+    func toggle(_ setting: String, file: StaticString = #filePath, line: UInt = #line) {
+        let label = label(setting)
+        reveal(label, file: file, line: line)
+        guard let control = control(of: label, .switch) else {
+            XCTFail("“\(setting)” has no switch", file: file, line: line)
+            return
+        }
+        tap(at: CGPoint(x: control.frame.midX, y: control.frame.midY))
+    }
+
+    /// Whether the row's switch is on.
+    func isOn(_ setting: String) -> Bool {
+        let label = label(setting)
+        reveal(label)
+        return control(of: label, .switch)?.value == "1"
+    }
+
+    /// A value of the row's combo box, from its menu.
+    func choose(_ setting: String, _ choice: String, file: StaticString = #filePath, line: UInt = #line) {
+        let label = label(setting)
+        reveal(label, file: file, line: line)
+        guard let combo = control(of: label, .button) else {
+            XCTFail("“\(setting)” has no combo box", file: file, line: line)
+            return
+        }
+        tap(at: CGPoint(x: combo.frame.midX, y: combo.frame.midY))
+        pickMenuItem(choice, file: file, line: line)
+    }
+
+    /// A value from the list of an open combo box, which the arrow in its field opens.
+    func chooseFromValues(_ setting: String, _ choice: String, file: StaticString = #filePath, line: UInt = #line) {
+        let label = label(setting)
+        reveal(label, file: file, line: line)
+        let row = label.frame
+        guard let values = snapshots(.button).first(where: { $0.label == "Values" && abs($0.frame.midY - row.midY) < 22 }) else {
+            XCTFail("“\(setting)” has no list of values", file: file, line: line)
+            return
+        }
+        tap(at: CGPoint(x: values.frame.midX, y: values.frame.midY))
+        pickMenuItem(choice, file: file, line: line)
+    }
+
+    /// An item of the open menu. A long menu builds the items it shows: a
+    /// swipe up its list (a slow drag over a menu would pick what it ends on)
+    /// brings the next ones, and XCUITest's own tap scrolls to an item built
+    /// but out of view.
+    func pickMenuItem(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let item = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        let menu = app.collectionViews.firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No menu is open", file: file, line: line)
+        for _ in 0..<8 where !item.exists {
+            menu.swipeUp(velocity: .slow)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        XCTAssertTrue(item.exists, "The menu has no “\(title)”", file: file, line: line)
+        item.tap()
+        Thread.sleep(forTimeInterval: 1)
+    }
+}
+
+/// A row's control as a snapshot of the tree saw it.
+struct RowControl {
+    let frame: CGRect
+    let value: String?
+    let label: String
+}
+
+/// The app's files in the simulator, which the scenarios read: the G-code a
+/// slice wrote and the OrcaSlicer.conf the engine keeps. A simulator's apps
+/// have their data containers side by side on the Mac, where the test runner
+/// reads the app's.
+enum SettingsScenarioFiles {
+    /// The data container of app.orcinus.shadow, by the metadata of each container.
+    static func appContainer() throws -> URL {
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let manager = FileManager.default
+        for container in try manager.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil) {
+            let metadata = container.appendingPathComponent(".com.apple.mobile_container_manager.metadata.plist")
+            guard let data = try? Data(contentsOf: metadata),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            else { continue }
+            if plist["MCMMetadataIdentifier"] as? String == "app.orcinus.shadow" { return container }
+        }
+        throw NSError(domain: "SettingsScenarioFiles", code: 1, userInfo: [NSLocalizedDescriptionKey: "No container of app.orcinus.shadow under \(applications.path)"])
+    }
+
+    /// The G-code the last slice after `date` wrote (orca-app/gcode in Application Support).
+    static func gcode(since date: Date) throws -> String {
+        let folder = try appContainer().appendingPathComponent("Library/Application Support/orca-app/gcode")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+            .filter { $0.pathExtension == "gcode" }
+        let dated = files.compactMap { url -> (URL, Date)? in
+            guard let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+            return (url, modified)
+        }
+        guard let newest = dated.max(by: { $0.1 < $1.1 }), newest.1 >= date.addingTimeInterval(-1) else {
+            throw NSError(domain: "SettingsScenarioFiles", code: 2, userInfo: [NSLocalizedDescriptionKey: "No G-code written since \(date)"])
+        }
+        return try String(contentsOf: newest.0, encoding: .utf8)
+    }
+
+    /// The length of filament the G-code uses (its "; filament used [mm]").
+    static func filamentLength(_ gcode: String) -> Double {
+        guard let line = gcode.split(separator: "\n").first(where: { $0.hasPrefix("; filament used [mm] = ") }) else { return 0 }
+        return Double(line.dropFirst("; filament used [mm] = ".count).split(separator: ",").first ?? "") ?? 0
+    }
+
+    /// The "app" section of OrcaSlicer.conf: the values the Preferences write.
+    static func appConfig() throws -> [String: Any] {
+        let file = try appContainer().appendingPathComponent("Library/Application Support/orca/data/OrcaSlicer.conf")
+        let data = try Data(contentsOf: file)
+        // The file ends with a comment line of its checksum after the JSON.
+        guard let text = String(data: data, encoding: .utf8), let end = text.range(of: "\n}", options: .backwards) else { return [:] }
+        let json = try JSONSerialization.jsonObject(with: Data(text[..<end.upperBound].utf8)) as? [String: Any]
+        return json?["app"] as? [String: Any] ?? [:]
+    }
+}
