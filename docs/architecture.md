@@ -35,9 +35,9 @@ iOS-сборке этот код собран; работу на устройс�
 собирает. Пакеты: `core` (`CoreModel`, `CoreConcurrency`, `CoreDesignSystem`,
 `CoreUI`), `domain`, `data` (`DataPlate`), `slicing` (`SlicingAPI`, `NativeBridge`,
 `SlicingNative`), `storage` (`StorageAPI`, `StorageApple`), `render` (`RenderScene`,
-`RenderGCode`), `feature` (девять модулей экранов). `network` появится с принтерами
-(M8). Модули без UIKit и C++ (`CoreModel`, `CoreConcurrency`, `CoreUI`, `Domain`,
-`DataPlate`, порты, `StorageApple`) собираются и тестируются и на Mac (`swift test`).
+`RenderGCode`), `feature` (девять модулей экранов), `network` (`NetworkPrintHost`).
+Модули без UIKit и C++ (`CoreModel`, `CoreConcurrency`, `CoreUI`, `Domain`,
+`DataPlate`, порты, `StorageApple`, `NetworkPrintHost`) собираются и тестируются и на Mac (`swift test`).
 
 | Android | iOS | Примечание |
 | --- | --- | --- |
@@ -208,25 +208,36 @@ Orca сам: так сборка ядра остаётся одной для т�
 
 ## Сеть
 
-- Порт `network/printhost`: URLSession, `URLSessionWebSocketTask`, `NWConnection`
-  для TCP-консоли. Загрузка G-code на принтер — фоновый `URLSession`: система
-  доводит её и при свёрнутом приложении (на Android для этого foreground-сервис).
+- Порт `network/printhost` — пакет `network`, модуль `NetworkPrintHost` (тесты —
+  `swift test` на Mac). HTTP хостов — URLSession (`UrlConnectionHttpClient`):
+  файл уходит с диска с известной длиной и прогрессом, вход digest — пробой с
+  пустым телом, CA-файл принтера — свои якоря доверия. WebSocket —
+  `URLSessionWebSocketTask`, TCP-консоль — `NWConnection`.
+- Загрузка, которая — один простой запрос (файл или форма вокруг него, без
+  digest и CA-файла), идёт через фоновый `URLSession` (`BackgroundUploads`):
+  система доводит её и при свёрнутом приложении и будит его по окончании.
+  Остальное держит `NetworkWork` — фоновая задача `UIApplication` (около
+  30 секунд), вместо foreground-сервиса Android; уведомления с прогрессом и
+  отменой нет, их показывает очередь загрузок в приложении.
 - Вход в облачные хосты — `ASWebAuthenticationSession`. SimplyPrint возвращается
   на `http://localhost:21328/callback`, поэтому для него, как у Android, нужен и
-  локальный сервер колбэка (`NWListener`).
+  локальный сервер колбэка (`NWListener` на 127.0.0.1).
 - `WKWebView` — в трёх местах, как на Android: вкладка Device (веб-интерфейс
   принтера или `missing_connection.html` Orca, с API-ключом в запросах и мостом
   `window.wx`), страница Elegoo CC2 и вход в Obico.
-- Доступ к локальной сети: `NSLocalNetworkUsageDescription`, искомые типы Bonjour —
-  в `NSBonjourServices`, поиск — `NWBrowser`. Но Android ищет принтеры и сырыми
-  сокетами, как Orca:
+- Доступ к локальной сети: `NSLocalNetworkUsageDescription`. Bonjour (кнопка
+  Browse) ищет через mDNS системы — DNS-SD (`DNSServiceBrowse`, `Resolve`,
+  `GetAddrInfo`), без entitlement; искомый тип `_octoprint._tcp` — в
+  `NSBonjourServices`. Но Android ищет принтеры и сырыми сокетами, как Orca:
   - Creality K объявляют собственный тип службы (`_Creality-<MAC>._udp`), их
     находят запросом всех типов по multicast;
   - Flashforge ищутся широковещательным UDP.
 
-  На iOS и multicast, и broadcast требуют entitlement
-  `com.apple.developer.networking.multicast`. Его выдаёт Apple по заявке; без
-  него у этих принтеров остаётся ввод адреса вручную.
+  Порт оставляет им свои сокеты, но на iOS и multicast, и broadcast требуют
+  entitlement `com.apple.developer.networking.multicast`. Его выдаёт Apple по
+  заявке; без него отправка отклоняется, поиск сразу кончается ничем (Creality,
+  причина — в журнале) или ошибкой с причиной (Flashforge), и у этих принтеров
+  остаётся ввод адреса вручную.
 
 ## Генерация при сборке
 
