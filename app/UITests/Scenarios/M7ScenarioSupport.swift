@@ -433,16 +433,45 @@ final class M7Steps {
         Thread.sleep(forTimeInterval: 1)
     }
 
-    /// A choice of the plate's settings sheet: the field showing `current` opens its options, of which `option` is taken.
-    func choosePlateSetting(_ current: String, _ option: String) {
+    /// A choice of the plate's settings sheet: the field showing `current` (the
+    /// first under the title `below`, where several show it) opens its options, of which `option` is taken.
+    func choosePlateSetting(_ current: String, _ option: String, below title: String? = nil) {
         XCTAssertTrue(app.staticTexts["Plate Settings"].waitForExistence(timeout: 5) || app.navigationBars["Plate Settings"].exists, "The plate's settings open")
-        let field = app.buttons.matching(NSPredicate(format: "label == %@", current)).allElementsBoundByIndex.last
+        let fields = app.buttons.matching(NSPredicate(format: "label == %@", current)).allElementsBoundByIndex
+        let field: XCUIElement?
+        if let title, let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.last {
+            field = fields.filter { $0.frame.minY >= heading.frame.maxY - 1 }.min { $0.frame.minY < $1.frame.minY }
+        } else {
+            field = fields.last
+        }
         XCTAssertNotNil(field, "The plate's settings show \(current)")
+        // The menu's item, not a field of the sheet that shows the same choice:
+        // the fields stand where the one touched does, at the sheet's left. (An
+        // element bound by index is found again when read: its frame is read first.)
+        let fieldX = field?.frame.minX ?? 0
+        let fieldWidth = field?.frame.width ?? 0
         field?.tap()
-        let choice = app.buttons.matching(NSPredicate(format: "label == %@", option)).allElementsBoundByIndex.last
-        XCTAssertTrue(choice?.waitForExistence(timeout: 5) == true, "\(option) is offered")
+        var choice: XCUIElement?
+        eventually(5) {
+            choice = app.buttons.matching(NSPredicate(format: "label == %@", option)).allElementsBoundByIndex
+                .last { $0.exists && !(abs($0.frame.minX - fieldX) < 2 && abs($0.frame.width - fieldWidth) < 2) }
+            return choice != nil
+        }
+        let found = app.buttons.matching(NSPredicate(format: "label == %@", option)).allElementsBoundByIndex.map(\.frame)
+        XCTAssertNotNil(choice, "\(option) is offered: \(found)")
         choice?.tap()
-        XCTAssertTrue(eventually(5) { app.buttons.matching(NSPredicate(format: "label == %@", option)).count > 0 && !app.buttons[current].exists }, "\(option) is chosen")
+        XCTAssertTrue(eventually(5) { app.buttons.matching(NSPredicate(format: "label == %@", option)).count > 0 }, "\(option) is chosen")
+        Thread.sleep(forTimeInterval: 0.8)
+    }
+
+    /// The squares of a filament order of the plate's settings (DragCanvas) under
+    /// the title `below`, left to right: the first row of numbers under it.
+    func filamentOrder(below title: String) -> [XCUIElement] {
+        guard let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.last else { return [] }
+        let squares = app.staticTexts.matching(NSPredicate(format: "label MATCHES '^[0-9]$'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.minY > heading.frame.maxY && !$0.frame.isEmpty }
+        guard let row = squares.map(\.frame.midY).min() else { return [] }
+        return squares.filter { abs($0.frame.midY - row) < 4 }.sorted { $0.frame.minX < $1.frame.minX }
     }
 
     /// The plate's settings taken with their OK.

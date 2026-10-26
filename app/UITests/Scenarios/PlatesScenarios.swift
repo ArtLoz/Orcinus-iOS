@@ -360,6 +360,90 @@ final class PlatesScenarios: M7ScenarioCase {
     }
 
 
+    /// Row 166: the plate's settings sheet: the bed type is the printer's
+    /// (off for one not of Bambu Lab), the print sequence, spiral vase mode,
+    /// which asks to change the settings it needs, and the order of the
+    /// filaments on the first layer and on ranges of the other layers; they
+    /// stay with the plate and go into its G-code.
+    @MainActor
+    func testThePlatesOwnSettings() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        // Two filaments, whose order the plate sets; the test gives the second back at its end.
+        steps.keepOneFilament()
+        steps.app.buttons["Add one filament"].tap()
+        XCTAssertTrue(steps.app.buttons["2"].waitForExistence(timeout: 10), "The plate has a second filament")
+        steps.closeSidebar()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+
+        steps.plateMenu(2, "Customize current plate")
+        XCTAssertTrue(steps.app.staticTexts["Plate Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(steps.app.buttons["Same as Global Plate Type"].isEnabled, "The bed type is not the plate's for a printer of another maker")
+        steps.choosePlateSetting("Same as Global Print Sequence", "By Object")
+        steps.choosePlateSetting("Same as Global", "Enable")
+        steps.choosePlateSetting("Auto", "Customize", below: "First layer filament sequence")
+        // The first layer's order: 1 dragged behind 2.
+        let first = steps.filamentOrder(below: "First layer filament sequence")
+        XCTAssertEqual(first.map(\.label), ["1", "2"])
+        if first.count == 2 {
+            first[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.2, thenDragTo: first[1].coordinate(withNormalizedOffset: CGVector(dx: 1.6, dy: 0.5)))
+        }
+        XCTAssertTrue(steps.eventually(5) { steps.filamentOrder(below: "First layer filament sequence").map(\.label) == ["2", "1"] }, "The drag puts 2 first")
+        // The other layers: from layer 2 to the end, and a range of no layer yet.
+        steps.choosePlateSetting("Auto", "Customize", below: "Other layer filament sequence")
+        steps.app.buttons.matching(NSPredicate(format: "label == 'Add'")).allElementsBoundByIndex.last?.tap()
+        steps.shot("166-1-settings")
+        // OK with a range without a layer: OrcaSlicer's message.
+        steps.app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last?.tap()
+        let message = steps.app.staticTexts["Please input layer value (>= 2)."]
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "A range without its layer is refused")
+        steps.shot("166-2-layer-missing")
+        steps.app.alerts.buttons["OK"].firstMatch.tap()
+        // The second range from layer 20.
+        let layers = steps.app.textFields.allElementsBoundByIndex.filter { $0.exists && $0.frame.minY > 0 }.sorted { $0.frame.minY < $1.frame.minY }
+        let second = try XCTUnwrap(layers.last, "The second range's layer field")
+        second.tap()
+        second.typeText("20")
+        steps.app.staticTexts["Plate Settings"].tap()
+        // OK: spiral mode asks to change the settings it needs; Yes changes them.
+        steps.app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last?.tap()
+        let yes = steps.app.alerts.buttons["Yes"]
+        XCTAssertTrue(yes.waitForExistence(timeout: 5), "Spiral mode asks to change the settings it needs")
+        steps.shot("166-3-spiral-question")
+        yes.tap()
+        XCTAssertTrue(steps.eventually(5) { !steps.app.staticTexts["Plate Settings"].exists }, "The settings close")
+
+        // The plate keeps them: its menu marks its settings, which open as they were left.
+        _ = steps.plateMenuItems(2, shot: "166-4-plate-menu")
+        steps.plateMenu(2, "Customize current plate")
+        XCTAssertTrue(steps.app.buttons["By Object"].waitForExistence(timeout: 5), "By object")
+        XCTAssertTrue(steps.app.buttons["Enable"].exists, "Spiral vase on")
+        XCTAssertEqual(steps.filamentOrder(below: "First layer filament sequence").map(\.label), ["2", "1"], "The first layer's order")
+        steps.shot("166-5-settings-kept")
+        steps.app.buttons.matching(NSPredicate(format: "label == 'Cancel'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(steps.eventually(5) { !steps.app.staticTexts["Plate Settings"].exists })
+
+        // The plate's G-code holds the orders.
+        steps.slicePlate()
+        steps.shot("166-6-sliced")
+        steps.touch(steps.shown(.button, "Save G-code"))
+        let gcode = try String(contentsOf: try XCTUnwrap(steps.saveInPicker(extension: "gcode")), encoding: .utf8)
+        func setting(_ key: String) -> String? {
+            gcode.split(separator: "\n").first { $0.hasPrefix("; \(key) = ") }.map { String($0.dropFirst(key.count + 5)) }
+        }
+        print("M7 166 \(setting("first_layer_print_sequence") ?? "-") | \(setting("other_layers_print_sequence") ?? "-") | \(setting("other_layers_print_sequence_nums") ?? "-") | \(setting("print_sequence") ?? "-") | \(setting("spiral_mode") ?? "-")")
+        XCTAssertEqual(setting("first_layer_print_sequence"), "2,1")
+        XCTAssertEqual(setting("other_layers_print_sequence"), "2,2147483646,1,2,20,2147483646,1,2")
+        XCTAssertEqual(setting("other_layers_print_sequence_nums"), "2")
+
+        steps.app.buttons["Prepare"].tap()
+        steps.keepOneFilament()
+    }
+
     /// Row 168: a project's plates go into its 3MF, each with its name, lock,
     /// settings, picture and the objects on it, and come back with them when
     /// the project opens; renamed and saved as another file, the project takes
