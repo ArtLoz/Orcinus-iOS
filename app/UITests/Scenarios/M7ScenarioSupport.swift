@@ -224,9 +224,10 @@ final class M7Steps {
         return items
     }
 
-    /// A touch beside an open menu closes it: low in the window, clear of the menus and of the tab bar.
+    /// A touch beside an open menu closes it: at the window's right edge, clear
+    /// of the menus, which open at the left, of the tab bar and of a keyboard.
     func dismissMenu() {
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.985)).tap()
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.4)).tap()
         Thread.sleep(forTimeInterval: 0.8)
     }
 
@@ -253,8 +254,11 @@ final class M7Steps {
     func closeSidebar() {
         guard !docked, app.buttons["File"].exists else { return }
         // The drawer and the tablet's panel are at most 360 points wide, at the left.
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap()
-        eventually(5) { !app.buttons["File"].exists }
+        for _ in 0..<3 where app.buttons["File"].exists {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap()
+            eventually(3) { !app.buttons["File"].exists }
+        }
+        XCTAssertFalse(app.buttons["File"].exists, "The sidebar over the canvas closes")
     }
 
     /// The File menu of the sidebar's project title, opened.
@@ -309,9 +313,18 @@ final class M7Steps {
     func scrollSidebarToTop() {
         let file = app.buttons["File"]
         for _ in 0..<12 where !(file.exists && file.isHittable) {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.9)))
+            dragSidebar(from: 0.3, to: 0.9)
         }
+    }
+
+    /// A drag along the sidebar's left edge, between heights of the window
+    /// (0 its top, 1 its bottom): clear of the sidebar's fields, which a press
+    /// would focus.
+    func dragSidebar(from start: CGFloat, to end: CGFloat) {
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let height = window.frame.height
+        origin.withOffset(CGVector(dx: 6, dy: height * start))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 6, dy: height * end)))
     }
 
     /// The sidebar's Objects mode: the object list, grouped by plates.
@@ -320,16 +333,14 @@ final class M7Steps {
         let objects = app.buttons["Objects"]
         XCTAssertTrue(objects.waitForExistence(timeout: 10))
         for _ in 0..<10 where !objects.isHittable {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.4)))
+            dragSidebar(from: 0.7, to: 0.4)
         }
         if !objects.isSelected { objects.tap() }
         Thread.sleep(forTimeInterval: 0.8)
         // The list stands under the switch: a drag brings its rows up from the window's edge.
         let switchTop = objects.frame.minY
         if switchTop > window.frame.height * 0.3 {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8 - (switchTop / window.frame.height - 0.25))))
+            dragSidebar(from: 0.8, to: 0.8 - (switchTop / window.frame.height - 0.25))
             Thread.sleep(forTimeInterval: 0.8)
         }
     }

@@ -170,6 +170,68 @@ final class PlatesScenarios: M7ScenarioCase {
         steps.shot("165-7-plate-arranged-and-oriented")
     }
 
+    /// Row 167: the object list has a row for every plate, its objects under it,
+    /// and "Outside"; a plate's row picks the plate, and its menu acts on it.
+    @MainActor
+    func testTheObjectListByPlatesAndTheirMenu() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectListRows(), ["Plate 1", "Test cube 20 mm", "Plate 2", "Test cube 20 mm", "Outside"])
+        steps.shot("167-1-object-list")
+
+        // A plate's row makes the plate current and takes the selection away.
+        steps.waitIdle()
+        steps.objectListRow("Plate 1").tap()
+        XCTAssertTrue(steps.eventually(5) { steps.objectListRow("Plate 1").isSelected }, "Plate 1 is current")
+        XCTAssertEqual(selectedCubes(steps), 0, "No object stays selected")
+
+        // "Select All" of the second plate's menu selects its objects alone.
+        steps.objectListMenu("Plate 2", "Select All")
+        XCTAssertTrue(steps.eventually(5) { selectedCubes(steps) == 1 }, "One cube selected")
+        let cubes = steps.app.buttons.matching(NSPredicate(format: "label == 'Test cube 20 mm'")).allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
+        XCTAssertEqual(cubes.map(\.isSelected), [false, true], "The second plate's cube is the one selected")
+        steps.shot("167-2-plate-selected")
+
+        // "Edit Plate Name" names the row.
+        steps.objectListMenu("Plate 2", "Edit Plate Name")
+        steps.typeIntoSheet("Brackets", title: nil)
+        XCTAssertTrue(steps.objectListRow("Plate 2 (Brackets)").waitForExistence(timeout: 5), "The row has the plate's name")
+
+        // A locked plate's menu unlocks it; it arranges and rotates nothing.
+        steps.objectListMenu("Plate 2 (Brackets)", "Lock")
+        let menu = steps.objectListMenuItems("Plate 2 (Brackets)", shot: "167-3-locked-plate-menu")
+        XCTAssertNotNil(menu["Unlock"], "The menu offers Unlock")
+        XCTAssertEqual(menu["Arrange"], false, "A locked plate does not arrange")
+        XCTAssertEqual(menu["Auto Rotate"], false, "A locked plate does not rotate")
+        steps.objectListMenu("Plate 2 (Brackets)", "Unlock")
+
+        // "Delete All" takes the second plate's objects away, the first plate's stay.
+        steps.objectListMenu("Plate 2 (Brackets)", "Delete All")
+        XCTAssertTrue(steps.eventually(5) { steps.objectsByPlate() == ["Plate 1": 1, "Plate 2 (Brackets)": 0, "Outside": 0] }, "The second plate is empty: \(steps.objectsByPlate())")
+
+        // "Add Primitive" puts the cube on the plate of the menu.
+        steps.objectListMenu("Plate 2 (Brackets)", "Add Primitive", then: "Cube")
+        XCTAssertTrue(steps.eventually(10) { steps.objectsByPlate() == ["Plate 1": 1, "Plate 2 (Brackets)": 1, "Outside": 0] }, "The cube stands on the second plate: \(steps.objectsByPlate())")
+        steps.shot("167-4-primitive-added")
+
+        // "Delete Plate" leaves its cube outside the plates.
+        steps.objectListMenu("Plate 2 (Brackets)", "Delete Plate")
+        XCTAssertTrue(steps.eventually(10) { steps.objectsByPlate() == ["Plate 1": 1, "Outside": 1] }, "The cube is outside: \(steps.objectsByPlate())")
+        steps.shot("167-5-plate-deleted")
+    }
+
+    /// The cubes the object list shows selected.
+    @MainActor
+    private func selectedCubes(_ steps: M7Steps) -> Int {
+        steps.app.buttons.matching(NSPredicate(format: "label == 'Test cube 20 mm' AND selected == true")).count
+    }
+
+
     /// Where the second plate's right part is on screen, in the 3D view as
     /// "Add plate" leaves it, showing both plates side by side: the second plate
     /// fills the right half of the canvas, its cube in its middle.
