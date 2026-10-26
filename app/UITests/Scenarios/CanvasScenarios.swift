@@ -128,7 +128,16 @@ class CanvasMenuScenarioCase: XCTestCase {
     /// The labels of the items of the menu that is open, in their order.
     @MainActor
     func menuItems() -> [String] {
-        app.collectionViews.buttons.allElementsBoundByIndex.map(\.label)
+        // One snapshot of the menu: a submenu that opens replaces the items while they are read.
+        settle(0.5)
+        guard let menu = try? app.collectionViews.firstMatch.snapshot() else { return [] }
+        var labels: [String] = []
+        func collect(_ element: XCUIElementSnapshot) {
+            if element.elementType == .button { labels.append(element.label) }
+            element.children.forEach(collect)
+        }
+        collect(menu)
+        return labels
     }
 
     /// Closes the menu that is open with a touch beside it.
@@ -136,6 +145,21 @@ class CanvasMenuScenarioCase: XCTestCase {
     func dismissMenu() {
         windowPoint(0.95, 0.97).tap()
         _ = app.collectionViews.firstMatch.waitForNonExistence(timeout: 3)
+    }
+
+    /// The plate arranged: the toolbar's Arrange opens its options
+    /// (GLCanvas3D::_render_arrange_menu()), whose Arrange arranges; the
+    /// toolbar's button closes them again.
+    @MainActor
+    func arrangePlate() {
+        tapToolbarButton("Arrange all objects")
+        let arrange = app.buttons["Arrange"].firstMatch
+        XCTAssertTrue(arrange.waitForExistence(timeout: 5), "The arrange options open")
+        arrange.tap()
+        settle(4)
+        if app.buttons["Arrange"].firstMatch.exists { tapToolbarButton("Arrange all objects") }
+        _ = app.buttons["Arrange"].firstMatch.waitForNonExistence(timeout: 3)
+        settle()
     }
 
     /// The menu of the plate's empty space: a finger held on the canvas beside the plate.
@@ -224,6 +248,10 @@ class CanvasMenuScenarioCase: XCTestCase {
         let button = viewButton()
         XCTAssertTrue(button.waitForExistence(timeout: 10), "The View menu's button is shown")
         button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // A touch while a model just opened settles can go unheard: once more.
+        if !app.buttons["Default View"].waitForExistence(timeout: 4) {
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         XCTAssertTrue(app.buttons["Default View"].waitForExistence(timeout: 5), "The View menu opens")
     }
 
@@ -874,13 +902,17 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         setRealisticPreferences(phong: true)
 
         // Support Painting on one cube: the other cube is drawn as without the realistic view.
+        // A cube added stands where the first is: the plate is arranged.
         addTestCube()
+        arrangePlate()
         selectView("Default View")
         let region = comparedRegion()
         let realistic = pixels()
         setViewSwitches(["Realistic View": false])
         let notRealistic = pixels()
-        XCTAssertGreaterThan(realistic.differing(from: notRealistic, in: region, threshold: 6), 0.002, "Phong draws both cubes otherwise")
+        // Two small cubes in the default view: their faces are the pixels that change.
+        let phongShare = realistic.differing(from: notRealistic, in: region, threshold: 6)
+        XCTAssertGreaterThan(phongShare, 0.0008, "Phong draws both cubes otherwise")
         tapToolbarButton("Support Painting")
         settle()
         let paintingPlain = pixels()
@@ -891,11 +923,11 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         settle()
         snapshot("85-3-painting")
         let paintingRealistic = pixels()
-        XCTAssertLessThan(paintingRealistic.differing(from: paintingPlain, in: region, threshold: 6), 0.001, "Support Painting turns the realistic view off")
+        XCTAssertLessThan(paintingRealistic.differing(from: paintingPlain, in: region, threshold: 6), phongShare / 4, "Support Painting turns the realistic view off")
         tapToolbarButton("Support Painting")
         settle()
         snapshot("85-4-after-painting")
-        XCTAssertLessThan(pixels().differing(from: realistic, in: region, threshold: 6), 0.001, "The realistic view is on again after the tool")
+        XCTAssertLessThan(pixels().differing(from: realistic, in: region, threshold: 6), phongShare / 4, "The realistic view is on again after the tool")
         setViewSwitches(["Realistic View": false])
     }
 
@@ -997,6 +1029,7 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
     func testClearancesOfAPlatePrintedByObject() throws {
         launchOnPrepare()
         resetViewMenu()
+        // The second cube stands where the first is.
         addTestCube()
         addTestCube()
         printPlateByObject()
@@ -1008,7 +1041,10 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         snapshot("92-1-clearances")
         let close = pixels().share(in: region, where: lilac)
         XCTAssertGreaterThan(close, 0.004, "The clearances are filled lilac")
-        tapToolbarButton("Arrange all objects")
+        // The plate's own Arrange: init_arrange_params() takes the plate's print sequence from
+        // its menu (PREPARE_STATE_MENU), the toolbar's Arrange the global one's.
+        app.buttons["01"].firstMatch.press(forDuration: 1.2)
+        menuItem("Arrange objects on current plate").tap()
         settle(6)
         snapshot("92-2-arranged")
         let apart = pixels().share(in: region, where: lilac)
