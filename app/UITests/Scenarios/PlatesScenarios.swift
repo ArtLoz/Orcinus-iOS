@@ -297,6 +297,69 @@ final class PlatesScenarios: M7ScenarioCase {
         steps.shot("169-5-second-plate-sliced-again")
     }
 
+    /// Row 170: the preview's item for all plates slices them all, and then
+    /// shows, instead of a plate, what each filament of every plate takes, the
+    /// total time and cost; picking a plate shows the plate again, and the item
+    /// shows the statistics once more without a slice.
+    @MainActor
+    func testTheStatisticsOfEveryPlate() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        // A second filament, which the second plate's cube takes; the test
+        // gives it back at its end, as the filaments outlive the launch.
+        steps.keepOneFilament()
+        steps.app.buttons["Add one filament"].tap()
+        XCTAssertTrue(steps.app.buttons["2"].waitForExistence(timeout: 10), "The plate has a second filament")
+        steps.closeSidebar()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+        steps.setFilamentOfSelection(2)
+        steps.showObjectList()
+        XCTAssertEqual(steps.filamentOfObjectRow(0), "1", "The first plate's cube takes filament 1")
+        XCTAssertEqual(steps.filamentOfObjectRow(1), "2", "The second plate's cube takes filament 2")
+        steps.shot("170-1-two-filaments")
+        steps.closeSidebar()
+        steps.waitIdle()
+
+        // The item stands before the plates: how many of the two are sliced
+        // (the preview slices the current plate as it opens).
+        steps.app.buttons["Preview"].tap()
+        let item = steps.app.buttons.matching(NSPredicate(format: "label MATCHES 'Slice all, [01] / 2'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 60), "The all plates item reads Slice all, n / 2")
+        XCTAssertTrue(steps.eventually(120) { !steps.slicing }, "The current plate's slice ends")
+        steps.shot("170-2-item")
+        steps.touch(item)
+        XCTAssertTrue(steps.eventually(300) { !steps.slicing && steps.statisticsShown }, "Both plates sliced, the statistics show")
+        let total = try XCTUnwrap(steps.durationAfter("Total time:"), "The total time")
+        print("M7 170 total cost \(steps.valueAfter("Total cost:") ?? "none")")
+        XCTAssertNotNil(steps.valueAfter("Total cost:"), "The total cost")
+        XCTAssertTrue(steps.app.staticTexts["1"].exists && steps.app.staticTexts["2"].exists, "A row for each filament")
+        steps.shot("170-3-statistics")
+
+        // Each plate's time; the total is their sum, to a second for each plate's rounding.
+        var times: [Int] = []
+        for number in [1, 2] {
+            steps.touch(steps.stripPlate(number))
+            XCTAssertTrue(steps.eventually(10) { steps.stripPlate(number).isSelected && steps.app.descendants(matching: .any)["Layer slider"].exists })
+            XCTAssertFalse(steps.statisticsShown, "A plate picked shows the plate")
+            times.append(try XCTUnwrap(steps.printTime(), "Plate \(number)'s print time"))
+        }
+        print("M7 170 plates \(times) total \(total)")
+        XCTAssertLessThanOrEqual(abs(times.reduce(0, +) - total), times.count, "The total time is the plates' times together")
+
+        // The item again: the statistics, without slicing.
+        let again = steps.shown(.button, "All Plates, Stats", timeout: 10, where: { $0.midY < steps.window.frame.height / 2 })
+        steps.touch(again)
+        XCTAssertTrue(steps.eventually(10) { steps.statisticsShown }, "The statistics show again")
+        XCTAssertFalse(steps.slicing, "Without a slice")
+        steps.shot("170-4-statistics-again")
+
+        steps.keepOneFilament()
+    }
+
+
     /// The cubes the object list shows selected.
     @MainActor
     private func selectedCubes(_ steps: M7Steps) -> Int {

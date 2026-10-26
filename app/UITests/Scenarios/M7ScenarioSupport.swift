@@ -432,46 +432,30 @@ final class M7Steps {
         Thread.sleep(forTimeInterval: 1)
     }
 
-    /// The object row at `index` (from the top) of the object list given
-    /// `filament` of the plate's `count`, through its menu's "Change Filament",
-    /// whose items are the filaments' presets in their order. (The swatch of
-    /// the filament column opens SwiftUI's menu, whose items XCUITest does not list.)
-    func setFilament(ofObjectRow index: Int, to filament: Int, of count: Int, preset: String = "Generic PLA") {
+    /// The selected object given `filament` with the keyboard's digit (OrcaSlicer's
+    /// "1-9: set filament for object/part"), on the Prepare canvas. The
+    /// simulator attaches its hardware keyboard with the first key typed, and
+    /// loses the modifiers held with that one: a space comes first.
+    func setFilamentOfSelection(_ filament: Int) {
+        closeSidebar()
+        if !app.buttons["Prepare"].isSelected { app.buttons["Prepare"].tap() }
+        waitIdle()
+        app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        app.typeKey(String(filament), modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        waitIdle()
+    }
+
+    /// The filament the object list's row at `index` (from the top) shows in its filament column.
+    func filamentOfObjectRow(_ index: Int) -> String? {
         let sidebarEnd = app.buttons["File"].frame.maxX
         let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Test cube' OR label == 'Cube'")).allElementsBoundByIndex
             .filter { $0.exists && $0.frame.minX < sidebarEnd }
             .sorted { $0.frame.minY < $1.frame.minY }
-        guard let row = rows.getOrNil(index) else {
-            XCTFail("The object list has an object row \(index)")
-            return
-        }
-        let rowMid = row.frame.midY
-        waitIdle()
-        row.press(forDuration: 1.2)
-        let change = app.buttons["Change Filament"]
-        // The menu is taller than the window: a drag inside it brings its lower items up.
-        let rename = app.buttons["Rename"]
-        for _ in 0..<4 where !(change.exists && change.isHittable) {
-            guard rename.waitForExistence(timeout: 5) else { break }
-            let x = rename.frame.midX
-            let origin = window.coordinate(withNormalizedOffset: .zero)
-            origin.withOffset(CGVector(dx: x, dy: window.frame.height * 0.8))
-                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: window.frame.height * 0.3)))
-            Thread.sleep(forTimeInterval: 0.8)
-        }
-        XCTAssertTrue(change.waitForExistence(timeout: 5), "The object's menu has Change Filament")
-        change.tap()
-        Thread.sleep(forTimeInterval: 1)
-        // The submenu's items come last, in their order.
-        let items = app.buttons.matching(NSPredicate(format: "label == %@", preset)).allElementsBoundByIndex.suffix(count)
-            .sorted { $0.frame.minY < $1.frame.minY }
-        XCTAssertEqual(items.count, count, "Change Filament lists every filament")
-        items.getOrNil(filament - 1)?.tap()
-        // The row's swatch shows the filament.
-        XCTAssertTrue(eventually(5) {
-            app.buttons.matching(NSPredicate(format: "label == %@", String(filament))).allElementsBoundByIndex
-                .contains { $0.frame.minX > row.frame.maxX && $0.frame.maxX <= sidebarEnd && abs($0.frame.midY - rowMid) < 16 }
-        }, "The object takes filament \(filament)")
+        guard let row = rows.getOrNil(index) else { return nil }
+        return app.buttons.matching(NSPredicate(format: "label MATCHES '^[0-9]+$'")).allElementsBoundByIndex
+            .first { $0.frame.minX > row.frame.maxX && $0.frame.maxX <= sidebarEnd && abs($0.frame.midY - row.frame.midY) < 16 }?
+            .label
     }
 
     /// The plate's filaments brought back to one: every slot after the first
@@ -501,9 +485,16 @@ final class M7Steps {
 
     /// The text that follows the one labelled `label` in the page, as a value follows its label.
     func valueAfter(_ label: String) -> String? {
-        let texts = app.staticTexts.allElementsBoundByIndex
+        let texts = visibleTexts()
         guard let index = texts.firstIndex(where: { $0.label == label }), index + 1 < texts.count else { return nil }
         return texts[index + 1].label
+    }
+
+    /// The texts that show in the window, in their order, those cut by its
+    /// edge too: a sheet's below the edge are left out.
+    func visibleTexts() -> [XCUIElement] {
+        let height = window.frame.height
+        return app.staticTexts.allElementsBoundByIndex.filter { $0.exists && $0.frame.maxY > 0 && $0.frame.minY < height }
     }
 
     /// The duration that follows `label` ("Total time:"), in seconds.
@@ -513,7 +504,7 @@ final class M7Steps {
 
     /// The print time of the plate the preview shows: the summary's figure over "Print time".
     func printTime() -> Int? {
-        let texts = app.staticTexts.allElementsBoundByIndex
+        let texts = visibleTexts()
         guard let index = texts.firstIndex(where: { $0.label == "Print time" }), index > 0 else { return nil }
         return m7Seconds(texts[index - 1].label)
     }
@@ -548,8 +539,11 @@ final class M7Steps {
     }
 
     /// Whether the preview shows the statistics of all plates (GCodeViewer::render_all_plates_stats()).
+    /// Its "Total cost:", which the legend of a plate does not have (it writes "Cost:").
     var statisticsShown: Bool {
-        app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Total Estimation'")).firstMatch.exists
+        let height = window.frame.height
+        return app.staticTexts.matching(NSPredicate(format: "label == 'Total cost:'")).allElementsBoundByIndex
+            .contains { $0.exists && $0.frame.minY >= 0 && $0.frame.maxY <= height }
     }
 
     /// Whether the slicing notification shows ("Slicing: 42%").
