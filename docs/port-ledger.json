@@ -41,10 +41,12 @@
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
       "module": "app",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Foreground-сервис сетевых задач Android (отправка на принтер, пока приложение в фоне) — этап M8: на iOS фоновый URLSession для простых загрузок. Сейчас NetworkWorkStandIn."
+      "status": "partial",
+      "ios": [
+        "app/Sources/NetworkWork.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "note": "Роль службы: beginBackgroundTask на каждую работу (около 30 с после ухода с экрана) и фоновый URLSession для простых отправок. Уведомления с ходом и «Отмена» нет: на iOS это BGContinuedProcessingTask (M9)"
     },
     "app/src/main/java/app/orcinus/shadow/OrcaSlicerService.kt": {
       "module": "app",
@@ -64,13 +66,13 @@
     },
     "app/src/main/java/app/orcinus/shadow/di/AppContainer.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "app/Sources/AppContainer.swift",
-        "app/Sources/di/PrinterStageStandIns.swift"
+        "app/Sources/di/AppNetwork.swift"
       ],
       "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
-      "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть до M8 — заглушки PrinterStageStandIns. iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
+      "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть, которые Kotlin строит на месте, — в di/AppNetwork.swift (NetworkPrintHost). iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
       "module": "app",
@@ -5675,152 +5677,201 @@
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/Bonjour.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/Bonjour.swift",
+        "network/printhost/Sources/DatagramChannel.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/C3DPrinterOS.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/C3DPrinterOS.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/CrealityHostDiscovery.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/CrealityHostDiscovery.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/Dns.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/Dns.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/ElegooLink.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/ElegooLink.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/Flashforge.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/Flashforge.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/HostErrors.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/HostErrors.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/HttpClient.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/HttpClient.swift",
+        "network/printhost/Sources/HttpSessions.swift",
+        "network/printhost/Sources/KotlinSupport.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/NetworkTestClient.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/NetworkTestClient.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/OAuthCallbackServer.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/OAuthCallbackServer.swift",
+        "network/printhost/Sources/Socket.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/PrintHostUploader.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/PrintHostUploader.swift",
+        "network/printhost/Sources/Json.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/ProfileUpdateClient.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/ProfileUpdateClient.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/SimplyPrint.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/SimplyPrint.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/TcpConsole.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/TcpConsole.swift",
+        "network/printhost/Sources/Socket.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/WebSocketClient.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null
+      "status": "done",
+      "ios": [
+        "network/printhost/Sources/WebSocketClient.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/CloudHostsTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/CloudHostsTests.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 8,
-        "swift": 0
+        "swift": 8
       }
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/ElegooLinkTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/ElegooLinkTests.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 4,
-        "swift": 0
+        "swift": 4
       }
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/FlashforgeTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/FlashforgeTests.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 5,
-        "swift": 0
+        "swift": 5
       }
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/HttpClientTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/HttpClientTests.swift",
+        "network/printhost/Tests/LoopbackServers.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 6,
-        "swift": 0
+        "swift": 6
       }
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/PrintHostDiscoveryTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/PrintHostDiscoveryTests.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 3,
-        "swift": 0
+        "swift": 3
       }
     },
     "network/printhost/src/test/kotlin/app/orcinus/shadow/network/printhost/PrintHostUploaderTest.kt": {
       "module": "network/printhost",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
+      "status": "done",
+      "ios": [
+        "network/printhost/Tests/PrintHostUploaderTests.swift"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
       "tests": {
         "kotlin": 33,
-        "swift": 0
+        "swift": 33
       }
     },
     "render/gcode/build.gradle.kts": {
