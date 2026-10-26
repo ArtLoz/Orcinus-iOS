@@ -502,7 +502,7 @@ final class M7Steps {
         let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Test cube' OR label == 'Cube'")).allElementsBoundByIndex
             .filter { $0.exists && $0.frame.minX < sidebarEnd }
             .sorted { $0.frame.minY < $1.frame.minY }
-        guard let row = rows.getOrNil(index) else { return nil }
+        guard let row = rows.m7Get(index) else { return nil }
         return app.buttons.matching(NSPredicate(format: "label MATCHES '^[0-9]+$'")).allElementsBoundByIndex
             .first { $0.frame.minX > row.frame.maxX && $0.frame.maxX <= sidebarEnd && abs($0.frame.midY - row.frame.midY) < 16 }?
             .label
@@ -638,6 +638,61 @@ final class M7Steps {
     /// The number a line of the G-code window starts with.
     func lineNumber(_ line: String) -> Int? {
         Int(line.trimmingCharacters(in: .whitespaces).split(separator: " ").first ?? "")
+    }
+
+    /// The layer slider's range, "1–100".
+    func layerRange() -> String? {
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Layer slider'")).firstMatch
+        return slider.exists ? slider.value as? String : nil
+    }
+
+    /// The top layer shown: the upper handle dragged near `layer`, then stepped
+    /// onto it with "Layer down" and "Layer up".
+    func setUpperLayer(_ layer: Int) {
+        let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Layer slider'")).firstMatch
+        func upper() -> Int? { layerRange()?.split(separator: "–").last.flatMap { Int($0) } }
+        guard slider.exists, let top = upper(), top > 1 else {
+            XCTFail("The layer slider shows a range")
+            return
+        }
+        let frame = slider.frame
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let y = { (at: Int) in frame.maxY - CGFloat(at - 1) / CGFloat(top - 1) * frame.height }
+        origin.withOffset(CGVector(dx: frame.midX, dy: min(y(top) + 4, frame.maxY)))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: y(layer))))
+        Thread.sleep(forTimeInterval: 0.5)
+        for _ in 0..<top {
+            guard let shown = upper(), shown != layer else { break }
+            app.buttons[shown > layer ? "Layer down" : "Layer up"].tap()
+        }
+        XCTAssertEqual(upper(), layer, "The top layer shown")
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The position window's first line, "X 117.266  Y 116.111  Z 20.000", while the marker shows.
+    func positionText() -> String? {
+        let text = app.staticTexts.matching(NSPredicate(format: "label MATCHES '^X [-0-9.]+ +Y [-0-9.]+ +Z [-0-9.]+$'")).firstMatch
+        return text.exists ? text.label : nil
+    }
+
+    /// The preview's legend: a phone's sheet pulled up from under the canvas; a wide canvas has it beside.
+    func expandLegend() {
+        let save = shown(.button, "Save G-code", timeout: 5)
+        guard save.exists, save.frame.maxY > window.frame.height * 0.6 else { return }
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: window.frame.midX, dy: save.frame.maxY + 14))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: window.frame.midX, dy: window.frame.height * 0.15)))
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The legend's sheet let down again under the canvas.
+    func collapseLegend() {
+        let save = shown(.button, "Save G-code", timeout: 5)
+        guard save.exists, save.frame.maxY < window.frame.height * 0.6 else { return }
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: window.frame.midX, dy: save.frame.maxY + 14))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: window.frame.midX, dy: window.frame.height * 0.98)))
+        Thread.sleep(forTimeInterval: 1)
     }
 
     // MARK: The system's file picker
@@ -927,7 +982,7 @@ func m7Seconds(_ text: String) -> Int? {
 
 extension Array {
     /// Kotlin's getOrNull().
-    fileprivate func getOrNil(_ index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+    func m7Get(_ index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
 
 /// The hexadecimal MD5 of the data, in capitals, as Orca writes a G-code's.
