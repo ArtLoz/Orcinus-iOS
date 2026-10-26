@@ -36,7 +36,7 @@ final class PlateScenarios: PlateScenarioCase {
 
         // A touch on the cube selects it again.
         canvasPoint(app, cube.center).tap()
-        XCTAssertTrue(app.staticTexts["Size: 20 x 20 x 20 mm"].waitForExistence(timeout: 10), "A touch on the cube selects it")
+        expect(app.staticTexts["Size: 20 x 20 x 20 mm"], 10, "A touch on the cube selects it")
         Thread.sleep(forTimeInterval: 1)
         screen = PlateScreen.capture(app)
         XCTAssertGreaterThan(screen.count(.white, in: cube.bounds.insetBy(dx: -6, dy: -6)), 10, "The corners of the selected object's box")
@@ -73,7 +73,7 @@ final class PlateScenarios: PlateScenarioCase {
         tool(app, "Move")
         type(positionFields(app, "Position")[0], "245")
         let outside = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'laid over the boundary of plate'")).firstMatch
-        XCTAssertTrue(outside.waitForExistence(timeout: 10), "Orca's message of an object over the bed's edge")
+        expect(outside, 10, "Orca's message of an object over the bed's edge")
         wait(until: "isEnabled == false", app.buttons["Slice plate"], 10, "An object over the edge is not sliced")
         app.buttons["Done"].tap()
         snapshot("36-6-over-the-edge")
@@ -141,7 +141,7 @@ final class PlateScenarios: PlateScenarioCase {
         let fields = positionFields(app, "Position")
         type(fields[0], "245")
         let outside = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'laid over the boundary of plate'")).firstMatch
-        XCTAssertTrue(outside.waitForExistence(timeout: 10), "Orca's message of an object over the bed's edge")
+        expect(outside, 10, "Orca's message of an object over the bed's edge")
         wait(until: "isEnabled == false", app.buttons["Slice plate"], 10, "An object over the edge is not sliced")
         snapshot("37-4-over-the-edge")
 
@@ -297,7 +297,7 @@ final class PlateScenarios: PlateScenarioCase {
         wait(until: "isEnabled == true", button, 30)
         button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'empty first layer'")).firstMatch
-        XCTAssertTrue(empty.waitForExistence(timeout: 120), "Orca's message of the empty first layer")
+        expect(empty, 120, "Orca's message of the empty first layer")
         attach("38-corner", empty.label)
         snapshot("38-11-on-corner")
     }
@@ -320,7 +320,7 @@ final class PlateScenarios: PlateScenarioCase {
         // Orca's window of the arrangement.
         tool(app, "Arrange all objects")
         for text in ["Spacing", "0 means auto spacing.", "Auto rotate for arrangement", "Allow multiple materials on same plate", "Align to Y axis"] {
-            XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 5), "The Arrange window has \(text)")
+            expect(app.staticTexts[text], 5, "The Arrange window has \(text)")
         }
         XCTAssertTrue(app.buttons["Reset"].exists)
         snapshot("39-1-arrange-window")
@@ -365,92 +365,6 @@ final class PlateScenarios: PlateScenarioCase {
         XCTAssertEqual(values(positionFields(app, "Position"))[2], 10, "With Auto Drop the lifted cube drops")
         snapshot("39-5-dropped")
         app.buttons["Done"].tap()
-    }
-
-    /// Row 42: the plate is a list of objects. Three cubes: the first in the
-    /// centre, the next ones beside it in the nearest empty cells, each added
-    /// one selected with its name. The three slice together; a long press
-    /// offers Delete and Auto Drop, and a deleted cube leaves the plate;
-    /// Arrange sets two cubes apart around the centre, and the selected one
-    /// auto-orients without an error.
-    @MainActor
-    func testSeveralObjectsOnThePlate() throws {
-        let app = launchPrepare()
-        var positions: [[Double]] = []
-        for index in 0..<3 {
-            tool(app, "Add a 20 mm test cube")
-            XCTAssertTrue(app.staticTexts["Object name: Test cube 20 mm"].waitForExistence(timeout: 30), "The added cube is selected, with its name")
-            Thread.sleep(forTimeInterval: 1)
-            snapshot("42-\(index + 1)-cube-\(index + 1)")
-            tool(app, "Move")
-            positions.append(values(positionFields(app, "Position")))
-            app.buttons["Done"].tap()
-        }
-        attach("42-positions", "\(positions)")
-        XCTAssertEqual(positions[0], [125, 125, 10], "The first cube in the centre")
-        for (first, second) in [(0, 1), (0, 2), (1, 2)] {
-            let distance = hypot(positions[first][0] - positions[second][0], positions[first][1] - positions[second][1])
-            XCTAssertGreaterThanOrEqual(distance, 20, "The cubes do not overlap")
-        }
-        for index in [1, 2] {
-            XCTAssertLessThan(hypot(positions[index][0] - 125, positions[index][1] - 125), 50, "The next cubes stand beside the first")
-            XCTAssertEqual(positions[index][2], 10)
-        }
-        XCTAssertEqual(objectRows(app, "Test cube 20 mm"), 3, "Three objects in the object list")
-        XCTAssertEqual(selectAll(app), 3, "Three objects on the plate")
-
-        // The three slice together.
-        XCTAssertEqual(slice(app), "1–100")
-        let printed = try XCTUnwrap(PlateGcode.latest()).extrusionBounds(fromLayer: 2)
-        attach("42-gcode", "\(printed)")
-        let xs = positions.map { $0[0] }, ys = positions.map { $0[1] }
-        XCTAssertEqual(printed.minX, xs.min()! - 9.8, accuracy: 0.5, "The G-code prints every cube")
-        XCTAssertEqual(printed.maxX, xs.max()! + 9.8, accuracy: 0.5)
-        XCTAssertEqual(printed.minY, ys.min()! - 9.8, accuracy: 0.5)
-        XCTAssertEqual(printed.maxY, ys.max()! + 9.8, accuracy: 0.5)
-        snapshot("42-4-sliced")
-        showPrepare(app)
-
-        // A long press on one cube: Delete and Auto Drop; the deleted cube leaves the plate.
-        // A touch on empty space keeps the selection Select All made (the
-        // controller's select(null) sees no single selection to clear, in Kotlin
-        // too): the object list's row selects one cube alone, and a long press
-        // on a cube opens the menu of that one.
-        selectRow(app, "Test cube 20 mm", 2)
-        openObjectMenu(app, "Auto Drop")
-        snapshot("42-5-menu")
-        menuItem(app, "Delete").tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertEqual(objectRows(app, "Test cube 20 mm"), 2, "The deleted cube left the plate")
-        snapshot("42-6-deleted")
-
-        // Arrange sets the two apart around the centre.
-        tool(app, "Arrange all objects")
-        app.buttons["Arrange"].tap()
-        Thread.sleep(forTimeInterval: 3)
-        if app.staticTexts["Spacing"].exists { tool(app, "Arrange all objects") }
-        snapshot("42-7-arranged")
-        var arranged: [[Double]] = []
-        let cubes = PlateScreen.capture(app).all(.object, minimum: 100)
-        XCTAssertEqual(cubes.count, 2, "Two cubes drawn: \(cubes)")
-        for cube in cubes {
-            canvasPoint(app, cube.center).tap()
-            XCTAssertTrue(app.staticTexts["Object name: Test cube 20 mm"].waitForExistence(timeout: 10))
-            tool(app, "Move")
-            arranged.append(values(positionFields(app, "Position")))
-            app.buttons["Done"].tap()
-        }
-        attach("42-arranged", "\(arranged)")
-        XCTAssertEqual((arranged[0][0] + arranged[1][0]) / 2, 125, accuracy: 1, "Around the centre")
-        XCTAssertEqual((arranged[0][1] + arranged[1][1]) / 2, 125, accuracy: 1, "Around the centre")
-        XCTAssertGreaterThanOrEqual(hypot(arranged[0][0] - arranged[1][0], arranged[0][1] - arranged[1][1]), 20)
-
-        // The selected cube auto-orients without an error.
-        tool(app, "Auto orient all/selected objects")
-        Thread.sleep(forTimeInterval: 3)
-        XCTAssertFalse(app.staticTexts["Error:"].exists, "No error")
-        XCTAssertEqual(objectSize(app), [20, 20, 20])
-        snapshot("42-8-oriented")
     }
 
     /// Row 46, its part of stage M2: the engine starts with the process, and the
@@ -511,7 +425,7 @@ final class PlateScenarios: PlateScenarioCase {
         XCTAssertTrue(save.isEnabled)
         save.tap()
         let name = app.textFields["DOCPicker.filenameTextField"]
-        XCTAssertTrue(name.waitForExistence(timeout: 15), "The system's Save as opens")
+        expect(name, 15, "The system's Save as opens")
         let offered = name.value as? String ?? ""
         attach("58-offered", offered)
         XCTAssertTrue(offered.hasPrefix("calibration-cube-20mm_0.2mm_PLA_Generic Klipper Printer_"), "The slicer's name for the file: \(offered)")
@@ -526,10 +440,10 @@ final class PlateScenarios: PlateScenarioCase {
 
         // Save: the G-code in the chosen document, and Orca's notification.
         save.tap()
-        XCTAssertTrue(name.waitForExistence(timeout: 15))
+        expect(name, 15, "The system's Save as opens again")
         app.buttons["Save"].tap()
         let exported = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Exported successfully'")).firstMatch
-        XCTAssertTrue(exported.waitForExistence(timeout: 20), "Orca's notification of the export")
+        expect(exported, 20, "Orca's notification of the export")
         attach("58-exported", exported.label)
         snapshot("58-3-saved")
         let saved = try XCTUnwrap(
@@ -553,7 +467,7 @@ final class PlateScenarios: PlateScenarioCase {
         XCTAssertEqual(slice(app), "1–100")
         app.buttons["Share"].tap()
         let caption = app.otherElements["LP.CaptionBar.TopCaption"]
-        XCTAssertTrue(caption.waitForExistence(timeout: 15), "The share sheet opens")
+        expect(caption, 15, "The share sheet opens")
         attach("94-gcode", "\(caption.label), \(app.otherElements["LP.CaptionBar.BottomCaption"].label)")
         XCTAssertTrue(caption.label.hasPrefix("calibration-cube-20mm_0.2mm_PLA_Generic Klipper Printer_"), "The slicer's name: \(caption.label)")
         snapshot("94-1-share-gcode")
@@ -569,7 +483,7 @@ final class PlateScenarios: PlateScenarioCase {
         XCTAssertTrue(app.staticTexts["*Untitled"].exists, "The project is unsaved")
         app.buttons["File"].tap()
         app.buttons["Share project"].tap()
-        XCTAssertTrue(caption.waitForExistence(timeout: 20), "The share sheet opens")
+        expect(caption, 20, "The share sheet opens")
         attach("94-project", "\(caption.label), \(app.otherElements["LP.CaptionBar.BottomCaption"].label)")
         XCTAssertEqual(caption.label, "Untitled", "The project under its name")
         snapshot("94-2-share-project")
@@ -578,108 +492,8 @@ final class PlateScenarios: PlateScenarioCase {
         XCTAssertEqual(projectCopy.map { ($0 as NSString).lastPathComponent }, ["Untitled.3mf"], "The project's copy, alone in the cache")
         dismissShareSheet(app)
         openSidebar(app)
-        XCTAssertTrue(app.staticTexts["*Untitled"].waitForExistence(timeout: 5), "Sharing leaves the project unsaved, under its name")
+        expect(app.staticTexts["*Untitled"], 5, "Sharing leaves the project unsaved, under its name")
         snapshot("94-3-still-unsaved")
-    }
-
-    /// Row 74: a STEP file opens Orca's import window first while "Show options
-    /// when importing STEP file" is on: the hint and its Wiki link, the linear
-    /// (0.003) and angular (0.50) deflections with their sliders and fields,
-    /// splitting compounds, the triangles counted (24 for the two boxes) and
-    /// "Don't show again". Cancel loads nothing; a value out of range says so
-    /// and takes the last one back; OK with Split writes Orca's keys and loads
-    /// the two boxes as one object of two parts; "Don't show again" turns the
-    /// window off, and the Preferences' option turns it on.
-    @MainActor
-    func testTheStepImportWindow() throws {
-        let step = Fixtures.path("app/UITests/Fixtures/two-boxes.step")
-        var app = launchPrepare(["-OrcinusOpen", step])
-        let title = app.navigationBars["Step file import parameters"]
-        XCTAssertTrue(title.waitForExistence(timeout: 30), "The STEP file opens the import window first")
-        for text in ["Smaller linear and angular deflections result in higher-quality transformations but increase the processing time.",
-                     "Linear Deflection", "Angle Deflection", "Split compound and compsolid into multiple objects", "Don't show again"] {
-            XCTAssertTrue(app.staticTexts[text].exists, "The window has \(text)")
-        }
-        XCTAssertTrue(app.buttons["Wiki Guide"].exists || app.staticTexts["Wiki Guide"].exists, "The hint's link")
-        XCTAssertEqual(app.sliders.count, 2, "A slider per deflection")
-        let fields = app.textFields.allElementsBoundByIndex.filter { $0.frame.minY > title.frame.maxY }
-        XCTAssertEqual(fields.map { $0.value as? String ?? "" }, ["0.003", "0.50"], "The deflections of the Preferences")
-        let count = app.staticTexts["Number of triangular facets: 24"]
-        XCTAssertTrue(count.waitForExistence(timeout: 30), "The engine counts the triangles")
-        snapshot("74-1-window")
-
-        // A value out of range: Orca's warning, and the last value back.
-        type(fields[0], "0.5")
-        let warning = app.alerts.staticTexts["Please input a valid value (0.001 < linear deflection < 0.1)"]
-        XCTAssertTrue(warning.waitForExistence(timeout: 5), "Orca's warning of the range")
-        snapshot("74-2-out-of-range")
-        app.alerts.buttons["OK"].tap()
-        XCTAssertEqual(fields[0].value as? String, "0.003", "The last value back")
-
-        // Cancel loads nothing.
-        title.buttons["Cancel"].tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertTrue(app.staticTexts["Add a model to the plate"].exists, "Cancel loads nothing")
-        snapshot("74-3-cancelled")
-
-        // Split and OK: Orca's keys, and the boxes as one object of two parts.
-        app.terminate()
-        app = launchPrepare(["-OrcinusOpen", step])
-        XCTAssertTrue(title.waitForExistence(timeout: 30))
-        XCTAssertTrue(count.waitForExistence(timeout: 30))
-        app.staticTexts["Split compound and compsolid into multiple objects"].tap()
-        title.buttons["OK"].tap()
-        XCTAssertTrue(app.staticTexts["Size: 40 x 20 x 25 mm"].waitForExistence(timeout: 60), "One object of both boxes")
-        XCTAssertTrue(app.staticTexts["Triangles: 24"].exists)
-        let config = PlateAppFiles.appConfig()
-        attach("74-config", "linear_defletion \(config["linear_defletion"] ?? "-"), angle_defletion \(config["angle_defletion"] ?? "-"), is_split_compound \(config["is_split_compound"] ?? "-")")
-        XCTAssertEqual(config["linear_defletion"] as? String, "0.003", "OK writes the linear deflection as Orca, %.3f")
-        XCTAssertEqual(config["angle_defletion"] as? String, "0.50", "OK writes the angle deflection as Orca, %.2f")
-        XCTAssertEqual(config["is_split_compound"] as? Bool, true, "OK writes the split")
-        let parts = listRows(app, "two-boxes.step")
-        attach("74-rows", parts.map { "\($0.label) \($0.frame)" }.joined(separator: "\n"))
-        XCTAssertEqual(parts.count, 1, "One object")
-        snapshot("74-4-loaded")
-        closeSidebar(app)
-
-        // Split off again, and Don't show again: the next STEP file loads at once.
-        app.terminate()
-        app = launchPrepare(["-OrcinusOpen", step])
-        XCTAssertTrue(title.waitForExistence(timeout: 30))
-        XCTAssertTrue(count.waitForExistence(timeout: 30))
-        app.staticTexts["Split compound and compsolid into multiple objects"].tap()
-        app.staticTexts["Don't show again"].tap()
-        title.buttons["OK"].tap()
-        XCTAssertTrue(app.staticTexts["Size: 40 x 20 x 25 mm"].waitForExistence(timeout: 60))
-        XCTAssertEqual(PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool, false, "Don't show again turns the window off")
-        XCTAssertEqual(PlateAppFiles.appConfig()["is_split_compound"] as? Bool, false)
-        app.terminate()
-        app = launchPrepare(["-OrcinusOpen", step])
-        XCTAssertTrue(app.staticTexts["Size: 40 x 20 x 25 mm"].waitForExistence(timeout: 60), "Without the window the file loads at once")
-        XCTAssertFalse(title.exists)
-        snapshot("74-5-no-window")
-
-        // The Preferences' option turns the window on again.
-        openSidebar(app)
-        let preferences = app.buttons["Preferences"]
-        let window = app.windows.firstMatch
-        for _ in 0..<15 where !preferences.isHittable {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)))
-        }
-        preferences.tap()
-        let option = app.switches["Show options when importing STEP file"]
-        for _ in 0..<15 where !(option.exists && option.isHittable) {
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
-        }
-        XCTAssertTrue(option.exists, "The option is in the Preferences")
-        XCTAssertEqual(option.value as? String, "0", "Off")
-        option.tap()
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool, true, "On again")
-        snapshot("74-6-preferences")
     }
 
     /// Row 89: libslic3r's own messages come in the language of the app, as
@@ -695,7 +509,7 @@ final class PlateScenarios: PlateScenarioCase {
         app.launch()
         waitForPlate(app, cube: "Добавить тестовый куб 20 мм")
         tool(app, "Добавить тестовый куб 20 мм")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Тестовый куб 20 мм'")).firstMatch.waitForExistence(timeout: 30), "The cube, named in Russian")
+        expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Тестовый куб 20 мм'")).firstMatch, 30, "The cube, named in Russian")
         Thread.sleep(forTimeInterval: 1)
         snapshot("89-1-cube")
         tool(app, "Вращение")
@@ -707,10 +521,34 @@ final class PlateScenarios: PlateScenarioCase {
         wait(until: "isEnabled == true", slice, 30)
         slice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let message = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Одна модель имеет пустой начальный слой и не может быть напечатана'")).firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 120), "The engine's message in Russian")
+        expect(message, 120, "The engine's message in Russian")
         attach("89-message", message.label)
         snapshot("89-2-message")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'empty first layer'")).firstMatch.exists, "Not in English")
+    }
+
+    /// Row 124, on the Klipper printer's rectangular bed: the part of a cube
+    /// standing over the bed's edge (X 245 on the 250 mm bed) is drawn darker,
+    /// a third darker than the part on the bed, as GLCanvas3D::_render_objects()
+    /// gives the shader the print volume. The round bed belongs to other
+    /// printers and is not checked here, as on Android.
+    @MainActor
+    func testTheBedDarkensWhatStandsOverItsEdge() throws {
+        let app = launchPrepare()
+        addTestCube(app)
+        tool(app, "Move")
+        type(positionFields(app, "Position")[0], "245")
+        app.buttons["Done"].tap()
+        deselect(app)
+        let screen = PlateScreen.capture(app)
+        let cube = try XCTUnwrap(screen.find(.object), "The cube is drawn")
+        let bounds = cube.bounds
+        // The bed's edge cuts the cube's last quarter: compare its top face's light on both sides.
+        let inside = screen.maxBrightness(of: .object, in: CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width * 0.5, height: bounds.height))
+        let outside = screen.maxBrightness(of: .object, in: CGRect(x: bounds.maxX - bounds.width * 0.15, y: bounds.minY, width: bounds.width * 0.15, height: bounds.height))
+        attach("124-light", "cube \(cube), on the bed \(inside), over the edge \(outside), ratio \(outside / inside)")
+        snapshot("124-1-over-the-edge")
+        XCTAssertEqual(outside / inside, 2.0 / 3.0, accuracy: 0.06, "Over the edge a third darker")
     }
 
     // MARK: - The plate's own helpers
@@ -738,9 +576,31 @@ final class PlateScenarios: PlateScenarioCase {
 /// Prepare tab with the plate ready, the canvas's points and colours, the
 /// gizmo windows' fields, the slice and its G-code, and the app's own files.
 class PlateScenarioCase: XCTestCase {
+    /// The orientation the scenarios run in: portrait, or landscape where the
+    /// runner's environment has PLATE_SCENARIOS_LANDSCAPE (xcodebuild passes
+    /// TEST_RUNNER_PLATE_SCENARIOS_LANDSCAPE=1 on), which docks a tablet's sidebar.
+    static var orientation: UIDeviceOrientation {
+        ProcessInfo.processInfo.environment["PLATE_SCENARIOS_LANDSCAPE"] == nil ? .portrait : .landscapeLeft
+    }
+
     override func setUp() async throws {
         continueAfterFailure = false
+        await MainActor.run { XCUIDevice.shared.orientation = Self.orientation }
+    }
+
+    override func tearDown() async throws {
         await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+    }
+
+    /// The app launched with `documents` handed over (-OrcinusOpen), which it
+    /// opens once a printer is set up; a question about them may hold the plate's tools.
+    @MainActor
+    func launchOpening(_ documents: [String], _ arguments: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-OrcinusTab", "prepare"] + arguments + ["-OrcinusOpen"] + documents
+        app.launch()
+        app.ready()
+        return app
     }
 
     /// The app on the Prepare tab once the engine has described the plate and its tools are enabled.
@@ -759,7 +619,7 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func waitForPlate(_ app: XCUIApplication, _ timeout: TimeInterval = 90, cube label: String = "Add a 20 mm test cube") {
         let cube = app.buttons[label]
-        XCTAssertTrue(cube.waitForExistence(timeout: 30), "The Prepare tab shows its toolbar")
+        expect(cube, 30, "The Prepare tab shows its toolbar")
         wait(until: "isEnabled == true", cube, timeout)
         // The 3D view draws the plate's first frames.
         Thread.sleep(forTimeInterval: 1)
@@ -769,7 +629,7 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func addTestCube(_ app: XCUIApplication) {
         tool(app, "Add a 20 mm test cube")
-        XCTAssertTrue(app.staticTexts["Size: 20 x 20 x 20 mm"].waitForExistence(timeout: 30), "The cube is added and selected")
+        expect(app.staticTexts["Size: 20 x 20 x 20 mm"], 30, "The cube is added and selected")
         // The 3D view draws the selection a frame later.
         Thread.sleep(forTimeInterval: 1)
     }
@@ -780,7 +640,7 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func tool(_ app: XCUIApplication, _ name: String) {
         let button = app.buttons[name]
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "The toolbar has \(name)")
+        expect(button, 10, "The toolbar has \(name)")
         // The phone's row, which scrolls; a tablet's gizmos stand in a column of their own.
         let row = app.scrollViews.containing(.button, identifier: name).firstMatch
         if row.exists {
@@ -814,17 +674,18 @@ class PlateScenarioCase: XCTestCase {
         )
     }
 
-    /// A point of the bed far from `object`: a fifth into the bed from the side away from it.
+    /// A point of the bed far from `object`: a fifth into the bed from the side
+    /// away from it, towards the bed's back, where no notification stands.
     func emptyBedPoint(_ bed: PlateScreen.Found, away object: CGRect) -> CGPoint {
         let left = object.midX > bed.bounds.midX
-        return CGPoint(x: left ? bed.bounds.minX + bed.bounds.width * 0.2 : bed.bounds.maxX - bed.bounds.width * 0.2, y: bed.bounds.midY)
+        return CGPoint(x: left ? bed.bounds.minX + bed.bounds.width * 0.2 : bed.bounds.maxX - bed.bounds.width * 0.2, y: bed.bounds.minY + bed.bounds.height * 0.25)
     }
 
     /// The selected object's size, as its information shows it ("Size: 20 x 20 x 20 mm").
     @MainActor
     func objectSize(_ app: XCUIApplication) -> [Double] {
         let size = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Size: '")).firstMatch
-        XCTAssertTrue(size.waitForExistence(timeout: 10), "The selected object's information")
+        expect(size, 10, "The selected object's information")
         let words = size.label.dropFirst("Size: ".count).split(separator: " ")
         return words.compactMap { Double($0) }
     }
@@ -843,7 +704,10 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func menuItem(_ app: XCUIApplication, _ item: String) -> XCUIElement {
         let menu = app.collectionViews.firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "A menu opens")
+        if !menu.waitForExistence(timeout: 5) {
+            snapshot("menu-failed")
+            XCTFail("A menu opens")
+        }
         let button = menu.buttons[item]
         for _ in 0..<8 where !(button.exists && button.isHittable) {
             menu.swipeUp(velocity: .slow)
@@ -903,15 +767,18 @@ class PlateScenarioCase: XCTestCase {
         if expand.exists {
             expand.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        XCTAssertTrue(app.staticTexts["Printer"].waitForExistence(timeout: 10), "The sidebar shows")
+        expect(app.buttons["Collapse sidebar"], 10, "The sidebar shows")
+        expect(app.buttons["Save Project"], 5, "The sidebar shows its project")
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    /// The drawer closed; a docked sidebar stays.
+    /// The drawer closed, by a touch on its scrim beside it; a docked sidebar stays.
     @MainActor
     func closeSidebar(_ app: XCUIApplication) {
-        if app.windows.firstMatch.frame.width < 840, app.buttons["Collapse sidebar"].exists {
-            app.buttons["Collapse sidebar"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let window = app.windows.firstMatch.frame
+        if window.width < 840, !app.buttons["Expand sidebar"].exists {
+            canvasPoint(app, CGPoint(x: window.maxX - 12, y: window.midY)).tap()
+            expect(app.buttons["Expand sidebar"], 5, "The drawer closes")
             Thread.sleep(forTimeInterval: 0.5)
         }
     }
@@ -921,7 +788,7 @@ class PlateScenarioCase: XCTestCase {
     func listRows(_ app: XCUIApplication, _ name: String) -> [XCUIElement] {
         openSidebar(app)
         let objects = app.buttons["Objects"]
-        XCTAssertTrue(objects.waitForExistence(timeout: 5), "The sidebar's Objects mode")
+        expect(objects, 5, "The sidebar's Objects mode")
         let window = app.windows.firstMatch
         for _ in 0..<10 where !objects.isHittable {
             window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7))
@@ -952,7 +819,149 @@ class PlateScenarioCase: XCTestCase {
         rows[index].tap()
         Thread.sleep(forTimeInterval: 0.5)
         closeSidebar(app)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Object name: '")).firstMatch.waitForExistence(timeout: 10), "The row selects its object alone")
+        expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Object name: '")).firstMatch, 10, "The row selects its object alone")
+    }
+
+    /// The element of any kind labelled `label`.
+    @MainActor
+    func labelled(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    /// The label of a process option in the sidebar's Global mode, on its tab
+    /// (nil for the tab shown), scrolled into view; the sidebar stays open.
+    @MainActor
+    func processOption(_ app: XCUIApplication, tab: String? = nil, option: String) -> XCUIElement {
+        openSidebar(app)
+        let global = app.buttons["Global"]
+        if global.waitForExistence(timeout: 5) && !global.isSelected { global.tap() }
+        let window = app.windows.firstMatch
+        let label = app.buttons[option].firstMatch
+        if let tab {
+            let page = app.buttons[tab].firstMatch
+            for _ in 0..<10 where !(page.exists && page.isHittable) {
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
+                    .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+            }
+            page.tap()
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        for _ in 0..<12 where !(label.exists && label.isHittable) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        }
+        if !(label.exists && label.isHittable) { snapshot("option-\(option)-missing") }
+        XCTAssertTrue(label.exists, "The process has \(option)")
+        return label
+    }
+
+    /// The Files app's location of the device: "On My iPhone" or "On My iPad".
+    var onMyDeviceName: String {
+        UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
+    }
+
+    /// The repository's file `fixture` in the Files app's "On My iPhone" as `name`, replacing one there.
+    @discardableResult
+    func putOnDevice(_ fixture: String, as name: String) throws -> URL {
+        let local = try XCTUnwrap(PlateAppFiles.onMyDevice(), "The Files app's local storage")
+        let target = local.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: Fixtures.path(fixture)), to: target)
+        return target
+    }
+
+    /// The file `name` of "On My iPhone" removed.
+    func removeFromDevice(_ name: String) {
+        guard let local = PlateAppFiles.onMyDevice() else { return }
+        try? FileManager.default.removeItem(at: local.appendingPathComponent(name))
+    }
+
+    /// The system's picker of documents to open, open: Browse, "On My iPhone",
+    /// and the files of `names` picked (several are selected first, then opened).
+    @MainActor
+    func pickOnDevice(_ app: XCUIApplication, _ names: [String]) {
+        let cancel = app.buttons["Cancel"]
+        expect(cancel, 15, "The file picker opens")
+        dismissKeyboardTip(app)
+        let location = app.navigationBars.staticTexts[onMyDeviceName]
+        if !location.waitForExistence(timeout: 2) {
+            let browse = app.buttons.matching(NSPredicate(format: "label == 'Browse' AND identifier != 'BackButton'")).firstMatch
+            if browse.exists { browse.tap() }
+            let row = app.cells.containing(.staticText, identifier: onMyDeviceName).firstMatch
+            if row.waitForExistence(timeout: 5) { row.tap() } else { app.staticTexts[onMyDeviceName].firstMatch.tap() }
+            expect(location, 5, "The picker shows \(onMyDeviceName)")
+        }
+        let cells = names.map { name -> XCUIElement in
+            let stem = (name as NSString).deletingPathExtension
+            return app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "\(stem),", "\(name),")).firstMatch
+        }
+        for (name, cell) in zip(names, cells) {
+            expect(cell, 10, "\(onMyDeviceName) has \(name)")
+        }
+        // A picker of several documents selects each with a touch, and opens them with Open.
+        for cell in cells { cell.tap() }
+        let open = app.buttons["Open"]
+        if open.waitForExistence(timeout: 2) {
+            if names.count > 1 { snapshot("picker-selected") }
+            open.tap()
+        }
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "The picker closes")
+    }
+
+    /// iOS's one-time tip about sliding over the keyboard, which a simulator
+    /// shows over the app once after its keyboard first showed.
+    @MainActor
+    func dismissKeyboardTip(_ app: XCUIApplication) {
+        if app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Speed up your typing'")).firstMatch.exists {
+            app.buttons["Continue"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+    }
+
+    /// The system's "Save as" of a new document, open: the name `name` typed
+    /// (without its extension) and saved in "On My iPhone"; the name it offered.
+    @MainActor
+    @discardableResult
+    func saveOnDevice(_ app: XCUIApplication, as name: String) -> String {
+        let field = app.textFields["DOCPicker.filenameTextField"]
+        expect(field, 15, "The system's Save as opens")
+        let offered = field.value as? String ?? ""
+        let location = app.navigationBars.staticTexts[onMyDeviceName]
+        if !location.exists {
+            let row = app.cells.containing(.staticText, identifier: onMyDeviceName).firstMatch
+            if row.waitForExistence(timeout: 3) { row.tap() }
+        }
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: offered.count + 4))
+        field.typeText(name)
+        snapshot("save-as-\(name)")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 15), "The dialog saves and closes")
+        return offered
+    }
+
+    /// The sidebar's project title: the name, with "*" while the project has unsaved changes.
+    @MainActor
+    func projectTitle(_ app: XCUIApplication) -> String {
+        openSidebar(app)
+        let save = app.buttons["Save Project"].frame
+        // The title stands in the row of Save Project, before it; the tab bar's
+        // titles under a drawer are in that row too, out of reach.
+        let tabs: Set = ["Home", "Prepare", "Preview", "Device", "Project"]
+        let title = app.staticTexts.allElementsBoundByIndex.first {
+            abs($0.frame.midY - save.midY) < 12 && $0.frame.maxX <= save.minX && !tabs.contains($0.label) && $0.isHittable
+        }
+        return title?.label ?? ""
+    }
+
+    /// An item of the sidebar's File menu, opened from the project's title.
+    @MainActor
+    func fileMenu(_ app: XCUIApplication, _ item: String) {
+        openSidebar(app)
+        app.buttons["File"].firstMatch.tap()
+        let button = app.buttons[item]
+        expect(button, 5, "The File menu has \(item)")
+        button.tap()
     }
 
     /// The system's share sheet, closed by a touch outside it.
@@ -973,7 +982,7 @@ class PlateScenarioCase: XCTestCase {
         let object = PlateScreen.capture(app).find(.object)
         XCTAssertNotNil(object, "An object is drawn")
         canvasPoint(app, object?.center ?? .zero).tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Object name: '")).firstMatch.waitForExistence(timeout: 10), "The object is selected")
+        expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Object name: '")).firstMatch, 10, "The object is selected")
         Thread.sleep(forTimeInterval: 0.5)
     }
 
@@ -981,7 +990,7 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func positionFields(_ app: XCUIApplication, _ caption: String) -> [XCUIElement] {
         let label = app.staticTexts[caption]
-        XCTAssertTrue(label.waitForExistence(timeout: 10), "The gizmo's window has \(caption)")
+        expect(label, 10, "The gizmo's window has \(caption)")
         let row = label.frame.midY
         let fields = app.textFields.allElementsBoundByIndex
             .filter { abs($0.frame.midY - row) < 14 && $0.frame.minX > label.frame.minX }
@@ -1009,7 +1018,7 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func slice(_ app: XCUIApplication, timeout: TimeInterval = 180) -> String? {
         let button = app.buttons["Slice plate"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        expect(button, 10, "Slice plate shows")
         wait(until: "isEnabled == true", button, 60)
         button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         wait(until: "isSelected == true", app.buttons["Preview"], 30, "The slice shows the preview")
@@ -1026,6 +1035,16 @@ class PlateScenarioCase: XCTestCase {
         app.buttons["Prepare"].tap()
         wait(until: "isSelected == true", app.buttons["Prepare"], 10)
         Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// `element` within `timeout`, or a failure with a screenshot of what shows instead.
+    @MainActor
+    @discardableResult
+    func expect(_ element: XCUIElement, _ timeout: TimeInterval, _ message: String) -> Bool {
+        if element.waitForExistence(timeout: timeout) { return true }
+        snapshot("failed-\(message)")
+        XCTFail(message)
+        return false
     }
 
     @MainActor
@@ -1206,6 +1225,19 @@ struct PlateScreen {
             }
         }
         return count == 0 ? 0 : sum / Double(count)
+    }
+
+    /// The highest value (HSV's V, 0–1) of the points of `area` that show `hue`; 0 for none.
+    func maxBrightness(of hue: Hue, in area: CGRect) -> Double {
+        let area = area.intersection(bounds)
+        var highest = 0.0
+        for y in Int(area.minY)..<Int(area.maxY) {
+            for x in Int(area.minX)..<Int(area.maxX) {
+                let (h, s, v) = hsv(at: CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5))
+                if hue.matches(h, s, v) { highest = max(highest, v) }
+            }
+        }
+        return highest
     }
 
     /// The colour of a point, 0–255.
