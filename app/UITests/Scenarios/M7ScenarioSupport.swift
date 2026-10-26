@@ -432,6 +432,92 @@ final class M7Steps {
         Thread.sleep(forTimeInterval: 1)
     }
 
+    /// The object row at `index` (from the top) of the object list given
+    /// `filament` of the plate's `count`, through its menu's "Change Filament",
+    /// whose items are the filaments' presets in their order. (The swatch of
+    /// the filament column opens SwiftUI's menu, whose items XCUITest does not list.)
+    func setFilament(ofObjectRow index: Int, to filament: Int, of count: Int, preset: String = "Generic PLA") {
+        let sidebarEnd = app.buttons["File"].frame.maxX
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Test cube' OR label == 'Cube'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.minX < sidebarEnd }
+            .sorted { $0.frame.minY < $1.frame.minY }
+        guard let row = rows.getOrNil(index) else {
+            XCTFail("The object list has an object row \(index)")
+            return
+        }
+        let rowMid = row.frame.midY
+        waitIdle()
+        row.press(forDuration: 1.2)
+        let change = app.buttons["Change Filament"]
+        // The menu is taller than the window: a drag inside it brings its lower items up.
+        let rename = app.buttons["Rename"]
+        for _ in 0..<4 where !(change.exists && change.isHittable) {
+            guard rename.waitForExistence(timeout: 5) else { break }
+            let x = rename.frame.midX
+            let origin = window.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: x, dy: window.frame.height * 0.8))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: window.frame.height * 0.3)))
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        XCTAssertTrue(change.waitForExistence(timeout: 5), "The object's menu has Change Filament")
+        change.tap()
+        Thread.sleep(forTimeInterval: 1)
+        // The submenu's items come last, in their order.
+        let items = app.buttons.matching(NSPredicate(format: "label == %@", preset)).allElementsBoundByIndex.suffix(count)
+            .sorted { $0.frame.minY < $1.frame.minY }
+        XCTAssertEqual(items.count, count, "Change Filament lists every filament")
+        items.getOrNil(filament - 1)?.tap()
+        // The row's swatch shows the filament.
+        XCTAssertTrue(eventually(5) {
+            app.buttons.matching(NSPredicate(format: "label == %@", String(filament))).allElementsBoundByIndex
+                .contains { $0.frame.minX > row.frame.maxX && $0.frame.maxX <= sidebarEnd && abs($0.frame.midY - rowMid) < 16 }
+        }, "The object takes filament \(filament)")
+    }
+
+    /// The plate's filaments brought back to one: every slot after the first
+    /// deleted with the "Delete" of its edit button's menu. The filaments are
+    /// the app's presets, which outlive a launch.
+    func keepOneFilament() {
+        openSidebar()
+        scrollSidebarToTop()
+        for _ in 0..<6 {
+            let slots = app.buttons.matching(NSPredicate(format: "label MATCHES '^[0-9]$'")).allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.minX < 60 && $0.frame.width < 30 }
+                .sorted { $0.frame.minY < $1.frame.minY }
+            guard slots.count > 1, let last = slots.last else { return }
+            let edit = app.buttons.matching(NSPredicate(format: "label == 'Click to edit preset'")).allElementsBoundByIndex
+                .first { abs($0.frame.midY - last.frame.midY) < 20 }
+            guard let edit else {
+                XCTFail("Filament \(last.label) has its edit button")
+                return
+            }
+            edit.tap()
+            let delete = app.buttons["Delete"]
+            XCTAssertTrue(delete.waitForExistence(timeout: 5), "The filament's menu has Delete")
+            delete.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+    }
+
+    /// The text that follows the one labelled `label` in the page, as a value follows its label.
+    func valueAfter(_ label: String) -> String? {
+        let texts = app.staticTexts.allElementsBoundByIndex
+        guard let index = texts.firstIndex(where: { $0.label == label }), index + 1 < texts.count else { return nil }
+        return texts[index + 1].label
+    }
+
+    /// The duration that follows `label` ("Total time:"), in seconds.
+    func durationAfter(_ label: String) -> Int? {
+        valueAfter(label).flatMap(m7Seconds)
+    }
+
+    /// The print time of the plate the preview shows: the summary's figure over "Print time".
+    func printTime() -> Int? {
+        let texts = app.staticTexts.allElementsBoundByIndex
+        guard let index = texts.firstIndex(where: { $0.label == "Print time" }), index > 0 else { return nil }
+        return m7Seconds(texts[index - 1].label)
+    }
+
     // MARK: Slicing
 
     /// Where Prepare's Slice button stands: at the bottom of its canvas, or in
@@ -459,6 +545,11 @@ final class M7Steps {
         wait("isSelected == true", app.buttons["Preview"], timeout, "The slice shows its preview")
         XCTAssertTrue(app.descendants(matching: .any)["Layer slider"].waitForExistence(timeout: timeout), "The preview shows the toolpaths")
         Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Whether the preview shows the statistics of all plates (GCodeViewer::render_all_plates_stats()).
+    var statisticsShown: Bool {
+        app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Total Estimation'")).firstMatch.exists
     }
 
     /// Whether the slicing notification shows ("Slicing: 42%").
@@ -768,6 +859,31 @@ struct M7Pixels {
         }
         return count
     }
+}
+
+/// A duration as OrcaSlicer's short_time() writes it ("1h4m53s", "9m51s", "23s"), in seconds.
+func m7Seconds(_ text: String) -> Int? {
+    let units: [Character: Int] = ["d": 86_400, "h": 3_600, "m": 60, "s": 1]
+    var total = 0
+    var digits = ""
+    var any = false
+    for character in text.trimmingCharacters(in: .whitespaces) {
+        if character.isNumber {
+            digits.append(character)
+        } else if let unit = units[character], let value = Int(digits) {
+            total += value * unit
+            digits = ""
+            any = true
+        } else {
+            return nil
+        }
+    }
+    return any && digits.isEmpty ? total : nil
+}
+
+extension Array {
+    /// Kotlin's getOrNull().
+    fileprivate func getOrNil(_ index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
 
 /// The hexadecimal MD5 of the data, in capitals, as Orca writes a G-code's.

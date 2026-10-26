@@ -225,6 +225,78 @@ final class PlatesScenarios: M7ScenarioCase {
         steps.shot("167-5-plate-deleted")
     }
 
+    /// Row 169: the Slice button's arrow chooses between slicing the plate and
+    /// slicing all of them; "Slice all" slices every plate with objects in turn,
+    /// leaves the last plate current and shows the preview once done; a plate
+    /// whose slice still applies shows it at once, and one that changed slices
+    /// again when it is picked in the preview.
+    @MainActor
+    func testSlicingEveryPlate() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        steps.addPlate()
+        steps.addCube()
+        steps.addPlate()
+        steps.waitIdle()
+
+        // The third plate is empty: "Slice plate" is off, its arrow is not.
+        let slice = steps.prepareSliceButton()
+        XCTAssertFalse(slice.isEnabled, "An empty plate does not slice")
+        let arrow = steps.shown(.button, "Slice all, Slice plate", where: { $0.midY > steps.window.frame.height / 2 || $0.midY < 130 })
+        XCTAssertTrue(arrow.isEnabled, "The arrow chooses what the button slices")
+        steps.touch(arrow)
+        let all = steps.app.buttons.matching(NSPredicate(format: "label == 'Slice all'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(all, "The menu offers Slice all")
+        XCTAssertTrue(steps.app.buttons.matching(NSPredicate(format: "label == 'Slice plate' AND selected == true")).count > 0, "Slice plate is the one chosen")
+        steps.shot("169-1-slice-menu")
+        all?.tap()
+        Thread.sleep(forTimeInterval: 1)
+        let sliceAll = steps.prepareSliceButton("Slice all")
+        XCTAssertTrue(sliceAll.exists && sliceAll.isEnabled, "The button now slices all, and can")
+        if !steps.compact {
+            // A wide window's tab bar has the same button, with the same choice.
+            let tabBar = steps.shown(.button, "Slice all", where: { $0.midY < 130 })
+            XCTAssertTrue(tabBar.exists, "The tab bar's Slice button slices all too")
+        }
+        steps.shot("169-2-slice-all-chosen")
+
+        // Slice all: the preview opens once every plate is sliced, on the
+        // statistics of all plates, which "Slice all" picks (row 170).
+        steps.touch(sliceAll)
+        XCTAssertTrue(steps.eventually(300) { steps.previewShown && !steps.slicing && steps.statisticsShown }, "Every plate is sliced, and the preview shows their statistics")
+        XCTAssertFalse(steps.stripPlates().contains { $0.isSelected }, "No plate is picked while the statistics show")
+        steps.shot("169-3-all-sliced")
+        steps.app.buttons["Prepare"].tap()
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(3).isSelected }, "The last plate is the current one")
+        steps.app.buttons["Preview"].tap()
+
+        // The plates sliced show their toolpaths at once, without a slice again.
+        for number in [1, 2] {
+            steps.touch(steps.stripPlate(number))
+            XCTAssertTrue(steps.eventually(10) { steps.stripPlate(number).isSelected && steps.app.descendants(matching: .any)["Layer slider"].exists }, "Plate \(number)'s slice shows")
+            XCTAssertFalse(steps.slicing, "Plate \(number) is not sliced again")
+            XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '100 · 20.00 mm'")).firstMatch.exists, "Plate \(number) has its 100 layers")
+            steps.shot("169-4-plate-\(number)")
+        }
+
+        // A cube more on the second plate: picked in the preview, the plate slices again by itself.
+        steps.app.buttons["Prepare"].tap()
+        steps.touch(steps.stripPlate(2))
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(2).isSelected })
+        steps.addCube()
+        steps.touch(steps.stripPlate(1))
+        XCTAssertTrue(steps.eventually(5) { steps.stripPlate(1).isSelected })
+        steps.waitIdle()
+        steps.app.buttons["Preview"].tap()
+        XCTAssertTrue(steps.eventually(10) { steps.app.descendants(matching: .any)["Layer slider"].exists }, "The first plate keeps its slice")
+        steps.touch(steps.stripPlate(2))
+        steps.waitForSliceStartedByItself()
+        XCTAssertTrue(steps.stripPlate(2).isSelected)
+        steps.shot("169-5-second-plate-sliced-again")
+    }
+
     /// The cubes the object list shows selected.
     @MainActor
     private func selectedCubes(_ steps: M7Steps) -> Int {
