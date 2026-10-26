@@ -485,7 +485,41 @@ private struct PlateDialogs: ViewModifier {
         var archivePreview: ArchivePreview? { if case .archivePreview(let value) = self { value } else { nil } }
         var reloadPickFile: SettingsDialog? { if case .reloadPickFile(let value) = self { value } else { nil } }
         var reloadReplace: SettingsDialog? { if case .reloadReplace(let value) = self { value } else { nil } }
+
+        /// Which of the dialogs this is, whatever it shows.
+        var kind: Int {
+            switch self {
+            case .loadProgress: 0
+            case .notice: 1
+            case .question: 2
+            case .stepMesh: 3
+            case .objColor: 4
+            case .saveChanges: 5
+            case .restoreBackup: 6
+            case .presetChanges: 7
+            case .profileUpdates: 8
+            case .projectDrop: 9
+            case .archivePreview: 10
+            case .reloadPickFile: 11
+            case .reloadReplace: 12
+            }
+        }
     }
+
+    /// iOS: the dialog on the screen, which follows `shown`. UIKit presents
+    /// one view controller at a time and drops a presentation asked for while
+    /// another one comes or goes, as SwiftUI asks when one dialog takes
+    /// another's place in a single update, where Compose swaps them at once:
+    /// the restore question of a start, taken over by the question of a
+    /// document handed over with it, left neither on the screen and the plate
+    /// waiting for an answer. So a dialog of another kind comes once the one
+    /// before has gone, and none comes sooner than UIKit's transition after
+    /// the last change.
+    @State private var presented: Shown?
+    @State private var presentedAt = Date.distantPast
+
+    /// How long UIKit takes to present or dismiss a dialog, with a margin.
+    private static let transition: TimeInterval = 0.6
 
     private var shown: Shown? {
         let plate = shell.plate
@@ -529,8 +563,27 @@ private struct PlateDialogs: ViewModifier {
         }
     }
 
+    /// `presented` follows `shown`: at once to nothing or to the same dialog
+    /// with other contents; to another dialog after the one shown has gone.
+    private func follow() async {
+        let target = shown
+        if presented == target { return }
+        if let current = presented, let target, current.kind != target.kind {
+            presented = nil
+            presentedAt = .now
+        }
+        if target != nil && presented == nil {
+            let wait = presentedAt.addingTimeInterval(Self.transition).timeIntervalSinceNow
+            if wait > 0 {
+                do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            }
+        }
+        presented = target
+        presentedAt = .now
+    }
+
     func body(content: Content) -> some View {
-        let shown = shown
+        let shown = presented
         let objColorPrompt = shell.objColorPrompt
         content
             .loadProgressDialog(progress: shown?.loadProgress, onCancel: { shell.cancelLoad() })
@@ -589,6 +642,7 @@ private struct PlateDialogs: ViewModifier {
                 dialog: shown?.reloadReplace,
                 onAnswer: { shell.reloadReplace($0) }
             )
+            .task(id: self.shown) { await follow() }
     }
 }
 
