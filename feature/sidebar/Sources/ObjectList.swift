@@ -5,6 +5,9 @@ import CoreModel
 import CoreUI
 import Domain
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// What the object list asks of the app, as OrcaSlicer's object list does of the plater.
 final class ObjectListActions: @unchecked Sendable {
@@ -1607,10 +1610,11 @@ private func meshWarning(_ errors: MeshErrors, _ catalog: OrcaCatalog, _ onRepai
 /// printable check box.
 ///
 /// iOS: a tap selects the row and a second one soon after activates it; a long
-/// press (LongPressGesture) opens the row's menu, iOS's own at the row's top
-/// left as OrcaContextMenu opens at IntOffset.Zero, or, on a row that can be
-/// dragged, starts the drag (a DragGesture after it), which goes onto the row
-/// it is dropped on.
+/// press opens the row's menu, iOS's own at the row's top left as
+/// OrcaContextMenu opens at IntOffset.Zero, or, on a row that can be dragged,
+/// starts the drag of the finger that held it, which goes onto the row it is
+/// dropped on. UIKit's recognizers take the touches (RowTap, RowHold), so a
+/// finger that moves before the press is long scrolls the list.
 private struct ObjectListRow: View {
     let name: String
     /// The bitmaps before the name (ObjectDataViewModelNode's m_bmp), in their own colours but for `iconTint`.
@@ -1650,7 +1654,6 @@ private struct ObjectListRow: View {
     @State private var touch = RowTouch()
     /// LocalHapticFeedback's LongPress, once per drag a long press starts.
     @State private var holds = 0
-    @GestureState private var pressing = false
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -1799,14 +1802,15 @@ private struct ObjectListRow: View {
         // long press opens its menu, which acts on the object it was opened
         // over; a row held and moved goes onto the row it is dropped on
         // (OnBeginDrag(), OnDropPossible(), OnDrop()).
-        .gesture(rowGesture)
-        .onChange(of: pressing) { _, pressing in
-            // The press ended without its end, as a drag the system cancelled: Kotlin's drag() not completed.
-            if !pressing {
-                touch.down = nil
-                release(completed: false)
-            }
-        }
+        //
+        // iOS: SwiftUI's LongPressGesture sequenced before a DragGesture, with an
+        // exclusive TapGesture after it, got no touch of the row in the list's
+        // scroll view, neither the tap nor the long press, and kept the list from
+        // scrolling under the finger.
+        #if canImport(UIKit)
+        .gesture(RowTap(onTap: tapped))
+        .gesture(RowHold(onBegan: held, onChanged: moved, onEnded: release))
+        #endif
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { bounds in
@@ -1828,31 +1832,13 @@ private struct ObjectListRow: View {
         }
     }
 
-    /// Kotlin's awaitEachGesture: a long press, then the drag of the finger that
-    /// held the row; a tap when the press ends before it is long.
-    private var rowGesture: some Gesture {
-        LongPressGesture(minimumDuration: longPressTimeout, maximumDistance: touchSlop)
-            .onEnded { _ in held() }
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .local))
-            .updating($pressing) { _, pressing, _ in pressing = true }
-            .onChanged { value in
-                switch value {
-                case .first:
-                    // awaitFirstDown(): when the finger went down, which a second tap counts from.
-                    if touch.down == nil { touch.down = ProcessInfo.processInfo.systemUptime }
-                case .second(_, let change):
-                    if let change { moved(change) }
-                }
-            }
-            .onEnded { _ in release(completed: true) }
-            .exclusively(before: TapGesture().onEnded { tapped() })
-    }
-
-    /// The press lifted before it was long: a click, and a second one soon after activates the row.
-    private func tapped() {
+    /// The press lifted before it was long: a click, and a second one soon after
+    /// activates the row. `down` is when its finger went down (awaitFirstDown()),
+    /// which a second tap counts from.
+    private func tapped(down: TimeInterval) {
+        // A press that was held is no tap: Kotlin's gesture ends with the long press.
+        if touch.heldAt >= down { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let down = touch.down ?? now
-        touch.down = nil
         onClick()
         if let activate = onDoubleClick, down - touch.lastTap <= doubleTapTimeout {
             touch.lastTap = 0
@@ -1864,7 +1850,7 @@ private struct ObjectListRow: View {
 
     /// awaitLongPressOrCancellation() returned the held finger.
     private func held() {
-        touch.down = nil
+        touch.heldAt = ProcessInfo.processInfo.systemUptime
         onLongClick()
         guard let dragging = drag, dragging.drag.enabled else {
             if menu != nil { menuOpen = true }
@@ -1876,13 +1862,14 @@ private struct ObjectListRow: View {
         if dragging.drag.dragged != dragging.row { dragging.drag.dragged = dragging.row }
     }
 
-    /// drag(held.id) { change -> … }: the finger moved, past the touch slop once, onto the row under it.
-    private func moved(_ change: DragGesture.Value) {
+    /// drag(held.id) { change -> … }: the finger moved, past the touch slop once,
+    /// onto the row under it; `start` is where it held the row, both in the row's space.
+    private func moved(from start: CGPoint, to location: CGPoint) {
         guard let dragging = touch.dragging else { return }
-        let distance = hypot(change.location.x - change.startLocation.x, change.location.y - change.startLocation.y)
+        let distance = hypot(location.x - start.x, location.y - start.y)
         if !touch.moved && distance > touchSlop { touch.moved = true }
         if touch.moved {
-            let under = dragging.drag.rowAt(touch.top + change.location.y)
+            let under = dragging.drag.rowAt(touch.top + location.y)
             let target = under.flatMap { $0 != dragging.row && dragging.drag.canDrop(dragging.row, $0) ? $0 : nil }
             // mutableStateOf() tells its readers of a new value alone.
             if dragging.drag.target != target { dragging.drag.target = target }
@@ -1913,8 +1900,8 @@ private final class RowTouch {
     var top: CGFloat = 0
     /// When the last tap lifted, which a second one counts from.
     var lastTap: TimeInterval = 0
-    /// When the finger of the press went down.
-    var down: TimeInterval?
+    /// When the last long press began, which ends the tap of its finger.
+    var heldAt: TimeInterval = -1
     /// The drag a long press started, and whether the finger moved past the touch slop.
     var dragging: RowDrag?
     var moved = false
@@ -1930,6 +1917,73 @@ private let touchSlop: CGFloat = 8
 /// The long press: iOS's own (UILongPressGestureRecognizer's 0.5 s), as
 /// Compose's ViewConfiguration takes Android's.
 private let longPressTimeout: Double = 0.5
+
+#if canImport(UIKit)
+/// A tap of the row, the finger up before the press is long: UIKit's tap,
+/// which fails once the finger moves; a press held long enough the row takes
+/// for no tap (RowTouch.heldAt).
+private struct RowTap: UIGestureRecognizerRepresentable {
+    /// The tap, with the time its finger went down (the system's uptime).
+    let onTap: (_ down: TimeInterval) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> RowTapRecognizer {
+        RowTapRecognizer()
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: RowTapRecognizer, context: Context) {
+        if recognizer.state == .ended { onTap(recognizer.down ?? ProcessInfo.processInfo.systemUptime) }
+    }
+}
+
+private final class RowTapRecognizer: UITapGestureRecognizer {
+    /// When the finger went down: a UIEvent's timestamp counts the system's uptime.
+    private(set) var down: TimeInterval?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        down = event.timestamp
+        super.touchesBegan(touches, with: event)
+    }
+}
+
+/// awaitLongPressOrCancellation() and the drag of the finger that held the
+/// row: UIKit's long press, which fails when the finger moves past the touch
+/// slop before it is long (the list scrolls), and then reports the finger as
+/// it moves until it lifts (`completed`) or the system takes the touch.
+private struct RowHold: UIGestureRecognizerRepresentable {
+    let onBegan: () -> Void
+    /// Where the finger held the row and where it is, in the row's space.
+    let onChanged: (_ start: CGPoint, _ location: CGPoint) -> Void
+    let onEnded: (_ completed: Bool) -> Void
+
+    final class Coordinator {
+        var start = CGPoint.zero
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = longPressTimeout
+        recognizer.allowableMovement = touchSlop
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        let location = context.converter.localLocation
+        switch recognizer.state {
+        case .began:
+            context.coordinator.start = location
+            onBegan()
+        case .changed: onChanged(context.coordinator.start, location)
+        case .ended: onEnded(true)
+        case .cancelled, .failed: onEnded(false)
+        default: break
+        }
+    }
+}
+#endif
 
 /// The width of a column's cell, a finger's reach.
 private let columnWidth: CGFloat = 32
