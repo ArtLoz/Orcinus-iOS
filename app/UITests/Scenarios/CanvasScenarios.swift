@@ -33,6 +33,8 @@ class CanvasMenuScenarioCase: XCTestCase {
             clean.launchArguments = ["-OrcinusTab", "prepare"]
             clean.launch()
             clean.ready()
+            // Declined, the backup goes a moment later.
+            settle(3)
             clean.terminate()
         }
         launched = XCUIApplication()

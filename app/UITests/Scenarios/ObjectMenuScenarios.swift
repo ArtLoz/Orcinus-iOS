@@ -19,9 +19,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // A cylinder part, selected alone in the list.
         openObjectList()
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add part")
-        chooseSheetRow("Cylinder")
+        addPart(to: "Test cube 20 mm", "Add part", "Cylinder")
         let part = listRow("Generic-Cylinder")
         XCTAssertTrue(part.waitForExistence(timeout: 15), "The part is listed under the cube")
         tapListRow("Generic-Cylinder")
@@ -182,7 +180,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openObjectList()
         openListMenu("cube-and-tower.obj")
         chooseMenuItem("Mirror")
-        chooseMenuItem("Along X axis")
+        chooseMenuItem("Along X Axis")
         closeSidebar()
         settle()
         snapshot("151-11-mirrored")
@@ -306,7 +304,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         closeSidebar()
         tapCanvasButton("Undo")
         settle()
-        chooseFromListMenu("two-cubes.obj", "Split", "To objects")
+        chooseFromListMenu("two-cubes.obj", "Split", "To Objects")
         settle(2)
         snapshot("152-2-split-to-objects")
         openObjectList()
@@ -429,9 +427,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // A part of the first cube copied into the second: it joins it.
         openObjectList()
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add part")
-        chooseSheetRow("Cube")
+        addPart(to: "Test cube 20 mm", "Add part", "Cube")
         let part = listRow("Generic-Cube")
         XCTAssertTrue(part.waitForExistence(timeout: 15), "The part is listed")
         openListMenu("Generic-Cube")
@@ -482,7 +478,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         let items = allMenuItems()
         print("Menu of the selection: \(items)")
         let expected = [
-            "Cut", "Copy", "Paste", "Clone selected", "Assemble", "Center", "Drop", "Fix Model", "Delete", "Printable", "Auto Drop",
+            "Cut", "Copy", "Paste", "Clone Selected", "Assemble", "Center", "Drop", "Fix Model", "Delete", "Printable", "Auto Drop",
             "Edit Process Settings", "Copy Process Settings", "Paste Process Settings", "Replace all with 3D files...",
             "Export as one STL...", "Export as STLs...", "Export as one DRC...", "Export as DRCs...",
         ]
@@ -499,7 +495,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         snapshot("132-2-selection-menu-of-the-list")
         let listItems = allMenuItems()
         print("Menu of the selection in the list: \(listItems)")
-        XCTAssertEqual(listItems.filter { expected.contains($0) }, expected.filter { $0 != "Clone selected" }, "\(listItems)")
+        XCTAssertEqual(listItems.filter { expected.contains($0) }, expected.filter { $0 != "Clone Selected" }, "\(listItems)")
         dismissMenu()
         closeSidebar()
         setViewSwitches(["Labels": false])
@@ -563,7 +559,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         let before = cubeLabelCentres()
         XCTAssertEqual(before.count, 2, "Two cubes")
         let from = windowPoint(before[0])
-        from.press(forDuration: 0.6, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 60)), withVelocity: .slow, thenHoldForDuration: 0.3)
         settle(2)
         snapshot("133-4-dragged")
         let after = cubeLabelCentres()
@@ -588,9 +584,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         resetViewMenu()
         addTestCube()
         openObjectList()
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add part")
-        chooseSheetRow("Cylinder")
+        addPart(to: "Test cube 20 mm", "Add part", "Cylinder")
         XCTAssertTrue(listRow("Generic-Cylinder").waitForExistence(timeout: 15), "The part is listed")
         tapListRow("Generic-Cylinder")
         waitFor(10, "The part is described") { self.infoLines().first == "Part name: Generic-Cylinder" }
@@ -617,9 +611,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openListMenu("Generic-Cylinder")
         chooseMenuItem("Delete")
         XCTAssertTrue(listRow("Generic-Cylinder").waitForNonExistence(timeout: 15))
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add negative part")
-        chooseSheetRow("Cylinder")
+        addPart(to: "Test cube 20 mm", "Add negative part", "Cylinder")
         settle(2)
         XCTAssertTrue(app.buttons.matching(identifier: "Test cube 20 mm").element(boundBy: 1).waitForExistence(timeout: 15), "The cube's own mesh is listed beside the negative part")
         openListMenu("Test cube 20 mm", index: 1)
@@ -639,6 +631,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
     func testPrintableFilamentFlushAndProcessSettings() throws {
         launchOnPrepare()
         resetViewMenu()
+        resetFilaments()
         setViewSwitches(["Labels": true])
         addTestCube()
         openCanvasMenu("Test cube 20 mm")
@@ -669,7 +662,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         snapshot("157-4-flush-options")
         let options = menuItems()
         print("Flush Options: \(options)")
-        XCTAssertTrue(options.contains("Flush into objects' infill"), "\(options)")
+        XCTAssertTrue(options.contains { $0.lowercased() == "flush into objects' infill" }, "\(options)")
         chooseMenuItem("Flush into objects' infill")
         settle()
         openCanvasMenu("Test cube 20 mm")
@@ -736,8 +729,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         tapCanvasButton("Redo")
         waitFor(20, "Redo simplifies again") { self.number(in: self.infoLines().last) == simplified }
 
-        // The cube subdivided.
+        // The cube subdivided; added, it stands where the sphere is.
         addTestCube()
+        arrangePlate()
         openCanvasMenu("Test cube 20 mm")
         chooseMenuItem("Subdivision mesh(Lost color)")
         waitFor(30, "The cube is subdivided") { self.infoLines().contains("Triangles: 48") }
@@ -745,9 +739,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // A negative cylinder in the cube, and Mesh boolean: one mesh.
         openObjectList()
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add negative part")
-        chooseSheetRow("Cylinder")
+        addPart(to: "Test cube 20 mm", "Add negative part", "Cylinder")
         XCTAssertTrue(listRow("Generic-Cylinder").waitForExistence(timeout: 15), "The negative part is listed")
         closeSidebar()
         openCanvasMenu("Test cube 20 mm")
@@ -761,9 +753,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // A part changed to a modifier.
         openObjectList()
-        openListMenu("Sphere")
-        chooseMenuItem("Add part")
-        chooseSheetRow("Cube")
+        addPart(to: "Sphere", "Add part", "Cube")
         XCTAssertTrue(listRow("Generic-Cube").waitForExistence(timeout: 15), "The part is listed")
         openListMenu("Generic-Cube")
         chooseMenuItem("Change type")
@@ -877,6 +867,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
     func testFixesOfThePhonesCheck() throws {
         launchOnPrepare()
         resetViewMenu()
+        resetFilaments()
         setViewSwitches(["Labels": true])
         addTestCube()
         // The cube on a second filament: the wipe tower stands on the plate.
@@ -908,9 +899,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // The Mesh boolean window of a cube with a part names the cube's own mesh.
         openObjectList()
-        openListMenu("Test cube 20 mm")
-        chooseMenuItem("Add part")
-        chooseSheetRow("Cylinder")
+        addPart(to: "Test cube 20 mm", "Add part", "Cylinder")
         XCTAssertTrue(listRow("Generic-Cylinder").waitForExistence(timeout: 15))
         tapListRow("Test cube 20 mm")
         closeSidebar()
@@ -1069,7 +1058,7 @@ extension CanvasMenuScenarioCase {
         }
         let outside = buttons.first { $0.label == "Outside" && $0.frame.minY > plate.maxY - 1 }?.frame.minY ?? .greatestFiniteMagnitude
         return buttons
-            .filter { $0.frame.minY >= plate.maxY - 1 && $0.frame.minY < outside && $0.frame.minX > plate.minX + 4 && $0.frame.width > 80 }
+            .filter { $0.frame.minY >= plate.maxY - 1 && $0.frame.minY < outside && $0.frame.width > 40 && $0.label != "Plate 1" && !$0.label.isEmpty }
             .sorted { $0.frame.minY < $1.frame.minY }
             .map(\.label)
     }
@@ -1083,6 +1072,39 @@ extension CanvasMenuScenarioCase {
             windowPoint(0.2, 0.75).press(forDuration: 0.05, thenDragTo: windowPoint(0.2, 0.5), withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+    }
+
+    /// The plate's filaments back to one, which the configuration keeps between launches:
+    /// the sidebar's Remove last filament while it can.
+    @MainActor
+    func resetFilaments() {
+        let expand = app.buttons["Expand sidebar"].firstMatch
+        if expand.exists { expand.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        let remove = app.buttons["Remove last filament"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "The sidebar shows the filaments")
+        for _ in 0..<12 where !remove.isHittable {
+            windowPoint(0.2, 0.35).press(forDuration: 0.05, thenDragTo: windowPoint(0.2, 0.75), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        for _ in 0..<12 where remove.isEnabled {
+            remove.tap()
+            settle(1)
+        }
+        closeSidebar()
+    }
+
+    /// Adds a part to an object from its row of the list: the menu's kind of part, then the
+    /// shape; Orca's note that a modifier's settings are the object's mode's is answered.
+    @MainActor
+    func addPart(to name: String, _ kind: String, _ shape: String) {
+        openListMenu(name)
+        chooseMenuItem(kind)
+        chooseSheetRow(shape)
+        let note = app.staticTexts["Switch to per-object setting mode to edit modifier settings."].firstMatch
+        if note.waitForExistence(timeout: 4) {
+            app.buttons["OK"].firstMatch.tap()
+            _ = note.waitForNonExistence(timeout: 5)
+        }
+        settle()
     }
 
     /// One filament more on the plate: the sidebar's Add one filament.
@@ -1126,7 +1148,8 @@ extension CanvasMenuScenarioCase {
     @MainActor
     func chooseMenuItem(_ label: String) {
         let menu = app.collectionViews.firstMatch
-        let item = app.collectionViews.buttons[label].firstMatch
+        // Orca's catalogue capitalises some items ("Along X Axis", "To Objects").
+        let item = app.collectionViews.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
         for down in [true, true, true, true, true, true, true, true, true, true, false, false, false, false, false, false, false, false, false, false] {
             if item.exists && item.isHittable { break }
             XCTAssertTrue(menu.exists, "The menu stays open while it scrolls to \(label)")
