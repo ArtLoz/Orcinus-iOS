@@ -105,10 +105,18 @@ final class PlateScenarios: PlateScenarioCase {
     func testTheMoveGizmoAndItsWindow() throws {
         let app = launchPrepare()
         // The toolbar: Add model, the cube, a separator, then the gizmos from Move on.
-        let names = ["Add model", "Add a 20 mm test cube", "Add plate", "Auto orient all/selected objects", "Arrange all objects", "Move", "Rotate", "Scale", "Lay on face"]
-        let xs = names.map { app.buttons[$0].frame.minX }
-        XCTAssertEqual(xs, xs.sorted(), "The toolbar's tools in Orca's order: \(zip(names, xs).map { "\($0) \($1)" })")
-        XCTAssertGreaterThan(app.buttons["Move"].frame.minX - app.buttons["Variable layer height"].frame.maxX, 4, "A separator before the gizmos")
+        let main = ["Add model", "Add a 20 mm test cube", "Add plate", "Auto orient all/selected objects", "Arrange all objects"]
+        let gizmos = ["Move", "Rotate", "Scale", "Lay on face"]
+        XCTAssertEqual(inToolbarOrder(app, main), main, "The main tools in Orca's order")
+        XCTAssertEqual(inToolbarOrder(app, gizmos), gizmos, "The gizmos in Orca's order, after the main tools")
+        let move = app.buttons["Move"].frame, layers = app.buttons["Variable layer height"].frame
+        if abs(move.midY - layers.midY) < 4 {
+            // One row, the phone's: a separator before the gizmos.
+            XCTAssertGreaterThan(move.minX - layers.maxX, 4, "A separator before the gizmos")
+        } else {
+            // A tablet's column of gizmos under the toolbar.
+            XCTAssertGreaterThan(move.minY, layers.maxY, "The gizmos' column stands under the toolbar")
+        }
         addTestCube(app)
         tool(app, "Move")
         XCTAssertTrue(app.buttons["Move"].isSelected, "The active gizmo's icon is selected")
@@ -514,9 +522,17 @@ final class PlateScenarios: PlateScenarioCase {
         attach("58-offered", offered)
         XCTAssertTrue(offered.hasPrefix("calibration-cube-20mm_0.2mm_PLA_Generic Klipper Printer_"), "The slicer's name for the file: \(offered)")
         snapshot("58-1-save-as")
+        // A swipe down from the sheet's top, over its Save button's bar.
         let window = app.windows.firstMatch.frame
-        canvasPoint(app, CGPoint(x: window.midX, y: window.minY + 110))
+        let saveBar = app.buttons["Save"].frame
+        canvasPoint(app, CGPoint(x: window.midX, y: saveBar.minY - 6))
             .press(forDuration: 0.05, thenDragTo: canvasPoint(app, CGPoint(x: window.midX, y: window.maxY - 40)), withVelocity: 1500, thenHoldForDuration: 0)
+        // A tablet's page sheet, which the swipe leaves, closes with the close
+        // button (×) at the left of its top bar, across from Save.
+        if !name.waitForNonExistence(timeout: 3) {
+            attach("58-closed-by", "the sheet's close button")
+            canvasPoint(app, CGPoint(x: window.minX + 36, y: saveBar.midY)).tap()
+        }
         XCTAssertTrue(name.waitForNonExistence(timeout: 10), "The dialog closes without saving")
         XCTAssertTrue(app.buttons["Preview"].isSelected, "Back on the preview")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Exported successfully'")).firstMatch.exists)
@@ -755,7 +771,12 @@ final class PlateScenarios: PlateScenarioCase {
         let base = listRows(app, "orcinus-test-base.obj"), top = listRows(app, "orcinus-test-top.obj")
         XCTAssertEqual(base.count, 1, "The base, named by its file")
         XCTAssertEqual(top.count, 1, "The top cube, named by its file")
-        XCTAssertEqual(projectTitle(app), "*orcinus-test-base", "The project is named after the first file")
+        // The picker hands the files over in its order (the phone's as touched,
+        // the tablet's otherwise): the project takes the name of the first, whose
+        // object the list shows first.
+        let first = (base + top).min { $0.frame.minY < $1.frame.minY }?.label ?? ""
+        attach("93-first", first)
+        XCTAssertEqual(projectTitle(app), "*" + (first as NSString).deletingPathExtension, "The project is named after the first file")
         snapshot("93-3-two-objects")
         top[0].tap()
         closeSidebar(app)
@@ -949,10 +970,13 @@ final class PlateScenarios: PlateScenarioCase {
         let screen = PlateScreen.capture(app)
         let cube = try XCTUnwrap(screen.find(.object), "The cube is drawn")
         let bounds = cube.bounds
-        // The bed's edge cuts the cube's last quarter: compare its top face's light on both sides.
-        let inside = screen.maxBrightness(of: .object, in: CGRect(x: bounds.minX, y: bounds.minY, width: bounds.width * 0.5, height: bounds.height))
-        let outside = screen.maxBrightness(of: .object, in: CGRect(x: bounds.maxX - bounds.width * 0.15, y: bounds.minY, width: bounds.width * 0.15, height: bounds.height))
-        attach("124-light", "cube \(cube), on the bed \(inside), over the edge \(outside), ratio \(outside / inside)")
+        // The bed's edge cuts the cube's last quarter: along a row of its top
+        // face, the light of the part on the bed and of the part over the edge.
+        let row = screen.rowBrightness(of: .object, y: bounds.minY + bounds.height * 0.3, from: bounds.minX, to: bounds.maxX)
+        let inside = row.prefix(row.count / 2).sorted()[row.count / 4]
+        let tail = row.suffix(max(1, row.count / 5)).sorted()
+        let outside = tail[tail.count / 2]
+        attach("124-light", "cube \(cube), row \(row.map { String(format: "%.2f", $0) }), on the bed \(inside), over the edge \(outside), ratio \(outside / inside)")
         snapshot("124-1-over-the-edge")
         XCTAssertEqual(outside / inside, 2.0 / 3.0, accuracy: 0.06, "Over the edge a third darker")
     }
@@ -1173,6 +1197,11 @@ class PlateScenarioCase: XCTestCase {
         let expand = app.buttons["Expand sidebar"]
         if expand.exists {
             expand.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            // Once on the iPad, right after a handy model's load, the touch was lost: touch again.
+            if !app.buttons["Collapse sidebar"].waitForExistence(timeout: 4), expand.exists {
+                attach("sidebar-touched-again", "Expand sidebar touched a second time")
+                expand.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            }
         }
         expect(app.buttons["Collapse sidebar"], 10, "The sidebar shows")
         expect(app.buttons["Save Project"], 5, "The sidebar shows its project")
@@ -1183,9 +1212,12 @@ class PlateScenarioCase: XCTestCase {
     @MainActor
     func closeSidebar(_ app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        if window.width < 840, !app.buttons["Expand sidebar"].exists {
+        // The drawer's own button reads "Collapse sidebar" while it is open
+        // (in the app's language: the Russian scenario has none to close).
+        let collapse = app.buttons["Collapse sidebar"]
+        if window.width < 840, collapse.exists {
             canvasPoint(app, CGPoint(x: window.maxX - 12, y: window.midY)).tap()
-            expect(app.buttons["Expand sidebar"], 5, "The drawer closes")
+            XCTAssertTrue(collapse.waitForNonExistence(timeout: 5), "The drawer closes")
             Thread.sleep(forTimeInterval: 0.5)
         }
     }
@@ -1635,17 +1667,12 @@ struct PlateScreen {
         return count == 0 ? 0 : sum / Double(count)
     }
 
-    /// The highest value (HSV's V, 0–1) of the points of `area` that show `hue`; 0 for none.
-    func maxBrightness(of hue: Hue, in area: CGRect) -> Double {
-        let area = area.intersection(bounds)
-        var highest = 0.0
-        for y in Int(area.minY)..<Int(area.maxY) {
-            for x in Int(area.minX)..<Int(area.maxX) {
-                let (h, s, v) = hsv(at: CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5))
-                if hue.matches(h, s, v) { highest = max(highest, v) }
-            }
+    /// The values (HSV's V, 0–1) of the points showing `hue` along the row at `y`, from left to right.
+    func rowBrightness(of hue: Hue, y: CGFloat, from minX: CGFloat, to maxX: CGFloat) -> [Double] {
+        stride(from: minX, to: maxX, by: 1).compactMap { x in
+            let (h, s, v) = hsv(at: CGPoint(x: x + 0.5, y: y))
+            return hue.matches(h, s, v) ? v : nil
         }
-        return highest
     }
 
     /// The colour of a point, 0–255.
