@@ -65,11 +65,11 @@ final class SettingsScenarios: XCTestCase {
         // Save as: a name with characters Orca does not allow leaves OK off.
         driver.tapButton("Save current Process")
         driver.waitFor(driver.app.staticTexts["Save Process as"])
-        driver.typeInLastField("Orcinus:test")
+        driver.typeInField(below: driver.app.staticTexts["Save Process as"], "Orcinus:test")
         driver.waitFor(driver.text(containing: "Name is invalid"))
         XCTAssertFalse(driver.dialogButton("OK").isEnabled, "An invalid name cannot be saved")
         driver.snapshot("44-06-invalid-name")
-        driver.typeInLastField("Orcinus test")
+        driver.typeInField(below: driver.app.staticTexts["Save Process as"], "Orcinus test")
         driver.waitUntil(driver.dialogButton("OK"), "isEnabled == true")
         driver.dialogButton("OK").tap()
         driver.waitFor(driver.button("Orcinus test"))
@@ -539,6 +539,230 @@ final class SettingsScenarios: XCTestCase {
         driver.waitUntil(driver.row("Range 5.00-7.00 (mm)"), "exists == false", 10)
         XCTAssertTrue(driver.row("Range 0.00-5.00 (mm)").exists)
     }
+
+    /// Row 53, the bed shape: the printer's printable area set in BedShapeDialog,
+    /// a rectangle of another size kept by the printer and drawn by the 3D view,
+    /// a circle, and Reset all changes back to the printer's own.
+    @MainActor
+    func testBedShape() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.openPresetPage(0, "Machine")
+        driver.tapButton("Set ...")
+        let dialog = driver.app.navigationBars["Bed Shape"]
+        driver.waitFor(dialog)
+        driver.waitUntil(driver.button("Rectangular"), "isSelected == true", 10)
+        XCTAssertEqual(driver.rowFields(driver.app.staticTexts["Size"]).map(\.value), ["250", "250"])
+        XCTAssertEqual(driver.rowFields(driver.app.staticTexts["Origin"]).map(\.value), ["0", "0"])
+        driver.snapshot("53-01-bed-shape")
+
+        // A rectangle of 200 × 180 mm; the keyboard moves the sheet, so each field is found anew.
+        for (index, value) in ["200", "180"].enumerated() {
+            let field = driver.rowFields(driver.app.staticTexts["Size"])[index]
+            driver.replaceText(at: field.frame, holding: field.value ?? "", with: value)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        driver.snapshot("53-02-rectangle")
+        driver.tap(dialog.buttons["OK"])
+        driver.waitUntil(dialog, "exists == false", 10)
+        driver.tapButton("Set ...")
+        driver.waitFor(dialog)
+        XCTAssertEqual(driver.rowFields(driver.app.staticTexts["Size"]).map(\.value), ["200", "180"], "The printer keeps the size")
+        driver.tap(dialog.buttons["Cancel"])
+        driver.waitUntil(dialog, "exists == false", 10)
+        driver.closePage("Machine")
+        driver.snapshot("53-03-plate-200x180")
+
+        // A circle of 200 mm.
+        driver.openPresetPage(0, "Machine")
+        driver.tapButton("Set ...")
+        driver.waitFor(dialog)
+        driver.tap(driver.button("Circular"))
+        let diameter = driver.rowFields(driver.app.staticTexts["Diameter"])
+        XCTAssertEqual(diameter.count, 1)
+        if let field = diameter.first { driver.replaceText(at: field.frame, holding: field.value ?? "", with: "200") }
+        driver.snapshot("53-04-circle")
+        driver.tap(dialog.buttons["OK"])
+        driver.waitUntil(dialog, "exists == false", 10)
+        driver.closePage("Machine")
+        driver.snapshot("53-05-round-plate")
+
+        // Reset all changes: the printer's own rectangle.
+        driver.openPresetPage(0, "Machine")
+        driver.resetAllChanges()
+        driver.tapButton("Set ...")
+        driver.waitFor(dialog)
+        driver.waitUntil(driver.button("Rectangular"), "isSelected == true", 10)
+        XCTAssertEqual(driver.rowFields(driver.app.staticTexts["Size"]).map(\.value), ["250", "250"])
+        driver.tap(dialog.buttons["Cancel"])
+        driver.closePage("Machine")
+        driver.snapshot("53-06-plate-reset")
+    }
+
+    /// Row 54, the search of the settings: each tab's search finds a query
+    /// among its own settings (Plater::search(false, m_type)): the process's
+    /// in the sidebar, the filament's and the printer's on their pages; a
+    /// setting found opens on its page, which scrolls to it.
+    @MainActor
+    func testSettingsSearch() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        // The process's search, from the sidebar.
+        let searchButton = driver.button("Search in preset")
+        driver.reveal(searchButton)
+        let before = driver.fieldFrames()
+        driver.tap(searchButton)
+        driver.typeQuery("gcode", besides: before)
+        driver.waitFor(driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Process : '")).firstMatch)
+        driver.snapshot("54-01-process-results")
+        driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Process : '")).firstMatch.tap()
+        // A setting found opens the process's page.
+        driver.waitFor(driver.app.navigationBars["Process"])
+        driver.snapshot("54-02-process-setting")
+        driver.closePage("Process")
+
+        // The filament's, on its page.
+        driver.openPresetPage(1, "Filament")
+        driver.search("gcode")
+        driver.waitFor(driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Filament : '")).firstMatch)
+        XCTAssertFalse(driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Machine : '")).firstMatch.exists, "The filament's own settings")
+        driver.snapshot("54-03-filament-results")
+        driver.dismissSearch()
+        driver.closePage("Filament")
+
+        // The printer's, on its page: the setting found shows.
+        driver.openPresetPage(0, "Machine")
+        driver.search("gcode")
+        let printerOption = driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Use 3MF instead of G-code' AND label CONTAINS 'Machine : '")).firstMatch
+        driver.waitFor(printerOption)
+        driver.snapshot("54-04-printer-results")
+        printerOption.tap()
+        let found = driver.button("Use 3MF instead of G-code")
+        driver.waitFor(found)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(driver.window.frame.contains(CGPoint(x: found.frame.midX, y: found.frame.midY)), "The page shows the setting")
+        driver.snapshot("54-05-printer-setting")
+        driver.closePage("Machine")
+    }
+
+    /// Row 55, the comparison of presets: two processes and the settings they
+    /// differ in with both values, and the same preset on both sides.
+    @MainActor
+    func testComparePresets() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.openSidebar()
+        driver.tapButton("Compare presets")
+        driver.waitFor(driver.app.staticTexts["Select presets to compare"])
+        let standard = "0.20mm Standard @MyKlipper"
+        let pair = driver.snapshots(.button).filter { $0.label == standard && $0.frame.minY > 0 }
+            .sorted { $0.frame.minY > $1.frame.minY }
+        // The process's row is the last: its two boxes side by side.
+        guard let left = pair.first, let right = pair.dropFirst().first(where: { abs($0.frame.midY - left.frame.midY) < 4 }) else {
+            XCTFail("The process's two boxes: \(pair.map(\.frame))")
+            return
+        }
+        let rightBox = left.frame.minX > right.frame.minX ? left : right
+        driver.tap(at: CGPoint(x: rightBox.frame.midX, y: rightBox.frame.midY))
+        let optimal = driver.app.buttons.matching(NSPredicate(format: "label == '0.16mm Optimal @MyKlipper'")).firstMatch
+        driver.waitFor(optimal)
+        optimal.tap()
+        // DiffPresetDialog's tree: the layer height with both values.
+        let rightValue = driver.app.staticTexts["0.16"]
+        driver.waitFor(rightValue, 30)
+        XCTAssertTrue(driver.app.staticTexts["0.2"].exists, "The left value")
+        driver.snapshot("55-01-differences")
+        // The equal button picks the left preset on the right too.
+        let equal = driver.snapshots(.button).filter { $0.label == "Select the same preset on the right" }.max { $0.frame.minY < $1.frame.minY }
+        if let equal { driver.tap(at: CGPoint(x: equal.frame.midX, y: equal.frame.midY)) }
+        driver.waitUntil(rightValue, "exists == false", 30)
+        driver.snapshot("55-02-same")
+        driver.tap(driver.button("Cancel"))
+    }
+
+    /// Row 56, the import and export of configurations: Import Configs opens
+    /// the files to pick and gives the app back on Cancel; Export Preset Bundle
+    /// lists the user presets of a kind and asks for the folder.
+    @MainActor
+    func testImportAndExportConfigs() throws {
+        let driver = SettingsScenarioDriver(self)
+        // What a run that stopped half way left.
+        try? SettingsScenarioFiles.removeUserPreset("process", "Orcinus export")
+        driver.launch()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        // A user preset to export.
+        driver.setValue("Layer height", "0.14")
+        driver.tapButton("Save current Process")
+        driver.typeInField(below: driver.app.staticTexts["Save Process as"], "Orcinus export")
+        driver.tap(driver.dialogButton("OK"))
+        driver.waitFor(driver.button("Orcinus export"))
+        defer {
+            try? SettingsScenarioFiles.removeUserPreset("process", "Orcinus export")
+        }
+
+        driver.tapButton("Import Configs")
+        driver.closePicker("56-01-import-picker")
+
+        // ExportConfigsDialog: the kind, then the printers whose user presets
+        // of that kind go, each with their count.
+        driver.openSidebar()
+        driver.tapButton("Export Preset Bundle")
+        driver.waitFor(driver.app.staticTexts["Please select a preset type you want to export"])
+        driver.tap(driver.button("Process presets(.zip)"))
+        let entry = driver.app.switches.matching(NSPredicate(format: "label BEGINSWITH 'MyKlipper 0.4 nozzle, '")).firstMatch
+        driver.waitFor(entry)
+        XCTAssertEqual(entry.label, "MyKlipper 0.4 nozzle, 1", "The printer's one user process")
+        let ok = driver.button("OK")
+        XCTAssertFalse(ok.isEnabled, "Nothing to export yet")
+        driver.tap(entry)
+        driver.waitUntil(ok, "isEnabled == true", 10)
+        driver.snapshot("56-02-export-dialog")
+        driver.tap(ok)
+        driver.closePicker("56-03-export-picker")
+
+        // The preset goes, with Orca's question.
+        driver.openSidebar()
+        driver.sidebarToTop()
+        driver.tapButton("Delete this preset")
+        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes")
+        driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
+    }
+
+    /// Row 91, Jump to a setting from the check of the plate: two cubes in spiral
+    /// vase mode, OrcaSlicer's error with its link to spiral_mode, which opens
+    /// the setting on its page.
+    @MainActor
+    func testJumpToSettingFromCheck() throws {
+        let driver = SettingsScenarioDriver(self)
+        driver.launch()
+        driver.addCube()
+        driver.addCube()
+        driver.openSidebar()
+        driver.chooseMode("Expert")
+        driver.openPage("Others")
+        driver.toggle("Spiral vase")
+        driver.answer(containing: "Spiral mode only works when wall loops is 1", "Yes")
+        driver.closeSidebar()
+        let link = driver.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Jump to' AND label CONTAINS '(spiral_mode)'")).firstMatch
+        driver.waitFor(link, 30)
+        XCTAssertTrue(driver.text(containing: "spiral vase mode").exists, "Print::validate()'s error")
+        driver.snapshot("91-01-error")
+        driver.tap(link)
+        driver.waitFor(driver.app.navigationBars["Process"])
+        let option = driver.button("Spiral vase")
+        driver.waitFor(option)
+        XCTAssertTrue(driver.window.frame.contains(CGPoint(x: option.frame.midX, y: option.frame.midY)), "The page shows spiral vase")
+        driver.snapshot("91-02-jumped")
+        driver.closePage("Process")
+        driver.openSidebar()
+        driver.resetAllChanges()
+    }
 }
 
 /// What the scenarios of the settings and the Preferences do in the app: the
@@ -706,8 +930,14 @@ struct SettingsScenarioDriver {
 
     func openSidebar() {
         let expand = app.buttons["Expand sidebar"]
-        if expand.waitForExistence(timeout: 2) { tap(expand) }
-        waitFor(app.staticTexts["Printer"])
+        let collapse = app.buttons["Collapse sidebar"]
+        // A page that just closed may still be going; a tap in its animation is lost.
+        for _ in 0..<3 where expand.waitForExistence(timeout: 2) {
+            tap(expand)
+            if collapse.waitForExistence(timeout: 3) { break }
+        }
+        // A sidebar that stayed open may stand scrolled down past its printer.
+        if !collapse.exists { waitFor(app.staticTexts["Printer"]) }
         // The drawer slides in.
         Thread.sleep(forTimeInterval: 0.8)
     }
@@ -721,6 +951,20 @@ struct SettingsScenarioDriver {
 
     /// Where the sidebar's list is dragged.
     private var listX: CGFloat { 100 }
+
+    /// Flings the sidebar's list back to its top, where its printer stands:
+    /// the list builds its rows as they come, so a row far above is not there to find.
+    func sidebarToTop() {
+        let origin = window.coordinate(withNormalizedOffset: .zero)
+        let height = window.frame.height
+        let printer = app.staticTexts["Printer"]
+        for _ in 0..<10 where !(printer.exists && printer.isHittable) {
+            origin.withOffset(CGVector(dx: listX, dy: height * 0.3))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: listX, dy: height * 0.9)), withVelocity: .fast, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        waitFor(printer)
+    }
 
     /// Drags the list of the sidebar, or of the page, until the element is
     /// in view, above `limit` if given: up while it is below or not built
@@ -746,8 +990,10 @@ struct SettingsScenarioDriver {
                 // Not found going down the list: back up it.
                 downwards = true
             }
-            let low = CGPoint(x: listX, y: height * 0.8)
-            let high = CGPoint(x: listX, y: height * 0.8 - dy)
+            // On the element's own column: a tablet's page centres its list.
+            let x = element.exists ? min(max(element.frame.minX + 10, 20), window.frame.width - 20) : listX
+            let low = CGPoint(x: x, y: height * 0.8)
+            let high = CGPoint(x: x, y: height * 0.8 - dy)
             drag(from: downwards ? high : low, to: downwards ? low : high)
             Thread.sleep(forTimeInterval: 0.4)
         }
@@ -969,17 +1215,88 @@ struct SettingsScenarioDriver {
         XCTAssertTrue(focused.waitForExistence(timeout: 5), "The field has no keyboard focus")
         // The keyboard comes up first.
         Thread.sleep(forTimeInterval: 0.8)
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 3) + text)
+        // A value the field shows cut ("0.20mm Standard @M...") is longer than it reads.
+        let cut = old.hasSuffix("...") || old.hasSuffix("…")
+        let deletes = cut ? max(old.count + 3, 80) : old.count + 3
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: deletes) + text)
     }
 
-    /// The last text field of the window takes the text: the field of a dialog over the tab.
-    func typeInLastField(_ text: String) {
-        let fields = app.textFields.allElementsBoundByIndex
-        guard let field = fields.last else {
-            XCTFail("No text field")
+    /// Closes the system's file picker with its Cancel, once it has come up.
+    func closePicker(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let cancel = app.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The file picker did not open", file: file, line: line)
+        // The picker's view comes from another process and takes a moment to take taps.
+        Thread.sleep(forTimeInterval: 2)
+        snapshot(name)
+        for _ in 0..<3 where cancel.exists {
+            if cancel.isHittable { cancel.tap() } else { tap(at: CGPoint(x: cancel.frame.midX, y: cancel.frame.midY)) }
+            if cancel.waitForNonExistence(timeout: 5) { break }
+        }
+        XCTAssertFalse(cancel.exists, "The file picker stays", file: file, line: line)
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The text fields in the row of the text `label`, left to right.
+    func rowFields(_ label: XCUIElement) -> [RowControl] {
+        waitFor(label)
+        let row = label.frame
+        return snapshots(.textField)
+            .filter { abs($0.frame.midY - row.midY) < 22 && $0.frame.minX >= row.maxX - 4 }
+            .sorted { $0.frame.minX < $1.frame.minX }
+            .map { RowControl(frame: $0.frame, value: $0.value as? String, label: $0.label) }
+    }
+
+    /// The search of a page's navigation bar, with `query` typed in its field.
+    func search(_ query: String) {
+        let bar = app.navigationBars.firstMatch
+        let before = fieldFrames()
+        tap(bar.buttons["Search settings"])
+        typeQuery(query, besides: before)
+    }
+
+    /// The frames of the text fields there are.
+    func fieldFrames() -> [CGRect] {
+        snapshots(.textField).map(\.frame)
+    }
+
+    /// Closes the search's sheet, or its popover on a tablet.
+    func dismissSearch() {
+        if docked {
+            tap(at: CGPoint(x: window.frame.width * 0.95, y: window.frame.height * 0.95))
+        } else {
+            drag(from: CGPoint(x: window.frame.midX, y: window.frame.height * 0.37), to: CGPoint(x: window.frame.midX, y: window.frame.height * 0.97), velocity: .fast)
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// The query typed in the search that just opened.
+    func typeQuery(_ query: String, besides before: [CGRect]) {
+        Thread.sleep(forTimeInterval: 1.5)
+        // The query's field: the wide, empty field the search brought.
+        guard let field = snapshots(.textField)
+            .filter({ $0.frame.width >= 250 && (($0.value as? String) ?? "").isEmpty && !before.contains($0.frame) })
+            .max(by: { $0.frame.minY < $1.frame.minY })
+        else {
+            XCTFail("No field for the query")
             return
         }
-        replaceText(of: field, with: text)
+        replaceText(at: field.frame, holding: "", with: query)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// The text field under the text `label` of a dialog takes the text: the
+    /// nearest one below it. The tree lists a sheet's fields among the others.
+    func typeInField(below label: XCUIElement, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitFor(label, file: file, line: line)
+        let top = label.frame
+        guard let field = snapshots(.textField)
+            .filter({ $0.frame.minY >= top.maxY - 2 && $0.frame.minY < top.maxY + 60 && $0.frame.maxX > top.minX })
+            .min(by: { $0.frame.minY < $1.frame.minY })
+        else {
+            XCTFail("No text field under “\(label.label)”", file: file, line: line)
+            return
+        }
+        replaceText(at: field.frame, holding: (field.value as? String) ?? "", with: text)
     }
 
     /// The text field in the row of `label`, a text of a dialog, takes the text.
