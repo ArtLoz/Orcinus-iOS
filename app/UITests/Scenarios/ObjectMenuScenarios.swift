@@ -88,8 +88,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Invalid name'")).firstMatch.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["OK"].isEnabled, "A name with / is refused")
         snapshot("151-3-rename-refused")
-        replaceText(dialogField("cube/1"), "Renamed cube")
-        app.buttons["OK"].tap()
+        let renamed = dialogField("cube/1")
+        replaceText(renamed, "Renamed cube")
+        confirmDialog(typed: "Renamed cube")
         XCTAssertTrue(listRow("Renamed cube").waitForExistence(timeout: 10), "The object is renamed")
         snapshot("151-4-renamed")
         closeSidebar()
@@ -138,8 +139,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         // Three copies asked for.
         openCanvasMenu("Test cube 20 mm (2)")
         chooseMenuItem("Set number of instances...")
-        replaceText(dialogField("2"), "3")
-        app.buttons["OK"].tap()
+        let copies = dialogField("2")
+        replaceText(copies, "3")
+        confirmDialog(typed: "3")
         XCTAssertTrue(canvasLabel("Test cube 20 mm (3)").waitForExistence(timeout: 15), "Three copies")
         settle()
         snapshot("151-8-three-copies")
@@ -205,9 +207,10 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         // Two copies cloned and the plate arranged: two steps.
         openCanvasMenu("Test cube 20 mm")
         chooseMenuItem("Clone")
-        replaceText(dialogField("1"), "2")
+        let clones = dialogField("1")
+        replaceText(clones, "2")
         snapshot("154-2-clone-dialog")
-        app.buttons["OK"].tap()
+        confirmDialog(typed: "2")
         settle(1)
         // Plater::clone_selection() pastes new objects (Selection::paste_objects_from_clipboard()).
         waitFor(15, "Three cubes") { self.cubeLabelCentres().count == 3 }
@@ -359,8 +362,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         selectView("Top")
         openCanvasMenu("Test cube 20 mm")
         chooseMenuItem("Clone")
-        replaceText(dialogField("1"), "3")
-        app.buttons["OK"].tap()
+        let clones = dialogField("1")
+        replaceText(clones, "3")
+        confirmDialog(typed: "3")
         // Plater::clone_selection() pastes new objects.
         waitFor(20, "Four cubes") { self.cubeLabelCentres().count == 4 }
         settle(2)
@@ -1340,6 +1344,19 @@ extension CanvasMenuScenarioCase {
         let field = app.textFields.matching(NSPredicate(format: "value == %@", value)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "A dialog asks, its field holding \(value)")
         return field
+    }
+
+    /// OK of the dialog whose field holds `typed`. On a tablet the floating keyboard can take the
+    /// first touch beside it: OK once more while the dialog stays.
+    @MainActor
+    func confirmDialog(typed: String) {
+        let field = app.textFields.matching(NSPredicate(format: "value == %@", typed)).firstMatch
+        let ok = app.buttons["OK"].firstMatch
+        for _ in 0..<3 where field.exists {
+            ok.tap()
+            _ = field.waitForNonExistence(timeout: 2)
+        }
+        XCTAssertFalse(field.exists, "The dialog closes")
     }
 
     /// Replaces the text of a field with `text`.
