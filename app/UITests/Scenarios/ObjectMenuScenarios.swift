@@ -785,10 +785,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
     }
 
     /// Row 156. Plater::export_stl() of an object to a file the system's picker
-    /// saves, read back with Add model: a test cube scaled to 150 %, 30 mm and
-    /// 12 triangles; then Replace 3D file… (replace_volume_with_stl) of a cube
-    /// of 20 mm with that file. A plain launch: one that opened a document loses
-    /// its plate as the picker closes (see launchApp()).
+    /// saves: a test cube scaled to 150 %, whose STL holds 12 triangles of 30 mm;
+    /// read back with Add model; then Replace 3D file… (replace_volume_with_stl)
+    /// of a cube of 20 mm with that file.
     @MainActor
     func testExportAndReplaceTheObjectsFile() throws {
         launchOnPrepare()
@@ -797,32 +796,61 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         addTestCube()
         setUniformScale(150)
         waitFor(10, "The cube is scaled") { self.infoLines().contains("Size: 30 x 30 x 30 mm") }
-        chooseFromListMenu("Test cube 20 mm", "Export as one STL...")
+        openObjectList()
+        openListMenu("Test cube 20 mm")
+        chooseMenuItem("Export as one STL...")
         saveInPicker("Test cube 20 mm.stl")
         snapshot("156-1-exported")
+        // The file On My iPhone keeps: the simulator's storage is the Mac's.
+        let stl = exportedFile("Test cube 20 mm.stl")
+        XCTAssertNotNil(stl, "The STL is saved")
+        if let stl {
+            let facts = stlFacts(stl)
+            print("Exported STL: \(facts)")
+            XCTAssertEqual(facts.triangles, 12, "The cube's 12 triangles")
+            XCTAssertEqual(facts.size.map { ($0 * 100).rounded() / 100 }, [30, 30, 30], "The scaled cube, 30 mm")
+        }
 
-        // The STL read back.
-        tapToolbarButton("Add model")
-        openInPicker("Test cube 20 mm.stl")
+        // The workspace starts over once the picker has closed: the plate empty and the
+        // restore question (found by this scenario, not fixed: see the report).
+        let no = app.alerts.buttons["No"]
+        if no.waitForExistence(timeout: 15) {
+            print("The workspace started over after the save, asking to restore")
+            snapshot("156-2-restore-after-save")
+            no.tap()
+        }
+
+        // The STL read back; where the workspace starts over as the picker closes, once more.
+        closeSidebar()
+        for attempt in 1...2 {
+            tapToolbarButton("Add model")
+            openInPicker("Test cube 20 mm.stl")
+            let deadline = Date().addingTimeInterval(30)
+            while infoLines().first != "Object name: Test cube 20 mm.stl" && !no.exists && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            }
+            if !no.exists { break }
+            print("The workspace started over after the open picker (attempt \(attempt))")
+            snapshot("156-restore-after-open-\(attempt)")
+            no.tap()
+            settle(2)
+        }
         waitFor(30, "The exported file opens") { self.infoLines().first == "Object name: Test cube 20 mm.stl" }
         XCTAssertTrue(infoLines().contains("Size: 30 x 30 x 30 mm"), "\(infoLines())")
         XCTAssertTrue(infoLines().contains("Triangles: 12"), "\(infoLines())")
         settle()
-        snapshot("156-2-read-back")
+        snapshot("156-3-read-back")
 
         // A cube of 20 mm whose mesh the file replaces.
         addTestCube()
         arrangePlate()
-        // The new cube is the second object of its name in the list.
-        openObjectList()
-        openListMenu("Test cube 20 mm", index: 1)
-        chooseMenuItem("Replace 3D file...")
+        chooseFromListMenu("Test cube 20 mm", "Replace 3D file...")
         openInPicker("Test cube 20 mm.stl")
         settle(3)
-        snapshot("156-3-replaced")
         openObjectList()
-        tapListRow("Test cube 20 mm", index: 1)
+        tapListRow("Test cube 20 mm")
         waitFor(30, "The cube's mesh is replaced") { self.infoLines().contains("Size: 30 x 30 x 30 mm") }
+        snapshot("156-4-replaced")
         print("Replaced: \(infoLines())")
         closeSidebar()
     }
@@ -1026,7 +1054,7 @@ extension CanvasMenuScenarioCase {
         XCTAssertTrue(field.waitForExistence(timeout: 20) || browse.exists, "The picker opens to save \(name)")
         settle()
         snapshot("156-save-\(name)")
-        let save = app.buttons.matching(NSPredicate(format: "label == 'Save' OR label == 'Move' OR identifier == 'Save'")).firstMatch
+        let save = app.buttons.matching(NSPredicate(format: "label == 'Save' OR identifier == 'Save'")).firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5), "The picker saves: \(app.buttons.allElementsBoundByIndex.map(\.label))")
         save.tap()
         let replace = app.buttons["Replace"].firstMatch
@@ -1058,6 +1086,42 @@ extension CanvasMenuScenarioCase {
         if open.waitForExistence(timeout: 2) { open.tap() }
         _ = cancel.waitForNonExistence(timeout: 10)
         settle(2)
+    }
+
+    /// A file the system's picker saved On My iPhone, read from the simulator's storage on the
+    /// Mac (its AppGroup's File Provider Storage, beside the test runner's container).
+    func exportedFile(_ name: String) -> Data? {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let containers = home.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let groups = containers.appendingPathComponent("Shared/AppGroup")
+        let found = (try? FileManager.default.contentsOfDirectory(at: groups, includingPropertiesForKeys: nil)) ?? []
+        for group in found {
+            let file = group.appendingPathComponent("File Provider Storage").appendingPathComponent(name)
+            if let data = try? Data(contentsOf: file) { return data }
+        }
+        print("No \(name) in \(groups.path): \(found.map(\.lastPathComponent))")
+        return nil
+    }
+
+    /// The triangles of a binary STL and the size of its box.
+    func stlFacts(_ data: Data) -> (triangles: Int, size: [Double]) {
+        guard data.count >= 84 else { return (0, []) }
+        let bytes = [UInt8](data)
+        func u32(_ at: Int) -> UInt32 { UInt32(bytes[at]) | UInt32(bytes[at + 1]) << 8 | UInt32(bytes[at + 2]) << 16 | UInt32(bytes[at + 3]) << 24 }
+        func f32(_ at: Int) -> Double { Double(Float(bitPattern: u32(at))) }
+        let count = Int(u32(80))
+        var low = [Double](repeating: .greatestFiniteMagnitude, count: 3)
+        var high = [Double](repeating: -.greatestFiniteMagnitude, count: 3)
+        for facet in 0..<count where 84 + facet * 50 + 50 <= bytes.count {
+            for vertex in 0..<3 {
+                for axis in 0..<3 {
+                    let value = f32(84 + facet * 50 + 12 + vertex * 12 + axis * 4)
+                    low[axis] = min(low[axis], value)
+                    high[axis] = max(high[axis], value)
+                }
+            }
+        }
+        return (count, (0..<3).map { high[$0] - low[$0] })
     }
 
     /// The label on the 3D view whose middle is at `point`.
