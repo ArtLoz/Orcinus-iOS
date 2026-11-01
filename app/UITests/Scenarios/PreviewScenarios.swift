@@ -48,7 +48,7 @@ final class PreviewScenarios: M7ScenarioCase {
         steps.shot("126-1-window-at-the-end")
 
         // Three moves back: the window follows; its middle line is the move the position window tells.
-        for _ in 0..<3 { steps.app.buttons["Previous move"].tap() }
+        steps.stepMovesBack(3)
         let total = Int(parts.last ?? "") ?? 0
         XCTAssertEqual(steps.moveLabel(), "\(total - 3)/\(total)")
         Thread.sleep(forTimeInterval: 1)
@@ -94,7 +94,7 @@ final class PreviewScenarios: M7ScenarioCase {
         steps.slicePlate()
         XCTAssertNil(steps.positionText(), "No marker while the moves show to their end")
         steps.setUpperLayer(55)
-        for _ in 0..<6 { steps.app.buttons["Previous move"].tap() }
+        steps.stepMovesBack(6)
         Thread.sleep(forTimeInterval: 1)
         let position = try XCTUnwrap(steps.positionText(), "The position window shows")
         XCTAssertTrue(position.contains("Z 11.000"), "The 55th layer is at 11 mm: \(position)")

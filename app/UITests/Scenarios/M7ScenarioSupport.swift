@@ -642,6 +642,23 @@ final class M7Steps {
         return slider.exists ? slider.value as? String : nil
     }
 
+    /// The move slider `count` moves back with "Previous move", one at a time,
+    /// each waited for: a touch while the preview still loads may go.
+    func stepMovesBack(_ count: Int) {
+        func position() -> Int? { moveLabel()?.split(separator: "/").first.flatMap { Int($0) } }
+        guard let start = position() else {
+            XCTFail("The move slider shows")
+            return
+        }
+        for step in 1...count {
+            for _ in 0..<3 where (position() ?? 0) > start - step {
+                app.buttons["Previous move"].tap()
+                eventually(2) { position() == start - step }
+            }
+        }
+        XCTAssertEqual(position(), start - count, "\(count) moves back")
+    }
+
     /// The lines of the G-code window, top to bottom, as "<number> <text>".
     func gcodeWindowLines() -> [String] {
         let height = window.frame.height
