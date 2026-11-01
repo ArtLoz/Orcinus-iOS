@@ -78,8 +78,12 @@ final class M7Steps {
 
     /// A touch in the middle of `element`: XCUITest finds the 3D view's own
     /// accessibility element over the canvas's tools, and calls them not hittable.
+    /// The point is the window's, from the element's frame: a coordinate of the
+    /// element itself has XCUITest scroll it "to visible" first, which fails
+    /// for an element it takes for covered.
     func touch(_ element: XCUIElement) {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let frame = element.frame
+        touch(at: CGPoint(x: frame.midX, y: frame.midY))
     }
 
     /// A touch at a point of the window, in points.
@@ -178,11 +182,13 @@ final class M7Steps {
     /// The 20 mm test cube onto the current plate, where it becomes the object selected.
     func addCube() {
         waitIdle()
-        touch(app.buttons["Add a 20 mm test cube"])
-        XCTAssertTrue(
-            app.staticTexts["Object name: Test cube 20 mm"].waitForExistence(timeout: 15),
-            "The cube is added and selected"
-        )
+        let added = app.staticTexts["Object name: Test cube 20 mm"]
+        // A tab just shown may let the first touch go while it fades in: a second one then.
+        for _ in 0..<2 where !added.exists {
+            touch(app.buttons["Add a 20 mm test cube"])
+            _ = added.waitForExistence(timeout: 8)
+        }
+        XCTAssertTrue(added.waitForExistence(timeout: 8), "The cube is added and selected")
         Thread.sleep(forTimeInterval: 1.5)
     }
 
@@ -738,20 +744,32 @@ final class M7Steps {
         return written ? file : nil
     }
 
-    /// The system's picker of a file to open, at On My iPhone: the file `name` in it.
+    /// The system's Save as given the file name `stem` in place of the one it
+    /// offers; the picker adds the extension.
+    func typeFileName(_ stem: String) {
+        let field = app.descendants(matching: .any).matching(identifier: "DOCPicker.filenameTextField").firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 60), "The system's Save as opens")
+        // From the end of the name offered, which goes letter by letter.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count + 4) + stem)
+    }
+
+    /// The system's picker of a file to open: the file `name`, among its
+    /// recent files or in On My iPhone, picked; a picker of several files is
+    /// then opened with its Open.
     func openInPicker(_ name: String) {
-        let browse = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'DOC.browsingRoot' OR identifier == 'Browse View (Picker)'")).firstMatch
-        XCTAssertTrue(browse.waitForExistence(timeout: 60), "The system's file picker opens")
-        let item = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", (name as NSString).deletingPathExtension)).firstMatch
-        if !item.waitForExistence(timeout: 10) {
-            // The picker opened on its recent files or another place: On My iPhone is among its places.
-            let back = app.navigationBars.buttons["BackButton"].firstMatch
-            if back.exists { back.tap() }
-            let place = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+        // The picker's entries are cells; the page under it may list the file too, as a button.
+        let stem = (name as NSString).deletingPathExtension
+        let cell = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", stem)).firstMatch
+        if !cell.waitForExistence(timeout: 45) {
+            let browse = app.buttons["Browse"].firstMatch
+            if browse.exists { browse.tap() }
+            let place = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if place.waitForExistence(timeout: 10) { place.tap() }
         }
-        XCTAssertTrue(item.waitForExistence(timeout: 20), "The picker lists \(name)")
-        item.tap()
+        XCTAssertTrue(cell.waitForExistence(timeout: 20), "The picker lists \(name)")
+        shot("picker-open-\(stem)")
+        cell.tap()
         let open = app.navigationBars.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 3) { open.tap() }
     }
