@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Several plates (rows 164–170 of the status table, stage M7): the plates'
@@ -170,12 +171,30 @@ final class PlatesScenarios: M7ScenarioCase {
         steps.shot("165-7-plate-arranged-and-oriented")
     }
 
+    /// Row 167 in a tablet's landscape window, whose sidebar stands docked beside the canvas.
+    @MainActor
+    func testTheObjectListInADockedSidebar() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "A tablet's landscape window docks the sidebar")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try testTheObjectListByPlatesAndTheirMenu(docked: true)
+    }
+
     /// Row 167: the object list has a row for every plate, its objects under it,
     /// and "Outside"; a plate's row picks the plate, and its menu acts on it.
     @MainActor
     func testTheObjectListByPlatesAndTheirMenu() throws {
+        try testTheObjectListByPlatesAndTheirMenu(docked: false)
+    }
+
+    @MainActor
+    private func testTheObjectListByPlatesAndTheirMenu(docked: Bool) throws {
         let steps = M7Steps(self)
         steps.launch()
+        if docked {
+            XCTAssertTrue(steps.eventually(10) { steps.docked }, "The window is wide enough to dock the sidebar")
+            XCTAssertTrue(steps.app.buttons["Collapse sidebar"].waitForExistence(timeout: 10), "The sidebar stands docked")
+        }
         steps.waitForTools()
         steps.addCube()
         steps.addPlate()
