@@ -561,8 +561,13 @@ final class M7Steps {
     /// The print time of the plate the preview shows: the summary's figure over "Print time".
     func printTime() -> Int? {
         let texts = visibleTexts()
-        guard let index = texts.firstIndex(where: { $0.label == "Print time" }), index > 0 else { return nil }
-        return m7Seconds(texts[index - 1].label)
+        if let index = texts.firstIndex(where: { $0.label == "Print time" }), index > 0 {
+            return m7Seconds(texts[index - 1].label)
+        }
+        // A wide canvas's legend panel: its summary button reads "9m51s, Print time, …".
+        let parts = legendSummary()?.label.components(separatedBy: ", ") ?? []
+        guard let index = parts.firstIndex(of: "Print time"), index > 0 else { return nil }
+        return m7Seconds(parts[index - 1])
     }
 
     // MARK: Slicing
@@ -683,6 +688,12 @@ final class M7Steps {
 
     /// The preview's legend: a phone's sheet pulled up from under the canvas; a wide canvas has it beside.
     func expandLegend() {
+        if legendBeside {
+            // A wide canvas's panel beside it, which its summary unfolds.
+            if !app.buttons["G-code window"].exists, let summary = legendSummary() { touch(summary) }
+            XCTAssertTrue(app.buttons["G-code window"].waitForExistence(timeout: 5), "The legend unfolds")
+            return
+        }
         let save = shown(.button, "Save G-code", timeout: 5)
         guard save.exists, save.frame.maxY > window.frame.height * 0.6 else { return }
         let origin = window.coordinate(withNormalizedOffset: .zero)
@@ -693,12 +704,27 @@ final class M7Steps {
 
     /// The legend's sheet let down again under the canvas.
     func collapseLegend() {
+        if legendBeside {
+            if app.buttons["G-code window"].exists, let summary = legendSummary() { touch(summary) }
+            Thread.sleep(forTimeInterval: 1)
+            return
+        }
         let save = shown(.button, "Save G-code", timeout: 5)
         guard save.exists, save.frame.maxY < window.frame.height * 0.6 else { return }
         let origin = window.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: window.frame.midX, dy: save.frame.maxY + 14))
             .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: window.frame.midX, dy: window.frame.height * 0.98)))
         Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// A wide canvas with the height for it has the legend in a panel at its
+    /// side (PreviewScreen's legendBeside), whose summary is a button.
+    var legendBeside: Bool { legendSummary() != nil }
+
+    /// The panel's summary, the button that unfolds it: the print time and the filament.
+    private func legendSummary() -> XCUIElement? {
+        let summary = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Print time'")).firstMatch
+        return summary.exists ? summary : nil
     }
 
     // MARK: The system's file picker
@@ -744,6 +770,34 @@ final class M7Steps {
         return written ? file : nil
     }
 
+    /// The nearest element of `type` under the text `title`, as a field stands under its label.
+    func element(_ type: XCUIElement.ElementType, below title: String) -> XCUIElement? {
+        guard let heading = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex.last(where: { $0.exists }) else { return nil }
+        let top = heading.frame.maxY
+        return app.descendants(matching: type).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.minY >= top - 1 && $0.frame.minY < top + 60 }
+            .min { $0.frame.minY < $1.frame.minY }
+    }
+
+    /// Types `text` into the field under the label `title`.
+    func typeIntoField(below title: String, _ text: String) throws {
+        let field = try XCTUnwrap(element(.textField, below: title), "The field under \(title)")
+        field.tap()
+        field.typeText(text)
+        XCTAssertEqual(field.value as? String, text, "\(title) holds what was typed")
+    }
+
+    /// The rename sheet of a project's file given `name`, taken with OK.
+    func typeIntoRename(_ name: String) throws {
+        XCTAssertTrue(app.staticTexts["Rename"].waitForExistence(timeout: 5) || app.navigationBars["Rename"].exists, "The rename sheet opens")
+        let field = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.exists }, "The name's field")
+        field.tap()
+        let old = field.value as? String ?? ""
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2) + name)
+        app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last?.tap()
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     /// The system's Save as given the file name `stem` in place of the one it
     /// offers; the picker adds the extension.
     func typeFileName(_ stem: String) {
@@ -769,9 +823,18 @@ final class M7Steps {
         }
         XCTAssertTrue(cell.waitForExistence(timeout: 20), "The picker lists \(name)")
         shot("picker-open-\(stem)")
-        cell.tap()
-        let open = app.navigationBars.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 3) { open.tap() }
+        // A list that has just come may let the first touch go: again while the
+        // picker stays. The picker keeps the pages it is not showing (Recents
+        // under Browse), whose cells are not hittable.
+        let cells = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", stem))
+        for _ in 0..<3 where cell.exists {
+            let shown = cells.allElementsBoundByIndex.first { $0.exists && $0.isHittable } ?? cell
+            shown.tap()
+            let open = app.navigationBars.buttons["Open"].firstMatch
+            if open.waitForExistence(timeout: 3) { open.tap() }
+            eventually(4) { !cell.exists }
+        }
+        XCTAssertFalse(cell.exists, "The picker closes with \(name)")
     }
 }
 

@@ -89,4 +89,107 @@ final class TabsScenarios: M7ScenarioCase {
         XCTAssertTrue(steps.eventually(5) { !item.exists }, "The entry goes")
         steps.shot("102-5-removed")
     }
+
+    /// Row 135: the Project tab: empty, then edited (author, model name,
+    /// licence, description), with a picture made the cover and renamed (a
+    /// name with ":" refused with OrcaSlicer's text); the page shows them, the
+    /// saved project holds them, the picture deleted takes the cover with it,
+    /// and a new project empties the tab again. (A text among the others is
+    /// not added here: the system picker's Browse page takes no touch on it
+    /// in the simulator.)
+    @MainActor
+    func testTheProjectTab() throws {
+        let steps = M7Steps(self)
+        // The picture the picker offers.
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 90)).pngData { context in
+            UIColor(red: 0, green: 0.59, blue: 0.53, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 120, height: 90))
+        }
+        M7Files.remove(["m7-picture.png", "project-check.3mf"])
+        XCTAssertNotNil(M7Files.put(picture, as: "m7-picture.png"))
+
+        steps.launch(tab: "project")
+        let edit = steps.app.buttons["Edit Project Info"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 30), "Edit Project Info")
+        XCTAssertTrue(steps.app.staticTexts["No model information"].exists, "No information yet")
+        steps.shot("135-1-empty")
+        steps.touch(edit)
+
+        // Basic Info: the fields write as they are typed.
+        XCTAssertTrue(steps.app.buttons["Return"].waitForExistence(timeout: 10), "The editor opens")
+        try steps.typeIntoField(below: "Author", "Orcinus Tester")
+        try steps.typeIntoField(below: "Model Name", "Test Cube")
+        let licence = try XCTUnwrap(steps.element(.button, below: "License"), "The licence's field")
+        steps.touch(licence)
+        let by = steps.app.buttons.matching(NSPredicate(format: "label == 'BY'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(by, "The licences of OrcaSlicer's list")
+        by?.tap()
+        let description = try XCTUnwrap(steps.element(.textView, below: "Description:") ?? steps.element(.textField, below: "Description:"), "The description")
+        description.tap()
+        description.typeText("A cube to test with.")
+        steps.shot("135-2-basic-info")
+
+        // Pictures: one added, made the cover, renamed past a name OrcaSlicer refuses.
+        steps.touch(steps.app.buttons["Pictures"])
+        steps.touch(steps.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Add File'")).firstMatch)
+        steps.openInPicker("m7-picture.png")
+        XCTAssertTrue(steps.app.staticTexts["m7-picture.png"].waitForExistence(timeout: 15), "The picture is the project's")
+        steps.touch(steps.app.buttons["Set as cover"])
+        XCTAssertTrue(steps.app.staticTexts["Cover"].waitForExistence(timeout: 5), "The cover's mark")
+        steps.touch(steps.app.buttons["Rename"])
+        try steps.typeIntoRename("bad:name")
+        let refused = steps.app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'not allowed' OR label CONTAINS[c] 'illegal' OR label CONTAINS[c] 'invalid'")).firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5), "A name with \":\" is refused, with OrcaSlicer's text")
+        print("M7 135 refused \(refused.label)")
+        steps.shot("135-3-name-refused")
+        try steps.typeIntoRename("good-picture")
+        XCTAssertTrue(steps.app.staticTexts["good-picture.png"].waitForExistence(timeout: 10), "The picture renamed")
+        steps.shot("135-4-picture")
+
+        // The page: name, author, licence, picture and description.
+        steps.touch(steps.app.buttons["Return"])
+        XCTAssertTrue(steps.app.staticTexts["Model name: Test Cube"].waitForExistence(timeout: 10), "The model's name")
+        // The author's title as text.js words it for a model of one's own ("Create by").
+        XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ': Orcinus Tester'")).firstMatch.exists, "The author")
+        XCTAssertTrue(steps.app.images["BY"].exists, "The licence's badge")
+        XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'A cube to test with.'")).firstMatch.exists, "The description")
+        steps.shot("135-5-page")
+
+        // The project saved holds them.
+        XCTAssertTrue(steps.fileMenu("Save Project as"))
+        steps.typeFileName("project-check")
+        let saved = try XCTUnwrap(steps.saveInPicker("project-check.3mf"))
+        steps.closeSidebar()
+        let archive = try M7Zip(saved)
+        print("M7 135 entries \(archive.names)")
+        let model = try archive.text("3D/3dmodel.model")
+        for value in ["Test Cube", "Orcinus Tester", "A cube to test with."] {
+            XCTAssertTrue(model.contains(value), "3dmodel.model holds \(value)")
+        }
+        XCTAssertTrue(archive.names.contains { $0.hasSuffix("/good-picture.png") }, "The picture")
+        XCTAssertTrue(archive.names.contains { $0.contains("thumbnail_3mf") || $0.contains("thumbnail_middle") }, "The cover's pictures")
+
+        // The picture deleted goes with its cover.
+        steps.app.buttons["Project"].tap()
+        // The page's edit icon ends the row of its sections' menu, 8 points from
+        // the edge (XCUITest gives its element the page's whole frame).
+        let sections = steps.app.buttons["Model Information"]
+        XCTAssertTrue(sections.waitForExistence(timeout: 10), "The page's sections")
+        steps.touch(at: CGPoint(x: steps.window.frame.width - 32, y: sections.frame.midY))
+        steps.touch(steps.app.buttons["Pictures"])
+        let delete = steps.app.buttons.matching(NSPredicate(format: "label == 'Delete'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(delete, "The picture's delete button")
+        if let delete { steps.touch(delete) }
+        XCTAssertTrue(steps.eventually(5) { !steps.app.staticTexts["good-picture.png"].exists && !steps.app.staticTexts["Cover"].exists }, "The picture and its cover go")
+        steps.shot("135-6-picture-deleted")
+
+        // A new project empties the tab.
+        XCTAssertTrue(steps.fileMenu("New Project"))
+        // The new project shows on Prepare, as Plater::new_project() selects it.
+        XCTAssertTrue(steps.eventually(15) { steps.app.buttons["Prepare"].isSelected }, "The new project shows on Prepare")
+        steps.closeSidebar()
+        steps.app.buttons["Project"].tap()
+        XCTAssertTrue(steps.app.staticTexts["No model information"].waitForExistence(timeout: 15), "A new project has no information")
+        steps.shot("135-7-new-project")
+    }
 }
