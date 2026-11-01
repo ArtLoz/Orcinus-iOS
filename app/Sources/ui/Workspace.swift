@@ -219,8 +219,13 @@ struct Workspace: View {
             showTab(.prepare)
             shell.openFiles(taken)
         }
-        // Plater::priv::is_preview_shown()
-        .onChange(of: shownTab, initial: true) { shell.showingPreview(shownTab == .preview) }
+        // Plater::priv::is_preview_shown(). iOS: a workspace that appears on
+        // another tab tells nothing. SwiftUI builds another workspace as the
+        // keyboard comes up, whose first tab told the auto slice that Preview
+        // had gone, so a change typed in Preview's sidebar sliced nothing.
+        .onChange(of: shownTab, initial: true) { old, new in
+            if old != new || new == .preview { shell.showingPreview(new == .preview) }
+        }
         // The tab shown, under a name of its own, which the language does not change.
         .onChange(of: shownTab, initial: true) {
             let name = switch shownTab {
