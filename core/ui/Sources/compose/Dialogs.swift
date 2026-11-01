@@ -157,6 +157,7 @@ public struct DialogSheet<Content: View>: View {
     private let confirm: DialogButton?
     private let content: Content
     @Environment(\.orcaTheme) private var theme
+    @Environment(\.orcaWindowLayout) private var layout
     @State private var contentHeight: CGFloat = 0
     /// The navigation bar above the content and the inset below it.
     @State private var bars: CGFloat = 0
@@ -170,7 +171,15 @@ public struct DialogSheet<Content: View>: View {
 
     public var body: some View {
         let colors = theme.colors
-        let detents: Set<PresentationDetent> = contentHeight > 0 ? [.height(contentHeight + bars)] : [.medium]
+        // A wide window's form sheet keeps the form's size: a height of the
+        // content's as its detent sends UIKit's keyboard handling of the form
+        // sheet round without end once a field takes the focus, and the app
+        // spins on the main thread.
+        let detents: Set<PresentationDetent> = if layout.wide {
+            [.large]
+        } else {
+            contentHeight > 0 ? [.height(contentHeight + bars)] : [.medium]
+        }
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
