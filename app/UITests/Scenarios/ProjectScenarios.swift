@@ -115,6 +115,74 @@ final class ProjectScenarios: PlateScenarioCase {
         snapshot("79-race-done")
     }
 
+    /// Row 161: Save Project of a project without a document asks for one with
+    /// the system's "Save as", offering "Untitled"; the 3MF holds the plate's
+    /// picture (Metadata/plate_1.png) and the project takes the document's
+    /// name. Save Project again rewrites the same document without asking.
+    /// After a restart, Open Project opens it with its name, the cube and the
+    /// printer.
+    @MainActor
+    func testSaveProjectWritesThe3mf() throws {
+        removeFromDevice("orcinus-test-project.3mf")
+        var app = launchPrepare()
+        addTestCube(app)
+        XCTAssertEqual(projectTitle(app), "*Untitled")
+        app.buttons["Save Project"].tap()
+        // Plater::priv::get_export_file_path() (exportFileBase()): the project's
+        // name, else the selected object's, which the test cube's is.
+        let offered = saveOnDevice(app, as: "orcinus-test-project")
+        XCTAssertEqual(offered, "calibration-cube-20mm", "Save as offers the selected object's name")
+        expect(app.staticTexts["orcinus-test-project"], 20, "The project takes the document's name, saved")
+        snapshot("161-1-saved")
+        let local = try XCTUnwrap(PlateAppFiles.onMyDevice())
+        let document = local.appendingPathComponent("orcinus-test-project.3mf")
+        let saved = try Data(contentsOf: document)
+        attach("161-document", "\(saved.count) bytes")
+        XCTAssertEqual(saved.prefix(2), Data("PK".utf8), "A ZIP archive")
+        for entry in ["3D/3dmodel.model", "Metadata/plate_1.png", "Metadata/project_settings.config", "Metadata/model_settings.config"] {
+            XCTAssertNotNil(saved.range(of: Data(entry.utf8)), "The 3MF has \(entry)")
+        }
+        let written = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: document.path)[.modificationDate] as? Date)
+
+        // A change, and Save Project again: the same document, without asking.
+        closeSidebar(app)
+        tool(app, "Move")
+        type(positionFields(app, "Position")[0], "100")
+        app.buttons["Done"].tap()
+        XCTAssertEqual(projectTitle(app), "*orcinus-test-project", "The change marks the project")
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Save Project"].tap()
+        XCTAssertFalse(app.textFields["DOCPicker.filenameTextField"].waitForExistence(timeout: 4), "No dialog for a project with its document")
+        expect(app.staticTexts["orcinus-test-project"], 20, "Saved again")
+        let rewritten = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: document.path)[.modificationDate] as? Date)
+        XCTAssertGreaterThan(rewritten, written, "The same document is written again")
+        snapshot("161-2-saved-again")
+
+        // After a restart the document opens as the project.
+        app.terminate()
+        app = launchPrepare()
+        fileMenu(app, "Open Project…")
+        pickOnDevice(app, ["orcinus-test-project.3mf"])
+        expect(app.staticTexts["orcinus-test-project"], 30, "The project opens under its name, unchanged")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(projectTitle(app), "orcinus-test-project", "Opened, the project has no unsaved change")
+        XCTAssertTrue(app.buttons["Generic Klipper Printer"].exists, "The project's printer")
+        XCTAssertTrue(app.buttons["0.20mm Standard @MyKlipper"].exists, "The project's process")
+        snapshot("161-3-reopened")
+        // The Objects mode shows the selected plate's settings, which the
+        // engine's answer replaces (withModelSettings(.plate)): the project then
+        // reads changed. Noted, not checked.
+        let rows = listRows(app, "calibration-cube-20mm")
+        XCTAssertEqual(rows.count, 1, "The cube, under the name the project gave it")
+        attach("161-title-objects-mode", projectTitle(app))
+        snapshot("161-4-objects-mode")
+        closeSidebar(app)
+        selectOnly(app)
+        tool(app, "Move")
+        XCTAssertEqual(values(positionFields(app, "Position")), [100, 125, 10], "The cube where it was saved")
+        app.buttons["Done"].tap()
+    }
+
     /// Row 162: the project's name has Orca's "*" while it has unsaved changes.
     /// New Project asks Orca's "The current project has unsaved changes, save
     /// it before continue?" (only with objects that changed); No, and the
