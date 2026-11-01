@@ -49,7 +49,12 @@ class CanvasMenuScenarioCase: XCTestCase {
         launchApp(arguments)
         let cube = app.buttons["Add a 20 mm test cube"]
         XCTAssertTrue(cube.waitForExistence(timeout: 30))
-        wait(until: "isEnabled == true", cube, 60)
+        // The restore question can come after ready() stopped looking, while a document opens.
+        let no = app.alerts.buttons["No"]
+        waitFor(90, "\"Add a 20 mm test cube\" is enabled") {
+            if no.exists { no.tap() }
+            return cube.isEnabled
+        }
     }
 
     /// The window is a tablet's or a phone's on its side: the canvas lays its

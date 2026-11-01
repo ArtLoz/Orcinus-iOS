@@ -321,21 +321,25 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         XCTAssertTrue(errors.contains { $0.hasPrefix("Error: ") }, "The notification tells of the open edges: \(errors)")
         snapshot("152-3-open-cube")
         chooseFromListMenu("open-cube.obj", "Fix Model")
-        waitFor(30, "The cube is repaired") { self.infoLines().contains("Triangles: 12") }
-        XCTAssertFalse(infoLines().contains { $0.hasPrefix("Error: ") }, "No open edges are left")
-        settle()
+        // Orca's message of the repair (CgalFinished), which OK closes.
+        let repaired = app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The following model object has been repaired'")).firstMatch
+        XCTAssertTrue(repaired.waitForExistence(timeout: 30), "Orca tells of the repair")
+        print("Repaired: \(repaired.label)")
+        settle(1)
         snapshot("152-4-repaired")
-        print("Repaired: \(app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.contains("repaired") })")
+        app.alerts.buttons["OK"].firstMatch.tap()
+        waitFor(30, "The cube is closed") { self.infoLines().contains("Triangles: 12") }
+        XCTAssertFalse(infoLines().contains { $0.hasPrefix("Error: ") }, "No open edges are left")
 
-        // The 1 mm cube converted from inches, and restored.
-        openFixture("1mm-cube.obj")
-        waitFor(10, "The small cube is described") { self.infoLines().contains("Size: 1 x 1 x 1 mm") }
-        chooseFromListMenu("1mm-cube.obj", "Convert from Inches")
-        waitFor(30, "The cube is converted from inches") { self.infoLines().contains("Size: 25.4 x 25.4 x 25.4 mm") }
+        // A test cube converted from inches, 25.4 times as large, and restored.
+        addTestCube()
+        chooseFromListMenu("Test cube 20 mm", "Convert from Inches")
+        waitFor(30, "The cube is converted from inches") { self.infoLines().contains("Size: 508 x 508 x 508 mm") }
         settle()
         snapshot("152-5-from-inches")
-        chooseFromListMenu("1mm-cube.obj", "Restore to Inches")
-        waitFor(30, "The cube is restored to inches") { self.infoLines().contains("Size: 1 x 1 x 1 mm") }
+        chooseFromListMenu("Test cube 20 mm", "Restore to Inches")
+        waitFor(30, "The cube is restored to inches") { self.infoLines().contains("Size: 20 x 20 x 20 mm") }
+        snapshot("152-6-restored")
     }
 
     /// Row 153, the copies: Clone with Auto arrange (CloneDialog), four cubes in
@@ -550,9 +554,14 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         selectAll()
         openSelectionMenu()
         chooseMenuItem("Fix Model")
-        settle(3)
+        // One message for both (CgalFinished's plural), which OK closes.
+        let repaired = app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The following model objects have been repaired'")).firstMatch
+        XCTAssertTrue(repaired.waitForExistence(timeout: 30), "One message tells of both repairs")
+        settle(1)
         snapshot("133-3-fixed")
-        print("Fix model of two: \(app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.localizedCaseInsensitiveContains("repair") || $0.localizedCaseInsensitiveContains("fix") })")
+        print("Fix model of two: \(repaired.label)")
+        app.alerts.buttons["OK"].firstMatch.tap()
+        _ = repaired.waitForNonExistence(timeout: 5)
 
         // A finger moving one of the selected cubes moves both, one step back.
         selectAll()
@@ -603,7 +612,10 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         XCTAssertEqual(left[orNil: 1], cylinder[orNil: 1], "The object is the cylinder")
         XCTAssertEqual(left[orNil: 2], cylinder[orNil: 2], "The object is the cylinder")
         snapshot("120-2-own-mesh-deleted")
+        closeSidebar()
         tapCanvasButton("Undo")
+        settle(2)
+        openObjectList()
         XCTAssertTrue(listRow("Generic-Cylinder").waitForExistence(timeout: 15), "Undo brings the cube back with its part")
         XCTAssertEqual(app.buttons.matching(identifier: "Test cube 20 mm").count, 2)
 
@@ -645,8 +657,15 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         chooseMenuItem("Printable")
         settle()
 
-        // A second filament, and the cube printed with it.
+        // A second filament, a sphere on the first, and the cube printed with the second: the
+        // plate prints two filaments, which brings the wipe tower and the Flush Options.
         addFilament()
+        openEmptySpaceMenu()
+        chooseMenuItem("Add Primitive")
+        chooseMenuItem("Sphere")
+        XCTAssertTrue(canvasLabel("Sphere").waitForExistence(timeout: 20), "A sphere")
+        // A primitive added stands where the cube is: the plate is arranged.
+        arrangePlate()
         openCanvasMenu("Test cube 20 mm")
         chooseMenuItem("Change Filament")
         settle(1)
@@ -671,13 +690,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         snapshot("157-5-flush-into-infill")
         dismissMenu()
 
-        // The cube's process settings into a sphere.
+        // The cube's process settings into the sphere, which keeps its filament.
         openCanvasMenu("Test cube 20 mm")
         chooseMenuItem("Copy Process Settings")
-        openEmptySpaceMenu()
-        chooseMenuItem("Add Primitive")
-        chooseMenuItem("Sphere")
-        XCTAssertTrue(canvasLabel("Sphere").waitForExistence(timeout: 20), "A sphere")
         openCanvasMenu("Sphere")
         chooseMenuItem("Paste Process Settings")
         settle()
@@ -741,9 +756,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openObjectList()
         addPart(to: "Test cube 20 mm", "Add negative part", "Cylinder")
         XCTAssertTrue(listRow("Generic-Cylinder").waitForExistence(timeout: 15), "The negative part is listed")
-        closeSidebar()
-        openCanvasMenu("Test cube 20 mm")
+        openListMenu("Test cube 20 mm")
         chooseMenuItem("Mesh boolean")
+        closeSidebar()
         settle(3)
         snapshot("158-4-mesh-boolean")
         print("After Mesh boolean: \(infoLines())")
@@ -766,26 +781,16 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
     }
 
     /// Row 156. Plater::export_stl() of an object to a file the system's picker
-    /// saves, read back with Add model: the two cubes' STL, 30 × 10 × 10 mm
-    /// and 24 triangles; then Replace 3D file… (replace_volume_with_stl) of
-    /// that object with the 1 mm cube's STL.
+    /// saves, read back with Add model: the two cubes' STL, 30 × 10 × 10 mm and
+    /// 24 triangles; then Replace 3D file… (replace_volume_with_stl) of a test
+    /// cube's mesh with that file.
     @MainActor
     func testExportAndReplaceTheObjectsFile() throws {
-        launchOnPrepare([
-            "-OrcinusOpen", Fixtures.path("app/UITests/Fixtures/two-cubes.obj"), Fixtures.path("app/UITests/Fixtures/1mm-cube.obj"),
-        ])
-        resetViewMenu()
-        setViewSwitches(["Labels": true])
-        XCTAssertTrue(canvasLabel("two-cubes.obj").waitForExistence(timeout: 30), "The two cubes are on the plate")
-        XCTAssertTrue(canvasLabel("1mm-cube.obj").waitForExistence(timeout: 30), "The small cube is on the plate")
+        openFixture("two-cubes.obj")
+        chooseFromListMenu("two-cubes.obj", "Export as one STL...")
+        saveInPicker("two-cubes.stl")
 
-        // Each object exported as one STL, under the name the export offers.
-        for name in ["1mm-cube", "two-cubes"] {
-            chooseFromListMenu("\(name).obj", "Export as one STL...")
-            saveInPicker("\(name).stl")
-        }
-
-        // The two cubes' STL read back.
+        // The STL read back.
         tapToolbarButton("Add model")
         openInPicker("two-cubes.stl")
         XCTAssertTrue(canvasLabel("two-cubes.stl").waitForExistence(timeout: 30), "The exported file opens")
@@ -795,12 +800,16 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         settle()
         snapshot("156-3-exported-and-read")
 
-        // Its mesh replaced with the small cube's file.
-        chooseFromListMenu("two-cubes.stl", "Replace 3D file...")
-        openInPicker("1mm-cube.stl")
-        waitFor(30, "The mesh is replaced") { self.infoLines().contains("Size: 1 x 1 x 1 mm") }
+        // A test cube's mesh replaced with that file.
+        addTestCube()
+        chooseFromListMenu("Test cube 20 mm", "Replace 3D file...")
+        openInPicker("two-cubes.stl")
+        waitFor(30, "The cube's mesh is replaced") {
+            self.infoLines().first == "Object name: Test cube 20 mm" && self.infoLines().contains("Size: 30 x 10 x 10 mm")
+        }
         settle()
         snapshot("156-4-replaced")
+        print("Replaced: \(infoLines())")
         setViewSwitches(["Labels": false])
     }
 
@@ -952,7 +961,22 @@ extension CanvasMenuScenarioCase {
     /// app hands over, with the labels on and the model selected.
     @MainActor
     func openFixture(_ name: String) {
-        launchOnPrepare(["-OrcinusOpen", Fixtures.path("app/UITests/Fixtures/\(name)")])
+        // A document handed over at launch can stay in "Importing the model…" (see launchApp()):
+        // the app is launched once more.
+        for attempt in 1...2 {
+            launchApp(["-OrcinusOpen", Fixtures.path("app/UITests/Fixtures/\(name)")])
+            let cube = app.buttons["Add a 20 mm test cube"]
+            let no = app.alerts.buttons["No"]
+            let deadline = Date().addingTimeInterval(90)
+            while !(cube.exists && cube.isEnabled) && Date() < deadline {
+                if no.exists { no.tap() }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            }
+            if cube.isEnabled { break }
+            print("\(name) stays in its import (attempt \(attempt)): \(app.staticTexts["Importing the model…"].exists)")
+            snapshot("fixture-import-stuck-\(attempt)")
+        }
+        XCTAssertTrue(app.buttons["Add a 20 mm test cube"].isEnabled, "\(name) is imported")
         resetViewMenu()
         setViewSwitches(["Labels": true])
         XCTAssertTrue(canvasLabel(name).waitForExistence(timeout: 30), "\(name) is on the plate")
@@ -1080,12 +1104,14 @@ extension CanvasMenuScenarioCase {
     func resetFilaments() {
         let expand = app.buttons["Expand sidebar"].firstMatch
         if expand.exists { expand.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-        let remove = app.buttons["Remove last filament"].firstMatch
-        XCTAssertTrue(remove.waitForExistence(timeout: 10), "The sidebar shows the filaments")
-        for _ in 0..<12 where !remove.isHittable {
+        let add = app.buttons["Add one filament"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "The sidebar shows the filaments")
+        for _ in 0..<12 where !add.isHittable {
             windowPoint(0.2, 0.35).press(forDuration: 0.05, thenDragTo: windowPoint(0.2, 0.75), withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        for _ in 0..<12 where remove.isEnabled {
+        // A single filament has no Remove button.
+        let remove = app.buttons["Remove last filament"].firstMatch
+        for _ in 0..<12 where remove.exists && remove.isEnabled {
             remove.tap()
             settle(1)
         }
