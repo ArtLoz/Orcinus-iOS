@@ -367,6 +367,90 @@ final class PlateScenarios: PlateScenarioCase {
         app.buttons["Done"].tap()
     }
 
+    /// Row 42: the plate is a list of objects. Three cubes: the first in the
+    /// centre, the next ones beside it in the nearest empty cells, each added
+    /// one selected with its name. The three slice together; a long press
+    /// offers Delete and Auto Drop, and a deleted cube leaves the plate;
+    /// Arrange sets two cubes apart around the centre, and the selected one
+    /// auto-orients without an error.
+    @MainActor
+    func testSeveralObjectsOnThePlate() throws {
+        let app = launchPrepare()
+        var positions: [[Double]] = []
+        for index in 0..<3 {
+            tool(app, "Add a 20 mm test cube")
+            expect(app.staticTexts["Object name: Test cube 20 mm"], 30, "The added cube is selected, with its name")
+            Thread.sleep(forTimeInterval: 1)
+            snapshot("42-\(index + 1)-cube-\(index + 1)")
+            tool(app, "Move")
+            positions.append(values(positionFields(app, "Position")))
+            app.buttons["Done"].tap()
+        }
+        attach("42-positions", "\(positions)")
+        XCTAssertEqual(positions[0], [125, 125, 10], "The first cube in the centre")
+        for (first, second) in [(0, 1), (0, 2), (1, 2)] {
+            let distance = hypot(positions[first][0] - positions[second][0], positions[first][1] - positions[second][1])
+            XCTAssertGreaterThanOrEqual(distance, 20, "The cubes do not overlap")
+        }
+        for index in [1, 2] {
+            XCTAssertLessThan(hypot(positions[index][0] - 125, positions[index][1] - 125), 50, "The next cubes stand beside the first")
+            XCTAssertEqual(positions[index][2], 10)
+        }
+        XCTAssertEqual(objectRows(app, "Test cube 20 mm"), 3, "Three objects in the object list")
+        XCTAssertEqual(selectAll(app), 3, "Three objects on the plate")
+
+        // The three slice together.
+        XCTAssertEqual(slice(app), "1–100")
+        let printed = try XCTUnwrap(PlateGcode.latest()).extrusionBounds(fromLayer: 2)
+        attach("42-gcode", "\(printed)")
+        let xs = positions.map { $0[0] }, ys = positions.map { $0[1] }
+        XCTAssertEqual(printed.minX, xs.min()! - 9.8, accuracy: 0.5, "The G-code prints every cube")
+        XCTAssertEqual(printed.maxX, xs.max()! + 9.8, accuracy: 0.5)
+        XCTAssertEqual(printed.minY, ys.min()! - 9.8, accuracy: 0.5)
+        XCTAssertEqual(printed.maxY, ys.max()! + 9.8, accuracy: 0.5)
+        snapshot("42-4-sliced")
+        showPrepare(app)
+
+        // A long press on one cube: Delete and Auto Drop; the deleted cube leaves the plate.
+        // A touch on empty space keeps the selection Select All made (the
+        // controller's select(null) sees no single selection to clear, in Kotlin
+        // too): the object list's row selects one cube alone, and a long press
+        // on a cube opens the menu of that one.
+        selectRow(app, "Test cube 20 mm", 2)
+        openObjectMenu(app, "Auto Drop")
+        snapshot("42-5-menu")
+        menuItem(app, "Delete").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(objectRows(app, "Test cube 20 mm"), 2, "The deleted cube left the plate")
+        snapshot("42-6-deleted")
+
+        // Arrange sets the two apart around the centre.
+        tool(app, "Arrange all objects")
+        app.buttons["Arrange"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        if app.staticTexts["Spacing"].exists { tool(app, "Arrange all objects") }
+        snapshot("42-7-arranged")
+        // The two may stand one behind the other on the screen: the object list selects each.
+        var arranged: [[Double]] = []
+        for index in 0..<2 {
+            selectRow(app, "Test cube 20 mm", index)
+            tool(app, "Move")
+            arranged.append(values(positionFields(app, "Position")))
+            app.buttons["Done"].tap()
+        }
+        attach("42-arranged", "\(arranged)")
+        XCTAssertEqual((arranged[0][0] + arranged[1][0]) / 2, 125, accuracy: 1, "Around the centre")
+        XCTAssertEqual((arranged[0][1] + arranged[1][1]) / 2, 125, accuracy: 1, "Around the centre")
+        XCTAssertGreaterThanOrEqual(hypot(arranged[0][0] - arranged[1][0], arranged[0][1] - arranged[1][1]), 20)
+
+        // The selected cube auto-orients without an error.
+        tool(app, "Auto orient all/selected objects")
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertFalse(app.staticTexts["Error:"].exists, "No error")
+        XCTAssertEqual(objectSize(app), [20, 20, 20])
+        snapshot("42-8-oriented")
+    }
+
     /// Row 46, its part of stage M2: the engine starts with the process, and the
     /// 3D view draws the bed of the last run (PlateCache) while the engine loads
     /// the profiles; the engine's plate replaces it and the tools are enabled.
@@ -496,6 +580,124 @@ final class PlateScenarios: PlateScenarioCase {
         snapshot("94-3-still-unsaved")
     }
 
+    /// Row 74: a STEP file opens Orca's import window first while "Show options
+    /// when importing STEP file" is on: the hint and its Wiki link, the linear
+    /// (0.003) and angular (0.50) deflections with their sliders and fields,
+    /// splitting compounds, the triangles counted (24 for the two boxes) and
+    /// "Don't show again". Cancel loads nothing; a value out of range says so
+    /// and takes the last one back; OK with Split writes Orca's keys and loads
+    /// the two boxes as one object of two parts; "Don't show again" turns the
+    /// window off, and the Preferences' option turns it on.
+    @MainActor
+    func testTheStepImportWindow() throws {
+        let step = Fixtures.path("app/UITests/Fixtures/two-boxes.step")
+        // The window is on, as on a fresh install, whatever a run before left.
+        if PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool == false {
+            showStepOptions(launchPrepare())
+        }
+        var app = launchOpening([step])
+        let title = app.navigationBars["Step file import parameters"]
+        expect(title, 30, "The STEP file opens the import window first")
+        for text in ["Smaller linear and angular deflections result in higher-quality transformations but increase the processing time.",
+                     "Linear Deflection: ", "Angle Deflection: ", "Split compound and compsolid into multiple objects", "Don't show again", "Wiki Guide"] {
+            XCTAssertTrue(labelled(app, text).exists, "The window has \(text)")
+        }
+        XCTAssertEqual(app.sliders.count, 2, "A slider per deflection")
+        let fields = app.textFields.allElementsBoundByIndex.filter { $0.frame.minY > title.frame.maxY }
+        XCTAssertEqual(fields.map { $0.value as? String ?? "" }, ["0.003", "0.50"], "The deflections of the Preferences")
+        let count = app.staticTexts["Number of triangular facets: 24"]
+        expect(count, 30, "The engine counts the triangles")
+        snapshot("74-1-window")
+
+        // A value out of range: Orca's warning, and the last value back.
+        type(fields[0], "0.5")
+        let warning = app.alerts.staticTexts["Please input a valid value (0.001 < linear deflection < 0.1)"]
+        expect(warning, 5, "Orca's warning of the range")
+        snapshot("74-2-out-of-range")
+        app.alerts.buttons["OK"].tap()
+        XCTAssertEqual(fields[0].value as? String, "0.003", "The last value back")
+
+        // Cancel loads nothing.
+        title.buttons["Cancel"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(app.staticTexts["Add a model to the plate"].exists, "Cancel loads nothing")
+        snapshot("74-3-cancelled")
+
+        // Split and OK: Orca's keys, and the boxes as one object of two parts.
+        app.terminate()
+        app = launchOpening([step])
+        expect(title, 30, "The STEP file opens the import window")
+        expect(count, 30, "The engine counts the triangles")
+        labelled(app, "Split compound and compsolid into multiple objects").tap()
+        title.buttons["OK"].tap()
+        expect(app.staticTexts["Size: 40 x 20 x 25 mm"], 60, "One object of both boxes")
+        XCTAssertTrue(app.staticTexts["Triangles: 24"].exists)
+        let config = PlateAppFiles.appConfig()
+        attach("74-config", "linear_defletion \(config["linear_defletion"] ?? "-"), angle_defletion \(config["angle_defletion"] ?? "-"), is_split_compound \(config["is_split_compound"] ?? "-")")
+        XCTAssertEqual(config["linear_defletion"] as? String, "0.003", "OK writes the linear deflection as Orca, %.3f")
+        XCTAssertEqual(config["angle_defletion"] as? String, "0.50", "OK writes the angle deflection as Orca, %.2f")
+        XCTAssertEqual(config["is_split_compound"] as? Bool, true, "OK writes the split")
+        let parts = listRows(app, "two-boxes.step")
+        attach("74-rows", parts.map { "\($0.label) \($0.frame)" }.joined(separator: "\n"))
+        XCTAssertEqual(parts.count, 1, "One object")
+        snapshot("74-4-loaded")
+        closeSidebar(app)
+
+        // Split off again, and Don't show again: the next STEP file loads at once.
+        app.terminate()
+        app = launchOpening([step])
+        expect(title, 30, "The STEP file opens the import window")
+        expect(count, 30, "The engine counts the triangles")
+        labelled(app, "Split compound and compsolid into multiple objects").tap()
+        labelled(app, "Don't show again").tap()
+        title.buttons["OK"].tap()
+        expect(app.staticTexts["Size: 40 x 20 x 25 mm"], 60, "Size: 40 x 20 x 25 mm")
+        XCTAssertEqual(PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool, false, "Don't show again turns the window off")
+        XCTAssertEqual(PlateAppFiles.appConfig()["is_split_compound"] as? Bool, false)
+        app.terminate()
+        app = launchOpening([step])
+        expect(app.staticTexts["Size: 40 x 20 x 25 mm"], 60, "Without the window the file loads at once")
+        XCTAssertFalse(title.exists)
+        snapshot("74-5-no-window")
+
+        // The Preferences' option turns the window on again.
+        snapshot("74-6-preferences-off")
+        showStepOptions(app)
+        XCTAssertEqual(PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool, true, "On again")
+        snapshot("74-7-preferences-on")
+    }
+
+    /// "Show options when importing STEP file" of the Preferences turned on.
+    @MainActor
+    private func showStepOptions(_ app: XCUIApplication) {
+        openSidebar(app)
+        let preferences = app.buttons["Preferences"]
+        let window = app.windows.firstMatch
+        for _ in 0..<15 where !preferences.isHittable {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.25)))
+        }
+        preferences.tap()
+        let showOptions = labelled(app, "Show options when importing STEP file")
+        for _ in 0..<15 where !(showOptions.exists && showOptions.isHittable) {
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+        }
+        if !showOptions.exists { snapshot("74-preferences-missing") }
+        XCTAssertTrue(showOptions.exists, "The option is in the Preferences")
+        // The option's switch, in its row.
+        let option = app.switches.allElementsBoundByIndex.first { abs($0.frame.midY - showOptions.frame.midY) < 24 }
+        XCTAssertNotNil(option, "The option has its switch")
+        if PlateAppFiles.appConfig()["enable_step_mesh_setting"] as? Bool == false {
+            option?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        // Back from the Preferences' page.
+        app.navigationBars.buttons.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
     /// Row 89: libslic3r's own messages come in the language of the app, as
     /// GUI_App's translate callback gives Orca's: in Russian, the slice of a
     /// cube on its corner fails with GCode.cpp's L("One object has an empty
@@ -525,6 +727,210 @@ final class PlateScenarios: PlateScenarioCase {
         attach("89-message", message.label)
         snapshot("89-2-message")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'empty first layer'")).firstMatch.exists, "Not in English")
+    }
+
+    /// Row 93: Add model takes several documents at once, as Plater::add_file()
+    /// loads them: two OBJs, a 20 mm base and a 10 mm cube standing on it, ask
+    /// whether to load them as one object of several parts, with "Auto-Drop"
+    /// checked. Without Auto-Drop, No gives two objects named by their files,
+    /// the top one still 20 mm up; the project is named after the first file.
+    /// The first undo leaves one object of 20 × 20 × 30 mm, the second an
+    /// empty plate.
+    @MainActor
+    func testSeveralModelsAtOnce() throws {
+        try putOnDevice("app/UITests/Fixtures/orcinus-test-base.obj", as: "orcinus-test-base.obj")
+        try putOnDevice("app/UITests/Fixtures/orcinus-test-top.obj", as: "orcinus-test-top.obj")
+        let app = launchPrepare()
+        tool(app, "Add model")
+        pickOnDevice(app, ["orcinus-test-base.obj", "orcinus-test-top.obj"])
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Load these files as a single object with multiple parts?'")).firstMatch
+        expect(question, 30, "Orca's question about several files")
+        let autoDrop = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Auto-Drop'")).firstMatch
+        XCTAssertTrue(autoDrop.exists, "The question has Auto-Drop")
+        snapshot("93-1-question")
+        autoDrop.tap()
+        snapshot("93-2-auto-drop-off")
+        app.buttons["No"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+        let base = listRows(app, "orcinus-test-base.obj"), top = listRows(app, "orcinus-test-top.obj")
+        XCTAssertEqual(base.count, 1, "The base, named by its file")
+        XCTAssertEqual(top.count, 1, "The top cube, named by its file")
+        XCTAssertEqual(projectTitle(app), "*orcinus-test-base", "The project is named after the first file")
+        snapshot("93-3-two-objects")
+        top[0].tap()
+        closeSidebar(app)
+        tool(app, "Move")
+        let position = values(positionFields(app, "Position"))
+        attach("93-top", "\(position)")
+        XCTAssertEqual(position[2], 25, accuracy: 0.01, "Without Auto-Drop the top cube stays 20 mm up")
+        app.buttons["Done"].tap()
+        let warning = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'too close'")).firstMatch
+        attach("93-warning", warning.exists ? warning.label : "none")
+        snapshot("93-4-top-up")
+
+        // Undo: the split first, then the import.
+        app.buttons["Undo"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(selectAll(app), 1, "The first undo leaves one object")
+        XCTAssertEqual(objectSize(app), [20, 20, 30], "Of both files' parts")
+        snapshot("93-5-undone-once")
+        app.buttons["Undo"].tap()
+        expect(app.staticTexts["Add a model to the plate"], 10, "The second undo empties the plate")
+        snapshot("93-6-undone-twice")
+    }
+
+    /// Row 150: one file of each desktop format, picked with Add model as
+    /// Plater::load_files() loads it: a STEP of two bodies is one object with a
+    /// part, 40 × 20 × 25 mm (125 layers); an AMF of objects at two heights
+    /// asks whether it is one object of several parts, Yes giving 10 × 10 × 30
+    /// mm; an OBJ of 0.02 mm asks whether it is in metres, Yes giving 20 mm in
+    /// the nearest free cell; a DRC (Orca's 30 mm cube, 31 818 triangles) and
+    /// an SVG (20 × 20 × 10 mm). Arranged, the five slice together in 150
+    /// layers; a deleted object leaves no mesh file behind.
+    @MainActor
+    func testEveryDesktopFormat() throws {
+        try putOnDevice("app/UITests/Fixtures/two-boxes.step", as: "two-boxes.step")
+        try putOnDevice("app/UITests/Fixtures/stacked.amf", as: "stacked.amf")
+        try putOnDevice("app/UITests/Fixtures/tiny.obj", as: "tiny.obj")
+        try putOnDevice("upstream/OrcaSlicer/resources/handy_models/OrcaCube_v2.drc", as: "OrcaCube_v2.drc")
+        try putOnDevice("app/UITests/Fixtures/square.svg", as: "square.svg")
+        let app = launchPrepare()
+
+        // STEP: one object with a part.
+        tool(app, "Add model")
+        pickOnDevice(app, ["two-boxes.step"])
+        let step = app.navigationBars["Step file import parameters"]
+        if step.waitForExistence(timeout: 30) { step.buttons["OK"].tap() }
+        expect(app.staticTexts["Size: 40 x 20 x 25 mm"], 60, "The two bodies are one object")
+        let stepRows = listRows(app, "two-boxes.step")
+        attach("150-step-rows", stepRows.map { "\($0.label) \($0.frame)" }.joined(separator: "\n"))
+        snapshot("150-1-step")
+        closeSidebar(app)
+        XCTAssertEqual(slice(app), "1–125", "The STEP object is sliced in 125 layers")
+        showPrepare(app)
+
+        // AMF: one object of several parts.
+        tool(app, "Add model")
+        pickOnDevice(app, ["stacked.amf"])
+        let multipart = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'This file contains several objects positioned at multiple heights.'")).firstMatch
+        expect(multipart, 30, "Orca's question of a multi-part object")
+        snapshot("150-2-amf-question")
+        app.buttons["Yes"].tap()
+        expect(app.staticTexts["Size: 10 x 10 x 30 mm"], 30, "One object of both cubes")
+
+        // OBJ in metres: 20 mm in the nearest free cell.
+        tool(app, "Add model")
+        pickOnDevice(app, ["tiny.obj"])
+        let tiny = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The object from file tiny.obj is too small'")).firstMatch
+        expect(tiny, 30, "Orca's question of a too small object, with the file's name")
+        snapshot("150-3-tiny-question")
+        app.buttons["Yes"].tap()
+        expect(app.staticTexts["Size: 20 x 20 x 20 mm"], 30, "Scaled to millimetres")
+
+        // DRC and SVG.
+        tool(app, "Add model")
+        pickOnDevice(app, ["OrcaCube_v2.drc"])
+        expect(app.staticTexts["Triangles: 31818"], 60, "Orca's cube of 31 818 triangles")
+        let drc = objectSize(app)
+        attach("150-drc", "\(drc)")
+        XCTAssertEqual(drc[2], 30, accuracy: 0.01, "30 mm tall")
+        tool(app, "Add model")
+        pickOnDevice(app, ["square.svg"])
+        expect(app.staticTexts["Size: 20 x 20 x 10 mm"], 30, "The SVG's square, 10 mm thick")
+        snapshot("150-4-five-objects")
+
+        // Arranged, the five slice together.
+        tool(app, "Arrange all objects")
+        app.buttons["Arrange"].tap()
+        Thread.sleep(forTimeInterval: 4)
+        if app.staticTexts["Spacing"].exists { tool(app, "Arrange all objects") }
+        snapshot("150-5-arranged")
+        XCTAssertEqual(slice(app), "1–150", "The plate is sliced in 150 layers")
+        snapshot("150-6-sliced")
+        showPrepare(app)
+
+        // A deleted object's meshes stay while the undo can bring it back, and go
+        // with the history: a new project leaves none.
+        let objects = try XCTUnwrap(PlateAppFiles.noBackup?.appendingPathComponent("scene/objects"))
+        let before = (try? FileManager.default.contentsOfDirectory(atPath: objects.path)) ?? []
+        deselect(app)
+        openObjectMenu(app, "Delete").tap()
+        Thread.sleep(forTimeInterval: 3)
+        let kept = (try? FileManager.default.contentsOfDirectory(atPath: objects.path)) ?? []
+        XCTAssertEqual(kept.count, before.count, "The undo history keeps the deleted object's meshes")
+        app.buttons["Undo"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(selectAll(app), 5, "The undo brings the object back")
+        fileMenu(app, "New Project")
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The current project has unsaved changes'")).firstMatch
+        if question.waitForExistence(timeout: 10) { app.buttons["No"].tap() }
+        expect(app.staticTexts["Add a model to the plate"], 20, "A new, empty project")
+        let start = Date()
+        var after = kept
+        while !after.isEmpty && Date().timeIntervalSince(start) < 15 {
+            Thread.sleep(forTimeInterval: 0.5)
+            after = (try? FileManager.default.contentsOfDirectory(atPath: objects.path)) ?? []
+        }
+        attach("150-meshes", "before \(before.sorted())\nafter the delete \(kept.sorted())\nafter a new project \(after.sorted())")
+        XCTAssertTrue(after.isEmpty, "Without objects or history no mesh file stays")
+    }
+
+    /// Row 90: the plate is validated after each change, as
+    /// Plater::priv::update_background_process() does. Printed by object, two
+    /// cubes side by side give Orca's red "Error:" that the first is too close
+    /// to others, Slice plate disabled; its "Jump to [Test cube 20 mm]" selects
+    /// the cube; moved apart, the error goes and Slice plate comes back.
+    @MainActor
+    func testThePlateIsValidatedAfterEachChange() throws {
+        let app = launchPrepare()
+        addTestCube(app)
+        addTestCube(app)
+        XCTAssertTrue(app.buttons["Slice plate"].isEnabled, "Printed by layer the cubes may stand side by side")
+
+        // The process's print sequence: by object.
+        let sequence = processOption(app, tab: "Others", option: "Print sequence")
+        let control = app.buttons.allElementsBoundByIndex.first { abs($0.frame.midY - sequence.frame.midY) < 14 && $0.frame.minX > sequence.frame.maxX - 4 }
+        let combo = try XCTUnwrap(control, "Print sequence has its choice")
+        attach("90-sequence", combo.label)
+        combo.tap()
+        let byObject = app.buttons["By object"].firstMatch
+        expect(byObject, 5, "The choice offers By object")
+        byObject.tap()
+        Thread.sleep(forTimeInterval: 1)
+        snapshot("90-1-by-object")
+        closeSidebar(app)
+
+        // Orca's error, and no slice.
+        let error = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'is too close to others, and collisions may be caused.'")).firstMatch
+        expect(error, 20, "Orca's error of objects too close for printing by object")
+        attach("90-error", error.label)
+        XCTAssertTrue(app.staticTexts["Error:"].exists, "A red error")
+        wait(until: "isEnabled == false", app.buttons["Slice plate"], 10, "Slice plate is disabled while the error stands")
+        snapshot("90-2-error")
+
+        // Jump to selects the cube the message names.
+        deselect(app)
+        let jump = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Jump to [Test cube 20 mm]'")).firstMatch
+        expect(jump, 5, "The error's link names the cube")
+        jump.tap()
+        expect(app.staticTexts["Object name: Test cube 20 mm"], 10, "Jump to selects the cube")
+        snapshot("90-3-jumped")
+
+        // Apart, the error goes and the plate slices: the Klipper printer's
+        // extruder clearance radius is 65 mm, and Orca grows each object's hull
+        // by half of it, so the cubes need a 65 mm gap.
+        tool(app, "Move")
+        type(positionFields(app, "Position")[0], "15")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(error.waitForNonExistence(timeout: 20), "The error goes once the cubes stand apart")
+        wait(until: "isEnabled == true", app.buttons["Slice plate"], 20, "Slice plate comes back")
+        snapshot("90-4-apart")
+
+        // The print sequence by layer again.
+        let again = processOption(app, tab: "Others", option: "Print sequence")
+        app.buttons.allElementsBoundByIndex.first { abs($0.frame.midY - again.frame.midY) < 14 && $0.frame.minX > again.frame.maxX - 4 }?.tap()
+        app.buttons["By layer"].firstMatch.tap()
+        closeSidebar(app)
     }
 
     /// Row 124, on the Klipper printer's rectangular bed: the part of a cube
@@ -639,6 +1045,7 @@ class PlateScenarioCase: XCTestCase {
     /// accessibility element over the toolbar.
     @MainActor
     func tool(_ app: XCUIApplication, _ name: String) {
+        closeSidebar(app)
         let button = app.buttons[name]
         expect(button, 10, "The toolbar has \(name)")
         // The phone's row, which scrolls; a tablet's gizmos stand in a column of their own.
@@ -1098,9 +1505,10 @@ struct PlateScreen {
 
         func matches(_ hue: Double, _ saturation: Double, _ value: Double) -> Bool {
             switch self {
-            // The shaded faces of the PLA's #009688, selected or not; the logo
-            // on the bed, the Slice button and the tab bar are the colour itself.
-            case .object: hue > 160 && hue < 190 && saturation > 0.3 && saturation < 0.85 && value > 0.2
+            // The shaded faces of the Klipper printer's PLA, #26A69A, selected or
+            // not, or of the green #00AE42 another Klipper preset gives it; the
+            // logo on the bed, the Slice button and the tab bar are #009688 itself.
+            case .object: hue > 120 && hue < 190 && saturation > 0.3 && saturation < 0.85 && value > 0.2
             case .bed: saturation < 0.12 && value > 0.2 && value < 0.62
             case .white: saturation < 0.05 && value > 0.97
             case .x: (hue > 335 || hue < 10) && saturation > 0.55 && value > 0.45
