@@ -183,10 +183,11 @@ final class M7Steps {
     func addCube() {
         waitIdle()
         let added = app.staticTexts["Object name: Test cube 20 mm"]
-        // A tab just shown may let the first touch go while it fades in: a second one then.
-        for _ in 0..<2 where !added.exists {
+        touch(app.buttons["Add a 20 mm test cube"])
+        // A tab just shown may let the first touch go while it fades in: a second
+        // one then. (A tablet keeps the notification of a cube added before.)
+        if !added.waitForExistence(timeout: 8) {
             touch(app.buttons["Add a 20 mm test cube"])
-            _ = added.waitForExistence(timeout: 8)
         }
         XCTAssertTrue(added.waitForExistence(timeout: 8), "The cube is added and selected")
         Thread.sleep(forTimeInterval: 1.5)
@@ -426,12 +427,16 @@ final class M7Steps {
             return
         }
         field.tap()
-        let old = field.value as? String ?? ""
-        let placeholder = field.placeholderValue ?? ""
-        if !old.isEmpty && old != placeholder {
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        // Keys typed while a tablet's keyboard comes up may go: the field is typed again then.
+        for _ in 0..<3 where field.value as? String != text {
+            let old = field.value as? String ?? ""
+            let placeholder = field.placeholderValue ?? ""
+            if !old.isEmpty && old != placeholder {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+            }
+            field.typeText(text)
+            eventually(2) { field.value as? String == text }
         }
-        field.typeText(text)
         XCTAssertEqual(field.value as? String, text, "The field holds what was typed")
         let ok = app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last
         XCTAssertNotNil(ok, "The sheet has OK")
