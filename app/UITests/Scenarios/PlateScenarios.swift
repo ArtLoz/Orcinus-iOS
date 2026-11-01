@@ -1344,7 +1344,8 @@ class PlateScenarioCase: XCTestCase {
             if names.count > 1 { snapshot("picker-selected") }
             open.tap()
         }
-        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "The picker closes")
+        // The picker's own title, not its Cancel: the STEP window that may come next has one too.
+        XCTAssertTrue(location.waitForNonExistence(timeout: 10), "The picker closes")
     }
 
     /// iOS's one-time tip about sliding over the keyboard, which a simulator
