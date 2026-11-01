@@ -1576,7 +1576,17 @@ struct PlateScreen {
     }
 
     init(_ image: UIImage, window: CGRect, canvas: CGRect) {
-        let cgImage = image.cgImage!
+        // A landscape screen's screenshot keeps the portrait pixels and says
+        // how they turn: drawn upright first, its points match the window's.
+        let upright: UIImage
+        if image.imageOrientation == .up {
+            upright = image
+        } else {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = image.scale
+            upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
+        }
+        let cgImage = upright.cgImage!
         width = cgImage.width
         height = cgImage.height
         scale = CGFloat(width) / window.width

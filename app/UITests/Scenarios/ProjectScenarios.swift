@@ -370,7 +370,11 @@ final class ProjectScenarios: PlateScenarioCase {
         }
         // The nozzle: 0.4 mm.
         let nozzle = app.staticTexts["Nozzle Diameter"]
-        let combo = app.buttons.allElementsBoundByIndex.first { abs($0.frame.midY - nozzle.frame.midY) < 24 && $0.frame.minX > nozzle.frame.maxX }
+        // The nearest button right of the label in its row: a docked sidebar
+        // has the canvas's gizmo column further along the same row.
+        let combo = app.buttons.allElementsBoundByIndex
+            .filter { abs($0.frame.midY - nozzle.frame.midY) < 24 && $0.frame.minX > nozzle.frame.maxX }
+            .min { $0.frame.minX < $1.frame.minX }
         if let combo, combo.label != "0.4" {
             combo.tap()
             let point4 = app.buttons["0.4"].firstMatch
