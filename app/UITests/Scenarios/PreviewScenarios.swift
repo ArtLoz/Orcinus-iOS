@@ -131,6 +131,145 @@ final class PreviewScenarios: M7ScenarioCase {
         }
     }
 
+    /// Row 95: "Export plate sliced file" writes the plate's slice as a
+    /// project (Plater::export_gcode_3mf()): its G-code with the MD5, the slice
+    /// info, the first layer's boxes and the plate's four pictures; the project
+    /// itself stays unsaved; the file opens again in the preview.
+    @MainActor
+    func testTheSlicedPlateExportsWithItsGcode() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        let items = ["Export plate sliced file…", "Export all plate sliced file…"]
+        let before = steps.fileMenuStates(items)
+        XCTAssertEqual(before, [items[0]: false, items[1]: false], "Nothing sliced to export")
+        steps.closeSidebar()
+        steps.slicePlate()
+        let after = steps.fileMenuStates(items, shot: "95-1-file-menu")
+        XCTAssertEqual(after, [items[0]: true, items[1]: true], "The plate, and every plate, sliced")
+        XCTAssertTrue(steps.fileMenu(items[0]))
+        // The name of the G-code with .gcode.3mf; the picker hides the last extension.
+        let file = try XCTUnwrap(steps.saveInPicker(extension: "3mf", shot: "95-2-save-as"))
+        XCTAssertTrue(file.lastPathComponent.hasSuffix(".gcode.3mf"), "Named after the G-code: \(file.lastPathComponent)")
+        let archive = try M7Zip(file)
+        print("M7 95 entries \(archive.names)")
+        for entry in ["Metadata/plate_1.gcode", "Metadata/plate_1.gcode.md5", "Metadata/plate_1.json", "Metadata/slice_info.config",
+                      "Metadata/plate_1.png", "Metadata/plate_no_light_1.png", "Metadata/top_1.png", "Metadata/pick_1.png"] {
+            XCTAssertTrue(archive.names.contains(entry), "The file has \(entry)")
+        }
+        let gcode = try archive.data("Metadata/plate_1.gcode")
+        XCTAssertEqual(try archive.text("Metadata/plate_1.gcode.md5").trimmingCharacters(in: .whitespacesAndNewlines).uppercased(), m7MD5(gcode), "The G-code's MD5")
+        let info = try archive.text("Metadata/slice_info.config")
+        print("M7 95 slice_info \(info)")
+        XCTAssertNotNil(m7Metadata(info, "prediction"), "The time predicted")
+        XCTAssertNotNil(m7Metadata(info, "weight"), "The weight")
+        XCTAssertTrue(info.contains("<filament id=\"1\"") && info.contains("type=\"PLA\"") && info.contains("color=\"#"), "Filament 1, its type and colour")
+        XCTAssertTrue(info.contains("identify_id=\"1\""), "The object's label id")
+        // plate_1.json: the cube's box on the first layer, 20 mm in the middle of the 250 mm plate.
+        let layout = try XCTUnwrap(try JSONSerialization.jsonObject(with: try archive.data("Metadata/plate_1.json")) as? [String: Any])
+        let box = try XCTUnwrap(((layout["bbox_objects"] as? [[String: Any]])?.first?["bbox"] as? [Double]), "The first layer's box: \(layout)")
+        print("M7 95 first layer \(layout)")
+        XCTAssertEqual(box.count, 4)
+        if box.count == 4 {
+            XCTAssertEqual(box[2] - box[0], 20, accuracy: 0.6)
+            XCTAssertEqual(box[3] - box[1], 20, accuracy: 0.6)
+            XCTAssertEqual((box[0] + box[2]) / 2, 125, accuracy: 0.6)
+            XCTAssertEqual((box[1] + box[3]) / 2, 125, accuracy: 0.6)
+        }
+        // The pictures: without light, alpha the filament's (255 for the first); the pick one, the copy's number in red.
+        let noLight = try XCTUnwrap(M7Pixels(try archive.data("Metadata/plate_no_light_1.png")))
+        XCTAssertGreaterThan(noLight.count { _, _, _, a in a == 255 }, 100, "The cube without light, at full alpha")
+        let pick = try XCTUnwrap(M7Pixels(try archive.data("Metadata/pick_1.png")))
+        XCTAssertGreaterThan(pick.count { r, g, b, a in r == 1 && g == 0 && b == 0 && a == 255 }, 100, "The cube in the colour of copy 1")
+        // The project is not saved by the export.
+        XCTAssertEqual(steps.projectTitle(), "*Untitled", "The project stays unsaved")
+        steps.closeSidebar()
+
+        // The file opens again: its G-code in the preview.
+        steps.app.terminate()
+        steps.launch(open: [file.path])
+        steps.waitForPreview()
+        steps.shot("95-3-opened-again")
+    }
+
+    /// Row 96: "Export toolpaths as OBJ", while the preview shows toolpaths,
+    /// writes them as triangles in their colours (ToolpathsObjExporter), and
+    /// their materials beside them under the name the OBJ gives them.
+    @MainActor
+    func testTheToolpathsExportAsObj() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        let item = "Export toolpaths as OBJ…"
+        XCTAssertEqual(steps.fileMenuStates([item])[item], false, "No toolpaths shown on Prepare")
+        steps.closeSidebar()
+        steps.slicePlate()
+        XCTAssertTrue(steps.fileMenu(item), "The preview's toolpaths export")
+        let obj = try XCTUnwrap(steps.saveInPicker(extension: "obj", shot: "96-1-save-obj"))
+        // The materials, beside the OBJ under the name it gives them.
+        let save = steps.app.alerts.buttons["Save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 30), "The materials are asked for")
+        steps.shot("96-2-materials-asked")
+        save.tap()
+        let mtl = try XCTUnwrap(steps.saveInPicker(extension: "mtl"))
+        XCTAssertTrue(steps.app.staticTexts["Toolpaths exported"].waitForExistence(timeout: 30), "The export's message")
+        steps.shot("96-3-exported")
+        steps.app.alerts.buttons.firstMatch.tap()
+
+        let text = try String(contentsOf: obj, encoding: .utf8)
+        let header = text.split(separator: "\n").prefix(5).joined(separator: "\n")
+        print("M7 96 obj \(M7Files.size(obj) ?? 0) bytes, header \(header)")
+        XCTAssertTrue(header.contains("Generated by OrcaSlicer"), "OrcaSlicer's header")
+        XCTAssertTrue(text.contains("mtllib ./\(mtl.lastPathComponent)"), "The OBJ names its materials' file")
+        let triangles = text.split(separator: "\n").filter { $0.hasPrefix("f ") }.count
+        let materials = try String(contentsOf: mtl, encoding: .utf8).split(separator: "\n").filter { $0.hasPrefix("newmtl") }.count
+        print("M7 96 triangles \(triangles), materials \(materials)")
+        XCTAssertGreaterThan(triangles, 1_000, "The toolpaths' triangles")
+        XCTAssertGreaterThan(materials, 1, "A material for each colour of the toolpaths")
+    }
+
+    /// Row 131: the File menu's exports of the objects: all of them as one
+    /// STL, and the project as a Generic 3MF without the Production extension,
+    /// which opens again; the project stays unsaved.
+    @MainActor
+    func testTheObjectsExportAsMeshesAndGeneric3mf() throws {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        steps.addCube()
+        steps.addCube()
+        let items = ["Export all objects as one STL…", "Export all objects as STLs…", "Export all objects as one DRC…", "Export all objects as DRCs…", "Export Generic 3MF…"]
+        let states = steps.fileMenuStates(items, shot: "131-1-file-menu")
+        XCTAssertEqual(states, Dictionary(uniqueKeysWithValues: items.map { ($0, true) }), "Every export of the objects")
+
+        // Both cubes in one STL: 24 triangles, 50 bytes each after the 84 of the header.
+        XCTAssertTrue(steps.fileMenu(items[0]))
+        let stl = try XCTUnwrap(steps.saveInPicker(extension: "stl", shot: "131-2-save-stl"))
+        XCTAssertEqual(M7Files.size(stl), 84 + 24 * 50, "Two cubes of 12 triangles")
+
+        // Generic 3MF: the objects in 3D/3dmodel.model, without 3D/Objects/ and Production paths.
+        XCTAssertTrue(steps.fileMenu(items[4]))
+        let generic = try XCTUnwrap(steps.saveInPicker(extension: "3mf"))
+        let archive = try M7Zip(generic)
+        print("M7 131 generic \(M7Files.size(generic) ?? 0) bytes, \(archive.names.count) entries \(archive.names)")
+        XCTAssertFalse(archive.names.contains { $0.hasPrefix("3D/Objects/") }, "No object files of the Production extension")
+        XCTAssertFalse(try archive.text("3D/3dmodel.model").contains("p:path"), "No Production paths")
+        XCTAssertEqual(steps.projectTitle(), "*Untitled", "The project stays unsaved")
+        steps.closeSidebar()
+
+        // The Generic 3MF opens again with both cubes.
+        steps.app.terminate()
+        steps.launch(open: [generic.path])
+        let asProject = steps.app.buttons["Open as project"]
+        if asProject.waitForExistence(timeout: 10) { asProject.tap() }
+        steps.waitIdle(timeout: 90)
+        steps.showObjectList()
+        XCTAssertEqual(steps.objectsByPlate().values.reduce(0, +), 2, "Both cubes: \(steps.objectsByPlate())")
+        steps.shot("131-3-generic-opened")
+    }
+
     /// Row 129: the Filament view lists what each filament takes, the model's
     /// and the prime tower's, with their sum, and the total of all filaments.
     @MainActor
