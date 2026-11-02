@@ -1095,9 +1095,16 @@ private final class WeakReference<Value: AnyObject & Sendable>: Sendable {
 /// lock file and the build's properties. Here the build copies the lock file
 /// into the bundle, and Info.plist carries the version and the source's address.
 private enum BuildConfig {
-    /// versionName: MARKETING_VERSION.
+    /// versionName: MARKETING_VERSION, and in a debug build the debug build
+    /// type's versionNameSuffix "-debug": the About page tells a debug build
+    /// from a release of the same version.
     static var versionName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        #if DEBUG
+        return version + "-debug"
+        #else
+        return version
+        #endif
     }
 
     /// The OrcaSlicer release the build bundles, from the submodule's lock file, without the tag's "v".
