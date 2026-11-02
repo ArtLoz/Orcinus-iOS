@@ -356,11 +356,16 @@ final class ToolScenarios: ToolScenarioCase {
         // Another text: the part's mesh is made again; bold gives it the bold face.
         let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         XCTAssertTrue(field.exists, "The text's field")
-        // A key at a time, as a finger types: each one embosses the text anew. Found on iOS: the
-        // box loses the keyboard's focus as the text is embossed anew, so the field is touched
-        // again (at its end) whenever it has lost it, and the times are counted.
-        var refocused = -1
-        for key in Array(repeating: XCUIKeyboardKey.delete.rawValue, count: 16) + ["O", "r", "c", "a"] {
+        // Keys typed at once, then a key at a time, as a finger types: each one embosses the text
+        // anew, and the box keeps the keyboard's focus and every key. (On iOS the window went for a
+        // frame as the text was embossed anew, and the box lost the focus and keys with it.) The
+        // field is touched at its end, and again whenever it lost the focus; the times are counted.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        settle(0.6)
+        app.typeText(" typed fast")
+        waitFor(30, "The keys typed at once: \(field.value ?? "")") { (field.value as? String) == "Embossed text typed fast" }
+        var refocused = 0
+        for key in Array(repeating: XCUIKeyboardKey.delete.rawValue, count: 28) + ["O", "r", "c", "a"] {
             if (field.value(forKey: "hasKeyboardFocus") as? Bool) != true {
                 field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
                 refocused += 1
@@ -369,7 +374,8 @@ final class ToolScenarios: ToolScenarioCase {
             app.typeText(key)
             settle(0.4)
         }
-        attachText("98-focus-lost", "The text box lost the focus \(refocused) times in 20 keys")
+        attachText("98-focus-lost", "The text box lost the focus \(refocused) times in 32 keys")
+        XCTAssertEqual(refocused, 0, "The text box keeps the keyboard's focus")
         XCTAssertEqual(field.value as? String, "Orca", "The text typed")
         waitFor(60, "The new text is embossed") { let count = self.number(in: self.infoLines().last); return count > 12 && count != embossed }
         settle(2)

@@ -2008,7 +2008,11 @@ extension PlateState {
             painting: view.painting.flatMap { mode in objects.contains { $0.mesh == mode.mesh } && canEditPlate ? mode : nil },
             cut: view.cut.flatMap { mode in objects.contains { $0.mesh == mode.mesh } && canEditPlate ? mode : nil },
             layerEditing: layerEditingMode,
-            text: view.text.flatMap { mode in objects.contains { $0.mesh == mode.volume.mesh } && canEditPlate ? mode : nil },
+            // iOS: also while the text is embossed anew (busy). EmbossUseCase puts the object it
+            // wrote on the plate off the main actor, a hop before the page takes its volume, which
+            // Kotlin does at once on the main thread; in between the window went for a frame, and
+            // its text box with the keyboard's focus and the keys typed into it.
+            text: view.text.flatMap { mode in (objects.contains { $0.mesh == mode.volume.mesh } || mode.busy) && canEditPlate ? mode : nil },
             svg: view.svg.flatMap { mode in objects.contains { $0.mesh == mode.volume.mesh } && canEditPlate ? mode : nil },
             embossRequest: canEditPlate ? embossRequest : nil,
             zoomToSelection: zoomToSelection,
