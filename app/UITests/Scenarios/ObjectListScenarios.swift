@@ -35,8 +35,8 @@ final class ObjectListScenarios: XCTestCase {
         driver.openSidebar()
         driver.chooseMode("Expert")
         driver.showObjects()
-        driver.pressRow("Test cube 20 mm", 0)
-        driver.pickMenuItem("Height Range Modifier")
+        driver.m4PressRow("Test cube 20 mm", 0)
+        driver.m4PickMenuItem("Height Range Modifier", snapshot: "119-00-object-menu")
         let range = driver.row("Range 0.00-2.00 (mm)")
         driver.waitFor(range)
 
@@ -58,8 +58,8 @@ final class ObjectListScenarios: XCTestCase {
 
         // Edit heights, the field "from" focused: the bottom plane turns solid green.
         driver.openSidebar()
-        driver.pressRow("Range 0.00-2.00 (mm)")
-        driver.pickMenuItem("Edit heights")
+        driver.m4PressRow("Range 0.00-2.00 (mm)")
+        driver.m4PickMenuItem("Edit heights")
         driver.waitFor(driver.button("Apply"))
         let bottom = driver.app.staticTexts["Bottom"]
         driver.waitFor(bottom)
@@ -83,10 +83,10 @@ final class ObjectListScenarios: XCTestCase {
 
         // Copy of the range, Paste on the other cube: it gets the "Layers" row and the range.
         driver.openSidebar()
-        driver.pressRow("Range 0.00-2.00 (mm)")
-        driver.pickMenuItem("Copy")
-        driver.pressRow("Test cube 20 mm", 1)
-        driver.pickMenuItem("Paste")
+        driver.m4PressRow("Range 0.00-2.00 (mm)")
+        driver.m4PickMenuItem("Copy")
+        driver.m4PressRow("Test cube 20 mm", 1)
+        driver.m4PickMenuItem("Paste")
         driver.waitUntil(driver.row("Layers", 1), "exists == true", 10)
         XCTAssertTrue(driver.row("Range 0.00-2.00 (mm)", 1).exists, "The other cube has the range")
         driver.snapshot("119-04-pasted")
@@ -100,10 +100,10 @@ final class ObjectListScenarios: XCTestCase {
         driver.snapshot("119-05-undone")
 
         // Copy of the "Layers" row: all the object's ranges, which Paste gives the other cube.
-        driver.pressRow("Layers")
-        driver.pickMenuItem("Copy")
-        driver.pressRow("Test cube 20 mm", 1)
-        driver.pickMenuItem("Paste")
+        driver.m4PressRow("Layers")
+        driver.m4PickMenuItem("Copy")
+        driver.m4PressRow("Test cube 20 mm", 1)
+        driver.m4PickMenuItem("Paste")
         driver.waitUntil(driver.row("Layers", 1), "exists == true", 10)
         XCTAssertTrue(driver.row("Range 0.00-2.00 (mm)", 1).exists, "The other cube has the range")
         driver.snapshot("119-06-layers-pasted")
@@ -179,8 +179,8 @@ final class ObjectListScenarios: XCTestCase {
         driver.snapshot("122-02-object-moved")
 
         // A torus added to the cube: its own mesh gets a row of its own, first.
-        driver.pressRow("Test cube 20 mm")
-        driver.pickMenuItem("Add part")
+        driver.m4PressRow("Test cube 20 mm")
+        driver.m4PickMenuItem("Add part", snapshot: "122-02b-object-menu")
         driver.tap(driver.button("Torus"))
         driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
         let torus = driver.row("Generic-Torus")
@@ -411,6 +411,47 @@ extension SettingsScenarioDriver {
             _ = apply.waitForNonExistence(timeout: 3)
         }
         XCTAssertFalse(apply.exists, "The sheet of the range closes")
+    }
+
+    /// A long press on the row, which opens its menu. In the iOS 26.1 simulator
+    /// a menu sometimes raises the software keyboard with no field focused,
+    /// which covers the menu's lower items: the menu is then closed with a
+    /// touch at the right edge and opened again.
+    func m4PressRow(_ name: String, _ index: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
+        for attempt in 0..<3 {
+            pressRow(name, index, file: file, line: line)
+            Thread.sleep(forTimeInterval: 1)
+            if !app.keyboards.firstMatch.exists || attempt == 2 { return }
+            tap(at: CGPoint(x: window.frame.width - 4, y: window.frame.height * 0.3))
+            _ = app.collectionViews.firstMatch.waitForNonExistence(timeout: 5)
+            _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    /// An item of the open menu. A long menu builds the items it shows: a
+    /// quick flick up its list brings the next ones (a slow drag over a menu
+    /// picks the item it ends on), and XCUITest's own tap scrolls to an item
+    /// built but out of view.
+    func m4PickMenuItem(_ title: String, snapshot name: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.collectionViews.firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No menu is open", file: file, line: line)
+        if let name { snapshot(name) }
+        let item = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        for _ in 0..<8 where !item.exists {
+            // A flick over the part of the menu in view: the keyboard may cover the rest.
+            let keyboard = app.keyboards.firstMatch
+            let frame = menu.frame
+            let bottom = min(frame.maxY, keyboard.exists ? keyboard.frame.minY : window.frame.height) - 30
+            let top = max(frame.minY, 0) + 30
+            let origin = window.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: frame.midX, dy: bottom))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: top)), withVelocity: .fast, thenHoldForDuration: 0)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        XCTAssertTrue(item.exists, "The menu has no “\(title)”", file: file, line: line)
+        item.tap()
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// The rows of the list with these names, top to bottom.

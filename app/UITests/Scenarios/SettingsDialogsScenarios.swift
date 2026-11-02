@@ -87,8 +87,11 @@ final class SettingsDialogsScenarios: XCTestCase {
         let type = driver.text(containing: "(integer)")
         driver.waitFor(type)
         driver.snapshot("138-04-described")
-        let add = driver.app.buttons.matching(NSPredicate(format: "label == 'Add' OR label == 'Add selected placeholder to G-code'")).allElementsBoundByIndex
-            .last { $0.exists && $0.isEnabled && !$0.frame.isEmpty }
+        // The list's Add on a phone's sheet; the button beside the list on a wide dialog.
+        let enabled = { (label: String) in
+            driver.app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last { $0.exists && $0.isEnabled && !$0.frame.isEmpty }
+        }
+        let add = enabled("Add") ?? enabled("Add selected placeholder to G-code")
         driver.tap(try XCTUnwrap(add, "The add button"))
         Thread.sleep(forTimeInterval: 1)
         driver.snapshot("138-05-added")
@@ -778,8 +781,19 @@ extension SettingsScenarioDriver {
         test.add(note)
         var pages: [M4ShownPage] = []
         for title in titles {
-            // The sidebar's list builds what is in view: back to its top, where the strip stands.
-            if sidebar { sidebarToTop() }
+            // The list builds what is in view: back to its top, where the strip stands
+            // (a phone's page scrolls its strip away with the settings).
+            if sidebar {
+                sidebarToTop()
+            } else {
+                let strip = button(known)
+                // In view under the bar; a strip scrolled away has no point to touch.
+                let shown = { strip.exists && !strip.frame.isEmpty && strip.frame.minY > 60 && strip.frame.maxY < self.window.frame.height }
+                for _ in 0..<12 where !shown() {
+                    drag(from: CGPoint(x: 20, y: window.frame.height * 0.3), to: CGPoint(x: 20, y: window.frame.height * 0.9), velocity: .fast)
+                    Thread.sleep(forTimeInterval: 0.6)
+                }
+            }
             m4OpenPage(title, besides: known)
             pages.append(m4WalkPage(title, sidebar: sidebar))
         }
@@ -794,6 +808,7 @@ extension SettingsScenarioDriver {
         let strip = strips.min { $0.frame.height < $1.frame.height }.flatMap { $0.frame.height < 80 ? $0 : nil }
         let scoped = strip?.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
         let page = scoped.flatMap { $0.waitForExistence(timeout: 2) ? $0 : nil } ?? app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        if !page.waitForExistence(timeout: 10) { snapshot("137-no-page-\(title)") }
         waitFor(page, file: file, line: line)
         reveal(page, file: file, line: line)
         if let frame = strip?.frame {
