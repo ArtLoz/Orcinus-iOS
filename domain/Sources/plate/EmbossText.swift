@@ -23,7 +23,10 @@ public final class TextFontsUseCase: Sendable {
     public func faces() async -> [FontFace] {
         await lock.withLock {
             if let faces = self.faces.withLock({ $0 }) { return faces }
-            let described = await self.editor.describeFonts(paths: await self.systemFonts())
+            // iOS: Apple's font collections hold faces of the system's own families, whose names
+            // begin with "." (".Al Nile PUA" beside "Al Nile"), which its font panels do not show;
+            // AppleSystemFonts leaves out the files that hold nothing else.
+            let described = await self.editor.describeFonts(paths: await self.systemFonts()).filter { !$0.family.hasPrefix(".") }
             if !described.isEmpty { self.faces.withLock { $0 = described } }
             return described
         }
@@ -51,6 +54,10 @@ public final class TextFontsUseCase: Sendable {
     /// Droid Sans Mono for the bold modern one. Without them, the first font of
     /// the list ("First font"). Their sizes are those of wxWidgets' fonts on
     /// Windows, in points as millimetres. [name] translates a style's name.
+    ///
+    /// iOS: Helvetica, Times New Roman and Courier New, the system's families
+    /// of those kinds, which every iPhone and iPad has; the Android version's
+    /// are not there.
     public func defaultStyles(_ name: @Sendable (String) -> String) async -> [TextStyle] {
         let families = await families()
         func face(_ family: String, italic: Bool) -> FontFace? {
@@ -70,9 +77,11 @@ public final class TextFontsUseCase: Sendable {
     }
 
     private static let regular = 400
-    private static let sans = "Roboto"
-    private static let serif = "Noto Serif"
-    private static let monospace = "Droid Sans Mono"
+    // iOS: the system's sans-serif, serif and monospaced families in place of
+    // Android's Roboto, Noto Serif and Droid Sans Mono.
+    private static let sans = "Helvetica"
+    private static let serif = "Times New Roman"
+    private static let monospace = "Courier New"
     private static let normalSize = 9.0
     private static let smallSize = 7.0
     private static let modernSize = 10.0

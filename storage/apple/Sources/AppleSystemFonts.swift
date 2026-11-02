@@ -9,6 +9,13 @@ import StorageAPI
 /// family, and a font's descriptor names its file (kCTFontURLAttribute); a font
 /// without a file is left out. The Mac lists the files themselves.
 ///
+/// iOS: the system's own families, whose names begin with "." (the fonts of its
+/// interface, such as ".Al Nile PUA" or ".Apple Color Emoji UI"), are left out,
+/// as Apple's font panels leave them out; Android's system fonts have none such.
+/// They came first in the text tool's list by their names, and the first of
+/// them, which has no Latin letters, became its first font. The Mac's list of
+/// files has none of them.
+///
 /// SystemFonts is a function: [port] is fontFiles().
 public final class AppleSystemFonts: Sendable {
     public init() {}
@@ -30,7 +37,7 @@ public final class AppleSystemFonts: Sendable {
         #if os(macOS)
         return (CTFontManagerCopyAvailableFontURLs() as? [URL]) ?? []
         #else
-        let families = (CTFontManagerCopyAvailableFontFamilyNames() as? [String]) ?? []
+        let families = ((CTFontManagerCopyAvailableFontFamilyNames() as? [String]) ?? []).filter { !isHidden($0) }
         return families.flatMap { family -> [URL] in
             let attributes = [kCTFontFamilyNameAttribute: family] as CFDictionary
             let descriptor = CTFontDescriptorCreateWithAttributes(attributes)
@@ -38,5 +45,10 @@ public final class AppleSystemFonts: Sendable {
             return faces.compactMap { CTFontDescriptorCopyAttribute($0, kCTFontURLAttribute) as? URL }
         }
         #endif
+    }
+
+    /// A family of the system's own, which its font panels do not show.
+    static func isHidden(_ family: String) -> Bool {
+        family.hasPrefix(".")
     }
 }
