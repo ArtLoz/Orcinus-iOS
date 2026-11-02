@@ -35,7 +35,10 @@ internal let legendViewTypes: [ToolpathsViewType] = [
 ///
 /// iOS: the page gives the height of the navigation bar's inset (the home
 /// indicator's) and of the screen, which the Android version reads from its
-/// window (WindowInsets.navigationBars, LocalConfiguration).
+/// window (WindowInsets.navigationBars, LocalConfiguration). The handle and the
+/// header stay above the legend as it scrolls, where they move the sheet
+/// whether it is collapsed or expanded (scaffoldSheetDragArea()), as Compose's
+/// sheet takes a drag at the top of its scrolled content.
 internal struct ToolpathsSheet: View {
     private let view: ToolpathsView
     private let statistics: ToolpathsStatistics
@@ -48,9 +51,11 @@ internal struct ToolpathsSheet: View {
     private let layerGcodes: [LayerGcode]
     private let onTimeModeChange: (ToolpathsTimeMode) -> Void
     private let gcodeSettings: GcodeSettingsIds?
+    private let header: AnyView
     private let navigationBar: CGFloat
     private let screenHeight: CGFloat
     @State private var contentHeight: CGFloat = 0
+    @State private var topHeight: CGFloat = 0
 
     init(
         view: ToolpathsView,
@@ -67,6 +72,8 @@ internal struct ToolpathsSheet: View {
         onTimeModeChange: @escaping (ToolpathsTimeMode) -> Void = { _ in },
         /// The presets a G-code file the preview shows on its own names, which the "Settings" section lists; null for none.
         gcodeSettings: GcodeSettingsIds? = nil,
+        /// What stands under the handle, over the summary: the print actions.
+        header: AnyView = AnyView(EmptyView()),
         navigationBar: CGFloat = 0,
         screenHeight: CGFloat = 0
     ) {
@@ -81,41 +88,49 @@ internal struct ToolpathsSheet: View {
         self.layerGcodes = layerGcodes
         self.onTimeModeChange = onTimeModeChange
         self.gcodeSettings = gcodeSettings
+        self.header = header
         self.navigationBar = navigationBar
         self.screenHeight = screenHeight
     }
 
     var body: some View {
         let totalTime = legendTotalTime(view, statistics)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
                 OrcaSheetHandle()
                     .frame(maxWidth: .infinity)
-                LegendSummary(view: view, statistics: statistics, imperial: imperial, totalTime: totalTime)
-                // Collapsed, the sheet ends here, above the navigation bar.
-                Color.clear.frame(height: summaryBottom + navigationBar)
-                LegendContent(
-                    view: view,
-                    statistics: statistics,
-                    imperial: imperial,
-                    totalTime: totalTime,
-                    onViewTypeChange: onViewTypeChange,
-                    onRoleVisibleChange: onRoleVisibleChange,
-                    onOptionVisibleChange: onOptionVisibleChange,
-                    gcodeWindow: gcodeWindow,
-                    onGcodeWindowChange: onGcodeWindowChange,
-                    layerGcodes: layerGcodes,
-                    onTimeModeChange: onTimeModeChange,
-                    gcodeSettings: gcodeSettings
-                )
-                Color.clear.frame(height: 16 + navigationBar)
+                header
             }
-            .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            .scaffoldSheetDragArea()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topHeight = $0 }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LegendSummary(view: view, statistics: statistics, imperial: imperial, totalTime: totalTime)
+                    // Collapsed, the sheet ends here, above the navigation bar.
+                    Color.clear.frame(height: summaryBottom + navigationBar)
+                    LegendContent(
+                        view: view,
+                        statistics: statistics,
+                        imperial: imperial,
+                        totalTime: totalTime,
+                        onViewTypeChange: onViewTypeChange,
+                        onRoleVisibleChange: onRoleVisibleChange,
+                        onOptionVisibleChange: onOptionVisibleChange,
+                        gcodeWindow: gcodeWindow,
+                        onGcodeWindowChange: onGcodeWindowChange,
+                        layerGcodes: layerGcodes,
+                        onTimeModeChange: onTimeModeChange,
+                        gcodeSettings: gcodeSettings
+                    )
+                    Color.clear.frame(height: 16 + navigationBar)
+                }
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            // Expanded, the sheet leaves the model in sight above it.
+            .frame(height: min(contentHeight, max(screenHeight * CGFloat(maxSheetFraction) - topHeight, 0)))
         }
-        .scrollBounceBehavior(.basedOnSize)
-        // Expanded, the sheet leaves the model in sight above it.
-        .frame(height: min(contentHeight, screenHeight * CGFloat(maxSheetFraction)))
     }
 }
 

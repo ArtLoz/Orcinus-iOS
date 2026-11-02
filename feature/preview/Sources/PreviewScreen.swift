@@ -319,6 +319,8 @@ struct PreviewScreen: View {
     @State private var legendExpanded = true
     // BottomSheetScaffold's sheet state: partially expanded first.
     @State private var sheetExpanded = false
+    // The collapsed sheet shows the print actions over the summary, whatever their height.
+    @State private var printActionsHeight: CGFloat = 0
     @Environment(\.orcaTheme) private var theme
     @Environment(\.orcaCatalog) private var catalog
     // The File menu's "Export toolpaths as OBJ" writes what the preview shows, while it shows
@@ -521,7 +523,8 @@ struct PreviewScreen: View {
         let navigationBar = insets.bottom
         let shown = layer
         let view = self.view
-        let peek: CGFloat = shown != nil && view != nil && !allPlatesShown ? sheetPeekHeight + navigationBar : 0
+        // The collapsed sheet shows the print actions over the summary, whatever their height.
+        let peek: CGFloat = shown != nil && view != nil && !allPlatesShown ? sheetPeekHeight + printActionsHeight + navigationBar : 0
         ZStack(alignment: .bottom) {
             OrcaCanvas {
                 canvasContent(insets: insets, shown: shown, view: view, peek: peek)
@@ -531,8 +534,6 @@ struct PreviewScreen: View {
             // A wide canvas with the height for it has the legend at its side instead.
             if !legendBeside, let shown, let view {
                 ScaffoldSheet(peek: peek, expanded: $sheetExpanded) {
-                    printActions
-                } content: {
                     ToolpathsSheet(
                         view: view,
                         statistics: shown.statistics,
@@ -546,6 +547,10 @@ struct PreviewScreen: View {
                         onTimeModeChange: { shown.setTimeMode($0) },
                         // m_only_gcode_in_preview: the presets the G-code names.
                         gcodeSettings: state.previewOnly == .gcode ? state.result?.settingsIds : nil,
+                        header: AnyView(
+                            VStack(spacing: 0) { printActions }
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { printActionsHeight = $0 }
+                        ),
                         navigationBar: navigationBar,
                         screenHeight: screenHeight
                     )
@@ -1181,22 +1186,21 @@ private let slicedFileContentType = UTType(filenameExtension: "3mf", conformingT
 
 /// BottomSheetScaffold's standard sheet, over the page at its bottom edge:
 /// `peek` of it shows while it is collapsed, all of it once expanded, and a
-/// drag moves it between the two, settling where it was flung. The header
-/// takes the drags in either state; the content, which scrolls once expanded,
+/// drag moves it between the two, settling where it was flung. The top of the
+/// content (scaffoldSheetDragArea(), the handle and what stands under it)
+/// takes the drags in either state; the rest, which scrolls once expanded,
 /// takes them while the sheet is collapsed.
-private struct ScaffoldSheet<Header: View, Content: View>: View {
+private struct ScaffoldSheet<Content: View>: View {
     private let peek: CGFloat
     @Binding private var expanded: Bool
-    private let header: Header
     private let content: Content
     @State private var height: CGFloat = 0
     @State private var drag: CGFloat = 0
     @Environment(\.orcaTheme) private var theme
 
-    init(peek: CGFloat, expanded: Binding<Bool>, @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
+    init(peek: CGFloat, expanded: Binding<Bool>, @ViewBuilder content: () -> Content) {
         self.peek = peek
         self._expanded = expanded
-        self.header = header()
         self.content = content()
     }
 
@@ -1204,12 +1208,12 @@ private struct ScaffoldSheet<Header: View, Content: View>: View {
         let collapsed = max(height - peek, 0)
         let resting: CGFloat = expanded ? 0 : collapsed
         VStack(spacing: 0) {
-            VStack(spacing: 0) { header }
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-                .gesture(dragGesture(collapsed))
             content
                 .scrollDisabled(!expanded)
+                .environment(
+                    \.scaffoldSheetDrag,
+                    ScaffoldSheetDrag(changed: { drag = $0.translation.height }, ended: { settle($0, collapsed) })
+                )
         }
         .frame(maxWidth: .infinity)
         // sheetContentColor, sheetContainerColor, sheetShape and sheetShadowElevation.
@@ -1224,14 +1228,56 @@ private struct ScaffoldSheet<Header: View, Content: View>: View {
     private func dragGesture(_ collapsed: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in drag = value.translation.height }
-            .onEnded { value in
-                let resting: CGFloat = expanded ? 0 : collapsed
-                let end = resting + value.predictedEndTranslation.height
-                withAnimation(.smooth(duration: 0.3)) {
-                    expanded = end < collapsed / 2
-                    drag = 0
-                }
-            }
+            .onEnded { value in settle(value, collapsed) }
+    }
+
+    /// The sheet let go of: expanded or collapsed, as the drag flung it.
+    private func settle(_ value: DragGesture.Value, _ collapsed: CGFloat) {
+        let resting: CGFloat = expanded ? 0 : collapsed
+        let end = resting + value.predictedEndTranslation.height
+        withAnimation(.smooth(duration: 0.3)) {
+            expanded = end < collapsed / 2
+            drag = 0
+        }
+    }
+}
+
+/// What a drag of a ScaffoldSheet's content does to the sheet: it follows the
+/// finger, and settles where the finger flung it.
+struct ScaffoldSheetDrag {
+    let changed: (DragGesture.Value) -> Void
+    let ended: (DragGesture.Value) -> Void
+}
+
+extension EnvironmentValues {
+    /// The drag of the ScaffoldSheet around a view; nil outside one.
+    @Entry var scaffoldSheetDrag: ScaffoldSheetDrag?
+}
+
+extension View {
+    /// The top of a ScaffoldSheet's content, which moves the sheet whether it
+    /// is collapsed or expanded, as the sheet's handle does.
+    func scaffoldSheetDragArea() -> some View {
+        modifier(ScaffoldSheetDragArea())
+    }
+}
+
+private struct ScaffoldSheetDragArea: ViewModifier {
+    @Environment(\.scaffoldSheetDrag) private var drag
+
+    func body(content: Content) -> some View {
+        if let drag {
+            content
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                        .onChanged(drag.changed)
+                        .onEnded(drag.ended)
+                )
+        } else {
+            content
+        }
     }
 }
 
