@@ -165,10 +165,21 @@ final class GlVertexArray {
         glBindBuffer(GLenum(GL_ARRAY_BUFFER), 0)
     }
 
+    /// A tile-based GPU keeps every vertex of a render pass it shaded in memory
+    /// until the pass ends: the twelve million vertices of a model of four
+    /// million triangles take more than a phone has left after a few quick
+    /// frames, and the GPU stops. A large array is drawn [VERTICES_PER_PASS] at
+    /// a time, glFlush() ending each pass.
     func draw() {
         if vertexCount == 0 { return }
         glBindVertexArray(vertexArray)
-        glDrawArrays(mode, 0, GLsizei(vertexCount))
+        var first = 0
+        while first < vertexCount {
+            if first > 0 { glFlush() }
+            let count = min(GlVertexArray.verticesPerPass, vertexCount - first)
+            glDrawArrays(mode, GLint(first), GLsizei(count))
+            first += count
+        }
         glBindVertexArray(0)
     }
 
@@ -176,6 +187,9 @@ final class GlVertexArray {
         glDeleteBuffers(1, &buffer)
         glDeleteVertexArrays(1, &vertexArray)
     }
+
+    /// A multiple of both 3 (GL_TRIANGLES) and 2 (GL_LINES), so no primitive is split.
+    private static let verticesPerPass = 3 * 2 * 262_144
 
     /// Kotlin's direct FloatBuffer of `values`; on iOS the array goes to GL as it is.
     static func floatBuffer(_ values: [Float]) -> [Float] {
