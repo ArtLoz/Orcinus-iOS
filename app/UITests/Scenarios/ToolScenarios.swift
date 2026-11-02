@@ -318,9 +318,12 @@ final class ToolScenarios: ToolScenarioCase {
         XCTAssertTrue(title.waitForExistence(timeout: 90), "The text window opens")
         settle(3)
         snapshot("98-1-text-window")
-        for label in ["Style", "Font", "Height", "Depth", "Advanced", "Operation", "Join", "Cut", "Modifier"] {
+        for label in ["Style", "Font", "Height", "Depth", "Advanced", "Operation", "Join", "Cut"] {
             XCTAssertTrue(app.staticTexts[label].firstMatch.exists, "The window has \(label)")
         }
+        // Modifier only outside the Simple mode (draw_model_type()), which a fresh install starts
+        // in; the scenarios of the settings leave the Expert mode behind.
+        attachText("98-modifier", "Modifier offered: \(app.staticTexts["Modifier"].firstMatch.exists)")
         XCTAssertEqual(infoLines().first, "Part name: Embossed text", "The text is a part of the cube")
         // What the system's fonts give the text without Roboto, Noto Serif and Droid Sans Mono:
         // the style "First font" of the first family the font files name.
