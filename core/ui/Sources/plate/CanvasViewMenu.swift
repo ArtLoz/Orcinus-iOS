@@ -95,20 +95,24 @@ private struct CanvasViewSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // add_common_view_menu_items()
-                FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
-                    ForEach(views.indices, id: \.self) { index in
-                        let (label, context, view) = views[index]
-                        OrcaButton(
-                            catalog.translate(label, context: context),
-                            onClick: { onView(view) },
-                            style: .regular,
-                            size: .compact
-                        )
+                // add_common_view_menu_items(), in one row that scrolls sideways, as a phone's
+                // chips do: wrapped, the rows stood the height of a finger apart.
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(views.indices, id: \.self) { index in
+                            let (label, context, view) = views[index]
+                            OrcaButton(
+                                catalog.translate(label, context: context),
+                                onClick: { onView(view) },
+                                style: .regular,
+                                size: .compact
+                            )
+                        }
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .scrollIndicators(.hidden)
                 Separator()
                 // Use Perspective View, Use Orthogonal View and Auto Perspective.
                 RadioRow(catalog.translate("Use Perspective View"), selected: canvas.perspective) {
@@ -185,8 +189,11 @@ private struct RadioRow: View {
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 12) {
+            HStack(spacing: 16) {
+                // The row takes the tap, so the radio button needs no finger-sized box of its own and
+                // stands at the edge the other rows' text starts at, as Material's does in a list.
                 OrcaRadioButton(selected: selected, onClick: nil)
+                    .environment(\.orcaMinimumTouchTarget, false)
                 Text(title)
                     .foregroundStyle(theme.colors.text)
                     .font(theme.typography.body14)

@@ -24,13 +24,25 @@ extension View {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether orcaMinimumTouchTarget() grows a control to the minimum touch
+    /// target: false is Compose's LocalMinimumInteractiveComponentSize set to
+    /// Dp.Unspecified, for a control in a row that takes the tap itself.
+    @Entry public var orcaMinimumTouchTarget = true
+}
+
 private struct MinimumTouchTarget: ViewModifier {
     @Environment(\.orcaTheme) private var theme
+    @Environment(\.orcaMinimumTouchTarget) private var enforced
 
     func body(content: Content) -> some View {
-        content
-            .frame(minWidth: theme.dimensions.minimumTouchTarget, minHeight: theme.dimensions.minimumTouchTarget)
-            .contentShape(Rectangle())
+        if enforced {
+            content
+                .frame(minWidth: theme.dimensions.minimumTouchTarget, minHeight: theme.dimensions.minimumTouchTarget)
+                .contentShape(Rectangle())
+        } else {
+            content
+        }
     }
 }
 
