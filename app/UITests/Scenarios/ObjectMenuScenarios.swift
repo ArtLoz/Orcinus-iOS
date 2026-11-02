@@ -815,48 +815,32 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
             XCTAssertEqual(facts.size.map { ($0 * 100).rounded() / 100 }, [30, 30, 30], "The scaled cube, 30 mm")
         }
 
-        // The workspace starts over once the picker has closed: the plate empty and the
-        // restore question (found by this scenario, not fixed: see the report).
-        let no = app.alerts.buttons["No"]
-        if no.waitForExistence(timeout: 15) {
-            print("The workspace started over after the save, asking to restore")
-            snapshot("156-2-restore-after-save")
-            no.tap()
-        }
-
-        // The STL read back; where the workspace starts over as the picker closes, once more.
+        // The plate stays as it was once the picker has closed; then the STL is read back.
         closeSidebar()
-        for attempt in 1...2 {
-            tapToolbarButton("Add model")
-            openInPicker("Test cube 20 mm.stl")
-            let deadline = Date().addingTimeInterval(30)
-            while infoLines().first != "Object name: Test cube 20 mm.stl" && !no.exists && Date() < deadline {
-                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-            }
-            if !no.exists { break }
-            print("The workspace started over after the open picker (attempt \(attempt))")
-            snapshot("156-restore-after-open-\(attempt)")
-            no.tap()
-            settle(2)
-        }
+        XCTAssertTrue(infoLines().contains("Size: 30 x 30 x 30 mm"), "The scaled cube is still on the plate: \(infoLines())")
+        tapToolbarButton("Add model")
+        openInPicker("Test cube 20 mm.stl")
         waitFor(30, "The exported file opens") { self.infoLines().first == "Object name: Test cube 20 mm.stl" }
         XCTAssertTrue(infoLines().contains("Size: 30 x 30 x 30 mm"), "\(infoLines())")
         XCTAssertTrue(infoLines().contains("Triangles: 12"), "\(infoLines())")
         settle()
         snapshot("156-3-read-back")
 
-        // A cube of 20 mm whose mesh the file replaces.
+        // A cube of 20 mm whose mesh the file replaces. The scaled cube goes first, so the
+        // one row of that name is the new cube's.
+        chooseFromListMenu("Test cube 20 mm", "Delete")
         addTestCube()
         arrangePlate()
         chooseFromListMenu("Test cube 20 mm", "Replace 3D file...")
         openInPicker("Test cube 20 mm.stl")
         settle(3)
-        openObjectList()
-        tapListRow("Test cube 20 mm")
-        waitFor(30, "The cube's mesh is replaced") { self.infoLines().contains("Size: 30 x 30 x 30 mm") }
+        // The object whose volume was replaced stays selected (replace_with_stl): its
+        // size is the file's, where the cube of 20 mm had been.
+        waitFor(30, "The cube's mesh is replaced") {
+            self.infoLines().contains("Size: 30 x 30 x 30 mm") && self.infoLines().contains("Triangles: 12")
+        }
         snapshot("156-4-replaced")
         print("Replaced: \(infoLines())")
-        closeSidebar()
     }
 
     /// Row 134, OK. ObjColorDialog for an OBJ with the colours of its vertices
@@ -1067,28 +1051,35 @@ extension CanvasMenuScenarioCase {
         settle(2)
     }
 
-    /// The system's picker of a file to open: the file `name`, found by the picker's search.
+    /// The system's picker of a file to open: the file `name`, among its recent
+    /// files or in On My iPhone, picked. The picker keeps the pages it is not
+    /// showing (Recents under Browse), whose entries are not hittable, and a list
+    /// that has just come may let the first touch go: the shown cell is touched,
+    /// again while the picker stays (as M7ScenarioSupport's openInPicker).
     @MainActor
     func openInPicker(_ name: String) {
-        let cancel = app.buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 20), "The picker opens")
-        settle(2)
-        var file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", (name as NSString).deletingPathExtension)).firstMatch
-        if !file.waitForExistence(timeout: 5) {
-            let search = app.searchFields.firstMatch
-            if search.exists {
-                search.tap()
-                search.typeText((name as NSString).deletingPathExtension)
-                settle(2)
-            }
-            file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", (name as NSString).deletingPathExtension)).firstMatch
+        let stem = (name as NSString).deletingPathExtension
+        let cells = app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", stem))
+        let cell = cells.firstMatch
+        if !cell.waitForExistence(timeout: 20) {
+            let browse = app.buttons["Browse"].firstMatch
+            if browse.exists { browse.tap() }
+            let place = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+            if place.waitForExistence(timeout: 10) { place.tap() }
         }
+        XCTAssertTrue(cell.waitForExistence(timeout: 20), "The picker lists \(name)")
         snapshot("156-open-\(name)")
-        XCTAssertTrue(file.waitForExistence(timeout: 10), "The picker shows \(name)")
-        file.tap()
-        let open = app.buttons["Open"].firstMatch
-        if open.waitForExistence(timeout: 2) { open.tap() }
-        _ = cancel.waitForNonExistence(timeout: 10)
+        for _ in 0..<3 where cell.exists {
+            let shown = cells.allElementsBoundByIndex.first { $0.exists && $0.isHittable } ?? cell
+            shown.tap()
+            let open = app.navigationBars.buttons["Open"].firstMatch
+            if open.waitForExistence(timeout: 3) { open.tap() }
+            let deadline = Date().addingTimeInterval(4)
+            while cell.exists && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            }
+        }
+        XCTAssertFalse(cell.exists, "The picker closes with \(name)")
         settle(2)
     }
 
