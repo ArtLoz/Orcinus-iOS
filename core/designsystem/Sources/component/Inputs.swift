@@ -1,4 +1,5 @@
 import SwiftUI
+import Synchronization
 
 /// OrcaSlicer's parameter input (Widgets/TextInput): a thin bordered box with an
 /// optional unit on the right, then `trailing` content at the edge of the box,
@@ -7,7 +8,8 @@ import SwiftUI
 /// empty, as a search control's descriptive text does.
 ///
 /// The field is SwiftUI's TextField, which shows `value`, as Compose's does: an
-/// edit `onValueChange` turns down goes back to `value`. The Android version's
+/// edit `onValueChange` turns down goes back to `value` (iOS: FieldAnswers says
+/// when the field reads the answer). The Android version's
 /// keyboardOptions and keyboardActions are the field's modifiers, which reach
 /// it inside, as `.keyboardType(.decimalPad)`, `.submitLabel(.done)` and
 /// `.onSubmit { … }`. `textStyle` nil is the theme's body14.
@@ -22,8 +24,10 @@ public struct OrcaTextField<Trailing: View>: View {
     @FocusState private var focused: Bool
     // What the field shows: `value`, and an edit until onValueChange answers it.
     @State private var shown: String
-    // Counts the edits sent to onValueChange, so that the field reads each answer.
-    @State private var edits = 0
+    // The edits sent to onValueChange and the caller's answers to them.
+    @State private var answers: FieldAnswers
+    // Which of the caller's updates made this field (FieldAnswers.made()).
+    private let made = FieldAnswers.made()
     @Environment(\.orcaTheme) private var theme
 
     public init(
@@ -43,6 +47,7 @@ public struct OrcaTextField<Trailing: View>: View {
         self.trailing = trailing()
         self.hint = hint
         _shown = State(initialValue: value)
+        _answers = State(initialValue: FieldAnswers(value))
     }
 
     public var body: some View {
@@ -65,17 +70,19 @@ public struct OrcaTextField<Trailing: View>: View {
                     .focused($focused)
                     .disabled(!enabled)
                     .onChange(of: shown) {
-                        guard shown != value else { return }
+                        guard let edit = answers.send(shown) else { return }
                         onValueChange(shown)
-                        edits &+= 1
+                        // An edit the caller turns down leaves its value as it was, and makes no update.
+                        Task {
+                            do { try await Task.sleep(for: FieldAnswers.patience) } catch { return }
+                            if let kept = answers.turnedDown(edit), shown != kept { shown = kept }
+                        }
                     }
-                    // The answer has come with the next update: an edit
-                    // onValueChange turned down goes back to `value`.
-                    .onChange(of: edits) {
-                        if shown != value { shown = value }
-                    }
-                    .onChange(of: value) {
-                        if shown != value { shown = value }
+                    // The caller's update, with its answer: an edit it turned
+                    // down or changed goes back to `value`, as does the field
+                    // whose value the caller changed itself.
+                    .onChange(of: made) {
+                        if let answer = answers.answer(value, made: made, shown: shown), shown != answer { shown = answer }
                     }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,6 +126,82 @@ extension OrcaTextField where Trailing == EmptyView {
         self.trailing = nil
         self.hint = hint
         _shown = State(initialValue: value)
+        _answers = State(initialValue: FieldAnswers(value))
+    }
+}
+
+/// iOS: when an OrcaTextField reads its caller's answer to an edit.
+///
+/// The caller answers onValueChange with the `value` of the field it makes in
+/// its next update, which SwiftUI may run after the field's own. A field in a
+/// dialog sheet stands in the sheet's NavigationStack, whose hosting controller
+/// is another than the one of the caller holding its value: it updates first,
+/// the field the caller made before the edit, with the value from before it.
+/// Taken for the answer, that value took the edit back, and the keyboard lost
+/// the keys it was typing meanwhile (the measuring tool's Edit to scale read
+/// 23138 or 28 for 23.138). Each field the caller makes is numbered, and only a
+/// field made after the edit brings its answer. An edit the caller turns down
+/// makes no field: the field goes back to the caller's value once no answer
+/// has come for a while.
+@MainActor
+private final class FieldAnswers {
+    /// How long the field waits for the answer to an edit before it takes the edit as turned down.
+    static let patience = Duration.milliseconds(300)
+
+    /// How many fields the callers have made.
+    private nonisolated static let count = Atomic<Int>(0)
+
+    /// The number of a field a caller makes: the fields made before it have smaller ones.
+    nonisolated static func made() -> Int {
+        count.add(1, ordering: .relaxed).newValue
+    }
+
+    /// The text the field and its caller last agreed on: the latest edit
+    /// sent, or the caller's value the field took. A text the field shows
+    /// that differs from it is an edit the field has not sent yet.
+    private var agreed: String
+    /// The caller's value, from the latest field it made after the edits.
+    private var value: String
+    /// How many edits were sent.
+    private var edits = 0
+    /// The number of the latest field made when the latest edit was sent, nil once that edit has its answer.
+    private var sentAfter: Int?
+
+    init(_ value: String) {
+        agreed = value
+        self.value = value
+    }
+
+    /// The field shows `shown`: the number of the edit to hand on to
+    /// onValueChange, nil when the caller holds that text already.
+    func send(_ shown: String) -> Int? {
+        if shown == agreed { return nil }
+        agreed = shown
+        edits &+= 1
+        sentAfter = Self.count.load(ordering: .relaxed)
+        return edits
+    }
+
+    /// The caller made the field number `made` with `value`: the text the
+    /// field shows from now on, or nil while it keeps `shown`, as that field
+    /// was made before the latest edit, or the user typed after that edit.
+    func answer(_ value: String, made: Int, shown: String) -> String? {
+        if let sentAfter, made <= sentAfter { return nil }
+        sentAfter = nil
+        self.value = value
+        if shown != agreed { return nil }
+        agreed = value
+        return value
+    }
+
+    /// No answer has come to the edit number `edit`: the caller's value the
+    /// field goes back to, nil once the edit has its answer or another edit
+    /// was sent.
+    func turnedDown(_ edit: Int) -> String? {
+        guard edit == edits, sentAfter != nil else { return nil }
+        sentAfter = nil
+        agreed = value
+        return value
     }
 }
 
