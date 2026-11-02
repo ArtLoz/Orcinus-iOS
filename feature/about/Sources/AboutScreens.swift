@@ -46,6 +46,15 @@ struct AboutScreen<Logo: View>: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 24)
             .pageContent()
+            // The app's page in Google Play, which the Play app opens where it is installed: to rate
+            // the app there, or to send the link to a friend through the app the user picks.
+            // iOS: the App Store's page, which the App Store app opens.
+            if let storeUrl = appInfo.storeUrl {
+                OrcaListRow(AboutStrings.rateApp, onClick: { openInBrowser(openURL, storeUrl) }, details: AboutStrings.rateAppSummary)
+                    .pageContent()
+                OrcaListRow(AboutStrings.shareApp, onClick: { shareText("\(AboutStrings.shareAppText)\n\(storeUrl)") })
+                    .pageContent()
+            }
 
             SectionTitle(AboutStrings.sectionLicense)
             BodyText(AboutStrings.licenseNotice)
@@ -255,7 +264,9 @@ private let previewAppInfo = AppInfo(
     version: "0.1.0",
     orcaRelease: "2.4.2",
     sourceUrl: "https://example.org/orcinus",
-    license: LicenseId("AGPL-3.0-only")
+    license: LicenseId("AGPL-3.0-only"),
+    // The App Store's page of an app, by the number Apple gives it.
+    storeUrl: "https://apps.apple.com/app/id0000000000"
 )
 
 #Preview("About", traits: .fixedLayout(width: 400, height: 900)) {

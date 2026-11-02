@@ -721,7 +721,8 @@ final class AppContainer: AboutViewModelFactory {
             orcaRelease: BuildConfig.orcaRelease,
             sourceUrl: BuildConfig.sourceUrl.isBlank ? nil : BuildConfig.sourceUrl,
             license: LicenseId(BuildConfig.licenseId),
-            orcaCommit: BuildConfig.orcaCommit.isBlank ? nil : BuildConfig.orcaCommit
+            orcaCommit: BuildConfig.orcaCommit.isBlank ? nil : BuildConfig.orcaCommit,
+            storeUrl: BuildConfig.storeUrl
         )
 
         this.set(self)
@@ -1116,6 +1117,15 @@ private enum BuildConfig {
     }
 
     static let licenseId = "AGPL-3.0-only"
+
+    /// The app's page in the store, where it is rated and which a user shares:
+    /// the Android version's https://play.google.com/store/apps/details?id=<application id>.
+    // iOS: the app has no App Store listing yet, so it has no page: nil hides
+    // "Rate" and "Share" on the About page. With a listing, its page is
+    // https://apps.apple.com/app/id<the number App Store Connect gives the app>,
+    // and the two rows want iOS's own wording in strings-ios (they name Google
+    // Play and Android).
+    static let storeUrl: String? = nil
 
     /// upstream/orca.lock.json, which the build copies into the bundle.
     private struct OrcaLock: Decodable {

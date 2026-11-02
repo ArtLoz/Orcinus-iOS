@@ -18,13 +18,25 @@ import UIKit
 @MainActor
 public func shareDocument(_ document: ExternalDocumentReference, mimeType: String) {
     guard let url = URL(string: document.value) else { return }
+    presentShareSheet([url])
+}
+
+/// Android's share sheet for `text`, such as a link, to send through the app the user picks.
+@MainActor
+public func shareText(_ text: String) {
+    presentShareSheet([text])
+}
+
+/// iOS's share sheet of `items` over the window in front.
+@MainActor
+private func presentShareSheet(_ items: [Any]) {
     let scene = UIApplication.shared.connectedScenes
         .compactMap { $0 as? UIWindowScene }
         .first { $0.activationState == .foregroundActive }
     guard let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first,
           var presenter = window.rootViewController else { return }
     while let presented = presenter.presentedViewController { presenter = presented }
-    let send = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    let send = UIActivityViewController(activityItems: items, applicationActivities: nil)
     // An iPad shows the sheet as a popover, which needs a place to point at.
     send.popoverPresentationController?.sourceView = presenter.view
     send.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)

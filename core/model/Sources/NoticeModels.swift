@@ -12,6 +12,9 @@ public struct AppInfo: Hashable, Sendable {
     public var license: LicenseId
     /// The commit of OrcaSlicer that release is built from; null when unknown.
     public var orcaCommit: String?
+    /// The app's page in Google Play, where it is rated and which a user shares; null for none.
+    /// iOS: its page in the App Store.
+    public var storeUrl: String?
 
     public init(
         name: String,
@@ -19,7 +22,8 @@ public struct AppInfo: Hashable, Sendable {
         orcaRelease: String,
         sourceUrl: String?,
         license: LicenseId,
-        orcaCommit: String? = nil
+        orcaCommit: String? = nil,
+        storeUrl: String? = nil
     ) {
         self.name = name
         self.version = version
@@ -27,6 +31,7 @@ public struct AppInfo: Hashable, Sendable {
         self.sourceUrl = sourceUrl
         self.license = license
         self.orcaCommit = orcaCommit
+        self.storeUrl = storeUrl
     }
 }
 
