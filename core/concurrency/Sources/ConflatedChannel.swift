@@ -14,20 +14,43 @@ public final class ConflatedChannel<Element: Sendable>: Sendable {
     }
 
     private let state = Mutex(State())
+    /// iOS: held while an element is handed to the receiver, outside `state`,
+    /// for StateFlow's reason: under `state`, a handover deadlocked with the
+    /// cancellation of the receiving task, whose onTermination takes `state`.
+    private let handover = Mutex(())
 
     public init() {}
 
     public func trySend(_ element: Element) {
-        state.withLock { state in
-            if let receiver = state.receiver {
-                switch receiver.yield(element) {
+        handover.withLock { _ in
+            var receiver = state.withLock { state -> (id: Int, continuation: AsyncStream<Element>.Continuation)? in
+                guard let receiver = state.receiver else {
+                    state.element = element
+                    return nil
+                }
+                return (state.receivers, receiver)
+            }
+            while let current = receiver {
+                switch current.continuation.yield(element) {
                 // A newer element replaces one the receiver has not taken yet.
                 case .enqueued, .dropped: return
-                case .terminated: state.receiver = nil
-                @unknown default: state.receiver = nil
+                default: break
+                }
+                // The receiver has gone: the element waits, unless another
+                // receiver came meanwhile.
+                receiver = state.withLock { state in
+                    if state.receivers == current.id {
+                        state.receiver = nil
+                        state.element = element
+                        return nil
+                    }
+                    guard let receiver = state.receiver else {
+                        state.element = element
+                        return nil
+                    }
+                    return (state.receivers, receiver)
                 }
             }
-            state.element = element
         }
     }
 

@@ -9,11 +9,27 @@ import Synchronization
 public final class StateFlow<Value: Sendable & Equatable>: Sendable {
     private struct State {
         var value: Value
-        var observers: [Int: AsyncStream<Value>.Continuation] = [:]
+        /// Counts the changes of `value`.
+        var version = 0
+        var observers: [Int: Observer] = [:]
         var nextObserver = 0
     }
 
+    private struct Observer {
+        let continuation: AsyncStream<Value>.Continuation
+        /// The version of the value it was last handed.
+        var version: Int
+    }
+
     private let state: Mutex<State>
+    /// iOS: held while values are handed to the observers, outside `state`.
+    /// Handing a value to a task that waits for one takes the task's lock,
+    /// and cancelling a task takes that lock and then, in its stream's
+    /// onTermination, `state`: handed over under `state`, a value deadlocked
+    /// with a cancellation, and the main thread waited on the flow for good.
+    /// One handover at a time, each of the newest value, keeps the newest
+    /// last for every observer.
+    private let handover = Mutex(())
 
     public init(_ value: Value) {
         state = Mutex(State(value: value))
@@ -29,15 +45,31 @@ public final class StateFlow<Value: Sendable & Equatable>: Sendable {
     /// the old one.
     @discardableResult
     public func update<Result>(_ body: (inout Value) throws -> Result) rethrows -> Result {
-        try state.withLock { state in
+        let (result, changed) = try state.withLock { state in
             let old = state.value
             let result = try body(&state.value)
-            if state.value != old {
-                for observer in state.observers.values {
-                    observer.yield(state.value)
+            let changed = state.value != old
+            if changed { state.version += 1 }
+            return (result, changed)
+        }
+        if changed { handOver() }
+        return result
+    }
+
+    /// Hands the newest value to the observers that have not had it yet.
+    private func handOver() {
+        handover.withLock { _ in
+            let (value, due) = state.withLock { state in
+                var due: [AsyncStream<Value>.Continuation] = []
+                for (id, observer) in state.observers where observer.version < state.version {
+                    state.observers[id]?.version = state.version
+                    due.append(observer.continuation)
                 }
+                return (state.value, due)
             }
-            return result
+            for continuation in due {
+                continuation.yield(value)
+            }
         }
     }
 
@@ -47,7 +79,8 @@ public final class StateFlow<Value: Sendable & Equatable>: Sendable {
         let id = state.withLock { state in
             let id = state.nextObserver
             state.nextObserver += 1
-            state.observers[id] = continuation
+            state.observers[id] = Observer(continuation: continuation, version: state.version)
+            // Under the lock, as nothing waits on the new stream yet.
             continuation.yield(state.value)
             return id
         }
