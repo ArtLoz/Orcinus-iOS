@@ -36,7 +36,7 @@
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9, придут через делегат сцены), смены языка пересозданием (на iOS язык приложения меняет система)."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
@@ -71,7 +71,7 @@
         "app/Sources/AppContainer.swift",
         "app/Sources/di/AppNetwork.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть, которые Kotlin строит на месте, — в di/AppNetwork.swift (NetworkPrintHost). iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
@@ -356,7 +356,7 @@
       "ios": [
         "core/designsystem/Sources/component/Canvas.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Подсказки инструментов (tooltip, LocalCanvasToolbarVertical) и курсор «рука» — n/a на iOS. Ошибка Kotlin (перенесено): вертикальная панель меряет разделитель как size × 12, и вертикальная черта seperator.svg рисуется коротким штрихом."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
@@ -396,7 +396,7 @@
       "ios": [
         "core/designsystem/Sources/component/Interaction.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "orcaClickable и orcaSelectable — стиль кнопки OrcaPlainButtonStyle; minimumInteractiveComponentSize — orcaMinimumTouchTarget()."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Legend.kt": {
@@ -414,7 +414,7 @@
       "ios": [
         "core/designsystem/Sources/component/Menus.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Меню — системные iOS (Menu, contextMenu): решение владельца; expanded, position и onDismissRequest берёт на себя iOS."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Pages.kt": {
@@ -424,7 +424,7 @@
         "core/designsystem/Sources/component/Pages.swift",
         "app/Sources/ui/OrcinusApp.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "OrcaPageTopBar заменён системной навигационной панелью в цветах панели вкладок (OrcaPage в app).",
       "declarations": {
         "OrcaPageTopBar": "done",
@@ -451,7 +451,7 @@
       "ios": [
         "core/designsystem/Sources/component/Selection.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sheets.kt": {
       "module": "core/designsystem",
@@ -509,7 +509,7 @@
       "ios": [
         "core/designsystem/Sources/layout/SidebarLayout.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Содержимое, верхняя панель и сайдбар стоят на одних местах во всех раскладках (аналог movableContentOf, c2a7e8d): смена раскладки не пересоздаёт страницу. Раскладка под шарниром — n/a."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/layout/WindowLayout.kt": {
@@ -543,7 +543,7 @@
       "ios": [
         "core/designsystem/Sources/theme/Theme.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "OrcaTheme — значение окружения orcaTheme; роли Material — tint акцента для системных элементов."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Type.kt": {
@@ -656,7 +656,7 @@
       "ios": [
         "core/model/Sources/NoticeModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/NoticeNotifications.kt": {
       "module": "core/model",
@@ -899,7 +899,7 @@
       "ios": [
         "core/ui/Sources/ShareDocument.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/ToolpathsExport.kt": {
       "module": "core/ui",
@@ -999,7 +999,7 @@
       "ios": [
         "core/ui/Sources/plate/CanvasViewMenu.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/DailyTips.kt": {
       "module": "core/ui",
@@ -1007,7 +1007,7 @@
       "ios": [
         "core/ui/Sources/plate/DailyTips.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/LoadProgressDialog.kt": {
       "module": "core/ui",
@@ -1089,7 +1089,7 @@
       "ios": [
         "core/ui/Sources/plate/PlateStrip.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProfileUpdateDialog.kt": {
       "module": "core/ui",
@@ -1316,7 +1316,7 @@
       "ios": [
         "core/ui/Sources/settings/Printer3dOsSendPage.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrinterConnectionSheet.kt": {
       "module": "core/ui",
@@ -2742,7 +2742,7 @@
       "ios": [
         "feature/about/Sources/AboutScreens.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/NetworkTestScreen.kt": {
       "module": "feature/about",
@@ -2793,7 +2793,7 @@
       "ios": [
         "feature/about/Resources/ca.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-cs/strings.xml": {
@@ -2802,7 +2802,7 @@
       "ios": [
         "feature/about/Resources/cs.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-de/strings.xml": {
@@ -2811,7 +2811,7 @@
       "ios": [
         "feature/about/Resources/de.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-es/strings.xml": {
@@ -2820,7 +2820,7 @@
       "ios": [
         "feature/about/Resources/es.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-fr/strings.xml": {
@@ -2829,7 +2829,7 @@
       "ios": [
         "feature/about/Resources/fr.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-hu/strings.xml": {
@@ -2838,7 +2838,7 @@
       "ios": [
         "feature/about/Resources/hu.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-it/strings.xml": {
@@ -2847,7 +2847,7 @@
       "ios": [
         "feature/about/Resources/it.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ja/strings.xml": {
@@ -2856,7 +2856,7 @@
       "ios": [
         "feature/about/Resources/ja.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ko/strings.xml": {
@@ -2865,7 +2865,7 @@
       "ios": [
         "feature/about/Resources/ko.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-lt/strings.xml": {
@@ -2874,7 +2874,7 @@
       "ios": [
         "feature/about/Resources/lt.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-nl/strings.xml": {
@@ -2883,7 +2883,7 @@
       "ios": [
         "feature/about/Resources/nl.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-pl/strings.xml": {
@@ -2892,7 +2892,7 @@
       "ios": [
         "feature/about/Resources/pl.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-pt-rBR/strings.xml": {
@@ -2901,7 +2901,7 @@
       "ios": [
         "feature/about/Resources/pt-BR.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-ru/strings.xml": {
@@ -2910,7 +2910,7 @@
       "ios": [
         "feature/about/Resources/ru.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-sv/strings.xml": {
@@ -2919,7 +2919,7 @@
       "ios": [
         "feature/about/Resources/sv.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-th/strings.xml": {
@@ -2928,7 +2928,7 @@
       "ios": [
         "feature/about/Resources/th.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-tr/strings.xml": {
@@ -2937,7 +2937,7 @@
       "ios": [
         "feature/about/Resources/tr.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-uk/strings.xml": {
@@ -2946,7 +2946,7 @@
       "ios": [
         "feature/about/Resources/uk.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-vi/strings.xml": {
@@ -2955,7 +2955,7 @@
       "ios": [
         "feature/about/Resources/vi.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-zh-rCN/strings.xml": {
@@ -2964,7 +2964,7 @@
       "ios": [
         "feature/about/Resources/zh-Hans.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values-zh-rTW/strings.xml": {
@@ -2973,7 +2973,7 @@
       "ios": [
         "feature/about/Resources/zh-Hant.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/main/res/values/strings.xml": {
@@ -2982,7 +2982,7 @@
       "ios": [
         "feature/about/Resources/en.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "scripts/generate-strings.py"
     },
     "feature/about/src/test/kotlin/app/orcinus/shadow/feature/about/LicenseParagraphsTest.kt": {
@@ -3250,7 +3250,7 @@
       "ios": [
         "feature/home/Sources/HomeScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "iOS: «Открыть с помощью» Android — Quick Look; долгое нажатие на недавнем файле — контекстное меню iOS."
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/HomeViewModel.kt": {
@@ -3758,7 +3758,7 @@
       "ios": [
         "feature/prepare/Sources/BrimEarsPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/CutPanel.kt": {
       "module": "feature/prepare",
@@ -4567,7 +4567,7 @@
       "ios": [
         "feature/preview/Sources/PreviewScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "04a01730: холст стоит на одном месте, лист действий печати добавляется только без легенды сбоку — 3D-вид и состояние слайдера переживают смену класса окна (в Kotlin холст пересоздаётся). rememberSaveable — обычный @State."
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewShortcuts.kt": {
@@ -4609,8 +4609,7 @@
       "ios": [
         "feature/preview/Sources/ToolpathsLegend.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
-      "note": "Ошибка Kotlin: высота свёрнутой легенды (76 dp + навигационная панель) рассчитана на ручку и сводку, а содержимое теперь начинается с ряда экспорта/печати — свёрнутая легенда показывает кнопки и часть ручки, но не сводку."
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/navigation/PreviewNavigation.kt": {
       "module": "feature/preview",
@@ -4855,7 +4854,7 @@
       "ios": [
         "feature/project/Sources/ProjectScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "iOS: AnnotatedString.fromHtml — свой разбор тегов, которые оставляет Compose (заголовки без увеличения, без маркеров списков, без <img>; курсива нет — у Inter нет курсивного начертания). Ошибки Kotlin: KDoc ProjectRoute называет несуществующий [shown]; FileImage не учитывает EXIF-поворот; в тёмной теме «Set as cover» и «Rename» плохо читаются (как в Android)."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/ProjectViewModel.kt": {
@@ -5379,7 +5378,7 @@
       "ios": [
         "feature/sidebar/Sources/ObjectList.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ObjectListSearch.kt": {
       "module": "feature/sidebar",
@@ -5397,7 +5396,7 @@
         "feature/sidebar/Sources/PlateSidebar.swift",
         "feature/sidebar/Sources/DocumentLaunchers.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "declarations": {
         "SidebarUiState": "done",
         "SidebarViewModel": "done",
@@ -5895,7 +5894,7 @@
         "engine/bridge/toolpaths_viewer.hpp",
         "engine/bridge/toolpaths_viewer.cpp"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Логика без JNI перенесена вызов в вызов в engine/bridge/toolpaths_viewer.cpp; заменить общим C++, когда Android вынесет её из JNI."
     },
     "render/gcode/src/main/cpp/toolpaths_file.hpp": {
@@ -6017,7 +6016,7 @@
       "ios": [
         "render/scene/Sources/MeasureDimensionsOverlay.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeasureGizmo.kt": {
       "module": "render/scene",
@@ -6705,7 +6704,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/orca_engine_adapter.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/orca_engine_adapter.hpp": {
@@ -6768,7 +6767,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/project_3mf.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/project_3mf.hpp": {
