@@ -387,7 +387,10 @@ final class ToolScenarios: ToolScenarioCase {
         snapshot("98-5-new-text")
         tapButton("Set bold")
         XCTAssertTrue(app.buttons["Unset bold"].firstMatch.waitForExistence(timeout: 10), "The style is bold")
-        // Found on iOS: the box shows the bold face, the part keeps the regular one's mesh (see the report).
+        // Found on iOS: the box shows the bold face, the part keeps the regular one's mesh. The shared
+        // C++ (emboss.cpp's font_file()) keeps one cache of glyph shapes per font file, made with the
+        // boldness, skew and face of the style that read them first; Helvetica's bold face is in the
+        // same file, and a boldness is too. Left to the Android version (see the report).
         XCTExpectFailure("Bold leaves the part's mesh as it was") {
             waitFor(30, "Bold embosses the text again: \(regular) → \(infoLines())") { self.sizeLine() != regular && !self.sizeLine().isEmpty }
         }
