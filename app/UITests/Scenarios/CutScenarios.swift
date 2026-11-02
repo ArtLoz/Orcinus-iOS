@@ -262,10 +262,14 @@ final class CutScenarios: ToolScenarioCase {
         openObjectList()
         tapListRow("two-cubes.obj")
         closeSidebar()
+        settle(2)
+        // The gap between the two cubes as they are drawn now, from the front, in the filament's teal.
+        let shells = PlateScreen.capture(app).all(.object, in: canvasArea(), minimum: 40).prefix(2).map(\.bounds).sorted { $0.minX < $1.minX }
+        let gap = shells.count == 2 ? (shells[0].maxX + shells[1].minX) / 2 : cubes.midX
+        attachText("184-gap", "\(shells) → \(gap)")
         openCut()
         tapButton("Draw cut line")
         foldToolWindow()
-        let gap = cubes.midX
         windowPoint(CGPoint(x: gap, y: cubes.minY - 30)).press(forDuration: 0.3, thenDragTo: windowPoint(CGPoint(x: gap, y: cubes.maxY + 30)), withVelocity: .slow, thenHoldForDuration: 0.3)
         settle(3)
         snapshot("184-3-cut-line")

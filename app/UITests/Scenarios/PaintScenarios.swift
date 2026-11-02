@@ -19,7 +19,7 @@ final class PaintScenarios: ToolScenarioCase {
         openFixture("t-shape.obj")
         enableSupportsOfTheObject()
         let plain = try XCTUnwrap(slicePlate(), "The T is sliced")
-        let supports = plain.count(of: "Support")
+        let supports = plain.moves(of: "Support")
         attachText("177-plain", plain.features.description)
         XCTAssertGreaterThan(supports, 0, "The slab's underside has supports")
 
@@ -35,7 +35,7 @@ final class PaintScenarios: ToolScenarioCase {
         snapshot("177-1-window")
         // The highlight starts at the object's support threshold angle (get_selection_support_threshold_angle()),
         // whose red tint is put off, so that the paint shows in its own colours.
-        try XCTUnwrap(slider("Highlight overhangs"), "The overhang highlight").adjust(toNormalizedSliderPosition: 0)
+        slideToStart(try XCTUnwrap(slider("Highlight overhangs")))
         settle(1)
         choose("Block supports")
         choose("Fill")
@@ -47,42 +47,38 @@ final class PaintScenarios: ToolScenarioCase {
         windowPoint(corner).press(forDuration: 0.6)
         settle(2)
         snapshot("177-2-fill")
-        // Found on iOS: the fill paints nothing under a touch (recorded, see the report); the
-        // circle's strokes block the underside instead.
         let filled = share(in: slab, of: isBlockerRed)
         attachText("177-fill", "Blocked by the fill: \(filled) of the underside")
+        XCTAssertGreaterThan(filled, 0.3, "The fill blocks the underside, in Orca's blocker red")
+        // Undo takes the fill back, in the tool's own history.
+        tapCanvasButton("Undo")
+        settle(2)
+        snapshot("177-3-undone")
+        XCTAssertLessThan(share(in: slab, of: isBlockerRed), filled / 3, "Undo takes the fill back")
+        // The circle's strokes block the underside instead.
         expandToolWindow()
         choose("Circle")
         try XCTUnwrap(slider("Brush size")).adjust(toNormalizedSliderPosition: 1)
         foldToolWindow()
-        let strokes = { [self] in
-            for fraction in [0.08, 0.3, 0.5, 0.7, 0.92] {
-                drag(from: CGPoint(x: slab.minX + slab.width * 0.03, y: slab.minY + slab.height * fraction),
-                     to: CGPoint(x: slab.maxX - slab.width * 0.03, y: slab.minY + slab.height * fraction))
-            }
-            settle(2)
+        for fraction in [0.08, 0.3, 0.5, 0.7, 0.92] {
+            drag(from: CGPoint(x: slab.minX + slab.width * 0.03, y: slab.minY + slab.height * fraction),
+                 to: CGPoint(x: slab.maxX - slab.width * 0.03, y: slab.minY + slab.height * fraction))
         }
-        strokes()
-        snapshot("177-2-blocked")
-        XCTAssertGreaterThan(share(in: slab, of: isBlockerRed), 0.2, "The underside is painted in Orca's blocker red")
-        // Undo takes the last stroke back, in the tool's own history.
-        let blockedShare = share(in: slab, of: isBlockerRed)
-        tapCanvasButton("Undo")
         settle(2)
-        snapshot("177-3-undone")
-        XCTAssertLessThan(share(in: slab, of: isBlockerRed), blockedShare - 0.02, "Undo takes the last stroke back")
-        strokes()
+        snapshot("177-4-blocked")
+        XCTAssertGreaterThan(share(in: slab, of: isBlockerRed), 0.2, "The strokes are painted in Orca's blocker red")
         expandToolWindow()
         XCTAssertTrue(app.buttons["Erase all"].isEnabled, "Erase all is enabled once something is painted")
         tapButton("Done")
         settle(2)
         let blocked = try XCTUnwrap(slicePlate())
         attachText("177-blocked", blocked.features.description)
-        XCTAssertLessThan(blocked.count(of: "Support"), supports, "Blocked supports: fewer of them")
+        XCTAssertLessThan(blocked.moves(of: "Support"), supports, "Blocked supports: fewer of them")
 
-        // Open again: the paint is there.
+        // Open again: the paint is there (the highlight, back at the threshold angle, put off again).
         tapToolbarButton("Support Painting")
         XCTAssertTrue(app.staticTexts["Support Painting"].waitForExistence(timeout: 10))
+        slideToStart(try XCTUnwrap(slider("Highlight overhangs")))
         foldToolWindow()
         settle(2)
         XCTAssertGreaterThan(share(in: slab, of: isBlockerRed), 0.2, "The paint stays after Done")
@@ -114,7 +110,7 @@ final class PaintScenarios: ToolScenarioCase {
         settle(2)
         let enforced = try XCTUnwrap(slicePlate())
         attachText("177-enforced", enforced.features.description)
-        XCTAssertGreaterThan(enforced.count(of: "Support"), 0, "The slice has supports")
+        XCTAssertGreaterThan(enforced.moves(of: "Support"), 0, "The slice has supports")
     }
 
     /// Row 178. The overhang highlight tints the slab's underside red and the
@@ -127,7 +123,7 @@ final class PaintScenarios: ToolScenarioCase {
         openFixture("t-shape.obj")
         enableSupportsOfTheObject()
         let plain = try XCTUnwrap(slicePlate(), "The T is sliced")
-        let supports = plain.count(of: "Support")
+        let supports = plain.moves(of: "Support")
         XCTAssertGreaterThan(supports, 0, "The slab's underside has supports")
         tapCanvasButton("Fit camera to scene or selected object.")
         selectView("Bottom")
@@ -137,7 +133,7 @@ final class PaintScenarios: ToolScenarioCase {
         let opening = try XCTUnwrap(slider("Highlight overhangs"), "The overhang highlight").normalizedSliderPosition
         attachText("178-opening-highlight", "\(opening * 90)")
         XCTAssertEqual(opening * 90, 30, accuracy: 1, "The highlight opens at the support threshold angle")
-        try XCTUnwrap(slider("Highlight overhangs")).adjust(toNormalizedSliderPosition: 0)
+        slideToStart(try XCTUnwrap(slider("Highlight overhangs")))
         settle(1)
         foldToolWindow()
         let slab = try XCTUnwrap(objectBounds(), "The T is drawn")
@@ -182,7 +178,7 @@ final class PaintScenarios: ToolScenarioCase {
         settle(2)
         let blocked = try XCTUnwrap(slicePlate())
         attachText("178-slices", "\(plain.features) → \(blocked.features)")
-        XCTAssertLessThan(blocked.count(of: "Support"), supports, "Blocked overhangs: fewer supports")
+        XCTAssertLessThan(blocked.moves(of: "Support"), supports, "Blocked overhangs: fewer supports")
 
         // Open again: the highlight starts again at the support threshold angle.
         tapToolbarButton("Support Painting")
@@ -326,7 +322,7 @@ final class PaintScenarios: ToolScenarioCase {
         expandToolWindow()
         tapButton("Reset direction")
         settle()
-        try XCTUnwrap(slider("Section view")).adjust(toNormalizedSliderPosition: 0)
+        slideToStart(try XCTUnwrap(slider("Section view")))
         settle(2)
         XCTAssertTrue(app.buttons["Reset direction"].waitForNonExistence(timeout: 5), "Reset direction goes at 0")
         foldToolWindow()
@@ -421,7 +417,7 @@ final class PaintScenarios: ToolScenarioCase {
         let area = canvasArea()
         // Anything but the canvas's plain background (the painting tools hide the plate), beside
         // the navigator's column of buttons at the right.
-        let background = screen.color(at: CGPoint(x: 6, y: area.midY))
+        let background = screen.color(at: CGPoint(x: area.minX + 6, y: area.midY))
         let zoom = app.buttons["Fit camera to scene or selected object."].firstMatch.frame
         let beside = CGRect(x: area.minX, y: area.minY, width: max(zoom.minX - 8 - area.minX, 0), height: max(zoom.maxY + 8 - area.minY, 0))
         let below = CGRect(x: area.minX, y: max(zoom.maxY + 8, area.minY), width: area.width, height: area.maxY - max(zoom.maxY + 8, area.minY))
@@ -488,6 +484,17 @@ extension PlateGcode {
             y = newY
         }
         return starts
+    }
+
+    /// The moves of the sections of `feature` (";TYPE:" lines name them), which grow with its area.
+    func moves(of feature: String) -> Int {
+        var count = 0
+        var inside = false
+        for line in lines {
+            if line.hasPrefix(";TYPE:") { inside = line == ";TYPE:\(feature)" }
+            if inside && (line.hasPrefix("G1 ") || line.hasPrefix("G2 ") || line.hasPrefix("G3 ")) { count += 1 }
+        }
+        return count
     }
 
     /// The moves of the outer walls.

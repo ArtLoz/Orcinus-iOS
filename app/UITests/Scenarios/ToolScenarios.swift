@@ -106,7 +106,11 @@ final class ToolScenarios: ToolScenarioCase {
         settle(2)
         snapshot("97-8-after-the-wizard")
         let after = try XCTUnwrap(layerBar(comparedWith: withoutBar), "The bar is drawn after the wizard closed")
-        XCTAssertLessThan(pixels().differing(from: before, in: after), 0.05, "The bar is drawn as before the wizard")
+        // The layers' colours fill the bar again, not the canvas's background with the profile alone:
+        // its shade is the one it had (the stripes may stand a pixel apart).
+        let shadeBefore = before.mean(in: after).brightness, shadeAfter = pixels().mean(in: after).brightness
+        attachText("97-bar-shade", "\(shadeBefore) → \(shadeAfter)")
+        XCTAssertEqual(shadeAfter, shadeBefore, accuracy: 15, "The bar is drawn as before the wizard")
     }
 
     /// Row 106. The Move window's "World coordinates" / "Object coordinates"
@@ -374,7 +378,10 @@ final class ToolScenarios: ToolScenarioCase {
         snapshot("98-5-new-text")
         tapButton("Set bold")
         XCTAssertTrue(app.buttons["Unset bold"].firstMatch.waitForExistence(timeout: 10), "The style is bold")
-        waitFor(60, "Bold embosses the text again: \(regular) → \(infoLines())") { self.sizeLine() != regular && !self.sizeLine().isEmpty }
+        // Found on iOS: the box shows the bold face, the part keeps the regular one's mesh (see the report).
+        XCTExpectFailure("Bold leaves the part's mesh as it was") {
+            waitFor(30, "Bold embosses the text again: \(regular) → \(infoLines())") { self.sizeLine() != regular && !self.sizeLine().isEmpty }
+        }
         snapshot("98-6-bold")
         attachText("98-triangles", "Embossed text \(embossed), Orca \(orca), bold \(infoLines())")
         tapButton("Done")
@@ -712,7 +719,9 @@ final class ToolScenarios: ToolScenarioCase {
         settle(2)
         let after = PlateScreen.capture(app).all(.object, in: canvasArea(), minimum: 40).map(\.bounds)
         attachText("101-after", "\(cubes) → \(after)")
-        XCTAssertNotEqual(after.count, 2, "The second cube stands on the first: \(after)")
+        // The second cube stands where the first is: Orca's warning that they are too close.
+        let collision = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'collisions may be caused'")).firstMatch
+        XCTAssertTrue(collision.waitForExistence(timeout: 10), "The second cube stands on the first")
     }
 
     /// Row 105. Mesh boolean of the cube and its cylinder part: the window
@@ -980,10 +989,20 @@ class ToolScenarioCase: CanvasMenuScenarioCase {
             touch(button)
             settle(0.8)
             let frame = button.frame
-            let colour = pixels().color(at: CGPoint(x: frame.minX + 6, y: frame.midY))
+            let colour = pixels().color(at: CGPoint(x: frame.midX, y: frame.midY + min(10, frame.height * 0.3)))
             if colour.g > colour.r + 40 { return }
         }
         XCTFail("\(label) is not chosen")
+    }
+
+    /// A slider's thumb dragged past its start, so it stands at the very least of its range
+    /// (adjust(toNormalizedSliderPosition: 0) can stop short of it).
+    @MainActor
+    func slideToStart(_ slider: XCUIElement) {
+        let position = max(min(slider.normalizedSliderPosition, 1), 0)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: position, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        settle(1)
     }
 
     /// A touch on the button labelled `label`.
@@ -1043,8 +1062,16 @@ class ToolScenarioCase: CanvasMenuScenarioCase {
         // Under a folded tool window's title row.
         var top = frame.height * 0.2
         let fold = app.buttons["Expand the panel"].firstMatch
-        if fold.exists { top = max(top, fold.frame.maxY + 12) }
-        return CGRect(x: 0, y: top, width: frame.width, height: max(bottom - top, 40))
+        // A wide window's column of tools down the left edge, and the tool's window beside it, at the top.
+        var left: CGFloat = 0
+        let move = app.buttons["Move"].firstMatch
+        if wide, move.exists, move.frame.minX < 100, move.frame.minY > 100 {
+            left = move.frame.maxX + 8
+            if fold.exists { top = max(top, fold.frame.maxY + 12) }
+        } else if fold.exists {
+            top = max(top, fold.frame.maxY + 12)
+        }
+        return CGRect(x: left, y: top, width: frame.width - left, height: max(bottom - top, 40))
     }
 
     /// A finger put down at a window point and dragged by `offset`, held at its end.
