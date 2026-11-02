@@ -1727,11 +1727,11 @@ private struct ObjectListRow: View {
                 // ObjectList::list_manipulation(): a click on the warning icon repairs the item.
                 Button(action: warning.onRepair) {
                     OrcaIconView(.objWarning, size: theme.dimensions.iconSmall)
-                        .padding(.trailing, 8)
                 }
                 .buttonStyle(.orcaPlain)
                 .disabled(!enabled)
                 .accessibilityLabel(warning.tooltip)
+                .padding(.trailing, 8)
             }
             ForEach(icons.indices, id: \.self) { index in
                 OrcaIconView(icons[index], tint: iconTint, size: theme.dimensions.iconSmall)

@@ -72,15 +72,16 @@ public struct OrcaRadioButton: View {
 /// OrcaSlicer's toggle switch (Widgets/SwitchButton): grey track, accent thumb
 /// when on. A `mixed` switch stands for values that differ, as the half-checked
 /// check box (CheckBox::SetHalfChecked()) does: the thumb in the middle, and a
-/// tap switches it on.
+/// tap switches it on. Without `onCheckedChange` it only shows the state, for a
+/// row that toggles as a whole.
 public struct OrcaSwitch: View {
     private let checked: Bool
-    private let onCheckedChange: (Bool) -> Void
+    private let onCheckedChange: ((Bool) -> Void)?
     private let enabled: Bool
     private let mixed: Bool
     @Environment(\.orcaTheme) private var theme
 
-    public init(checked: Bool, onCheckedChange: @escaping (Bool) -> Void, enabled: Bool = true, mixed: Bool = false) {
+    public init(checked: Bool, onCheckedChange: ((Bool) -> Void)?, enabled: Bool = true, mixed: Bool = false) {
         self.checked = checked
         self.onCheckedChange = onCheckedChange
         self.enabled = enabled
@@ -102,8 +103,12 @@ public struct OrcaSwitch: View {
                     .animation(.composeSpring, value: thumbOffset)
             }
             .orcaMinimumTouchTarget()
-        OrcaToggle(isOn: mixed ? nil : checked, onToggle: { onCheckedChange(mixed ? true : !checked) }) { track }
-            .disabled(!enabled)
+        if let onCheckedChange {
+            OrcaToggle(isOn: mixed ? nil : checked, onToggle: { onCheckedChange(mixed ? true : !checked) }) { track }
+                .disabled(!enabled)
+        } else {
+            track
+        }
     }
 }
 

@@ -311,6 +311,10 @@ public enum OrcaNotificationLevel: Hashable, Sendable, CaseIterable {
 extension EnvironmentValues {
     /// LocalNotificationLevel: the level of the notification around a text.
     @Entry fileprivate var notificationLevel: OrcaNotificationLevel = .regular
+
+    /// LocalNotificationTextLines: whether the texts below tell the notification
+    /// around them where their lines end (NotificationTextLines); false outside one.
+    @Entry fileprivate var notificationTextLines = false
 }
 
 // NotificationManager::PopNotification::m_ErrorColor, m_WarnColor and m_HyperTextColor; the error's link colour.
@@ -367,6 +371,8 @@ public struct OrcaNotification<Action: View, Content: View>: View {
     @State private var contentHeight: CGFloat?
     @State private var initialMultiline: Bool?
     @State private var userMultiline: Bool?
+    /// The width of the collapsed text's ".." and "More".
+    @State private var moreWidth: CGFloat = 0
 
     public init(
         level: OrcaNotificationLevel = .regular,
@@ -426,27 +432,37 @@ public struct OrcaNotification<Action: View, Content: View>: View {
                     VStack(alignment: .leading, spacing: 0) {
                         content
                     }
+                    .environment(\.notificationTextLines, true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                         contentHeight = $0
                         measured()
                     }
                 }
                 .clipped()
-                .overlay(alignment: .bottomTrailing) {
+                .overlayPreferenceValue(NotificationTextLayoutKey.self) { layouts in
                     if collapsed {
-                        // render_text(): the second line ends in ".." and the "More" hypertext.
-                        HStack(spacing: 0) {
-                            OrcaNotificationText("..")
-                            Button { userMultiline = true } label: {
-                                Text(labels.more)
-                                    .font(theme.typography.body13)
-                                    .underline()
-                                    .foregroundStyle(notificationLinkColor(level))
+                        // render_text(): the second line ends in ".." and the "More" hypertext, right
+                        // after its last word; over the end of a line too full to leave room for them.
+                        GeometryReader { proxy in
+                            let textLines = NotificationTextLines(layouts, proxy)
+                            let end = textLines.endAt(CGFloat(collapsedLines) * lineHeight - lineHeight / 2) ?? .greatestFiniteMagnitude
+                            // The text lines' layouts are the content's own, not the ".."'s: it stands outside it.
+                            HStack(spacing: 0) {
+                                OrcaNotificationText("..")
+                                Button { userMultiline = true } label: {
+                                    Text(labels.more)
+                                        .font(theme.typography.body13)
+                                        .underline()
+                                        .foregroundStyle(notificationLinkColor(level))
+                                }
+                                .buttonStyle(.orcaPlain)
                             }
-                            .buttonStyle(.orcaPlain)
+                            .padding(.leading, 4)
+                            .background(background)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moreWidth = $0 }
+                            .offset(x: max(min(end, textLines.width - moreWidth), 0))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         }
-                        .padding(.leading, 4)
-                        .background(background)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -538,6 +554,80 @@ private struct NotificationLines: Layout {
     }
 }
 
+/// Where the text lines of a notification end, as its texts lay them out, so the
+/// ".." of a collapsed one follows the last word of its second line.
+///
+/// iOS: the texts hand their layouts up as a preference (NotificationTextLayoutKey),
+/// which the notification reads where it draws the "..", rather than into a
+/// state that the texts set and remove as they come and go.
+private struct NotificationTextLines {
+    /// The texts' layouts, each with where its text stands in the notification's text.
+    let layouts: [(position: CGPoint, layout: NotificationTextLayout)]
+    let width: CGFloat
+
+    /// The layouts as `proxy`, over the notification's text, places them.
+    init(_ layouts: [NotificationTextLayout], _ proxy: GeometryProxy) {
+        self.layouts = layouts.map { (proxy[$0.origin], $0) }
+        self.width = proxy.size.width
+    }
+
+    /// The right end of the line about `y` from the top of the text, or nil where no text is.
+    func endAt(_ y: CGFloat) -> CGFloat? {
+        layouts.lazy.compactMap { position, text -> CGFloat? in
+            let inText = y - position.y
+            guard inText >= 0, inText <= text.height, let line = text.line(at: inText) else { return nil }
+            return position.x + text.right(of: line)
+        }.first
+    }
+}
+
+/// The layout of a notification's text, as SwiftUI laid it out (onTextLayout),
+/// with where it stands (onPlaced) and its height.
+private struct NotificationTextLayout {
+    let origin: Anchor<CGPoint>
+    let layout: Text.Layout
+    let height: CGFloat
+    let text: String
+
+    /// getLineForVerticalPosition(): the line `y` from the top of the text falls on.
+    func line(at y: CGFloat) -> Text.Layout.Line? {
+        layout.last { $0.typographicBounds.rect.minY <= y } ?? layout.first
+    }
+
+    /// getLineRight(): where the line ends, its trailing spaces left out.
+    func right(of line: Text.Layout.Line) -> CGFloat {
+        let ends = glyphs(of: line).filter { !$0.whitespace }.map(\.bounds.maxX)
+        return ends.max() ?? line.typographicBounds.origin.x
+    }
+
+    /// The glyphs of `line`, each with its bounds and whether it draws a space.
+    func glyphs(of line: Text.Layout.Line) -> [(bounds: CGRect, whitespace: Bool)] {
+        let characters = Array(text.utf16)
+        // The layout counts its characters from the first of the text.
+        let first = layout.flatMap { $0.flatMap(\.characterIndices) }.min()
+        return line.flatMap { run in
+            run.map { glyph in
+                let whitespace = glyph.characterIndices.allSatisfy { index in
+                    guard let first else { return false }
+                    let offset = first.distance(to: index)
+                    return characters.indices.contains(offset) && Character(UnicodeScalar(characters[offset]) ?? "x").isWhitespace
+                }
+                return (glyph.typographicBounds.rect, whitespace)
+            }
+        }
+    }
+}
+
+/// The layouts of a notification's texts, which OrcaNotificationText hands up
+/// while a notification collects them: LocalNotificationTextLines' layouts and positions.
+private struct NotificationTextLayoutKey: PreferenceKey {
+    static var defaultValue: [NotificationTextLayout] { [] }
+
+    static func reduce(value: inout [NotificationTextLayout], nextValue: () -> [NotificationTextLayout]) {
+        value += nextValue()
+    }
+}
+
 /// Compose's widthIn(max =): the content as wide as it wants to be, up to `maxWidth`.
 private struct WidthAtMost: Layout {
     let maxWidth: CGFloat
@@ -602,6 +692,7 @@ public struct OrcaNotificationText: View {
     private let emphasized: Bool
     private let error: Bool
     @Environment(\.notificationLevel) private var level
+    @Environment(\.notificationTextLines) private var lines
     @Environment(\.orcaTheme) private var theme
 
     public init(_ text: String, emphasized: Bool = false, error: Bool = false) {
@@ -619,6 +710,17 @@ public struct OrcaNotificationText: View {
         Text(text)
             .font(emphasized ? theme.typography.head13 : theme.typography.body13)
             .foregroundStyle(color)
+            // onTextLayout and onPlaced: the notification around learns where the text's lines end.
+            .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
+                if lines {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: NotificationTextLayoutKey.self,
+                            value: layouts.map { NotificationTextLayout(origin: $0.origin, layout: $0.layout, height: proxy.size.height, text: text) }
+                        )
+                    }
+                }
+            }
     }
 }
 

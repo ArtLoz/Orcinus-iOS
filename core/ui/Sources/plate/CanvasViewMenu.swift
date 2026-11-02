@@ -230,7 +230,8 @@ private struct SwitchRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                OrcaSwitch(checked: checked, onCheckedChange: onChange, enabled: enabled)
+                // The row toggles; the switch only shows it, so the row is the one switch a tap and VoiceOver find.
+                OrcaSwitch(checked: checked, onCheckedChange: nil, enabled: enabled)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
