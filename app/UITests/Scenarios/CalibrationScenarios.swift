@@ -8,6 +8,18 @@ import XCTest
 /// its 0.4 mm nozzle; the G-code's times and amounts belong to level G and
 /// are only reported.
 final class CalibrationScenarios: M7ScenarioCase {
+    /// Landscape where the runner's environment asks for it, as the plate's
+    /// scenarios do (PLATE_SCENARIOS_LANDSCAPE): a tablet's sidebar then docks.
+    override func setUp() async throws {
+        try await super.setUp()
+        await MainActor.run { XCUIDevice.shared.orientation = PlateScenarioCase.orientation }
+    }
+
+    override func tearDown() async throws {
+        await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        try await super.tearDown()
+    }
+
     /// Row 171: the Calibration menu with every test in Orca's order, and the
     /// temperature tower: the sheet's filament types fill in their
     /// temperatures; ABS/ASA starts "Nozzle temperature test" with the tower
@@ -536,10 +548,11 @@ extension M7Steps {
         }
         // A touch at the field's end, where the text ends: a tablet's sheet
         // has fields XCUITest calls not hittable, which take no tap() then.
+        // A field it calls hittable takes tap(), which finds the field's own point.
         let frame = field.frame
         let old = field.value as? String ?? ""
         let placeholder = field.placeholderValue ?? ""
-        touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY))
+        if field.isHittable { field.tap() } else { touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY)) }
         let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
         _ = focused.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.5)
