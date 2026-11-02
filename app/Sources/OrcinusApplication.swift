@@ -50,20 +50,15 @@ final class OrcinusApplication: UIApplication {
         )
     }
 
-    /// onCreate(): the engine loads OrcaSlicer's profiles, which takes seconds
-    /// on a phone. It starts with the process, so the profiles are on their way
-    /// while the first screen is laid out; the UI waits for them anyway.
+    /// onCreate(). The engine starts with the window (OrcinusScene, as
+    /// MainActivity), not here: iOS also launches the app in the background,
+    /// for a background session's events, which need no engine.
     fileprivate func onCreate() {
         // What iOS tells of earlier runs, a crash of the engine among them.
         DiagnosticReports.shared.start()
         // The check screens run the engine themselves.
         if OrcinusRoot.checkScreenShown { return }
         container.traceIfAsked()
-        container.startEngineEarly()
-        // MainActivity: the engine's own messages follow the language the app shows.
-        container.setEngineLanguage(
-            EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
-        )
     }
 
     /// The keys go to the shortcuts of the window they are pressed in first
@@ -213,6 +208,14 @@ final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         if scene.activationState == .foregroundActive { phase.value = .active }
+        // The check screens run the engine themselves.
+        if OrcinusRoot.checkScreenShown { return }
+        // MainActivity: the profiles load while the first screen is laid out; the UI waits for them anyway.
+        application.container.startEngineEarly()
+        // MainActivity: the engine's own messages follow the language the app shows.
+        application.container.setEngineLanguage(
+            EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
+        )
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) { phase.value = .active }

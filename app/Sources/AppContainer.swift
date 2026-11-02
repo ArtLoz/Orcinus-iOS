@@ -101,11 +101,18 @@ final class AppContainer: AboutViewModelFactory {
     /// Firebase Analytics and Crashlytics, off in Stealth mode as every other online request.
     let telemetry = Telemetry.start()
 
-    /// Starts the engine as soon as the process does, which loads OrcaSlicer's
-    /// profiles (the Android version binds the service of its :slicer process
-    /// for it). The app shell calls [startEngine] again when it composes; a
-    /// started engine returns at once.
+    /// Whether [startEngineEarly] ran.
+    private var engineStarted = false
+
+    /// Starts the engine and the work that follows the plate, once per process,
+    /// which loads OrcaSlicer's profiles (the Android version binds the service
+    /// of its :slicer process for it). The window calls it as it connects, so a
+    /// process iOS launches in the background leaves the engine alone; another
+    /// window of the iPad starts nothing again. The app shell calls
+    /// [startEngine] again when it composes; a started engine returns at once.
     func startEngineEarly() {
+        if engineStarted { return }
+        engineStarted = true
         applicationScope.launch { [startEngine] in await startEngine() }
         telemetry.follow(
             appPreferences.values.changes { values in values.isEmpty ? nil : !AppConfigKeys.bool(value: values[AppConfigKeys.stealthMode] ?? "") },
