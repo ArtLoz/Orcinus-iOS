@@ -92,6 +92,11 @@ public final class NativeToolpathsViewer {
         orcinus.bridge.toolpaths.set_view_visible_range(handle, Int32(clamping: first), Int32(clamping: last))
     }
 
+    /// At most [budget] of the segments shown are drawn, every n-th of them; 0 draws every one.
+    public func setSegmentBudget(_ budget: Int) {
+        orcinus.bridge.toolpaths.set_segment_budget(handle, Int32(clamping: budget))
+    }
+
     /// libvgcode::EGCodeExtrusionRole.
     public func toggleExtrusionRoleVisibility(_ role: Int) {
         orcinus.bridge.toolpaths.toggle_extrusion_role_visibility(handle, Int32(clamping: role))

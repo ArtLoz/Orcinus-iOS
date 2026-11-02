@@ -1902,13 +1902,13 @@ private final class PlateTouchView: UIView {
     private let mouse: MouseObserver
     /// The surface under the view, whose pixels the positions are in. Held
     /// while the view is, as the controller the gestures drive holds it unowned.
-    private let surface: OrcaGLView
+    private let surface: PlateSurfaceView
     /// The fingers down, in the order they went down, where they were last, and what they are.
     private var fingers: [(id: ObjectIdentifier, position: CGPoint, type: PointerType)] = []
     /// Where the scroll has gone since it began, as UIKit tells it, in points, at its last turn.
     private var scrollTranslation = CGPoint.zero
 
-    init(_ gestures: PlateGestures, _ mouse: MouseObserver, _ surface: OrcaGLView) {
+    init(_ gestures: PlateGestures, _ mouse: MouseObserver, _ surface: PlateSurfaceView) {
         self.gestures = gestures
         self.mouse = mouse
         self.surface = surface
@@ -2011,7 +2011,10 @@ private final class PlateTouchView: UIView {
                 type: finger.type
             )
         }
-        gestures.handle(PointerEvent(changes: changes, buttons: Self.buttons(event), keyboardModifiers: event?.modifierFlags ?? []))
+        let pointerEvent = PointerEvent(changes: changes, buttons: Self.buttons(event), keyboardModifiers: event?.modifierFlags ?? [])
+        // pointerInput(surface) { observeHold(controller) }, in the Initial pass: before the gestures.
+        observeHold(surface.controller, pointerEvent)
+        gestures.handle(pointerEvent)
     }
 
     /// The mouse's buttons down: the primary button pressed with Control held is
@@ -2279,6 +2282,16 @@ extension PlateGestures {
             clicks.empty = 0
         }
     }
+}
+
+/// Whether a finger or a mouse button holds the view, whatever the gesture it makes.
+///
+/// iOS: Kotlin's loop awaits every pointer event of the view; PlateTouchView
+/// hands it the events of its touches, a mouse's press among them. The
+/// mouse's hover and wheel, which UIKit's recognizers take, hold nothing.
+@MainActor
+private func observeHold(_ controller: PlateViewController, _ event: PointerEvent) {
+    controller.setHeld(event.changes.contains { $0.pressed })
 }
 
 /// Compose's PointerEventType of the events observeMouse() takes.

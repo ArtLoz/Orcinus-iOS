@@ -5,6 +5,7 @@ import CoreModel
 import Foundation
 import NativeBridge
 import RenderScene
+import Synchronization
 
 /// The toolpaths of a slice, drawn by OrcaSlicer's libvgcode over the plate as
 /// the desktop Preview page draws G-code. Made by [load], which reads the file
@@ -14,7 +15,10 @@ import RenderScene
 /// and sliders change GCodeViewer: the requests are kept here and applied to
 /// the viewer on the GL thread before it draws, since libvgcode uploads
 /// textures when they change, and [view] reports the result. Kept here, they
-/// also survive a new GL context, which gets a new viewer.
+/// also survive a new GL context, which gets a new viewer. The requests have a
+/// lock of their own, apart from the viewer's: loading a large G-code or
+/// changing what it shows takes the GL thread seconds, which the main thread
+/// asking for the next change must not wait for.
 public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     /// Kotlin's synchronized(this) and @Synchronized, which are reentrant.
     private let lock = NSRecursiveLock()
@@ -27,6 +31,10 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     private let memory: ToolpathsMemory
 
     private var viewer: NativeToolpathsViewer?
+
+    /// Guards what is requested, from onChanged to dirty; the viewer and what it has applied are the GL thread's.
+    /// iOS: Kotlin's synchronized(requests), which is reentrant.
+    private let requests = NSRecursiveLock()
     private var onChanged: (@Sendable () -> Void)?
 
     // Requested, and what the current viewer has; the viewer's settings start as the G-code before left them.
@@ -46,6 +54,51 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     private var appliedLayerRange: (first: Int, second: Int)?
     private var appliedVisibleMoves: (first: Int, second: Int)?
 
+    // The view the last frame was drawn from, and the frame of the whole print once the view keeps still.
+    private var drawnView: [Float]?
+    private var drawnProjection: [Float]?
+    /// iOS: Handler(Looper.getMainLooper()) with its Runnable settle, which a
+    /// work item on the main queue stands for; removeCallbacks() cancels it.
+    /// The work item posted last, under its own lock: Handler takes posts from any thread.
+    private var pendingSettle: DispatchWorkItem?
+    private let settler = NSLock()
+
+    private func settle() {
+        requests.withLock { onChanged }?()
+    }
+
+    /// A finger holds the view, which keeps drawing in part until it lets go.
+    // @Volatile
+    private let held = Atomic<Bool>(false)
+
+    /// The last frame drew the print in part.
+    // @Volatile
+    private let drawnInPart = Atomic<Bool>(false)
+
+    public func setHeld(_ held: Bool) {
+        self.held.store(held, ordering: .sequentiallyConsistent)
+        removeSettle()
+        if !held && drawnInPart.load(ordering: .sequentiallyConsistent) { postSettle(after: 0) }
+    }
+
+    /// settler.removeCallbacks(settle).
+    private func removeSettle() {
+        settler.withLock {
+            pendingSettle?.cancel()
+            pendingSettle = nil
+        }
+    }
+
+    /// settler.post(settle) without [millis], postDelayed() with them.
+    private func postSettle(after millis: Int) {
+        let item = DispatchWorkItem { self.settle() }
+        settler.withLock {
+            pendingSettle?.cancel()
+            pendingSettle = item
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(millis), execute: item)
+    }
+
     /// What the viewer shows, once it has drawn.
     public let view = StateFlow<ToolpathsView?>(nil)
 
@@ -62,7 +115,7 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     }
 
     public func setOnChanged(_ listener: (@Sendable () -> Void)?) {
-        lock.withLock { onChanged = listener }
+        requests.withLock { onChanged = listener }
     }
 
     /// GCodeViewer::set_view_type() from the legend's combo box, and
@@ -113,7 +166,7 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     }
 
     private func request(_ change: () -> Void) {
-        let listener = lock.withLock {
+        let listener = requests.withLock {
             change()
             dirty = true
             return onChanged
@@ -150,18 +203,47 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
                 viewer = created
                 created.load(data)
                 self.data = nil
-                dirty = true
+                requests.withLock { dirty = true }
             }
-            if dirty {
-                applyRequests()
+            guard let viewer else { return }
+            let rangesMoved = requests.withLock { () -> Bool in
+                let wasDirty = dirty
                 dirty = false
+                return wasDirty
+            } && applyRequests()
+            // While the camera moves, or the layers or the moves shown do, a print of
+            // millions of segments draws one in so many, MOVING_SEGMENTS at most,
+            // which a phone's GPU turns smoothly, where it draws the whole print a
+            // frame a second.
+            let moving = held.load(ordering: .sequentiallyConsistent) || rangesMoved
+                || !contentEquals(view, drawnView) || !contentEquals(projection, drawnProjection)
+            drawnView = view
+            drawnProjection = projection
+            viewer.setSegmentBudget(moving ? ToolpathsLayer.movingSegments : 0)
+            viewer.render(view: view, projection: projection)
+            drawnInPart.store(moving, ordering: .sequentiallyConsistent)
+            // While a finger holds the view the whole print waits for it to let go;
+            // a change without one, as of the layer slider or the mouse wheel, for
+            // the change to stop.
+            if moving && !held.load(ordering: .sequentiallyConsistent) {
+                removeSettle()
+                postSettle(after: ToolpathsLayer.settleMillis)
             }
-            viewer?.render(view: view, projection: projection)
         }
     }
 
-    private func applyRequests() {
-        guard let viewer else { return }
+    /// What is requested of the viewer when the GL thread applies it.
+    private struct Requested {
+        let roles: [ToolpathsRole: Bool]
+        let options: [ToolpathsOption: Bool]
+        let layerRange: (first: Int, second: Int)?
+        let visibleMoves: (first: Int, second: Int)?
+    }
+
+    /// Applies what is requested; whether the layers or the moves shown changed.
+    private func applyRequests() -> Bool {
+        guard let viewer else { return false }
+        var rangesMoved = false
         if !loaded {
             loaded = true
             let first = viewer.snapshot()
@@ -169,55 +251,63 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             // colours (ColorPrint) and a print of one by the feature type, once
             // the count of filaments changes; within the same count the user's
             // view type stays.
-            memory.lock.withLock {
-                let count = first.usedExtruders.count > 1 ? 2 : 1
-                if memory.lastExtruderCountDefaultApplied != count {
-                    viewType = count == 2 ? .colorPrint : .featureType
-                    memory.lastExtruderCountDefaultApplied = count
+            requests.withLock {
+                memory.lock.withLock {
+                    let count = first.usedExtruders.count > 1 ? 2 : 1
+                    if memory.lastExtruderCountDefaultApplied != count {
+                        viewType = count == 2 ? .colorPrint : .featureType
+                        memory.lastExtruderCountDefaultApplied = count
+                    }
+                    // update_layers_slider(): the span stays at its heights while the top height does.
+                    if layerRange == nil { layerRange = spanAfterReload(memory.span, first.layersZs) }
                 }
-                // update_layers_slider(): the span stays at its heights while the top height does.
-                if layerRange == nil { layerRange = spanAfterReload(memory.span, first.layersZs) }
             }
         }
-        if appliedViewType != viewType {
-            viewer.setViewType(viewType.ordinal)
-            appliedViewType = viewType
+        let (type, mode) = requests.withLock { (viewType, timeMode) }
+        if appliedViewType != type {
+            viewer.setViewType(type.ordinal)
+            appliedViewType = type
         }
-        if appliedTimeMode != timeMode {
-            viewer.setTimeMode(timeMode.ordinal)
-            appliedTimeMode = timeMode
+        if appliedTimeMode != mode {
+            viewer.setTimeMode(mode.ordinal)
+            appliedTimeMode = mode
         }
         var snapshot = viewer.snapshot()
-        if resetVisible {
-            resetVisible = false
-            for role in snapshot.roles {
-                if let known = ToolpathsRole.allCases.getOrNull(Int(role)) { roleVisibility[known] = true }
+        let requested = requests.withLock { () -> Requested in
+            if resetVisible {
+                resetVisible = false
+                for role in snapshot.roles {
+                    if let known = ToolpathsRole.allCases.getOrNull(Int(role)) { roleVisibility[known] = true }
+                }
             }
+            return Requested(roles: roleVisibility, options: optionVisibility, layerRange: layerRange, visibleMoves: visibleMoves)
         }
         var toggled = false
         for (index, role) in snapshot.roles.enumerated() {
-            guard let wanted = ToolpathsRole.allCases.getOrNull(Int(role)).flatMap({ roleVisibility[$0] }) else { continue }
+            guard let wanted = ToolpathsRole.allCases.getOrNull(Int(role)).flatMap({ requested.roles[$0] }) else { continue }
             if wanted != snapshot.roleVisible[index] {
                 viewer.toggleExtrusionRoleVisibility(Int(role))
                 toggled = true
             }
         }
         for (index, option) in snapshot.options.enumerated() {
-            guard let wanted = ToolpathsOption.allCases.getOrNull(Int(option)).flatMap({ optionVisibility[$0] }) else { continue }
+            guard let wanted = ToolpathsOption.allCases.getOrNull(Int(option)).flatMap({ requested.options[$0] }) else { continue }
             if wanted != snapshot.optionVisible[index] {
                 viewer.toggleOptionVisibility(Int(option))
                 toggled = true
             }
         }
-        if let layers = layerRange, !samePair(layers, appliedLayerRange) {
+        if let layers = requested.layerRange, !samePair(layers, appliedLayerRange) {
             let last = max(snapshot.layersZs.count - 1, 0)
             viewer.setLayersViewRange(min(max(layers.first, 0), last), min(max(layers.second, 0), last))
+            rangesMoved = appliedLayerRange != nil
             appliedLayerRange = layers
             appliedVisibleMoves = nil
             toggled = true
         }
-        if let moves = visibleMoves, !samePair(moves, appliedVisibleMoves) || toggled {
+        if let moves = requested.visibleMoves, !samePair(moves, appliedVisibleMoves) || toggled {
             viewer.setViewVisibleRange(moves.first, moves.second)
+            rangesMoved = rangesMoved || !samePair(moves, appliedVisibleMoves)
             appliedVisibleMoves = moves
         }
         snapshot = viewer.snapshot()
@@ -230,26 +320,30 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         var shown = snapshot.toView(markerShown)
         shown.speedProfile = speedProfile
         view.update { $0 = shown }
+        return rangesMoved
     }
 
     /// What the next G-code starts from: the viewer's settings and the slider's span now.
     private func remember(_ snapshot: NativeToolpathsSnapshot) {
-        memory.lock.withLock {
-            memory.viewType = viewType
-            memory.timeMode = timeMode
-            memory.roleVisibility = roleVisibility
-            memory.optionVisibility = optionVisibility
-            let zs = snapshot.layersZs
-            if !zs.isEmpty {
-                let lower = min(max(Int(snapshot.layersRange.getOrNull(0) ?? 0), 0), zs.count - 1)
-                let upper = min(max(Int(snapshot.layersRange.getOrNull(1) ?? Int32(zs.count - 1)), 0), zs.count - 1)
-                memory.span = LayerSpan(lowZ: zs[lower], highZ: zs[upper], lowerAtMin: lower == 0, higherAtMax: upper == zs.count - 1, maxZ: zs[zs.count - 1])
-            }
+        requests.withLock { memory.lock.withLock { rememberLocked(snapshot) } }
+    }
+
+    private func rememberLocked(_ snapshot: NativeToolpathsSnapshot) {
+        memory.viewType = viewType
+        memory.timeMode = timeMode
+        memory.roleVisibility = roleVisibility
+        memory.optionVisibility = optionVisibility
+        let zs = snapshot.layersZs
+        if !zs.isEmpty {
+            let lower = min(max(Int(snapshot.layersRange.getOrNull(0) ?? 0), 0), zs.count - 1)
+            let upper = min(max(Int(snapshot.layersRange.getOrNull(1) ?? Int32(zs.count - 1)), 0), zs.count - 1)
+            memory.span = LayerSpan(lowZ: zs[lower], highZ: zs[upper], lowerAtMin: lower == 0, higherAtMax: upper == zs.count - 1, maxZ: zs[zs.count - 1])
         }
     }
 
     public func release() {
         lock.withLock {
+            removeSettle()
             destroyViewer()
             data = nil
         }
@@ -262,8 +356,14 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         appliedTimeMode = nil
         appliedLayerRange = nil
         appliedVisibleMoves = nil
-        dirty = true
+        requests.withLock { dirty = true }
     }
+
+    /// The segments drawn while the view moves: about forty frames a second on a Pixel 8 Pro.
+    private static let movingSegments = 130_000
+
+    /// How long the view keeps still before the whole print is drawn.
+    private static let settleMillis = 250
 
     /// Reads the toolpaths the engine wrote to [path], which start from what
     /// [memory] kept of the G-code before; null when the file cannot be read.
@@ -290,6 +390,12 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         }
         return layer
     }
+}
+
+/// Kotlin's FloatArray.contentEquals() of [a] and [b] (null for none), which compares the floats by their bits.
+private func contentEquals(_ a: [Float], _ b: [Float]?) -> Bool {
+    guard let b, a.count == b.count else { return false }
+    return zip(a, b).allSatisfy { $0.bitPattern == $1.bitPattern }
 }
 
 /// Kotlin's == of two Pair<Int, Int>?.

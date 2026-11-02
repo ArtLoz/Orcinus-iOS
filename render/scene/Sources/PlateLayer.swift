@@ -24,10 +24,17 @@ public protocol PlateLayer: AnyObject, Sendable {
 
     /// [listener] asks the view to draw again after the layer changed; it may be called from any thread.
     func setOnChanged(_ listener: (@Sendable () -> Void)?)
+
+    /// A finger or a mouse button holds the view ([held]), or no longer does:
+    /// a layer that draws in part while the view moves draws whole once it is
+    /// let go. Called on the main thread.
+    func setHeld(_ held: Bool)
 }
 
 extension PlateLayer {
     public func setOnChanged(_ listener: (@Sendable () -> Void)?) {}
+
+    public func setHeld(_ held: Bool) {}
 }
 
 /// An axis-aligned box in world coordinates, in millimetres.

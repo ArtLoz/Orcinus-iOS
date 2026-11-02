@@ -634,10 +634,21 @@ internal final class PlateViewController {
         invalidate()
     }
 
+    /// A finger or a mouse button down on the view, which [layer] is told of.
+    private var held = false
+
+    func setHeld(_ held: Bool) {
+        if held == self.held { return }
+        self.held = held
+        layer?.setHeld(held)
+    }
+
     func setLayer(_ layer: (any PlateLayer)?) {
         if layer === self.layer { return }
         self.layer?.setOnChanged(nil)
+        self.layer?.setHeld(false)
         self.layer = layer
+        layer?.setHeld(held)
         layerBox = layer.map { layer in
             let bounds = layer.bounds
             return Box3(min: Vec3(x: bounds.min.x, y: bounds.min.y, z: bounds.min.z), max: Vec3(x: bounds.max.x, y: bounds.max.y, z: bounds.max.z))
