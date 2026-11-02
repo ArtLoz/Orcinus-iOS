@@ -843,7 +843,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             for key in gpuWireframes.keys.filter({ wired[$0] == nil }) { gpuWireframes.removeValue(forKey: key)?.release() }
             for (key, sceneObject) in wired where gpuWireframes[key] == nil {
                 gpuWireframes[key] = GlVertexArray(
-                    data: GlVertexArray.floatBuffer(triangleEdges(sceneObject.mesh)),
+                    data: triangleEdges(sceneObject.mesh),
                     layout: [(GlProgram.position, 3)],
                     mode: GLenum(GL_LINES)
                 )

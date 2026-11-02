@@ -1677,11 +1677,7 @@ internal final class PlateViewController {
         }
         var points: [Vec3] = []
         for volume in volumes {
-            let vertices = volume.mesh.vertices
-            for corner in 0..<volume.mesh.cornerCount {
-                let base = corner * MeshFiles.floatsPerCorner
-                points.append(volume.world.transformPoint(Vec3(x: Double(vertices[base]), y: Double(vertices[base + 1]), z: Double(vertices[base + 2]))))
-            }
+            volume.mesh.forEachOuterPoint { x, y, z in points.append(volume.world.transformPoint(Vec3(x: Double(x), y: Double(y), z: Double(z)))) }
         }
         let sphere = MinimalSphere.of(points)
         groupSphereCache = (first: key, second: sphere)

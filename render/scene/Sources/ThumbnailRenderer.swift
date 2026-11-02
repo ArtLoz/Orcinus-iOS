@@ -472,20 +472,19 @@ public final class ThumbnailRenderer: Sendable {
         return Box3(min: area.min - epsilon, max: Vec3(x: area.max.x, y: area.max.y, z: geometry.printableHeight) + epsilon)
     }
 
-    /// GLVolume::transformed_convex_hull_bounding_box(): the bounds of the volume's vertices in the world.
+    /// GLVolume::transformed_convex_hull_bounding_box(): the bounds of the volume's convex hull in the world.
     private static func hullBox(_ volume: SceneObject) -> Box3 {
-        let vertices = volume.mesh.vertices
-        var min = Vec3(x: Double.greatestFiniteMagnitude, y: Double.greatestFiniteMagnitude, z: Double.greatestFiniteMagnitude)
-        var max = Vec3(x: -Double.greatestFiniteMagnitude, y: -Double.greatestFiniteMagnitude, z: -Double.greatestFiniteMagnitude)
-        for corner in 0..<volume.mesh.cornerCount {
-            let offset = corner * MeshFiles.floatsPerCorner
-            let point = volume.world.transformPoint(
-                Vec3(x: Double(vertices[offset]), y: Double(vertices[offset + 1]), z: Double(vertices[offset + 2]))
-            )
-            min = Vec3(x: Swift.min(min.x, point.x), y: Swift.min(min.y, point.y), z: Swift.min(min.z, point.z))
-            max = Vec3(x: Swift.max(max.x, point.x), y: Swift.max(max.y, point.y), z: Swift.max(max.z, point.z))
+        let world = volume.world
+        var min = [Double](repeating: Double.greatestFiniteMagnitude, count: 3)
+        var max = [Double](repeating: -Double.greatestFiniteMagnitude, count: 3)
+        volume.mesh.forEachOuterPoint { x, y, z in
+            for row in 0..<3 {
+                let value = world[row, 0] * Double(x) + world[row, 1] * Double(y) + world[row, 2] * Double(z) + world[row, 3]
+                min[row] = Swift.min(min[row], value)
+                max[row] = Swift.max(max[row], value)
+            }
         }
-        return Box3(min: min, max: max)
+        return Box3(min: Vec3(x: min[0], y: min[1], z: min[2]), max: Vec3(x: max[0], y: max[1], z: max[2]))
     }
 }
 

@@ -278,12 +278,10 @@ internal final class SceneObject: @unchecked Sendable {
     func minZ() -> Double {
         let row = world.linearRow(2)
         let offset = world.translation().z
-        let vertices = mesh.vertices
         var lowest = Double.greatestFiniteMagnitude
-        for corner in 0..<mesh.cornerCount {
-            let index = corner * MeshFiles.floatsPerCorner
-            let z = row.x * Double(vertices[index]) + row.y * Double(vertices[index + 1]) + row.z * Double(vertices[index + 2]) + offset
-            if z < lowest { lowest = z }
+        mesh.forEachOuterPoint { x, y, z in
+            let height = row.x * Double(x) + row.y * Double(y) + row.z * Double(z) + offset
+            if height < lowest { lowest = height }
         }
         return lowest
     }
@@ -295,6 +293,8 @@ internal final class SceneObject: @unchecked Sendable {
     /// viewport [width] by [height] pixels, counted from the top left.
     func hasCornerInside(_ clip: [Double], _ width: Int, _ height: Int, _ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> Bool {
         let m = Matrix4.multiply(clip, world.elements())
+        // iOS: the corners are read here as forEachCorner() reads them: a Swift
+        // closure cannot return from the function, as Kotlin's inline one does.
         let vertices = mesh.vertices
         let stride = MeshFiles.floatsPerCorner
         for corner in 0..<mesh.cornerCount {
@@ -315,7 +315,17 @@ internal final class SceneObject: @unchecked Sendable {
         let toObject = world.inverse()
         let origin = toObject.transformPoint(ray.a)
         let direction = toObject.transformPoint(ray.b) - origin
+        guard let (nearest, _) = firstHit(origin, direction) else { return nil }
+        return world.transformPoint(origin + direction * nearest)
+    }
+
+    /// The nearest triangle the ray from [origin] along [direction] enters ahead
+    /// of it, in the mesh's coordinates: the parameter along [direction] and the
+    /// triangle, the first of the triangles as near.
+    private func firstHit(_ origin: Vec3, _ direction: Vec3) -> (first: Double, second: Int)? {
+        if let tree = mesh.tree { return tree.firstHit(origin, direction) }
         var nearest = Double.greatestFiniteMagnitude
+        var nearestTriangle = -1
         let vertices = mesh.vertices
         let stride = MeshFiles.floatsPerCorner
         for corner in Swift.stride(from: 0, to: mesh.cornerCount, by: 3) {
@@ -326,9 +336,12 @@ internal final class SceneObject: @unchecked Sendable {
                 vertexAt(vertices, (corner + 1) * stride),
                 vertexAt(vertices, (corner + 2) * stride)
             ) else { continue }
-            if t < nearest { nearest = t }
+            if t < nearest {
+                nearest = t
+                nearestTriangle = corner / 3
+            }
         }
-        return nearest == Double.greatestFiniteMagnitude ? nil : world.transformPoint(origin + direction * nearest)
+        return nearestTriangle < 0 ? nil : (nearest, nearestTriangle)
     }
 
     /// MeshRaycaster::unproject_on_mesh(): the nearest point where [ray] meets
@@ -339,18 +352,22 @@ internal final class SceneObject: @unchecked Sendable {
         let toObject = world.inverse()
         let origin = toObject.transformPoint(ray.a)
         let direction = toObject.transformPoint(ray.b) - origin
-        let vertices = mesh.vertices
-        let stride = MeshFiles.floatsPerCorner
         var hits: [Double] = []
-        for corner in Swift.stride(from: 0, to: mesh.cornerCount, by: 3) {
-            if let t = rayTriangle(
-                origin,
-                direction,
-                vertexAt(vertices, corner * stride),
-                vertexAt(vertices, (corner + 1) * stride),
-                vertexAt(vertices, (corner + 2) * stride)
-            ) {
-                hits.append(t)
+        if let tree = mesh.tree {
+            hits.append(contentsOf: tree.allHits(origin, direction))
+        } else {
+            let vertices = mesh.vertices
+            let stride = MeshFiles.floatsPerCorner
+            for corner in Swift.stride(from: 0, to: mesh.cornerCount, by: 3) {
+                if let t = rayTriangle(
+                    origin,
+                    direction,
+                    vertexAt(vertices, corner * stride),
+                    vertexAt(vertices, (corner + 1) * stride),
+                    vertexAt(vertices, (corner + 2) * stride)
+                ) {
+                    hits.append(t)
+                }
             }
         }
         hits.sort()
@@ -368,32 +385,22 @@ internal final class SceneObject: @unchecked Sendable {
         let toObject = world.inverse()
         let origin = toObject.transformPoint(ray.a)
         let direction = toObject.transformPoint(ray.b) - origin
-        var nearest = Double.greatestFiniteMagnitude
-        var triangle: (Vec3, Vec3, Vec3)?
-        let vertices = mesh.vertices
+        guard let (nearest, triangle) = firstHit(origin, direction) else { return nil }
         let stride = MeshFiles.floatsPerCorner
-        for corner in Swift.stride(from: 0, to: mesh.cornerCount, by: 3) {
-            let v0 = vertexAt(vertices, corner * stride)
-            let v1 = vertexAt(vertices, (corner + 1) * stride)
-            let v2 = vertexAt(vertices, (corner + 2) * stride)
-            guard let t = rayTriangle(origin, direction, v0, v1, v2) else { continue }
-            if t < nearest {
-                nearest = t
-                triangle = (v0, v1, v2)
-            }
-        }
-        guard let (v0, v1, v2) = triangle else { return nil }
+        let v0 = vertexAt(mesh.vertices, triangle * 3 * stride)
+        let v1 = vertexAt(mesh.vertices, (triangle * 3 + 1) * stride)
+        let v2 = vertexAt(mesh.vertices, (triangle * 3 + 2) * stride)
         // NOTE: Anisotropic scale of transformation cause change of normal
         let w0 = world.transformPoint(v0)
         let normal = (world.transformPoint(v1) - w0).cross(world.transformPoint(v2) - w0).normalized()
         return (world.transformPoint(origin + direction * nearest), normal)
     }
 
-    /// The mesh's points in world coordinates, which CameraUtils::create_hull2d() projects.
+    /// The points of the mesh's convex hull in world coordinates, which CameraUtils::create_hull2d() projects.
     func worldPoints() -> [Vec3] {
-        let vertices = mesh.vertices
-        let stride = MeshFiles.floatsPerCorner
-        return (0..<mesh.cornerCount).map { corner in world.transformPoint(vertexAt(vertices, corner * stride)) }
+        var points: [Vec3] = []
+        mesh.forEachOuterPoint { x, y, z in points.append(world.transformPoint(Vec3(x: Double(x), y: Double(y), z: Double(z)))) }
+        return points
     }
 
     private func vertexAt(_ vertices: [Float], _ offset: Int) -> Vec3 {
@@ -514,9 +521,16 @@ internal enum VolumeColors {
     }
 }
 
-/// Meshes already read, by file: moving an object changes its placement, not its mesh.
+/// Meshes already read, by file: moving an object changes its placement, not
+/// its mesh. With [hulls], large meshes come with their convex hulls, which the
+/// plate view measures them with.
 internal final class MeshCache: @unchecked Sendable {
+    private let hulls: Bool
     private let meshes = Mutex<[String: MeshData]>([:])
+
+    init(hulls: Bool = false) {
+        self.hulls = hulls
+    }
 
     private let smoothNormalsField = Atomic<Bool>(false)
 
@@ -533,7 +547,7 @@ internal final class MeshCache: @unchecked Sendable {
     subscript(path: String) -> MeshData {
         get throws {
             if let mesh = meshes.withLock({ $0[path] }) { return mesh }
-            let mesh = try MeshFiles.read(URL(filePath: path), smoothNormals)
+            let mesh = try MeshFiles.read(URL(filePath: path), smoothNormals, hulls)
             return meshes.withLock { meshes in
                 if let existing = meshes[path] { return existing }
                 meshes[path] = mesh

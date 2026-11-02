@@ -4,6 +4,12 @@
 // counterpart of Android's GLSurfaceView with its GL thread), the scene, the
 // camera, the gizmos and the renderer. RenderGCode is :render:gcode, the
 // sliced toolpaths drawn by OrcaSlicer's libvgcode.
+//
+// Both reach their native code through slicing's NativeBridge, the one module
+// that sees C++: RenderGCode the toolpaths viewer (NativeToolpaths), RenderScene
+// the mesh tree and convex hull of large meshes (NativeMeshes), which
+// OrcaEngine.framework carries as Android's liborcinus_toolpaths.so and
+// liborcinus_scene.so carry them.
 import PackageDescription
 
 // OpenGL ES is deprecated since iOS 12, which every call of it says; the app
@@ -29,6 +35,7 @@ let package = Package(
                 .product(name: "CoreModel", package: "core"),
                 .product(name: "CoreConcurrency", package: "core"),
                 .product(name: "CoreDesignSystem", package: "core"),
+                .product(name: "NativeBridge", package: "slicing"),
             ],
             path: "scene",
             exclude: ["Tests"],

@@ -746,6 +746,8 @@ private struct PlateViewContent: View {
                 let loaded = await loadObjects(objects, color, view.filamentColors, view.wireframes, paintedByTool, view.smoothNormals, inAssembly, hiddenCopies, meshes)
                 if Task.isCancelled { return }
                 controller.setObjects(loaded, inAssembly, source: objects)
+                // The trees a tap finds large meshes' triangles with are built now, not on the tap.
+                await buildTrees(loaded)
             }
     }
 
@@ -931,9 +933,9 @@ private final class Remembered {
 
     var controller: PlateViewController { surface.controller }
 
-    /// remember { MeshCache() }
-    private(set) lazy var meshes = MeshCache()
-    private(set) lazy var shellMeshes = MeshCache()
+    /// remember { MeshCache(hulls = true) }
+    private(set) lazy var meshes = MeshCache(hulls: true)
+    private(set) lazy var shellMeshes = MeshCache(hulls: true)
 
     /// remember(controller) { NavigatorInput(controller) }
     private(set) lazy var navigatorInput = NavigatorInput(controller: controller)
@@ -1234,6 +1236,12 @@ private func loadObjects(
                 painted.map { placement.place($0.second, $0.first?.placement, faint: hidden) }
         }
     }
+}
+
+/// withContext(Dispatchers.Default) { loaded.forEach { it.mesh.tree } }
+@concurrent
+private func buildTrees(_ objects: [SceneObject]) async {
+    for object in objects { _ = object.mesh.tree }
 }
 
 /// MeshFiles.read(…).cornerPositions() of a file, null where it cannot be read.

@@ -21,9 +21,10 @@ internal final class SelectionBracket: @unchecked Sendable {
     }
 }
 
-/// The extents of meshes along the axes of a transformation, from every point
-/// of the mesh once for each linear part (TriangleMesh::transformed_bounding_box()
-/// of the convex hull, whose points reach as far): a move only shifts them.
+/// The extents of meshes along the axes of a transformation, from the points
+/// of the mesh's convex hull once for each linear part
+/// (TriangleMesh::transformed_bounding_box() of the convex hull): a move only
+/// shifts them.
 internal final class MeshExtents: @unchecked Sendable {
     /// LinkedHashMap's key of a mesh, by identity, and a linear part, whose
     /// doubles compare as Kotlin's do.
@@ -62,25 +63,26 @@ internal final class MeshExtents: @unchecked Sendable {
         } else {
             box = {
                 if mesh.cornerCount == 0 { return Box3(min: Vec3.zero, max: Vec3.zero) }
-                let linearPart = transform.withTranslation(Vec3.zero)
-                let vertices = mesh.vertices
+                let m = linear
                 var minX = Double.greatestFiniteMagnitude
                 var minY = Double.greatestFiniteMagnitude
                 var minZ = Double.greatestFiniteMagnitude
                 var maxX = -Double.greatestFiniteMagnitude
                 var maxY = -Double.greatestFiniteMagnitude
                 var maxZ = -Double.greatestFiniteMagnitude
-                for corner in 0..<mesh.cornerCount {
-                    let offset = corner * MeshFiles.floatsPerCorner
-                    let point = linearPart.transformPoint(
-                        Vec3(x: Double(vertices[offset]), y: Double(vertices[offset + 1]), z: Double(vertices[offset + 2]))
-                    )
-                    minX = min(minX, point.x)
-                    minY = min(minY, point.y)
-                    minZ = min(minZ, point.z)
-                    maxX = max(maxX, point.x)
-                    maxY = max(maxY, point.y)
-                    maxZ = max(maxZ, point.z)
+                mesh.forEachOuterPoint { cornerX, cornerY, cornerZ in
+                    let x = Double(cornerX)
+                    let y = Double(cornerY)
+                    let z = Double(cornerZ)
+                    let pointX = m[0] * x + m[1] * y + m[2] * z
+                    let pointY = m[3] * x + m[4] * y + m[5] * z
+                    let pointZ = m[6] * x + m[7] * y + m[8] * z
+                    minX = min(minX, pointX)
+                    minY = min(minY, pointY)
+                    minZ = min(minZ, pointZ)
+                    maxX = max(maxX, pointX)
+                    maxY = max(maxY, pointY)
+                    maxZ = max(maxZ, pointZ)
                 }
                 return Box3(min: Vec3(x: minX, y: minY, z: minZ), max: Vec3(x: maxX, y: maxY, z: maxZ))
             }()

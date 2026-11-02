@@ -140,14 +140,10 @@ func heightRangeCursorFrame(_ cursor: PaintCursor, _ hit: Vec3, _ box: Box3, _ v
 /// where each triangle crosses it, GL_LINES in the world. A corner at `z`
 /// counts as above, so no triangle only touches it.
 private func contourAt(_ mesh: MeshData, _ world: Affine3, _ z: Double, _ out: inout [Float]) {
-    let stride = MeshFiles.floatsPerCorner
-    let vertices = mesh.vertices
     var corners = [Vec3?](repeating: nil, count: 3)
-    for triangle in 0..<mesh.cornerCount / 3 {
-        for corner in 0..<3 {
-            let at = (triangle * 3 + corner) * stride
-            corners[corner] = world.transformPoint(Vec3(x: Double(vertices[at]), y: Double(vertices[at + 1]), z: Double(vertices[at + 2])))
-        }
+    mesh.forEachCorner { corner, x, y, cornerZ in
+        corners[corner % 3] = world.transformPoint(Vec3(x: Double(x), y: Double(y), z: Double(cornerZ)))
+        if corner % 3 != 2 { return }
         // A triangle crossing the plane crosses it on two of its edges.
         for edge in 0..<3 {
             let a = corners[edge]!

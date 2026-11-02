@@ -20,7 +20,8 @@ let package = Package(
     products: [
         .library(name: "SlicingAPI", targets: ["SlicingAPI"]),
         .library(name: "SlicingNative", targets: ["SlicingNative"]),
-        // The facade's calls and the G-code viewer, for render's RenderGCode.
+        // The facade's calls, the G-code viewer for render's RenderGCode, and
+        // the mesh tree and convex hull for its RenderScene.
         .library(name: "NativeBridge", targets: ["NativeBridge"]),
     ],
     dependencies: [
