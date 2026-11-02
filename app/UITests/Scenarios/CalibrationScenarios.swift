@@ -510,7 +510,12 @@ extension M7Steps {
         let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", label)).allElementsBoundByIndex.last { $0.exists }
         guard let text else { return nil }
         let row = text.frame
-        let all = app.textFields.allElementsBoundByIndex.filter(\.exists)
+        // The sheet's own fields: those of the smallest scroll view that holds
+        // the label (a tablet's page beside the sheet has fields in the same rows).
+        let sheet = app.scrollViews.containing(NSPredicate(format: "label BEGINSWITH %@", label)).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.contains(CGPoint(x: row.midX, y: row.midY)) }
+            .min { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+        let all = (sheet?.textFields ?? app.textFields).allElementsBoundByIndex.filter(\.exists)
         var fields = all.filter { abs($0.frame.midY - row.midY) < 22 && $0.frame.minX >= row.minX }
         if fields.isEmpty {
             fields = all.filter { $0.frame.minY >= row.maxY - 2 && $0.frame.minY < row.maxY + 40 }
@@ -529,19 +534,29 @@ extension M7Steps {
             XCTFail("The sheet has the field \(label)")
             return
         }
-        field.tap()
+        // A touch at the field's end, where the text ends: a tablet's sheet
+        // has fields XCUITest calls not hittable, which take no tap() then.
+        let frame = field.frame
+        let old = field.value as? String ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY))
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        _ = focused.waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 0.5)
+        // The field is found again for each read: the keyboard coming up
+        // changes the tree, where an element found by its index goes stale.
+        let value = { self.calField(label, index: index)?.value as? String ?? "" }
         if text.isEmpty {
             // An empty field shows its placeholder as its value.
-            let old = field.value as? String ?? ""
-            if old != field.placeholderValue { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2)) }
+            if old != placeholder { app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2)) }
             return
         }
-        for _ in 0..<3 where field.value as? String != text {
-            let old = field.value as? String ?? ""
-            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2) + text)
-            eventually(2) { field.value as? String == text }
+        for _ in 0..<3 where value() != text {
+            let shown = value()
+            app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: shown.count + 2) + text)
+            eventually(2) { value() == text }
         }
-        XCTAssertEqual(field.value as? String, text, "\(label) holds what was typed")
+        XCTAssertEqual(value(), text, "\(label) holds what was typed")
     }
 
     /// The PA sheet's start, end and step.
@@ -579,9 +594,10 @@ extension M7Steps {
         // A keyboard left up by a field may cover OK: its Return first, then
         // the sheet's list pulled up until OK stands above the keyboard.
         let keyboard = app.keyboards.firstMatch
-        if keyboard.exists {
+        if keyboard.exists && ok.frame.maxY > keyboard.frame.minY {
+            // (A tablet's keyboard may stand partly below the window, where its key takes no tap().)
             let enter = keyboard.buttons.matching(NSPredicate(format: "label IN {'Return', 'return', 'Done', 'done'}")).firstMatch
-            if enter.exists { enter.tap() }
+            if enter.exists && window.frame.contains(CGPoint(x: enter.frame.midX, y: enter.frame.midY)) { touch(enter) }
             Thread.sleep(forTimeInterval: 1)
         }
         // A sheet longer than the window has OK below its edge, as a keyboard may cover it.

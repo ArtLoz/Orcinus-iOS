@@ -251,6 +251,24 @@ final class MulticolorScenarios: PlateScenarioCase {
         XCTAssertTrue(steps.eventually(5) { !arrange.exists }, "The arrange options close")
     }
 
+    /// The colour painting tool of the canvas's toolbar. A tablet's tool column
+    /// gives its element the whole canvas's frame (the other tools have their
+    /// own): the touch goes where it stands, between the fuzzy skin's tool and the text's.
+    @MainActor
+    private func colourPaintingTool(_ steps: M7Steps) {
+        let app = steps.app
+        let button = app.buttons["Color Painting"].firstMatch
+        expect(button, 10, "The toolbar has Color Painting")
+        if button.frame.width > 120 {
+            let fuzzy = app.buttons["Paint-on fuzzy skin"].firstMatch.frame
+            let text = app.buttons["Embossed text"].firstMatch.frame
+            print("MC Color Painting's element spans \(button.frame); the tool is touched between \(fuzzy) and \(text)")
+            steps.touch(at: CGPoint(x: fuzzy.midX, y: (fuzzy.midY + text.midY) / 2))
+        } else {
+            tool(app, "Color Painting")
+        }
+    }
+
     /// The test cube that prints with `filament` selected by its row of the object list.
     @MainActor
     private func selectCube(_ steps: M7Steps, filament: Int) throws {
@@ -336,7 +354,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         let steps = prepare(filaments: 2)
         steps.addCube()
         let cube = try zoomOnCube(steps)
-        tool(steps.app, "Color Painting")
+        colourPaintingTool(steps)
         XCTAssertTrue(steps.app.staticTexts["Tool type"].waitForExistence(timeout: 10), "The painting window opens")
         steps.shot("62-1-window")
         steps.mcSwatch(2).map(steps.touch)
@@ -371,7 +389,7 @@ final class MulticolorScenarios: PlateScenarioCase {
     func testTheColourPaintingWindow() throws {
         let steps = prepare(filaments: 2)
         steps.addCube()
-        tool(steps.app, "Color Painting")
+        colourPaintingTool(steps)
         let app = steps.app
         XCTAssertTrue(app.staticTexts["Tool type"].waitForExistence(timeout: 10), "The painting window opens")
         for text in ["Filaments", "Remap filaments", "Tool type", "Brush size", "Vertical", "Horizontal", "Section view"] {
@@ -424,7 +442,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         // Closed on Gap Fill, the window opens again on Circle.
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(steps.eventually(5) { !app.staticTexts["Tool type"].exists }, "Done closes the window")
-        tool(app, "Color Painting")
+        colourPaintingTool(steps)
         XCTAssertTrue(app.staticTexts["Tool type"].waitForExistence(timeout: 10))
         XCTAssertEqual(steps.mcChosenTool(), "Circle", "Gap Fill gives way to Circle")
         steps.shot("112-7-circle-again")
@@ -440,7 +458,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         let app = steps.app
         steps.addCube()
         let cube = try zoomOnCube(steps)
-        tool(app, "Color Painting")
+        colourPaintingTool(steps)
         XCTAssertTrue(app.staticTexts["Tool type"].waitForExistence(timeout: 10), "The painting window opens")
         steps.mcSwatch(2).map(steps.touch)
         steps.mcFoldPanel(true)
@@ -599,7 +617,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         steps.mcLayerMenu()
         steps.shot("159-1-menu")
         steps.mcItem("Jump to").tap()
-        steps.typeIntoSheet("10", title: nil)
+        steps.mcJumpTo(10)
         XCTAssertEqual(steps.layerRange()?.split(separator: "–").last, "10", "The handle on layer 10")
         let handle = steps.mcHandleLabel()
         print("MC 159 handle \(handle ?? "-")")
@@ -628,7 +646,16 @@ final class MulticolorScenarios: PlateScenarioCase {
         editor.tap()
         editor.typeText("M117 ORCINUS LAYER")
         steps.shot("159-4-custom")
-        app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last?.tap()
+        // The dialog's OK in the row of its title (a tablet keeps other OKs in the tree).
+        let prompt = app.staticTexts["Enter Custom G-code used on current layer:"]
+        let title = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Custom G-code'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.maxY <= prompt.frame.minY }
+            .max { $0.frame.minY < $1.frame.minY }
+        let row = title?.frame ?? CGRect(x: 0, y: prompt.frame.minY - 50, width: steps.window.frame.width, height: 40)
+        app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex
+            .first { $0.exists && abs($0.frame.midY - row.midY) < 30 && $0.frame.minX > row.minX }
+            .map(steps.touch)
+        XCTAssertTrue(steps.eventually(5) { !prompt.exists }, "The dialog closes")
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(steps.mcHandleLabel()?.hasSuffix("· Custom") == true, "The label says Custom: \(steps.mcHandleLabel() ?? "-")")
 
@@ -675,18 +702,19 @@ final class MulticolorScenarios: PlateScenarioCase {
         } else {
             // "Slice all" skips a plate with a result too (SliceAllUseCase), so
             // the plate's result is let go the way any change lets it go: the
-            // cube moved a millimetre right and back with the arrow keys
-            // (GLCanvas3D's arrows), and the plate sliced again from Prepare.
+            // cube moved a millimetre right and back with the Move tool's
+            // window, and the plate sliced again from Prepare.
             steps.collapseLegend()
             app.buttons["Prepare"].tap()
             steps.waitIdle()
-            app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
-            app.typeKey("a", modifierFlags: .command)
+            try selectCube(steps, filament: 1)
+            tool(app, "Move")
+            let at = values(positionFields(app, "Position"))
+            app.buttons["Done"].firstMatch.tap()
             Thread.sleep(forTimeInterval: 1)
-            app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [])
-            Thread.sleep(forTimeInterval: 1)
-            app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
-            Thread.sleep(forTimeInterval: 1)
+            let place = CGPoint(x: at.m7Get(0) ?? 175, y: at.m7Get(1) ?? 175)
+            moveSelection(steps, to: CGPoint(x: place.x + 1, y: place.y))
+            moveSelection(steps, to: place)
             steps.slicePlate(timeout: 300)
         }
         let secondTime = steps.printTime()
@@ -1028,7 +1056,15 @@ extension M7Steps {
 
     /// The perspective camera from the default view, as the other scenarios start from.
     func mcPerspective() {
-        mcView(["Use Perspective View", "Default View"])
+        // The objects' labels off too, as the other scenarios have the View menu (CanvasScenarios' resetViewMenu()).
+        mcOpenViewMenu()
+        let labels = app.switches.matching(NSPredicate(format: "label == 'Labels' OR label BEGINSWITH 'Labels, '")).firstMatch
+        if labels.exists && labels.value as? String == "1" { labels.tap() }
+        app.buttons["Use Perspective View"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        if app.buttons["Default View"].exists { app.buttons["Default View"].firstMatch.tap() }
+        if app.buttons["Default View"].exists { mcCloseViewMenu() }
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// A stroke of the finger across `area` at a fraction of its height from its top.
@@ -1124,6 +1160,32 @@ extension M7Steps {
         // A preview that has just loaded may let the first touch go.
         if !item.waitForExistence(timeout: 5) { touch(plus) }
         XCTAssertTrue(item.waitForExistence(timeout: 5), "The layer's menu opens")
+    }
+
+    /// "Jump to Layer"'s dialog given `layer`, taken with the OK of its bar.
+    func mcJumpTo(_ layer: Int) {
+        let field = app.textFields.allElementsBoundByIndex.last { $0.exists && $0.frame.minY > 0 }
+        XCTAssertNotNil(field, "The dialog has its field")
+        guard let field else { return }
+        let frame = field.frame
+        touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY))
+        Thread.sleep(forTimeInterval: 1)
+        let old = field.value as? String ?? ""
+        let placeholder = field.placeholderValue ?? ""
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old == placeholder ? 0 : old.count + 2) + String(layer))
+        eventually(3) { field.value as? String == String(layer) }
+        // The dialog's own OK, in the row of its title (a tablet keeps other OKs in the tree).
+        let prompt = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Please enter the layer number'")).firstMatch
+        let title = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Jump to layer'")).allElementsBoundByIndex
+            .filter { $0.exists && $0.frame.maxY <= prompt.frame.minY }
+            .max { $0.frame.minY < $1.frame.minY }
+        let row = title?.frame ?? CGRect(x: 0, y: prompt.frame.minY - 50, width: window.frame.width, height: 40)
+        let ok = app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex
+            .first { $0.exists && abs($0.frame.midY - row.midY) < 30 && $0.frame.minX > row.minX }
+        XCTAssertNotNil(ok, "The dialog's OK beside its title \(row)")
+        ok.map(touch)
+        XCTAssertTrue(eventually(5) { !prompt.exists }, "The dialog closes")
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// The layer slider's upper handle, on layer `from` of `count`, dragged to
