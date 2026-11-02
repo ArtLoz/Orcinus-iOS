@@ -442,10 +442,12 @@ public struct OrcaNotification<Action: View, Content: View>: View {
                 .overlayPreferenceValue(NotificationTextLayoutKey.self) { layouts in
                     if collapsed {
                         // render_text(): the second line ends in ".." and the "More" hypertext, right
-                        // after its last word; over the end of a line too full to leave room for them.
+                        // after its text, which a line too full to leave room for them loses
+                        // whole characters of.
                         GeometryReader { proxy in
                             let textLines = NotificationTextLines(layouts, proxy)
-                            let end = textLines.endAt(CGFloat(collapsedLines) * lineHeight - lineHeight / 2) ?? .greatestFiniteMagnitude
+                            let limit = textLines.width - moreWidth
+                            let end = textLines.endAt(CGFloat(collapsedLines) * lineHeight - lineHeight / 2, limit: limit) ?? limit
                             // The text lines' layouts are the content's own, not the ".."'s: it stands outside it.
                             HStack(spacing: 0) {
                                 OrcaNotificationText("..")
@@ -457,10 +459,9 @@ public struct OrcaNotification<Action: View, Content: View>: View {
                                 }
                                 .buttonStyle(.orcaPlain)
                             }
-                            .padding(.leading, 4)
                             .background(background)
                             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moreWidth = $0 }
-                            .offset(x: max(min(end, textLines.width - moreWidth), 0))
+                            .offset(x: min(max(end, 0), max(limit, 0)))
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         }
                     }
@@ -571,12 +572,18 @@ private struct NotificationTextLines {
         self.width = proxy.size.width
     }
 
-    /// The right end of the line about `y` from the top of the text, or nil where no text is.
-    func endAt(_ y: CGFloat) -> CGFloat? {
+    /// Where the line about `y` from the top of the text ends, or, when it runs past
+    /// `limit`, where its last character that ends before `limit` does; nil where no text is.
+    func endAt(_ y: CGFloat, limit: CGFloat) -> CGFloat? {
         layouts.lazy.compactMap { position, text -> CGFloat? in
             let inText = y - position.y
             guard inText >= 0, inText <= text.height, let line = text.line(at: inText) else { return nil }
-            return position.x + text.right(of: line)
+            let right = position.x + text.right(of: line)
+            if right <= limit { return right }
+            // getOffsetForPosition(), stepped back while the character there starts past limit:
+            // the end of the last whole character before limit, where the next one starts.
+            let starts = text.glyphs(of: line).map { position.x + $0.bounds.minX }
+            return starts.filter { $0 <= limit }.max() ?? position.x + line.typographicBounds.origin.x
         }.first
     }
 }
