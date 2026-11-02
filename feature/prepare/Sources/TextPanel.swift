@@ -1087,6 +1087,9 @@ struct CommittedSlider: View {
 ///
 /// iOS's text view keeps the text being typed until the window's state
 /// follows it, a main-actor hop later, as Compose's field keeps its value.
+/// The texts it handed over come back one by one, each a hop late: one that
+/// comes back is not put into the view, which has the keys typed since, and
+/// only a text of another source (a style's reset, Undo) is.
 private struct TextInput: View {
     let text: String
     let onChange: (String) -> Void
@@ -1094,6 +1097,8 @@ private struct TextInput: View {
     let font: CTFontDescriptor?
     let size: Double
     @State private var shown: String
+    /// The texts handed over that have not come back yet, the oldest first.
+    @State private var sent: [String] = []
     @Environment(\.orcaTheme) private var theme
 
     init(text: String, onChange: @escaping (String) -> Void, enabled: Bool, font: CTFontDescriptor?, size: Double) {
@@ -1126,9 +1131,18 @@ private struct TextInput: View {
             .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
             .padding(.vertical, 4)
             .onChange(of: shown) {
-                if shown != text { onChange(shown) }
+                // The window's text once the texts handed over have come back.
+                if shown != (sent.last ?? text) {
+                    sent.append(shown)
+                    onChange(shown)
+                }
             }
             .onChange(of: text) {
+                if let index = sent.firstIndex(of: text) {
+                    sent.removeFirst(index + 1)
+                    return
+                }
+                sent.removeAll()
                 if shown != text { shown = text }
             }
     }
