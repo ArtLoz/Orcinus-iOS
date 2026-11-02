@@ -10,6 +10,10 @@
 "license_notice" = "Orcinus è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della GNU Affero General Public License versione 3, come pubblicata dalla Free Software Foundation.\n\nQuesto programma è distribuito nella speranza che sia utile, ma SENZA ALCUNA GARANZIA, nemmeno la garanzia implicita di COMMERCIABILITÀ o di IDONEITÀ PER UNO SCOPO PARTICOLARE. Per maggiori dettagli consulta il testo della licenza.";
 "license_text" = "Testo della licenza GNU AGPL v3";
 "source_code" = "Codice sorgente";
+"rate_app" = "Valuta su Google Play";
+"rate_app_summary" = "Una valutazione e una recensione aiutano altri a trovare l'app";
+"share_app" = "Condividi l'app";
+"share_app_text" = "Orcinus, uno slicer per la stampa 3D su Android con il motore di OrcaSlicer:";
 "section_credits" = "Riconoscimenti";
 "credits" = "Orcinus utilizza il motore di OrcaSlicer. OrcaSlicer si basa su Bambu Studio di Bambu Lab, Bambu Studio su PrusaSlicer di Prusa Research e PrusaSlicer su Slic3r di Alessandro Ranellucci e della comunità RepRap.";
 "third_party_title" = "Componenti di terze parti";

@@ -9,7 +9,8 @@
 #
 # The shared code keeps the Android version's paths: the engine facade
 # (orca_engine_adapter) with its source list and its suites, the toolpaths file
-# format, the libvgcode OpenGL ES patch, the modules' strings (strings.xml in
+# format, the 3D view's triangle tree and convex hull with their suite, the
+# libvgcode OpenGL ES patch, the modules' strings (strings.xml in
 # every language, which scripts/generate-strings.py turns into String
 # Catalogs), and the G-code comparison with desktop OrcaSlicer (scripts/golden).
 # The Android-only files of those directories (the JNI bridges, the logcat sink,
@@ -37,6 +38,8 @@ paths=(
     slicing/native/src/main/cpp
     slicing/native/src/test/cpp
     render/gcode/src/main/cpp
+    render/scene/src/main/cpp
+    render/scene/src/test/cpp
     engine/patches
     ':(glob)**/src/main/res/values*/strings.xml'
     scripts/golden
@@ -46,6 +49,8 @@ excluded=(
     slicing/native/src/main/cpp/android_log_sink.cpp
     render/gcode/src/main/cpp/toolpaths_bridge.cpp
     render/gcode/src/main/cpp/CMakeLists.txt
+    render/scene/src/main/cpp/scene_bridge.cpp
+    render/scene/src/main/cpp/CMakeLists.txt
 )
 target="$repo/upstream/android"
 lock="$repo/upstream/android.lock.json"

@@ -10,6 +10,10 @@
 "license_notice" = "Orcinus — вільна програма: ви можете поширювати та/або змінювати її на умовах GNU Affero General Public License версії 3, опублікованої Free Software Foundation.\n\nЦя програма поширюється в надії, що вона буде корисною, але БЕЗ БУДЬ-ЯКИХ ГАРАНТІЙ, навіть без неявної гарантії ПРИДАТНОСТІ ДО ПРОДАЖУ або ПРИДАТНОСТІ ДЛЯ ПЕВНОЇ МЕТИ. Докладніше — у тексті ліцензії.";
 "license_text" = "Текст ліцензії GNU AGPL v3";
 "source_code" = "Вихідний код";
+"rate_app" = "Оцінити в Google Play";
+"rate_app_summary" = "Оцінка й відгук допомагають іншим знайти застосунок";
+"share_app" = "Поділитися застосунком";
+"share_app_text" = "Orcinus — слайсер для 3D-друку на Android з рушієм OrcaSlicer:";
 "section_credits" = "Подяки";
 "credits" = "Orcinus використовує рушій OrcaSlicer. OrcaSlicer заснований на Bambu Studio від Bambu Lab, Bambu Studio — на PrusaSlicer від Prusa Research, а PrusaSlicer — на Slic3r від Алессандро Ранеллуччі та спільноти RepRap.";
 "third_party_title" = "Сторонні компоненти";
