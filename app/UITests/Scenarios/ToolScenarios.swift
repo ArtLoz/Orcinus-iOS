@@ -946,16 +946,23 @@ class ToolScenarioCase: CanvasMenuScenarioCase {
 
     /// A tool's window taller than its room scrolls (ScrollingColumn): the window is dragged
     /// until `element` stands in the part of it in sight.
+    ///
+    /// Only an element of the column itself: the window's title row (its fold button, Done)
+    /// stands over the column, outside it, and a drag from the column's top would start on the
+    /// window's first button, which a column too short to scroll takes as a touch (on a phone,
+    /// "Enforce supports" of the support painting).
     @MainActor
     func reveal(_ element: XCUIElement) {
         for _ in 0..<6 {
             let frame = element.frame
+            let type = element.elementType
             // The scroll view of the window holding the element's column, whose frame is what is in sight.
             let column = app.scrollViews.allElementsBoundByIndex.first { view in
                 let shown = view.frame
                 let outside = frame.maxY > shown.maxY + 1 || frame.minY < shown.minY - 1
                 return shown.height > 80 && shown.minX <= frame.midX && shown.maxX >= frame.midX && outside &&
-                    frame.midY > shown.minY - 600 && frame.midY < shown.maxY + 900
+                    frame.midY > shown.minY - 600 && frame.midY < shown.maxY + 900 &&
+                    view.descendants(matching: type).allElementsBoundByIndex.contains { $0.frame == frame }
             }
             guard let column else { return }
             let shown = column.frame

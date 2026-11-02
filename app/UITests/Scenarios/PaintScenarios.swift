@@ -419,8 +419,13 @@ final class PaintScenarios: ToolScenarioCase {
         // the navigator's column of buttons at the right.
         let background = screen.color(at: CGPoint(x: area.minX + 6, y: area.midY))
         let zoom = app.buttons["Fit camera to scene or selected object."].firstMatch.frame
-        let beside = CGRect(x: area.minX, y: area.minY, width: max(zoom.minX - 8 - area.minX, 0), height: max(zoom.maxY + 8 - area.minY, 0))
-        let below = CGRect(x: area.minX, y: max(zoom.maxY + 8, area.minY), width: area.width, height: area.maxY - max(zoom.maxY + 8, area.minY))
+        // Under the folded window and its shadow, which on a phone reach below the area's top
+        // (12 points under the fold button): the window's white counted as the object, whose
+        // rectangle then began at the window, and touches meant for the object missed it.
+        let fold = app.buttons["Expand the panel"].firstMatch
+        let top = fold.exists ? max(area.minY, fold.frame.maxY + 24) : area.minY
+        let beside = CGRect(x: area.minX, y: top, width: max(zoom.minX - 8 - area.minX, 0), height: max(zoom.maxY + 8 - top, 0))
+        let below = CGRect(x: area.minX, y: max(zoom.maxY + 8, top), width: area.width, height: area.maxY - max(zoom.maxY + 8, top))
         let found = [beside, below].filter { $0.width > 0 && $0.height > 0 }
             .compactMap { screen.bounds(in: $0) { $0.distance(to: background) > 10 } }
         return found.reduce(nil) { union, rect in union.map { $0.union(rect) } ?? rect }
