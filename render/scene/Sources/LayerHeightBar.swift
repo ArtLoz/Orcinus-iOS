@@ -64,6 +64,8 @@ public struct LayerHeightBar: View {
     private let onMove: (_ z: Double) -> Void
     private let onRelease: () -> Void
     @State private var height: CGFloat = 0
+    /// Where the bar was measured last, which the camera gets again as the bar shows again.
+    @State private var slot: CGRect?
     /// Where the finger was last seen while it is down: Compose's pointer of awaitEachGesture.
     @State private var pointer: CGPoint?
     @GestureState private var touching = false
@@ -118,7 +120,9 @@ public struct LayerHeightBar: View {
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
             height = frame.height
             // boundsInRoot(): in pixels, as the view's renderer takes it.
-            camera.layerBarSlot = CGRect(x: frame.minX * density, y: frame.minY * density, width: frame.width * density, height: frame.height * density)
+            let measured = CGRect(x: frame.minX * density, y: frame.minY * density, width: frame.width * density, height: frame.height * density)
+            slot = measured
+            camera.layerBarSlot = measured
         }
         .contentShape(Rectangle())
         .gesture(press)
@@ -126,6 +130,11 @@ public struct LayerHeightBar: View {
             // A gesture the system took ends without onEnded().
             if !touching { release() }
         }
+        // DisposableEffect(camera) { onDispose { … } }. iOS: SwiftUI also takes the bar away
+        // while a page covers it (a full-screen page on a phone) and measures it again only
+        // once it moves, so the bar gives the camera its slot again as it shows again: without
+        // it the layers' colours were gone from the bar after such a page closed.
+        .onAppear { if let slot { camera.layerBarSlot = slot } }
         .onDisappear { camera.layerBarSlot = nil }
     }
 
