@@ -28,6 +28,8 @@ final class SettingsScenarios: XCTestCase {
     @MainActor
     func testProcessSettingsValues() throws {
         let driver = SettingsScenarioDriver(self)
+        // What a run that stopped half way left.
+        try? SettingsScenarioFiles.removeUserPreset("process", "Orcinus test")
         driver.launch()
         driver.addCube()
         driver.openSidebar()
@@ -169,6 +171,8 @@ final class SettingsScenarios: XCTestCase {
     @MainActor
     func testFilamentAndPrinterSettings() throws {
         let driver = SettingsScenarioDriver(self)
+        // What a run that stopped half way left.
+        try? SettingsScenarioFiles.removeUserPreset("filament", "Generic PLA @System - Copy")
         driver.launch()
         driver.openSidebar()
         driver.chooseMode("Expert")
@@ -975,20 +979,25 @@ struct SettingsScenarioDriver {
         let bottom = limit ?? height - 40
         var downwards = false
         var last: CGRect?
+        var stillTexts: [CGRect]?
         for attempt in 0..<16 {
             var dy = height * 0.3
             if element.exists {
                 let frame = element.frame
                 if frame.minY >= top && frame.maxY <= bottom { return }
-                if frame == last && frame.minY >= top && frame.maxY <= height - 40 { return }
+                // Where the list ends; at the foot of a tablet's centred sheet, the element may stand low.
+                if frame == last && (frame.minY >= top && frame.maxY <= height - 40 || element.isHittable) { return }
                 last = frame
                 // Towards the middle of where it should stand.
                 let shift = frame.midY - (top + bottom) / 2
                 downwards = shift < 0
                 dy = min(max(abs(shift), 40), height * 0.35)
-            } else if attempt == 10 {
-                // Not found going down the list: back up it.
-                downwards = true
+            } else {
+                // Not found going down the list, or the list did not move (a
+                // docked sidebar left at its foot): back up it.
+                let texts = snapshots(.staticText).map(\.frame)
+                if attempt == 10 || (!downwards && texts == stillTexts) { downwards = true }
+                stillTexts = texts
             }
             // On the element's own column: a tablet's page centres its list.
             let x = element.exists ? min(max(element.frame.minX + 10, 20), window.frame.width - 20) : listX
@@ -1262,7 +1271,8 @@ struct SettingsScenarioDriver {
     /// Closes the search's sheet, or its popover on a tablet.
     func dismissSearch() {
         if docked {
-            tap(at: CGPoint(x: window.frame.width * 0.95, y: window.frame.height * 0.95))
+            // A tap beside the popover and above the keyboard, which the tap goes no further than.
+            tap(at: CGPoint(x: window.frame.width * 0.2, y: window.frame.height * 0.3))
         } else {
             drag(from: CGPoint(x: window.frame.midX, y: window.frame.height * 0.37), to: CGPoint(x: window.frame.midX, y: window.frame.height * 0.97), velocity: .fast)
         }

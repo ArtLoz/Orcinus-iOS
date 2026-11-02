@@ -165,8 +165,10 @@ final class PreferencesScenarios: XCTestCase {
         driver.closePage("Preferences")
 
         // The question about the unsaved project has Remember my choice; No without it keeps nothing.
+        // A docked sidebar stays where Preferences left it, at its foot.
         driver.openSidebar()
-        driver.tap(driver.button("File"))
+        driver.sidebarToTop()
+        driver.tapButton("File")
         driver.pickMenuItem("New Project")
         let remember = driver.app.switches["Remember my choice."]
         driver.waitFor(remember)
