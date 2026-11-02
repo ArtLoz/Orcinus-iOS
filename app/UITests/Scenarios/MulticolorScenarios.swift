@@ -1031,7 +1031,9 @@ extension M7Steps {
                 Thread.sleep(forTimeInterval: 0.5)
             }
         }
-        if app.buttons["Default View"].exists { mcCloseViewMenu() }
+        // A camera view closes the menu as it animates away: only a menu that stays is closed here,
+        // or the sheet's grabber goes between finding it and dragging it.
+        if !app.buttons["Default View"].waitForNonExistence(timeout: 1.5) { mcCloseViewMenu() }
         Thread.sleep(forTimeInterval: 1.5)
     }
 
