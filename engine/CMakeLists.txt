@@ -56,8 +56,14 @@ add_compile_options(
     -Wno-switch
     -Wno-ignored-attributes
     -Wno-deprecated-declarations
-    -Wno-error=enum-constexpr-conversion
 )
+# As upstream's CMakeLists.txt: only where the compiler knows the warning. Apple
+# clang 21 (Xcode 27) does not, and Clipper2 builds with -Werror.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-Wno-error=enum-constexpr-conversion HAS_WNO_ERROR_ENUM_CONSTEXPR_CONV)
+if(HAS_WNO_ERROR_ENUM_CONSTEXPR_CONV)
+    add_compile_options(-Wno-error=enum-constexpr-conversion)
+endif()
 include_directories(SYSTEM "${LIBDIR}")
 add_definitions(-DwxUSE_UNICODE -D_UNICODE -DUNICODE -DWXINTL_NO_GETTEXT_MACRO -DwxNO_UNSAFE_WXSTRING_CONV)
 
@@ -223,7 +229,11 @@ set(LIBVGCODE_PATCHES
     "${ORCINUS_ANDROID_DIR}/engine/patches/libvgcode-opengl-es.patch"
     "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-gles-loader.patch"
 )
-set(LIBVGCODE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/libvgcode-src")
+# As the Android version's engine/CMakeLists.txt: the copy sits in a directory
+# named libvgcode, so "libvgcode/include/..." from LIBVGCODE_PATCHED_ROOT sees
+# the patched API.
+set(LIBVGCODE_PATCHED_ROOT "${CMAKE_CURRENT_BINARY_DIR}/libvgcode-patched")
+set(LIBVGCODE_SOURCE_DIR "${LIBVGCODE_PATCHED_ROOT}/libvgcode")
 file(GLOB_RECURSE libvgcode_upstream_files LIST_DIRECTORIES false RELATIVE "${LIBVGCODE_UPSTREAM_DIR}" "${LIBVGCODE_UPSTREAM_DIR}/*")
 list(SORT libvgcode_upstream_files)
 set(libvgcode_inputs "")
@@ -237,7 +247,7 @@ foreach(patch IN LISTS LIBVGCODE_PATCHES)
 endforeach()
 string(SHA256 libvgcode_stamp "${libvgcode_inputs}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LIBVGCODE_PATCHES})
-set(libvgcode_stamp_file "${CMAKE_CURRENT_BINARY_DIR}/libvgcode-src.stamp")
+set(libvgcode_stamp_file "${LIBVGCODE_PATCHED_ROOT}.stamp")
 set(libvgcode_previous_stamp "")
 if(EXISTS "${libvgcode_stamp_file}")
     file(READ "${libvgcode_stamp_file}" libvgcode_previous_stamp)
@@ -300,6 +310,22 @@ target_link_libraries(
 )
 
 # ---------------------------------------------------------------------------
+# The 3D view's native helpers, shared with the Android version
+# (render/scene/src/main/cpp): the tree that finds the triangles a ray meets on
+# a large mesh, and the convex hull a large mesh is measured by. The JNI bridge
+# and the Android build are left out; Swift calls them through the framework.
+# ---------------------------------------------------------------------------
+set(SCENE_DIR "${ORCINUS_ANDROID_DIR}/render/scene/src/main/cpp")
+set(SCENE_TESTS_DIR "${ORCINUS_ANDROID_DIR}/render/scene/src/test/cpp")
+add_library(orcinus_mesh_tree STATIC "${SCENE_DIR}/mesh_tree.cpp")
+target_include_directories(orcinus_mesh_tree PUBLIC "${SCENE_DIR}")
+# As the Android build: no fused multiply-add, so a ray meets the triangles the Kotlin tests expect.
+target_compile_options(orcinus_mesh_tree PRIVATE -ffp-contract=off)
+add_library(orcinus_convex_hull STATIC "${SCENE_DIR}/convex_hull.cpp")
+target_include_directories(orcinus_convex_hull PUBLIC "${SCENE_DIR}")
+target_link_libraries(orcinus_convex_hull PRIVATE qhull)
+
+# ---------------------------------------------------------------------------
 # OrcaEngine.framework: what the app links, as the Android version's
 # liborcinus_engine.so. The engine, its dependencies and the facade go into
 # one dynamic framework that exports only the facade and the calls of
@@ -314,6 +340,8 @@ set(ORCA_ENGINE_HEADERS
     "${ADAPTER_DIR}/orca_engine_adapter.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.hpp"
+    "${SCENE_DIR}/mesh_tree.hpp"
+    "${SCENE_DIR}/convex_hull.hpp"
 )
 add_library(
     OrcaEngine SHARED
@@ -324,6 +352,12 @@ add_library(
 )
 find_library(OPENGLES OpenGLES REQUIRED)
 target_link_libraries(OrcaEngine PRIVATE orca_engine_adapter libvgcode orcinus_toolpaths_file ${OPENGLES})
+# The viewer's patched API (libvgcode-opengl-es.patch), before upstream's
+# headers, as the Android version's toolpaths library; the engine only
+# converts toolpaths, as upstream does.
+target_include_directories(OrcaEngine BEFORE PRIVATE "${LIBVGCODE_PATCHED_ROOT}")
+# The 3D view's helpers go in whole: nothing in the framework calls them, and the app reaches them through the exports.
+target_link_libraries(OrcaEngine PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,orcinus_mesh_tree>" "$<LINK_LIBRARY:WHOLE_ARCHIVE,orcinus_convex_hull>")
 if(ORCINUS_IOS_SDK STREQUAL "iphoneos")
     set(ORCINUS_BUNDLE_PLATFORM iPhoneOS)
 else()
@@ -381,6 +415,12 @@ if(ENGINE_BUILD_TESTS)
     target_link_libraries(orca_engine_adapter_tests PRIVATE orca_engine_adapter orcinus_toolpaths_file boost_libs Catch2::Catch2WithMain)
     target_compile_definitions(orca_engine_adapter_tests PRIVATE ENGINE_DEVICE_TEST_DIR="${ENGINE_DEVICE_TEST_DIR}")
     set_target_properties(orca_engine_adapter_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/orca_engine_adapter")
+
+    # The 3D view's triangle tree, the Android version's suite.
+    add_executable(orcinus_mesh_tree_tests "${SCENE_TESTS_DIR}/mesh_tree_tests.cpp")
+    target_link_libraries(orcinus_mesh_tree_tests PRIVATE orcinus_mesh_tree Catch2::Catch2WithMain)
+    target_compile_options(orcinus_mesh_tree_tests PRIVATE -ffp-contract=off)
+    set_target_properties(orcinus_mesh_tree_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/mesh_tree")
 
     # Slices one model through the facade, for the comparison with desktop OrcaSlicer.
     add_executable(orca_engine_slice "${ADAPTER_TESTS_DIR}/orca_engine_slice.cpp")

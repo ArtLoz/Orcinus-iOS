@@ -5,6 +5,7 @@
 #
 #   suite: libslic3r_tests | fff_print_tests (OrcaSlicer's own suites)
 #          orca_engine_adapter_tests (the shared facade's integration suite)
+#          orcinus_mesh_tree_tests (the 3D view's triangle tree, shared with Android)
 #   ORCINUS_SIMULATOR=<udid> picks the simulator; by default the first available
 #   iPhone with the newest iOS runtime, booted if needed.
 #
@@ -12,7 +13,7 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-suite="${1:?suite: libslic3r_tests, fff_print_tests or orca_engine_adapter_tests}"
+suite="${1:?suite: libslic3r_tests, fff_print_tests, orca_engine_adapter_tests or orcinus_mesh_tree_tests}"
 shift
 
 build="$repo/engine/build/engine-ios-simulator"
@@ -20,6 +21,7 @@ case "$suite" in
     libslic3r_tests) binary="$build/tests/libslic3r/libslic3r_tests" ;;
     fff_print_tests) binary="$build/tests/fff_print/fff_print_tests" ;;
     orca_engine_adapter_tests) binary="$build/tests/orca_engine_adapter/orca_engine_adapter_tests" ;;
+    orcinus_mesh_tree_tests) binary="$build/tests/mesh_tree/orcinus_mesh_tree_tests" ;;
     *) echo "Unknown suite: $suite" >&2; exit 2 ;;
 esac
 [[ -x "$binary" ]] || { echo "$binary is not built" >&2; exit 1; }

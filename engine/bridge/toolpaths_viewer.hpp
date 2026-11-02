@@ -87,6 +87,9 @@ void set_layers_view_range(std::uintptr_t viewer, std::int32_t min, std::int32_t
 void set_time_mode(std::uintptr_t viewer, std::int32_t mode);
 // Vertex ids of the first and last visible move.
 void set_view_visible_range(std::uintptr_t viewer, std::int32_t first, std::int32_t last);
+// At most budget of the segments shown are drawn, every n-th of them
+// (Viewer::set_segments_stride()); 0 draws every one.
+void set_segment_budget(std::uintptr_t viewer, std::int32_t budget);
 // libvgcode::EGCodeExtrusionRole.
 void toggle_extrusion_role_visibility(std::uintptr_t viewer, std::int32_t role);
 // libvgcode::EOptionType.

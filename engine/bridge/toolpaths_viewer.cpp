@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstdint>
 #include <exception>
 #include <memory>
 
@@ -201,6 +202,14 @@ void set_layers_view_range(std::uintptr_t viewer, std::int32_t min, std::int32_t
 void set_view_visible_range(std::uintptr_t viewer, std::int32_t first, std::int32_t last)
 {
     viewer_of(viewer).set_view_visible_range(static_cast<libvgcode::Interval::value_type>(first), static_cast<libvgcode::Interval::value_type>(last));
+}
+
+void set_segment_budget(std::uintptr_t viewer, std::int32_t budget)
+{
+    libvgcode::Viewer& shown = viewer_of(viewer);
+    const size_t count = shown.get_enabled_segments_count();
+    const size_t stride = budget <= 0 ? 1 : std::max<size_t>(1, (count + static_cast<size_t>(budget) - 1) / static_cast<size_t>(budget));
+    shown.set_segments_stride(static_cast<uint32_t>(stride));
 }
 
 void toggle_extrusion_role_visibility(std::uintptr_t viewer, std::int32_t role)
