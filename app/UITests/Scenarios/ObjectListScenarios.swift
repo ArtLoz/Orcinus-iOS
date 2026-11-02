@@ -418,6 +418,11 @@ extension SettingsScenarioDriver {
     /// which covers the menu's lower items: the menu is then closed with a
     /// touch at the right edge and opened again.
     func m4PressRow(_ name: String, _ index: Int = 0, file: StaticString = #filePath, line: UInt = #line) {
+        // A tablet's menu opens beside the row, clear of a keyboard.
+        if window.frame.width >= 600 {
+            pressRow(name, index, file: file, line: line)
+            return
+        }
         for attempt in 0..<3 {
             pressRow(name, index, file: file, line: line)
             Thread.sleep(forTimeInterval: 1)
@@ -437,6 +442,11 @@ extension SettingsScenarioDriver {
         let menu = app.collectionViews.firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "No menu is open", file: file, line: line)
         if let name { snapshot(name) }
+        // A tablet's menu: the driver's own pick.
+        if window.frame.width >= 600 {
+            pickMenuItem(title, file: file, line: line)
+            return
+        }
         let item = app.collectionViews.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
         for _ in 0..<8 where !item.exists {
             // A flick over the part of the menu in view: the keyboard may cover the rest.
