@@ -487,10 +487,8 @@ final class ToolScenarios: ToolScenarioCase {
         expandToolWindow()
         tapButton("Done")
         _ = app.staticTexts["Measure"].firstMatch.waitForNonExistence(timeout: 5)
-        // Found on iOS: "Scale all" closes the dialog and scales nothing (see the report).
-        XCTExpectFailure("Edit to scale leaves the cube as it was") {
-            waitFor(10, "The cube is scaled twice: \(infoLines())") { self.sizeLine() == [40, 40, 40] }
-        }
+        // Twice the distance the label reads to three decimals, as the dialog's field takes it.
+        waitFor(10, "The cube is scaled twice: \(infoLines())") { self.sizeLine().count == 3 && self.sizeLine().allSatisfy { abs($0 - 40) < 0.01 } }
     }
 
     /// Row 100. Brim Ears: Orca's window with the warning that the object's

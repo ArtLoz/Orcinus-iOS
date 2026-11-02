@@ -146,8 +146,14 @@ final class OrcinusAppDelegate: UIResponder, UIApplicationDelegate {
     /// A window the app had before it ran UIKit's life cycle comes back with the
     /// scene delegate of SwiftUI's App, which iOS keeps with the window's session
     /// and which shows nothing: the scene becomes the app's own as it connects.
+    ///
+    /// The app's windows alone: the keyboard has a window scene of its own
+    /// (_UIKeyboardWindowScene), which connects as it first comes up. Taken for
+    /// a window of the app, it got a second workspace with view models of its
+    /// own, which ended what the shared use cases had open for the one shown:
+    /// the measuring tool's session, so "Edit to scale" scaled nothing.
     @objc private func sceneWillConnect(_ notification: Notification) {
-        guard let scene = notification.object as? UIWindowScene, !(scene.delegate is OrcinusScene) else { return }
+        guard let scene = notification.object as? UIWindowScene, scene.session.role == .windowApplication, !(scene.delegate is OrcinusScene) else { return }
         let delegate = OrcinusScene()
         scene.delegate = delegate
         delegate.connect(scene)
