@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/ArtLoz/-Orcinus.git",
-  "commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-  "committed": "2026-10-21T17:22:46+01:00",
+  "commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+  "committed": "2026-11-02T17:33:45Z",
   "sourceDirectory": "upstream/android",
   "paths": [
     "slicing/native/src/main/cpp",

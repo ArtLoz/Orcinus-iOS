@@ -36,7 +36,7 @@
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
       "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9, придут через делегат сцены), смены языка пересозданием (на iOS язык приложения меняет система)."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
@@ -61,8 +61,18 @@
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
       "note": "Класс приложения UIKit (UIApplication), держит контейнер на всё время процесса; запуск ядра — в делегате приложения. Telemetry.startInSlicerProcess — n/a: ядро в процессе приложения."
+    },
+    "app/src/main/java/app/orcinus/shadow/Telemetry.kt": {
+      "module": "app",
+      "status": "done",
+      "ios": [
+        "app/Sources/Telemetry.swift",
+        "app/PrivacyInfo.xcprivacy"
+      ],
+      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "note": "Firebase Analytics (без IDFA и IDFV) и Crashlytics, выключены до чтения Stealth-режима (ключи в app/Info.plist). Конфигурация app/GoogleService-Info.plist вне репозитория, как google-services.json; без неё Firebase не запускается. startInSlicerProcess — n/a: ядро в процессе приложения. Автоматические screen_view выключены: страницы называет Telemetry.screen. Версии пакетов приложения закреплены в app/Package.resolved."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppContainer.kt": {
       "module": "app",
@@ -71,7 +81,7 @@
         "app/Sources/AppContainer.swift",
         "app/Sources/di/AppNetwork.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
       "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть, которые Kotlin строит на месте, — в di/AppNetwork.swift (NetworkPrintHost). iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
@@ -5394,7 +5404,7 @@
       "ios": [
         "feature/sidebar/Sources/SidebarViewModel.swift",
         "feature/sidebar/Sources/PlateSidebar.swift",
-        "feature/sidebar/Sources/DocumentLaunchers.swift"
+        "core/ui/Sources/compose/DocumentLaunchers.swift"
       ],
       "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "declarations": {
@@ -5903,7 +5913,7 @@
       "ios": [
         "upstream/android/render/gcode/src/main/cpp/toolpaths_file.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/gcode/src/main/cpp/toolpaths_obj.hpp": {
       "module": "render/gcode",
@@ -5911,7 +5921,7 @@
       "ios": [
         "upstream/android/render/gcode/src/main/cpp/toolpaths_obj.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/GcodeLines.kt": {
       "module": "render/gcode",
@@ -5927,7 +5937,7 @@
       "ios": [
         "slicing/native/Sources/NativeBridge/NativeToolpaths.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Ручки Kotlin (Long, 0 — нет) — объекты NativeToolpathsData и NativeToolpathsViewer, которые освобождают своё в deinit."
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsLayer.kt": {
@@ -5936,7 +5946,7 @@
       "ios": [
         "render/gcode/Sources/ToolpathsLayer.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsMemory.kt": {
       "module": "render/gcode",
@@ -5960,6 +5970,58 @@
       "ios": [],
       "android_commit": null,
       "note": "Задача convertOrcaShaders — scripts/convert-orca-shaders.py: шейдеры в ресурсах RenderScene, проверка verify-upstream.sh, тест компиляции в симуляторе."
+    },
+    "render/scene/src/main/cpp/CMakeLists.txt": {
+      "module": "render/scene",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "Сборка JNI-библиотеки; на iOS дерево и оболочка собираются в engine/"
+    },
+    "render/scene/src/main/cpp/convex_hull.cpp": {
+      "module": "render/scene",
+      "status": "shared",
+      "ios": [
+        "upstream/android/render/scene/src/main/cpp/convex_hull.cpp"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt), Swift вызывает orcinus::scene через NativeBridge"
+    },
+    "render/scene/src/main/cpp/convex_hull.hpp": {
+      "module": "render/scene",
+      "status": "shared",
+      "ios": [
+        "upstream/android/render/scene/src/main/cpp/convex_hull.hpp"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt), Swift вызывает orcinus::scene через NativeBridge"
+    },
+    "render/scene/src/main/cpp/mesh_tree.cpp": {
+      "module": "render/scene",
+      "status": "shared",
+      "ios": [
+        "upstream/android/render/scene/src/main/cpp/mesh_tree.cpp"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt), Swift вызывает orcinus::scene через NativeBridge"
+    },
+    "render/scene/src/main/cpp/mesh_tree.hpp": {
+      "module": "render/scene",
+      "status": "shared",
+      "ios": [
+        "upstream/android/render/scene/src/main/cpp/mesh_tree.hpp"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt), Swift вызывает orcinus::scene через NativeBridge"
+    },
+    "render/scene/src/main/cpp/scene_bridge.cpp": {
+      "module": "render/scene",
+      "status": "replaced",
+      "ios": [
+        "slicing/native/Sources/NativeBridge/NativeMeshes.swift"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "JNI: на iOS NativeMeshes.swift вызывает orcinus::scene через C++ interop"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/AssemblyView.kt": {
       "module": "render/scene",
@@ -6040,7 +6102,15 @@
       "ios": [
         "render/scene/Sources/MeshData.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeshTree.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/MeshTree.swift"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MinimalSphere.kt": {
       "module": "render/scene",
@@ -6049,6 +6119,14 @@
         "render/scene/Sources/MinimalSphere.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/NativeMeshes.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "slicing/native/Sources/NativeBridge/NativeMeshes.swift"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ObjectLabels.kt": {
       "module": "render/scene",
@@ -6080,7 +6158,7 @@
       "ios": [
         "render/scene/Sources/PaintCursor.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateLabels.kt": {
       "module": "render/scene",
@@ -6096,7 +6174,7 @@
       "ios": [
         "render/scene/Sources/PlateLayer.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateNavigator.kt": {
       "module": "render/scene",
@@ -6112,7 +6190,7 @@
       "ios": [
         "render/scene/Sources/PlateRenderer.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateShells.kt": {
       "module": "render/scene",
@@ -6130,7 +6208,7 @@
         "render/scene/Sources/PlateViewController.swift",
         "render/scene/Sources/PlateViewModels.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "declarations": {
         "VolumeScaleFrame": "done",
         "PlateView": "done",
@@ -6169,7 +6247,7 @@
       "ios": [
         "render/scene/Sources/SceneData.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SelectionBox.kt": {
       "module": "render/scene",
@@ -6177,7 +6255,7 @@
       "ios": [
         "render/scene/Sources/SelectionBox.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SequentialClearance.kt": {
       "module": "render/scene",
@@ -6201,7 +6279,7 @@
       "ios": [
         "render/scene/Sources/SinkingContours.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TextSurfaceDrag.kt": {
       "module": "render/scene",
@@ -6217,7 +6295,7 @@
       "ios": [
         "render/scene/Sources/ThumbnailRenderer.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Ошибка Kotlin перенесена: картинки top и pick обрезают объекты выше печатаемой высоты минус 100 мм (матрица вида копируется до applyProjection); KDoc не у тех объявлений."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ViewNavigator.kt": {
@@ -6234,7 +6312,7 @@
       "ios": [
         "render/scene/Sources/gl/GlResources.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/math/Geometry.kt": {
       "module": "render/scene",
@@ -6243,6 +6321,15 @@
         "render/scene/Sources/math/Geometry.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "render/scene/src/test/cpp/mesh_tree_tests.cpp": {
+      "module": "render/scene",
+      "status": "shared",
+      "ios": [
+        "upstream/android/render/scene/src/test/cpp/mesh_tree_tests.cpp"
+      ],
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "note": "Набор Catch2: scripts/engine-test.sh orcinus_mesh_tree_tests"
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/LayerRangeHintTest.kt": {
       "module": "render/scene",
@@ -6500,7 +6587,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/CMakeLists.txt"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/android_log_sink.cpp": {
@@ -6517,7 +6604,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/android_log_sink.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/app_preferences.cpp": {
@@ -6526,7 +6613,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/app_preferences.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/brim_ears.cpp": {
@@ -6535,7 +6622,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/brim_ears.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/calibration.cpp": {
@@ -6544,7 +6631,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/calibration.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/color_space.cpp": {
@@ -6553,7 +6640,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/color_space.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/config_manipulation.cpp": {
@@ -6562,7 +6649,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/config_manipulation.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/config_manipulation.hpp": {
@@ -6571,7 +6658,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/config_manipulation.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/create_presets.cpp": {
@@ -6580,7 +6667,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/create_presets.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/create_printer.cpp": {
@@ -6589,7 +6676,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/create_printer.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/cut.cpp": {
@@ -6598,7 +6685,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/cut.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/emboss.cpp": {
@@ -6607,7 +6694,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/emboss.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/engine_context.cpp": {
@@ -6616,7 +6703,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/engine_context.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/engine_context.hpp": {
@@ -6625,7 +6712,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/engine_context.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/flush_volumes.cpp": {
@@ -6634,7 +6721,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/flush_volumes.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/gcode_files.cpp": {
@@ -6643,7 +6730,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/gcode_files.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/layer_editing.cpp": {
@@ -6652,7 +6739,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/layer_editing.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/measure.cpp": {
@@ -6661,7 +6748,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/measure.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/nanosvg.cpp": {
@@ -6670,7 +6757,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/nanosvg.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/native_bridge.cpp": {
@@ -6686,7 +6773,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/obj_colors.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/obj_colors.hpp": {
@@ -6695,7 +6782,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/obj_colors.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/orca_engine_adapter.cpp": {
@@ -6713,7 +6800,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/orca_engine_adapter.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/painting.cpp": {
@@ -6722,7 +6809,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/painting.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/preset_bundles.cpp": {
@@ -6731,7 +6818,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/preset_bundles.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/preset_export.cpp": {
@@ -6740,7 +6827,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/preset_export.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/presets.cpp": {
@@ -6749,7 +6836,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/presets.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/profile_updates.cpp": {
@@ -6758,7 +6845,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/profile_updates.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/project_3mf.cpp": {
@@ -6776,7 +6863,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/project_3mf.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_dialogs.cpp": {
@@ -6785,7 +6872,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_dialogs.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_dialogs.hpp": {
@@ -6794,7 +6881,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_dialogs.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_fields.cpp": {
@@ -6803,7 +6890,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_fields.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_fields.hpp": {
@@ -6812,7 +6899,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_fields.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_tab.cpp": {
@@ -6821,7 +6908,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tab.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_tab.hpp": {
@@ -6830,7 +6917,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tab.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_tabs.cpp": {
@@ -6839,7 +6926,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tabs.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/setup_catalog.cpp": {
@@ -6848,7 +6935,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/setup_catalog.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/setup_catalog.hpp": {
@@ -6857,7 +6944,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/setup_catalog.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/slice_info.cpp": {
@@ -6866,7 +6953,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/slice_info.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/slice_info.hpp": {
@@ -6875,7 +6962,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/slice_info.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/step_mesh.cpp": {
@@ -6884,7 +6971,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/step_mesh.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/step_mesh.hpp": {
@@ -6893,7 +6980,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/step_mesh.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_filament.cpp": {
@@ -6902,7 +6989,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_filament.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_filament.hpp": {
@@ -6911,7 +6998,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_filament.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_print.cpp": {
@@ -6920,7 +7007,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_print.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_print.hpp": {
@@ -6929,7 +7016,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_print.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_print_model.cpp": {
@@ -6938,7 +7025,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_print_model.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_print_model.hpp": {
@@ -6947,7 +7034,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_print_model.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_printer.cpp": {
@@ -6956,7 +7043,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_printer.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_printer.hpp": {
@@ -6965,7 +7052,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_printer.hpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/translations.cpp": {
@@ -6974,7 +7061,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/translations.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/troubleshoot.cpp": {
@@ -6983,7 +7070,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/troubleshoot.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/wipe_tower.cpp": {
@@ -6992,7 +7079,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/wipe_tower.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeBindings.kt": {
@@ -7277,7 +7364,7 @@
       "ios": [
         "upstream/android/slicing/native/src/test/cpp/orca_engine_adapter_tests.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/test/cpp/orca_engine_slice.cpp": {
@@ -7286,7 +7373,7 @@
       "ios": [
         "upstream/android/slicing/native/src/test/cpp/orca_engine_slice.cpp"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/test/kotlin/app/orcinus/shadow/slicing/nativebridge/ConsumerRulesTest.kt": {
@@ -8486,16 +8573,6 @@
         "storage/api/Sources/SystemFonts.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
-    },
-    "app/src/main/java/app/orcinus/shadow/Telemetry.kt": {
-      "module": "app",
-      "status": "done",
-      "ios": [
-        "app/Sources/Telemetry.swift",
-        "app/PrivacyInfo.xcprivacy"
-      ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
-      "note": "Firebase Analytics (без IDFA и IDFV) и Crashlytics, выключены до чтения Stealth-режима (ключи в app/Info.plist). Конфигурация app/GoogleService-Info.plist вне репозитория, как google-services.json; без неё Firebase не запускается. startInSlicerProcess — n/a: ядро в процессе приложения. Автоматические screen_view выключены: страницы называет Telemetry.screen. Версии пакетов приложения закреплены в app/Package.resolved."
     }
   }
 }
