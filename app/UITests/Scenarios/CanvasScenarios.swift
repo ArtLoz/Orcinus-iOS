@@ -1026,15 +1026,32 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         setRealisticPreferences(phong: true)
         addTestCube()
         setViewSwitches(["Realistic View": true])
-        tapCanvasButton("Fit camera to scene or selected object.")
-        settle()
         let region = comparedRegion()
+        selectView("Default View")
+        XCTAssertTrue(fitCameraToCube(region), "The camera frames the cube")
+        snapshot("88-1-flat-normals")
         let flat = pixels()
         setRealisticPreferences(phong: true, smooth: true)
-        settle()
-        snapshot("88-1-smooth-normals")
+        // Smooth normals read the bed anew, and a bed of another instance has the
+        // view frame the plate again (PlateViewController.invalidate()), as on
+        // Android: once it has, the cube is framed again from the same view.
+        let deadline = Date().addingTimeInterval(20)
+        while pixels().differing(from: flat, in: region) < 0.3 && Date() < deadline { settle(1) }
+        let reframed = Date() < deadline
+        print("Smooth normals: the view framed the plate again: \(reframed)")
+        if reframed {
+            settle(2)
+            selectView("Default View")
+            XCTAssertTrue(fitCameraToCube(region), "The camera frames the cube again")
+        }
+        snapshot("88-2-smooth-normals")
         let smooth = pixels()
-        XCTAssertLessThan(smooth.differing(from: flat, in: region), 0.01, "The cube's edges of 90° keep the faces' normals")
+        // The framed cube's faces and the edge between them, in the middle of the window:
+        // the bed, read with smooth normals too, may be shaded otherwise around it.
+        let window = app.windows.firstMatch.frame
+        let cube = CGRect(x: window.width * 0.3, y: window.height * 0.35, width: window.width * 0.4, height: window.height * 0.3)
+        print("Smooth normals: \(smooth.differing(from: flat, in: region)) of the view differs, \(smooth.differing(from: flat, in: cube)) of the cube")
+        XCTAssertLessThan(smooth.differing(from: flat, in: cube), 0.01, "The cube's edges of 90° keep the faces' normals")
         XCTAssertGreaterThan(smooth.mean(in: region).brightness, 40, "The view is drawn")
         setRealisticPreferences(phong: true)
         setViewSwitches(["Realistic View": false])
@@ -1071,6 +1088,21 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
     }
 
     // MARK: Helpers of the rendering checks
+
+    /// "Fit camera to scene or selected object." of the toolbar, which frames
+    /// the selected cube: touched again while the view stays as it was, as a
+    /// touch just after a menu closed can go unheard. False when the view did
+    /// not change.
+    @MainActor
+    func fitCameraToCube(_ region: CGRect) -> Bool {
+        let before = pixels()
+        for _ in 0..<3 {
+            tapCanvasButton("Fit camera to scene or selected object.")
+            settle(2)
+            if pixels().differing(from: before, in: region) > 0.3 { return true }
+        }
+        return false
+    }
 
     /// Sets the Realistic View group of Preferences' Graphics page.
     @MainActor
