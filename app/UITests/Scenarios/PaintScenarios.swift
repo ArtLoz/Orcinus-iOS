@@ -16,7 +16,7 @@ final class PaintScenarios: ToolScenarioCase {
     /// stays after Done.
     @MainActor
     func testSupportPaintingBlocksAndEnforcesSupports() throws {
-        openFixture("t-shape.obj")
+        openTShape()
         enableSupportsOfTheObject()
         let plain = try XCTUnwrap(slicePlate(), "The T is sliced")
         let supports = plain.moves(of: "Support")
@@ -120,7 +120,7 @@ final class PaintScenarios: ToolScenarioCase {
     /// back to 0 as the tool closes.
     @MainActor
     func testSupportPaintingOnOverhangsAndGapFill() throws {
-        openFixture("t-shape.obj")
+        openTShape()
         enableSupportsOfTheObject()
         let plain = try XCTUnwrap(slicePlate(), "The T is sliced")
         let supports = plain.moves(of: "Support")
@@ -382,6 +382,16 @@ final class PaintScenarios: ToolScenarioCase {
     }
 
     // MARK: Helpers
+
+    /// The T on the plate, selected, and the objects' labels put away again:
+    /// openFixture() shows them, and the View menu keeps them for the next
+    /// launch, whose scenarios measure objects without a label over them (row
+    /// 36's touch reads the cube's shade). The painting tools hide them anyway.
+    @MainActor
+    func openTShape() {
+        openFixture("t-shape.obj")
+        setViewSwitches(["Labels": false])
+    }
 
     /// The selected object's own "Enable support", on its Frequent page of the sidebar's Objects side.
     @MainActor
