@@ -16,7 +16,74 @@ class CanvasMenuScenarioCase: XCTestCase {
     }
 
     override func tearDown() async throws {
-        await MainActor.run { XCUIDevice.shared.orientation = .portrait }
+        // The scenario ran on the main actor, and is done with.
+        nonisolated(unsafe) let scenario = self
+        await MainActor.run {
+            XCUIDevice.shared.orientation = .portrait
+            scenario.putLabelsAway()
+        }
+    }
+
+    /// The scenario turned the View menu's Labels on (setViewSwitch()) and not off since.
+    @MainActor private var labelsShown = false
+
+    /// The objects' labels turned off again after a scenario that turned them
+    /// on: the app keeps the View menu's Labels for its next launch, where they
+    /// stand over the objects that later scenarios touch and measure by their
+    /// pixels. A scenario that stopped half way may have left a menu, a sheet or
+    /// a tool open, where the View menu does not open: the app is launched anew
+    /// for it. Nothing here asserts, as the scenario's own result stands.
+    @MainActor
+    private func putLabelsAway() {
+        guard labelsShown else { return }
+        labelsShown = false
+        if app.state == .runningForeground && labelsOff() { return }
+        print("The labels are put away after a launch anew")
+        launched = XCUIApplication()
+        app.launchArguments = ["-OrcinusTab", "prepare"]
+        app.launch()
+        app.ready()
+        if !labelsOff() { print("The labels stay on: the View menu did not open") }
+        app.terminate()
+    }
+
+    /// The View menu's Labels of the Prepare page turned off, the menu closed
+    /// again; false where the menu did not open.
+    @MainActor
+    private func labelsOff() -> Bool {
+        // The workspace's tabs: a page over them (Preferences, a tool's dialog) has none.
+        let prepare = app.buttons["Prepare"].firstMatch
+        guard prepare.waitForExistence(timeout: 3), prepare.isHittable else { return false }
+        if !prepare.isSelected {
+            prepare.tap()
+            settle()
+        }
+        // The Prepare page's button, the first one (viewButton()).
+        let button = app.buttons.matching(identifier: "View").firstMatch
+        let menu = app.buttons["Default View"]
+        for _ in 0..<2 where !menu.exists {
+            guard button.waitForExistence(timeout: 5) else { return false }
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = menu.waitForExistence(timeout: 4)
+        }
+        guard menu.exists else { return false }
+        let labels = app.switches.matching(NSPredicate(format: "label == 'Labels' OR label BEGINSWITH 'Labels, '")).firstMatch
+        if labels.waitForExistence(timeout: 5) && isOn(labels) {
+            labels.tap()
+            settle(0.5)
+        }
+        let off = labels.exists && !isOn(labels)
+        let grabber = app.buttons["Sheet Grabber"]
+        for _ in 0..<3 where menu.exists {
+            if grabber.exists {
+                grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    .press(forDuration: 0.05, thenDragTo: windowPoint(0.5, 0.99))
+            } else {
+                windowPoint(0.12, 0.92).tap()
+            }
+            _ = menu.waitForNonExistence(timeout: 3)
+        }
+        return off
     }
 
     // MARK: The app
@@ -309,10 +376,13 @@ class CanvasMenuScenarioCase: XCTestCase {
     @MainActor
     func setViewSwitch(_ label: String, _ on: Bool) {
         let row = viewSwitch(label)
+        // The tear-down puts the labels away again (putLabelsAway()).
+        if label == "Labels" && on { labelsShown = true }
         if isOn(row) != on {
             row.tap()
             wait(until: "value == '\(on ? 1 : 0)'", row, 5, "\(label) turns \(on ? "on" : "off")")
         }
+        if label == "Labels" && !on { labelsShown = false }
     }
 
     /// Opens the View menu, sets its switches, and closes it.
