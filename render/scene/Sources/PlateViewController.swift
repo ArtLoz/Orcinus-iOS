@@ -3165,7 +3165,15 @@ internal final class PlateViewController {
         let selection = assembly.flatMap { _ in selectionBox()?.size() }.map { size in Vector3(x: size.x, y: size.y, z: size.z) }
         if selection != assemblySelection {
             assemblySelection = selection
-            onAssemblySelection(selection)
+            // iOS: the frame is set up while SwiftUI updates the view
+            // (SurfaceHost's updateUIView runs the side effects, Kotlin's
+            // SideEffect), where the page's state takes no change: the explosion
+            // ratio's larger box was dropped, and "Assembly Info" kept the size
+            // from before. The selection goes to the page on the main queue's next
+            // turn, after the update, as Compose runs a SideEffect after its
+            // composition.
+            let report = onAssemblySelection
+            DispatchQueue.main.async { report(selection) }
         }
     }
 

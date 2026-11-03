@@ -676,15 +676,18 @@ final class ToolScenarios: ToolScenarioCase {
         settle(3)
         snapshot("101-2-exploded")
         let exploded = assemblyInfo()
-        // Found: the information keeps the size it had before the explosion, while the selection's
-        // yellow box grows (recorded, not asserted; see the report). Selected again, it is told anew.
+        // The information tells the exploded size, as the selection's yellow box grows; selected
+        // again, the selection tells the same.
         if let model = PlateScreen.capture(app).find(.object, in: canvasArea()) {
             windowPoint(model.center).tap()
             settle(2)
         }
         let reselected = assemblyInfo()
         attachText("101-info", "before \(info), exploded \(exploded), selected again \(reselected)")
+        print("Assembly Info before \(info), exploded \(exploded), selected again \(reselected)")
         XCTAssertFalse(exploded.isEmpty, "The exploded selection's information")
+        XCTAssertNotEqual(exploded.last, info.last, "Assembly Info tells the exploded size")
+        XCTAssertEqual(exploded, reselected, "Selected again, the selection tells the exploded size too")
         if let section = app.sliders.allElementsBoundByIndex.first(where: { $0.frame.midY < (slider("Explosion Ratio")?.frame.minY ?? 0) }) {
             section.adjust(toNormalizedSliderPosition: 0.5)
             settle(2)
