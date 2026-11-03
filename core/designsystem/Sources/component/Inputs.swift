@@ -296,13 +296,15 @@ public struct OrcaComboField<Leading: View>: View {
                 ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
             }
             .menuStyle(.button)
-            .buttonStyle(.clickable(in: theme.shapes.control))
+            // A menu hands its label's button style to its items too, whose
+            // picks a ripple's style loses: the field's body ripples itself.
+            .buttonStyle(.orcaPlain)
             .disabled(!enabled)
         } else if let onClick {
             Button(action: onClick) {
                 ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
             }
-            .buttonStyle(.clickable(in: theme.shapes.control))
+            .buttonStyle(.orcaPlain)
             .disabled(!enabled)
         } else {
             ComboFieldBody(text: text, enabled: enabled, arrow: false, leading: leading)
@@ -346,8 +348,24 @@ private struct ComboFieldBody<Leading: View>: View {
         .frame(maxWidth: .infinity)
         .frame(height: theme.dimensions.controlHeight)
         .background(enabled ? colors.window : colors.controlDisabledBackground, in: theme.shapes.control)
+        // clip(shapes.control).clickable(): the field that opens something ripples.
+        .modifier(ComboFieldIndication(shown: arrow, shape: theme.shapes.control))
         .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
         .contentShape(Rectangle())
+    }
+}
+
+/// The ripple of a field whose tap opens its list.
+private struct ComboFieldIndication: ViewModifier {
+    let shown: Bool
+    let shape: RoundedRectangle
+
+    func body(content: Content) -> some View {
+        if shown {
+            content.indication(in: shape)
+        } else {
+            content
+        }
     }
 }
 
@@ -409,7 +427,8 @@ public struct OrcaComboBox<T: Hashable, Leading: View>: View {
             ComboFieldBody(text: label(selected), enabled: enabled, arrow: true, leading: leading)
         }
         .menuStyle(.button)
-        .buttonStyle(.clickable(in: theme.shapes.control))
+        // The field's body ripples, as OrcaComboField's menu does.
+        .buttonStyle(.orcaPlain)
         .disabled(!enabled)
     }
 }

@@ -28,6 +28,10 @@ extension ButtonStyle where Self == OrcaPlainButtonStyle {
 /// unbounded ripple, such as iconClickable's, is a circle of its radius about
 /// the label's centre instead. A nil ripple is Compose's `indication = null`,
 /// as orcaPlain, for a label that draws the ripple on a part of it.
+///
+/// Not for a Menu: a menu hands its button style to its items too, whose
+/// picks this style loses. A menu's label ripples with indication(_:in:)
+/// under orcaPlain.
 public struct OrcaClickableButtonStyle: ButtonStyle {
     private let ripple: OrcaRipple?
     private let shape: AnyShape

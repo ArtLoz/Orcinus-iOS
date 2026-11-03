@@ -1428,19 +1428,24 @@ private struct FilamentColumn: View {
                 }
             }
         } label: {
-            if column.number == 0 {
-                // "default": the item takes the filament of what it belongs to.
-                Text("—")
-                    .foregroundStyle(colors.textSide)
-                    .font(theme.typography.body13)
-                    .frame(width: 22, height: 22)
-                    .overlay(Rectangle().strokeBorder(colors.border, lineWidth: 1))
-            } else {
-                OrcaFilamentSlot(column.number, color: column.filaments.getOrNull(column.number - 1) ?? colors.accent)
+            Group {
+                if column.number == 0 {
+                    // "default": the item takes the filament of what it belongs to.
+                    Text("—")
+                        .foregroundStyle(colors.textSide)
+                        .font(theme.typography.body13)
+                        .frame(width: 22, height: 22)
+                        .overlay(Rectangle().strokeBorder(colors.border, lineWidth: 1))
+                } else {
+                    OrcaFilamentSlot(column.number, color: column.filaments.getOrNull(column.number - 1) ?? colors.accent)
+                }
             }
+            // clickable(): the menu's label ripples itself, as a menu hands
+            // its button style to its items too.
+            .indication()
         }
         .menuStyle(.button)
-        .buttonStyle(.clickable)
+        .buttonStyle(.orcaPlain)
         .disabled(!enabled)
         .padding(.trailing, 4)
     }
