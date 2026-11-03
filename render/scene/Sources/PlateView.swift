@@ -1897,7 +1897,14 @@ private final class PlateGestures {
 /// button down to its last button up, as Android's pointer of a mouse; its
 /// hover and its wheel, which Compose gives the same pointerInput, come to
 /// UIKit's recognizers of them, which hand them over to [MouseObserver].
-private final class PlateTouchView: UIView {
+///
+/// iOS: what Android's pointer has no counterpart of comes to recognizers of
+/// its own too. A trackpad's pinch and twist, which touch nothing, zoom and
+/// turn the view as two fingers do (GLCanvas3D::on_gesture() for a Mac's
+/// trackpad). The Apple Pencil touches as a finger does, as Android's stylus;
+/// held over a painting tool's object, it shows the brush where it would
+/// paint, as the mouse does, where Android's stylus hover shows nothing.
+private final class PlateTouchView: UIView, UIGestureRecognizerDelegate {
     private let gestures: PlateGestures
     private let mouse: MouseObserver
     /// The surface under the view, whose pixels the positions are in. Held
@@ -1907,6 +1914,9 @@ private final class PlateTouchView: UIView {
     private var fingers: [(id: ObjectIdentifier, position: CGPoint, type: PointerType)] = []
     /// Where the scroll has gone since it began, as UIKit tells it, in points, at its last turn.
     private var scrollTranslation = CGPoint.zero
+    /// How far a trackpad's pinch and twist had gone at their last change.
+    private var pinchScale: CGFloat = 1
+    private var twistRotation: CGFloat = 0
 
     init(_ gestures: PlateGestures, _ mouse: MouseObserver, _ surface: PlateSurfaceView) {
         self.gestures = gestures
@@ -1929,6 +1939,27 @@ private final class PlateTouchView: UIView {
         wheel.cancelsTouchesInView = false
         wheel.delaysTouchesEnded = false
         addGestureRecognizer(wheel)
+        // A trackpad's pinch and twist, together, which no finger on the screen makes.
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:)))
+        let twist = UIRotationGestureRecognizer(target: self, action: #selector(twisted(_:)))
+        for recognizer in [pinch, twist] as [UIGestureRecognizer] {
+            recognizer.allowedTouchTypes = []
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesEnded = false
+            recognizer.delegate = self
+            addGestureRecognizer(recognizer)
+        }
+        // The Apple Pencil held over the view.
+        let pencil = UIHoverGestureRecognizer(target: self, action: #selector(pencilHovered(_:)))
+        pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        pencil.cancelsTouchesInView = false
+        pencil.delaysTouchesEnded = false
+        addGestureRecognizer(pencil)
+    }
+
+    /// A trackpad pinches and twists at once.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        true
     }
 
     @available(*, unavailable)
@@ -2051,6 +2082,47 @@ private final class PlateTouchView: UIView {
                 keyboardModifiers: recognizer.modifierFlags
             )
         )
+    }
+
+    /// A trackpad's pinch: on_gesture() for wxEVT_GESTURE_ZOOM, as two fingers zoom on the screen.
+    @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
+        switch recognizer.state {
+        case .began:
+            pinchScale = 1
+        case .changed:
+            let factor = recognizer.scale / pinchScale
+            pinchScale = recognizer.scale
+            let at = pixels(recognizer.location(in: self))
+            if factor > 0 { surface.controller.zoom(Float(factor), Float(at.x), Float(at.y)) }
+        default:
+            pinchScale = 1
+        }
+    }
+
+    /// A trackpad's twist: on_gesture() for wxEVT_GESTURE_ROTATE, clockwise on the screen as UIKit measures it.
+    @objc private func twisted(_ recognizer: UIRotationGestureRecognizer) {
+        switch recognizer.state {
+        case .began:
+            twistRotation = 0
+        case .changed:
+            let turn = recognizer.rotation - twistRotation
+            twistRotation = recognizer.rotation
+            surface.controller.twist(Double(turn))
+        default:
+            twistRotation = 0
+        }
+    }
+
+    /// The Apple Pencil held over the view, and taken away or down.
+    @objc private func pencilHovered(_ recognizer: UIHoverGestureRecognizer) {
+        switch recognizer.state {
+        case .began, .changed:
+            mouse.pencilHover(pixels(recognizer.location(in: self)))
+        case .ended, .cancelled:
+            mouse.pencilHover(nil)
+        default:
+            break
+        }
     }
 
     /// The wheel turned, or a trackpad scrolled, over the view (Scroll).
@@ -2352,6 +2424,14 @@ private final class MouseObserver {
         case .exit:
             controller.hover(nil, slop)
         }
+    }
+
+    /// iOS: the Apple Pencil held over the view, at [position], or taken away
+    /// (null): a painting tool's brush shows where it would paint, as under
+    /// the mouse; nothing else answers it, as nothing does Android's stylus.
+    func pencilHover(_ position: CGPoint?) {
+        if position != nil && !controller.isPainting { return }
+        controller.hover(position, slop)
     }
 }
 

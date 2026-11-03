@@ -232,6 +232,12 @@
 	     the app's Documents/Inbox. -->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<!-- A mouse's and a trackpad's presses come as the pointer's own touches
+	     (UITouch.TouchType.indirectPointer), which the 3D view takes as the
+	     desktop takes a mouse's buttons (PlateView's mouseGesture()), and not as
+	     a finger's. -->
+	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
 	<!-- Firebase Analytics and Crashlytics collect nothing until Telemetry has read
 	     Stealth mode, which turns them off with every other online request. -->
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>

@@ -130,6 +130,7 @@ private struct OrcaButtonBody: ButtonStyle {
             .padding(metrics.padding)
             .frame(minWidth: metrics.minWidth, maxWidth: fillsWidth ? .infinity : nil, minHeight: metrics.minHeight)
             .background(colors.background, in: RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .circular))
+            .orcaHoverEffect(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .circular))
             .orcaMinimumTouchTarget()
     }
 }
@@ -232,6 +233,7 @@ private struct SplitButtonPart: ButtonStyle {
             .frame(maxHeight: .infinity)
             .background(colors.background)
             .contentShape(Rectangle())
+            .orcaHoverEffect(Rectangle())
     }
 }
 
@@ -328,6 +330,7 @@ private struct OrcaIconButtonBody: ButtonStyle {
             .frame(width: theme.dimensions.icon, height: theme.dimensions.icon)
             .frame(width: 26, height: 26)
             .background(configuration.isPressed ? colors.buttonBackground : Color.clear, in: theme.shapes.control)
+            .orcaHoverEffect(theme.shapes.control)
             .orcaMinimumTouchTarget()
     }
 }
@@ -366,6 +369,7 @@ private struct OrcaOutlinedButtonBody: ButtonStyle {
             .frame(height: theme.dimensions.controlHeight)
             .background(enabled ? colors.window : colors.controlDisabledBackground, in: theme.shapes.control)
             .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
+            .orcaHoverEffect(theme.shapes.control)
             .orcaMinimumTouchTarget()
     }
 }

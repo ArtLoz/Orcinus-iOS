@@ -9,11 +9,27 @@ public struct OrcaPlainButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
+            .orcaHoverEffect(Rectangle())
     }
 }
 
 extension ButtonStyle where Self == OrcaPlainButtonStyle {
     public static var orcaPlain: OrcaPlainButtonStyle { OrcaPlainButtonStyle() }
+}
+
+extension View {
+    /// iOS: iPadOS's highlight of the control the pointer is over, in `shape`,
+    /// as the system's own buttons show it. OrcaSlicer's controls answer a
+    /// mouse with their hovered colours on the desktop; the Android version's
+    /// show no hover, as Compose's clickable without an indication shows none.
+    public func orcaHoverEffect(_ shape: some Shape) -> some View {
+        #if os(iOS)
+        self.contentShape(.hoverEffect, shape)
+            .hoverEffect(.highlight)
+        #else
+        self
+        #endif
+    }
 }
 
 extension View {
