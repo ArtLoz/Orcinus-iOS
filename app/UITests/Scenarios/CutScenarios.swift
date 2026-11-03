@@ -287,9 +287,24 @@ final class CutScenarios: ToolScenarioCase {
 
     // MARK: Helpers
 
+    /// OrcaSlicer offers no Cut in the Simple mode (GLGizmoCut3D's
+    /// on_is_activable()), which a fresh install starts in: the scenarios passed
+    /// on simulators the settings scenarios had left in the Expert mode. The
+    /// process tab's switch goes to the Advanced mode when the tool is missing.
+    @MainActor
+    func leaveSimpleMode() {
+        guard !app.buttons["Cut"].waitForExistence(timeout: 3) else { return }
+        let driver = SettingsScenarioDriver(self)
+        driver.openSidebar()
+        driver.chooseMode("Advanced")
+        driver.closeSidebar()
+        settle()
+    }
+
     /// The cut tool opened on the selected copy, its window shown.
     @MainActor
     func openCut() {
+        leaveSimpleMode()
         tapToolbarButton("Cut")
         XCTAssertTrue(app.staticTexts["Cut"].waitForExistence(timeout: 10), "The Cut window opens")
         XCTAssertTrue(app.staticTexts["Cut position"].waitForExistence(timeout: 10), "The window describes the plane")

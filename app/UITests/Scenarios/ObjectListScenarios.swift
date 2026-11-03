@@ -442,8 +442,9 @@ extension SettingsScenarioDriver {
         let menu = app.collectionViews.firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "No menu is open", file: file, line: line)
         if let name { snapshot(name) }
-        // A tablet's menu: the driver's own pick.
-        if window.frame.width >= 600 {
+        // A tablet's menu, or a phone's with no keyboard over it: the driver's own
+        // pick. iOS 27 takes the quick flick below for a pick at the row it ends on.
+        if window.frame.width >= 600 || !app.keyboards.firstMatch.exists {
             pickMenuItem(title, file: file, line: line)
             return
         }

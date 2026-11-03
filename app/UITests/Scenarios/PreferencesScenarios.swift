@@ -112,6 +112,8 @@ final class PreferencesScenarios: XCTestCase {
         // its compatible printers narrowed, saved, and left by the Klipper printer.
         driver.closePage("Preferences")
         driver.openPresetPage(1, "Filament")
+        // A fresh install starts in the Simple mode, which has no Dependencies page.
+        driver.chooseMode("Expert")
         driver.openPage("Dependencies")
         driver.tap(driver.button("All"))
         let printers = driver.app.navigationBars["Compatible printers"]
