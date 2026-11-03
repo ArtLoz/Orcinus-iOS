@@ -1367,11 +1367,11 @@ struct PrepareScreen: View {
         }
         // PlaterDropTarget: documents another app drags onto the 3D view (split screen, a desktop
         // mode). The copy under the drop is the one a ray through it hits nearest the camera.
-        .dropDestination(for: URL.self) { urls, location in
-            // The documents of another app are readable while the activity holds the drop's permissions.
-            // iOS: while the references the app's root makes of them keep their access.
-            let documents = urls.map { documentReference($0).value }
-            if documents.isEmpty { return false }
+        //
+        // iOS: the drop's items give their files (DroppedFiles), the Files app's where they lie,
+        // which come in once loaded; the copy under the drop is found as it is dropped.
+        .onDrop(of: DroppedFiles.types, isTargeted: nil) { providers, location in
+            if providers.isEmpty { return false }
             // The view's pixels, as the camera takes them.
             let at = CGPoint(x: location.x * displayScale, y: location.y * displayScale)
             let eye = viewCamera.eye()?.position
@@ -1383,7 +1383,15 @@ struct PrepareScreen: View {
                 }
                 return distance(first.surface) < distance(second.surface)
             }
-            onDropFiles(documents, hit?.copy, hit?.surface, hit == nil ? viewCamera.bedPoint(at) : nil)
+            let bedPoint = hit == nil ? viewCamera.bedPoint(at) : nil
+            let items = DroppedFiles.Items(providers)
+            Task { @MainActor in
+                // The documents of another app are readable while the activity holds the drop's permissions.
+                // iOS: while the references the app's root makes of them keep their access.
+                let documents = await DroppedFiles.load(items).map { documentReference($0).value }
+                if documents.isEmpty { return }
+                onDropFiles(documents, hit?.copy, hit?.surface, bedPoint)
+            }
             return true
         }
     }
