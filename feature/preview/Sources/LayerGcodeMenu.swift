@@ -369,7 +369,7 @@ private struct JumpToLayerForm: View {
                 .font(theme.typography.body14)
             OrcaTextField(text, onValueChange: { value in text = digitsOf(value).take(6) })
                 // KeyboardType.Number with ImeAction.Done.
-                .keyboardType(.numberPad)
+                .orcaNumberKeyboard(.numberPad)
                 .submitLabel(.done)
                 .onSubmit { if let number { onJump(number - 1) } }
                 .frame(maxWidth: .infinity)

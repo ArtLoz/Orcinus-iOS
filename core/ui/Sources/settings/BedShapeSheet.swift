@@ -449,7 +449,7 @@ extension View {
     /// return key, which goes to the next field.
     fileprivate func millimetres() -> some View {
         #if os(iOS)
-        keyboardType(.numbersAndPunctuation)
+        orcaNumberKeyboard(.numbersAndPunctuation)
             .submitLabel(.next)
         #else
         self

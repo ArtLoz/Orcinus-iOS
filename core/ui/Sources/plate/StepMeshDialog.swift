@@ -255,7 +255,7 @@ private struct DeflectionRow: View {
                 .frame(maxWidth: .infinity)
                 OrcaTextField(deflection.text, onValueChange: deflection.onText)
                     #if os(iOS)
-                    .keyboardType(.numbersAndPunctuation)
+                    .orcaNumberKeyboard(.numbersAndPunctuation)
                     #endif
                     .submitLabel(.done)
                     .onSubmit { focus.wrappedValue = nil }

@@ -11,7 +11,7 @@ import Synchronization
 /// edit `onValueChange` turns down goes back to `value` (iOS: FieldAnswers says
 /// when the field reads the answer). The Android version's
 /// keyboardOptions and keyboardActions are the field's modifiers, which reach
-/// it inside, as `.keyboardType(.decimalPad)`, `.submitLabel(.done)` and
+/// it inside, as `.orcaNumberKeyboard(.decimalPad)`, `.submitLabel(.done)` and
 /// `.onSubmit { … }`. `textStyle` nil is the theme's body14.
 public struct OrcaTextField<Trailing: View>: View {
     private let value: String
@@ -106,6 +106,9 @@ public struct OrcaTextField<Trailing: View>: View {
         .onTapGesture {
             if enabled { focused = true }
         }
+        #if os(iOS)
+        .onAppear { NumberKeyboardTraits.install() }
+        #endif
     }
 }
 
@@ -129,6 +132,50 @@ extension OrcaTextField where Trailing == EmptyView {
         _answers = State(initialValue: FieldAnswers(value))
     }
 }
+
+#if os(iOS)
+extension View {
+    /// KeyboardOptions(keyboardType = KeyboardType.Number or Decimal) of an
+    /// OrcaTextField: iOS's keyboard `type`, which suggests and corrects
+    /// nothing, as Android's keyboards of numbers do. iOS's keyboard of numbers
+    /// and punctuation, and a tablet's of numbers, have the letters too, with
+    /// the bar of suggested words over the keys, the corrections of text and
+    /// the smart dashes and quotes ("1--2" became "1–2", '3' became ‘3’): they
+    /// are off (the dashes and quotes by NumberKeyboardTraits).
+    public func orcaNumberKeyboard(_ type: UIKeyboardType) -> some View {
+        keyboardType(type)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+    }
+}
+
+/// iOS: SwiftUI's TextField has no setting of the smart dashes and quotes, and
+/// `autocorrectionDisabled()` leaves them on: once an OrcaTextField has shown,
+/// a field of a keyboard of numbers has them turned off as it begins editing,
+/// and its keyboard takes them anew.
+@MainActor
+private enum NumberKeyboardTraits {
+    private static var installed = false
+    private static let numberKeyboards: Set<UIKeyboardType> = [.numberPad, .decimalPad, .numbersAndPunctuation]
+
+    static func install() {
+        if installed { return }
+        installed = true
+        NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification, object: nil, queue: .main) { note in
+            // Posted on the main queue, by the field of the main thread.
+            nonisolated(unsafe) let object = note.object
+            MainActor.assumeIsolated {
+                guard let field = object as? UITextField, numberKeyboards.contains(field.keyboardType) else { return }
+                if field.smartDashesType == .no && field.smartQuotesType == .no { return }
+                field.smartDashesType = .no
+                field.smartQuotesType = .no
+                field.smartInsertDeleteType = .no
+                field.reloadInputViews()
+            }
+        }
+    }
+}
+#endif
 
 /// iOS: when an OrcaTextField reads its caller's answer to an edit.
 ///

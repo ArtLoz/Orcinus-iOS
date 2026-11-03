@@ -4106,7 +4106,7 @@ struct PositionField: View {
         let shown = imguiFormat(format, value)
         // The small font of OrcaSlicer's gizmo windows keeps -9999.99 visible.
         OrcaTextField(text, onValueChange: { text = $0 }, textStyle: theme.typography.body12)
-            .keyboardType(.numbersAndPunctuation)
+            .orcaNumberKeyboard(.numbersAndPunctuation)
             .submitLabel(.done)
             .onSubmit {
                 apply(shown)

@@ -196,7 +196,7 @@ private struct MeasureScaleContent: View {
             confirm: DialogButton(catalog.translate("Scale all", context: "Verb"), enabled: value != nil, action: scale)
         ) {
             OrcaTextField(text, onValueChange: { text = $0 }, unit: catalog.translate(imperial ? "in" : "mm"))
-                .keyboardType(.numbersAndPunctuation)
+                .orcaNumberKeyboard(.numbersAndPunctuation)
                 .submitLabel(.done)
                 .onSubmit(scale)
         }

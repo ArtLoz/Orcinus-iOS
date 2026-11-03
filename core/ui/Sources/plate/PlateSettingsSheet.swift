@@ -409,7 +409,7 @@ private struct LayerField: View {
             onChange(text.toIntOrNull().flatMap { $0 >= LayerSequence.firstLayer ? min($0, LayerSequence.endLayer - 1) : nil } ?? -1)
         })
         #if os(iOS)
-        .keyboardType(.numberPad)
+        .orcaNumberKeyboard(.numberPad)
         #endif
         .focused($focused)
         .onChange(of: focused) { _, isFocused in

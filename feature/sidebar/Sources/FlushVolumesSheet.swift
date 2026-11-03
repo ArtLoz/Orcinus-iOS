@@ -118,7 +118,7 @@ private struct FlushVolumesContent: View {
                         multipliers.getOrNull(nozzle) ?? "1.00",
                         onValueChange: { typed in multipliers = replaced(multipliers, nozzle, typed) }
                     )
-                    .keyboardType(.decimalPad)
+                    .orcaNumberKeyboard(.decimalPad)
                     .submitLabel(.done)
                     .frame(width: 120)
                 }
@@ -151,7 +151,7 @@ private struct FlushVolumesContent: View {
                                             cells.getOrNull(at) ?? "0",
                                             onValueChange: { typed in cells = replaced(cells, at, typed) }
                                         )
-                                        .keyboardType(.numberPad)
+                                        .orcaNumberKeyboard(.numberPad)
                                         .submitLabel(.next)
                                         .padding(.horizontal, 2)
                                         .frame(width: cellWidth)

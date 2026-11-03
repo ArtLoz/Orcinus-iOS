@@ -101,7 +101,7 @@ private struct LayerRangeContent: View {
                             unit: SidebarStrings.objectRangeUnit
                         )
                         // KeyboardType.Decimal with ImeAction.Done: iOS's decimal pad has no Done key.
-                        .keyboardType(.numbersAndPunctuation)
+                        .orcaNumberKeyboard(.numbersAndPunctuation)
                         .submitLabel(.done)
                         .onSubmit(apply)
                         .focused($focus, equals: isBottom ? .bottom : .top)

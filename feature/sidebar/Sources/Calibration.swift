@@ -425,7 +425,7 @@ private struct NumberField: View {
                 },
                 unit: unit
             )
-            .keyboardType(.decimalPad)
+            .orcaNumberKeyboard(.decimalPad)
             .frame(width: 140)
         }
     }
@@ -884,7 +884,7 @@ private struct RangeFields: View {
             },
             unit: unit
         )
-        .keyboardType(.decimalPad)
+        .orcaNumberKeyboard(.decimalPad)
         .frame(maxWidth: .infinity)
     }
 }
@@ -1394,7 +1394,7 @@ private struct ListField: View {
                     onValueChange: { text in onChange(Compose.filtered(text) { Compose.isKotlinDigit($0) || $0 == "," }) },
                     enabled: enabled
                 )
-                .keyboardType(.numbersAndPunctuation)
+                .orcaNumberKeyboard(.numbersAndPunctuation)
                 .frame(width: 140)
             }
             Text(hint)
@@ -1447,7 +1447,7 @@ private struct TemperatureField: View {
                 unit: unit,
                 enabled: enabled
             )
-            .keyboardType(.numberPad)
+            .orcaNumberKeyboard(.numberPad)
             .focused($focused)
             .onChange(of: focused) { wasFocused, isFocused in
                 if wasFocused && !isFocused { onLeave() }

@@ -870,7 +870,7 @@ private struct NumberOfInstancesContent: View {
                 .font(theme.typography.body14)
             OrcaTextField(text, onValueChange: { value in text = String(value.filter(\.isKotlinDigit)).take(4) })
                 #if os(iOS)
-                .keyboardType(.numberPad)
+                .orcaNumberKeyboard(.numberPad)
                 #endif
                 .submitLabel(.done)
                 .onSubmit { if let number { onConfirm(number) } }
@@ -955,7 +955,7 @@ private struct CloneContent: View {
                 .font(theme.typography.body14)
             OrcaTextField(text, onValueChange: { value in text = String(value.filter(\.isKotlinDigit)).take(4) })
                 #if os(iOS)
-                .keyboardType(.numberPad)
+                .orcaNumberKeyboard(.numberPad)
                 #endif
                 .submitLabel(.done)
                 .onSubmit { if let count { onClone(count, arrange) } }
