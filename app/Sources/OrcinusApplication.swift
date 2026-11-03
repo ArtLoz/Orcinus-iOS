@@ -213,6 +213,9 @@ final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
         guard window == nil else { return }
         // Windows another scene delegate made before this one took the scene.
         for other in scene.windows { other.isHidden = true }
+        // MainActivity's singleTask: a file another app opens or shares comes to a window the app
+        // has, as the desktop app keeps one window, where iPadOS would make a window of its own for it.
+        scene.activationConditions.prefersToActivateForTargetContentIdentifierPredicate = NSPredicate(value: true)
         // iOS: the documents of the launch argument -OrcinusOpen, which the simulator's scenarios open their models with.
         openedDocuments.value = OrcinusRoot.launchDocuments(application.container)
         let window = UIWindow(windowScene: scene)
