@@ -22,7 +22,16 @@ done
 frameworks=()
 for platform in simulator device; do
     "$repo/scripts/engine.sh" --stage engine --platform "$platform" --target OrcaEngine ${engine_args[@]+"${engine_args[@]}"}
-    frameworks+=(-framework "$repo/engine/build/engine-ios-$platform/OrcaEngine.framework")
+    framework="$repo/engine/build/engine-ios-$platform/OrcaEngine.framework"
+    # The framework's symbols for crash reports, which the XCFramework carries
+    # and an archive keeps beside the app's: Crashlytics and Xcode's Organizer
+    # name the engine's frames with them. The engine is built without debug
+    # information (dsymutil says so), so the dSYM holds the symbol table: the
+    # functions, without their lines.
+    dsym="$framework.dSYM"
+    rm -rf "$dsym"
+    xcrun dsymutil "$framework/OrcaEngine" -o "$dsym"
+    frameworks+=(-framework "$framework" -debug-symbols "$dsym")
 done
 
 output="$repo/slicing/Frameworks/OrcaEngine.xcframework"

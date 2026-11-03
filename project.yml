@@ -136,7 +136,10 @@ targets:
         # The public repository with the source code of this build, which the
         # About page shows (app/Info.plist's OrcinusSourceURL): the Android
         # version's orcinus.sourceUrl. The GNU AGPL obliges whoever distributes
-        # the app to offer its source; empty for a build of one's own.
+        # the app to offer its source; empty for a build of one's own. An
+        # archive needs an https:// address ("Check the source code address"):
+        # set it here or pass ORCINUS_SOURCE_URL=https://... to xcodebuild.
+        # The Android version's address is not this build's source.
         ORCINUS_SOURCE_URL: ""
         TARGETED_DEVICE_FAMILY: "1,2"
         # OpenGL ES is deprecated on iOS; the app draws with it on purpose.
@@ -153,18 +156,59 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+      configs:
+        # The symbols of a release in a dSYM beside it, which an archive keeps
+        # and Crashlytics receives ("Upload symbols to Crashlytics").
+        Release:
+          DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
     scheme:
       testTargets:
         - OrcinusUITests
+    preBuildScripts:
+      # The Android version's checkSourceUrl, which stops a release build that
+      # would not tell its users where its source code is. Here an archive
+      # (ACTION=install) stops; a Release build only warns, so it can be built
+      # and tried before the public repository exists.
+      - name: Check the source code address
+        basedOnDependencyAnalysis: false
+        script: |
+          if printf '%s' "$ORCINUS_SOURCE_URL" | grep -Eqx 'https://[^[:space:]"\\]+'; then
+            exit 0
+          fi
+          message="ORCINUS_SOURCE_URL is not the https:// address of the public repository with this build's source code (now: '$ORCINUS_SOURCE_URL'), which the GNU AGPL obliges a distributed build to offer and the About page shows. Set it in project.yml or pass ORCINUS_SOURCE_URL=https://... to xcodebuild."
+          if [ "$ACTION" = "install" ]; then
+            echo "error: $message"
+            exit 1
+          elif [ "$CONFIGURATION" = "Release" ]; then
+            echo "warning: $message An archive fails without it."
+          fi
     postBuildScripts:
       # An archive that has the Firebase configuration sends its symbols, so its
       # crash reports read with names, as the Android version's release build
-      # uploads its native symbols.
+      # uploads its native symbols: the app's dSYM, and the engine's, which
+      # OrcaEngine.xcframework carries (scripts/package-engine.sh) and Xcode
+      # puts beside it. The phase runs in archives only; its inputs make Xcode
+      # run it after the app's dSYM is written.
       - name: Upload symbols to Crashlytics
         basedOnDependencyAnalysis: false
+        runOnlyWhenInstalling: true
+        inputFiles:
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist
+          - $(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)
         script: |
-          if [ "$ACTION" = "install" ] && [ -f "$SRCROOT/app/GoogleService-Info.plist" ]; then
-            "${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
+          if [ ! -f "$SRCROOT/app/GoogleService-Info.plist" ]; then
+            echo "note: no app/GoogleService-Info.plist: no symbols sent to Crashlytics"
+            exit 0
+          fi
+          crashlytics="${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics"
+          "$crashlytics/run" || exit $?
+          engine="$DWARF_DSYM_FOLDER_PATH/OrcaEngine.framework.dSYM"
+          if [ -d "$engine" ]; then
+            "$crashlytics/upload-symbols" -gsp "$SRCROOT/app/GoogleService-Info.plist" -p ios "$engine"
+          else
+            echo "warning: no $engine: the engine's frames of crash reports stay without names (scripts/package-engine.sh makes it)"
           fi
     postCompileScripts:
       # The Firebase project's configuration, which the published builds have
