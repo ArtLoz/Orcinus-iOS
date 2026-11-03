@@ -154,12 +154,21 @@ struct NoticeScreen: View {
                     if license.paragraphs.isEmpty, let url = license.url {
                         BodyText(AboutStrings.licenseLinkOnly(url))
                     }
-                    ForEach(license.paragraphs.indices, id: \.self) { paragraph in
-                        BodyText(license.paragraphs[paragraph], small: true)
+                    // The page's LazyVStack needs ids unique across all its rows: with
+                    // each license's paragraphs numbered from 0, a second license
+                    // showed the first one's paragraphs (glad's after Apache's).
+                    ForEach(license.paragraphs.indices.map { ParagraphId(license: index, paragraph: $0) }, id: \.self) { id in
+                        BodyText(license.paragraphs[id.paragraph], small: true)
                     }
                 }
             }
         }
+    }
+
+    /// A paragraph's row: the license it belongs to and its place in it.
+    private struct ParagraphId: Hashable {
+        let license: Int
+        let paragraph: Int
     }
 }
 
