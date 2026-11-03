@@ -79,6 +79,33 @@ final class IntegrationScenarios: XCTestCase {
         m9Snapshot("m9-open-5-shared")
     }
 
+    /// A slice goes on while the app is left for the Home Screen, as the
+    /// slicing service goes on with its notification: on iOS 26 the system
+    /// shows its progress ("Slicing: 20mm_cube") while it runs it
+    /// (ContinuedWork), which the test reports, as a simulator may not run it.
+    @MainActor
+    func test4ASliceGoesOnOnceTheAppIsLeft() throws {
+        let app = self.app
+        app.launchArguments = ["-OrcinusOpen", Fixtures.path("upstream/OrcaSlicer/tests/data/20mm_cube.obj")]
+        app.launch()
+        app.ready()
+        m9ExpectOnThePlate("20mm_cube.obj")
+        let slice = app.buttons["Slice plate"]
+        slice.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let progress = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Slicing'")).firstMatch
+        let shown = progress.waitForExistence(timeout: 15)
+        print("M9: the system shows the slice's progress: \(shown)\(shown ? " (\(progress.label))" : "")")
+        m9Snapshot("m9-background-1-home-screen")
+        app.activate()
+        // The slice has gone through: the workspace shows its preview.
+        let preview = app.buttons["Preview"]
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: preview)
+        waitForExpectations(timeout: 120)
+        m9Snapshot("m9-background-2-sliced")
+    }
+
     /// The model `name` is on the plate of the Prepare tab, selected, and the plate can be sliced.
     @MainActor
     private func m9ExpectOnThePlate(_ name: String) {

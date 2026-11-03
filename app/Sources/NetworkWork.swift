@@ -11,10 +11,11 @@
 //   without a digest login or a CA file) goes through the background URLSession
 //   (BackgroundUploads, AppNetwork.swift), which the system carries on while
 //   the app is suspended and which wakes the app when it ends.
-// There is no notification with the upload's progress and its Cancel button
-// (PrintHostUploadNotification): the queue's dialog shows both in the app.
-// BGContinuedProcessingTask of iOS 26, with the system's progress and its
-// Cancel, comes with stage M9.
+// The upload's notification with its progress and its Cancel button
+// (PrintHostUploadNotification) is, on iOS 26, the system's continued
+// processing task (UploadBackgroundTask, ContinuedWork.swift), which also lets
+// the uploads run on in the background; before iOS 26 the queue's dialog
+// shows both in the app alone.
 
 import UIKit
 

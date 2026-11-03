@@ -238,6 +238,14 @@
 	     a finger's. -->
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- A slice and an upload to a printer go on once the app is left, with the
+	     system's progress and its Cancel, as the Android version's slicing and
+	     network services do with their notifications (ContinuedWork.swift, iOS 26). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).slicing.*</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).upload.*</string>
+	</array>
 	<!-- Firebase Analytics and Crashlytics collect nothing until Telemetry has read
 	     Stealth mode, which turns them off with every other online request. -->
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>

@@ -146,10 +146,13 @@ final class AppContainer: AboutViewModelFactory {
         // "Auto backup", and the restore of a project an earlier run left.
         projectBackup.start()
         // iOS: a slice goes on for a while in the background, as the slicing service's does.
-        slicingBackgroundTask.start(observePlate: observePlate, scope: applicationScope)
+        slicingBackgroundTask.start(observePlate: observePlate, cancelSlicing: cancelPlateSlicing, scope: applicationScope)
+        // iOS: the network service's notification of the uploads.
+        uploadBackgroundTask.start(queue: printHostQueue, scope: applicationScope)
     }
 
     private let slicingBackgroundTask = SlicingBackgroundTask()
+    private let uploadBackgroundTask = UploadBackgroundTask()
 
     let observePlate: ObservePlateUseCase
     // GLCanvas3D's arrange options, which the app configuration keeps.
