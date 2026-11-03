@@ -366,8 +366,8 @@
       "ios": [
         "core/designsystem/Sources/component/Canvas.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "Подсказки инструментов (tooltip, LocalCanvasToolbarVertical) и курсор «рука» — n/a на iOS. Ошибка Kotlin (перенесено): вертикальная панель меряет разделитель как size × 12, и вертикальная черта seperator.svg рисуется коротким штрихом."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Подсказки инструментов (tooltip, LocalCanvasToolbarVertical) и курсор «рука» — n/a на iOS. Ошибка Kotlin (перенесено): вертикальная панель меряет разделитель как size × 12, и вертикальная черта seperator.svg рисуется коротким штрихом. Рябь (7e6e2101): инструменты холста и круглые кнопки — круг; «More», ссылка уведомления и Cancel прогресса — форма control."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
       "module": "core/designsystem",
@@ -406,8 +406,8 @@
       "ios": [
         "core/designsystem/Sources/component/Interaction.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "orcaClickable и orcaSelectable — стиль кнопки OrcaPlainButtonStyle; minimumInteractiveComponentSize — orcaMinimumTouchTarget()."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "orcaClickable и orcaSelectable — стиль кнопки OrcaPlainButtonStyle; minimumInteractiveComponentSize — orcaMinimumTouchTarget(). Рябь (7e6e2101): OrcaRipple, OrcaClickableButtonStyle (clickable, clickable(in:), iconClickable), indication(_:in:) по нажатию orcaPlain; круг расходится из середины, а не от пальца. Menu передаёт стиль кнопки своим пунктам, поэтому у меню остаётся orcaPlain с indication() на подписи."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Legend.kt": {
       "module": "core/designsystem",
@@ -424,8 +424,8 @@
       "ios": [
         "core/designsystem/Sources/component/Menus.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "Меню — системные iOS (Menu, contextMenu): решение владельца; expanded, position и onDismissRequest берёт на себя iOS."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Меню — системные iOS (Menu, contextMenu): решение владельца; expanded, position и onDismissRequest берёт на себя iOS. leading: null (7e6e2101) — n/a: пункты меню выравнивает iOS."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Pages.kt": {
       "module": "core/designsystem",
@@ -434,8 +434,8 @@
         "core/designsystem/Sources/component/Pages.swift",
         "app/Sources/ui/OrcinusApp.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "OrcaPageTopBar заменён системной навигационной панелью в цветах панели вкладок (OrcaPage в app).",
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "OrcaPageTopBar заменён системной навигационной панелью в цветах панели вкладок (OrcaPage в app). Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец.",
       "declarations": {
         "OrcaPageTopBar": "done",
         "OrcaListRow": "done",
@@ -461,7 +461,8 @@
       "ios": [
         "core/designsystem/Sources/component/Selection.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101): флажок, переключатель и бегунок — безграничная рябь радиуса 20; сегментный и режимный переключатели без ряби, как у Android."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Sheets.kt": {
       "module": "core/designsystem",
@@ -553,8 +554,8 @@
       "ios": [
         "core/designsystem/Sources/theme/Theme.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "OrcaTheme — значение окружения orcaTheme; роли Material — tint акцента для системных элементов."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "OrcaTheme — значение окружения orcaTheme; роли Material — tint акцента для системных элементов. Рябь (7e6e2101): цвет текста темы при 10 %, как RippleConfiguration и Material 3; тайминги RippleAnimation (75/225/150 мс)."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/theme/Type.kt": {
       "module": "core/designsystem",
@@ -1009,7 +1010,8 @@
       "ios": [
         "core/ui/Sources/plate/CanvasViewMenu.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/DailyTips.kt": {
       "module": "core/ui",
@@ -1017,7 +1019,8 @@
       "ios": [
         "core/ui/Sources/plate/DailyTips.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/LoadProgressDialog.kt": {
       "module": "core/ui",
@@ -1099,7 +1102,8 @@
       "ios": [
         "core/ui/Sources/plate/PlateStrip.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProfileUpdateDialog.kt": {
       "module": "core/ui",
@@ -1326,7 +1330,8 @@
       "ios": [
         "core/ui/Sources/settings/Printer3dOsSendPage.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PrinterConnectionSheet.kt": {
       "module": "core/ui",
@@ -3260,8 +3265,8 @@
       "ios": [
         "feature/home/Sources/HomeScreen.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "iOS: «Открыть с помощью» Android — Quick Look; долгое нажатие на недавнем файле — контекстное меню iOS."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "iOS: «Открыть с помощью» Android — Quick Look; долгое нажатие на недавнем файле — контекстное меню iOS. Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/HomeViewModel.kt": {
       "module": "feature/home",
@@ -3768,7 +3773,8 @@
       "ios": [
         "feature/prepare/Sources/BrimEarsPanel.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/CutPanel.kt": {
       "module": "feature/prepare",
@@ -4864,8 +4870,8 @@
       "ios": [
         "feature/project/Sources/ProjectScreen.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "iOS: AnnotatedString.fromHtml — свой разбор тегов, которые оставляет Compose (заголовки без увеличения, без маркеров списков, без <img>; курсива нет — у Inter нет курсивного начертания). Ошибки Kotlin: KDoc ProjectRoute называет несуществующий [shown]; FileImage не учитывает EXIF-поворот; в тёмной теме «Set as cover» и «Rename» плохо читаются (как в Android)."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "iOS: AnnotatedString.fromHtml — свой разбор тегов, которые оставляет Compose (заголовки без увеличения, без маркеров списков, без <img>; курсива нет — у Inter нет курсивного начертания). Ошибки Kotlin: KDoc ProjectRoute называет несуществующий [shown]; FileImage не учитывает EXIF-поворот; в тёмной теме «Set as cover» и «Rename» плохо читаются (как в Android). Рябь (7e6e2101) перенесена, кроме плитки файла (FileTile): кнопка вокруг неё поглотила бы Delete, Set as cover и Rename."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/ProjectViewModel.kt": {
       "module": "feature/project",
@@ -5388,7 +5394,8 @@
       "ios": [
         "feature/sidebar/Sources/ObjectList.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ObjectListSearch.kt": {
       "module": "feature/sidebar",
@@ -6078,7 +6085,8 @@
       "ios": [
         "render/scene/Sources/MeasureDimensionsOverlay.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeasureGizmo.kt": {
       "module": "render/scene",
