@@ -210,6 +210,8 @@ private struct BundleRow: View {
     let selected: Bool
     let onSelect: () -> Void
     let onMenu: () -> Void
+    /// combinedClickable's press, which the long press's own gesture reports.
+    @State private var pressed = false
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
@@ -244,8 +246,9 @@ private struct BundleRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(selected ? colors.accentSubtle : Color.clear)
         .contentShape(Rectangle())
+        .indication(pressed: pressed)
         .onTapGesture(perform: onSelect)
-        .onLongPressGesture(perform: onMenu)
+        .onLongPressGesture(perform: onMenu, onPressingChanged: { pressed = $0 })
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }

@@ -533,7 +533,7 @@ private struct SaveRadio: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .disabled(!enabled)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .padding(.top, 4)
@@ -672,7 +672,8 @@ private struct PresetChoiceRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .toggleStyle(RowToggleStyle())
+        // orcaClickable: the row shows no ripple.
+        .toggleStyle(RowToggleStyle(nil))
     }
 }
 

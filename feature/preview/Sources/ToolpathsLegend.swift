@@ -212,7 +212,7 @@ internal struct ToolpathsLegendPanel: View {
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.orcaPlain)
+            .buttonStyle(.clickable)
             if expanded {
                 // weight(1f, fill = false).verticalScroll(): as tall as the content, at most the room the panel leaves.
                 ScrollView {

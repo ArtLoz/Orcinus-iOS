@@ -100,7 +100,7 @@ private struct ExportConfigsContent: View {
                             .padding(.vertical, 2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .buttonStyle(.orcaPlain)
+                        .buttonStyle(.clickable)
                         .accessibilityAddTraits(option == kind ? .isSelected : [])
                     }
                     VStack(alignment: .leading, spacing: 0) {

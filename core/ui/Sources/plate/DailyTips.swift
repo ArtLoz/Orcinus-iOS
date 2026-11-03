@@ -84,7 +84,7 @@ public struct DailyTipsPanel: View {
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .buttonStyle(.orcaPlain)
+                    .buttonStyle(.clickable)
                     if expanded {
                         Text("\(DailyTips.current(hints.count) + 1)/\(hints.count)")
                             .foregroundStyle(colors.onCanvasPanel)
@@ -257,7 +257,7 @@ private struct Arrow: View {
             OrcaIconView(icon, size: 20)
                 .padding(4)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.iconClickable)
         .padding(.leading, 8)
     }
 }

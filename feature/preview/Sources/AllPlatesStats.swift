@@ -62,7 +62,7 @@ internal struct AllPlatesItem: View {
             .overlay(theme.shapes.control.strokeBorder(stats.selected ? colors.accent : Color.clear, lineWidth: 1))
             .contentShape(theme.shapes.control)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: theme.shapes.control))
         // A plate that cannot be sliced keeps the item from slicing them all.
         .disabled(!(enabled && stats.state != .failed))
         // Role.Tab of a plate bar whose plates are buttons too (PlateStrip), and the semantics' selected.

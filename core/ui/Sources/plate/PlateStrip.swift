@@ -74,7 +74,8 @@ public struct PlateStrip<Leading: View, ItemBackground: View>: View {
                     .overlay(theme.shapes.control.strokeBorder(selected ? colors.accent : Color.clear, lineWidth: 1))
                     .contentShape(theme.shapes.control)
                 }
-                .buttonStyle(.orcaPlain)
+                // The tile ripples within its rounded border.
+                .buttonStyle(.clickable(in: theme.shapes.control))
                 .disabled(!enabled)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityValue(locked.contains(index) ? lockedState : "")

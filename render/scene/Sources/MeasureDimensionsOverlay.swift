@@ -141,8 +141,7 @@ private struct DimensionLabelWindow: View {
                         .frame(width: CGFloat(editTouchSize), height: CGFloat(editTouchSize))
                         .contentShape(Rectangle())
                 }
-                // Compose's clickable() answers a press, as the plain style does.
-                .buttonStyle(.plain)
+                .buttonStyle(.iconClickable)
                 .accessibilityLabel(editDescription)
             }
         }

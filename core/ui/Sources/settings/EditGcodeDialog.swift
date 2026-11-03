@@ -490,19 +490,22 @@ private struct PlaceholderRow: View {
         .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
         .background(browser.selected == row.index ? colors.accentSelected : Color.clear)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        // combinedClickable(onClick, onDoubleClick): the row ripples; a placeholder's
+        // second tap inserts it, after the first has chosen it.
         if group {
-            line.onTapGesture {
+            Button {
                 if browser.expanded.contains(row.index) { browser.expanded.remove(row.index) } else { browser.expanded.insert(row.index) }
-            }
+            } label: { line }
+                .buttonStyle(.clickable)
         } else {
-            line
-                .onTapGesture(count: 2) {
-                    browser.selected = row.index
-                    onInsert(row.index)
-                }
-                .onTapGesture { browser.selected = row.index }
+            Button { browser.selected = row.index } label: { line }
+                .buttonStyle(.clickable)
+                .simultaneousGesture(
+                    TapGesture(count: 2).onEnded {
+                        browser.selected = row.index
+                        onInsert(row.index)
+                    }
+                )
         }
     }
 

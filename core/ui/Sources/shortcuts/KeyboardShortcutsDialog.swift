@@ -66,7 +66,7 @@ private struct KeyboardShortcutsContent: View {
                                         // The row's own colour, up to the window's leading edge, not under the bar.
                                         .background(index == selected ? colors.accentSelected : colors.sideTabBar, ignoresSafeAreaEdges: .leading)
                                 }
-                                .buttonStyle(.orcaPlain)
+                                .buttonStyle(.clickable)
                                 .accessibilityAddTraits(index == selected ? .isSelected : [])
                             }
                         }

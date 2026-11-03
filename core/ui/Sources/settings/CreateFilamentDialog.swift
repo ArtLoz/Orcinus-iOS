@@ -425,7 +425,7 @@ private struct RadioLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

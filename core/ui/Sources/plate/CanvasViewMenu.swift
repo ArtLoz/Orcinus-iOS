@@ -201,7 +201,7 @@ private struct RadioRow: View {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

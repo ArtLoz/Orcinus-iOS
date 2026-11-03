@@ -1440,7 +1440,7 @@ private struct FilamentColumn: View {
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .disabled(!enabled)
         .padding(.trailing, 4)
     }
@@ -1718,7 +1718,7 @@ private struct ObjectListRow: View {
                         .frame(width: 24)
                         .frame(minHeight: 40)
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.iconClickable)
                 .accessibilityLabel(expanded ? SidebarStrings.objectListCollapse : SidebarStrings.objectListExpand)
             } else {
                 Color.clear.frame(width: 24, height: 40)
@@ -1728,7 +1728,7 @@ private struct ObjectListRow: View {
                 Button(action: warning.onRepair) {
                     OrcaIconView(.objWarning, size: theme.dimensions.iconSmall)
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.iconClickable)
                 .disabled(!enabled)
                 .accessibilityLabel(warning.tooltip)
                 .padding(.trailing, 8)
@@ -1756,7 +1756,7 @@ private struct ObjectListRow: View {
                         .frame(minHeight: 40)
                     if let onCellClick = cell.onClick {
                         Button(action: onCellClick) { icon }
-                            .buttonStyle(.orcaPlain)
+                            .buttonStyle(.iconClickable)
                             .disabled(!enabled)
                             .accessibilityLabel(cell.description)
                     } else {
@@ -1781,7 +1781,7 @@ private struct ObjectListRow: View {
                 let description = catalog.translate("Click the icon to reset all settings of the object")
                 if let onResetSettings {
                     Button(action: onResetSettings) { lock }
-                        .buttonStyle(.orcaPlain)
+                        .buttonStyle(.iconClickable)
                         .disabled(!enabled)
                         .accessibilityLabel(description)
                 } else {

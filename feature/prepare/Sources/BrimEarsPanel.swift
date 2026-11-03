@@ -153,7 +153,7 @@ struct BrimEarsPanel: View {
                             .underline()
                             .foregroundStyle(colOrcaLink)
                     }
-                    .buttonStyle(.orcaPlain)
+                    .buttonStyle(.clickable(in: theme.shapes.control))
                     .padding(.leading, 16)
                     .padding(.top, 4)
                 }

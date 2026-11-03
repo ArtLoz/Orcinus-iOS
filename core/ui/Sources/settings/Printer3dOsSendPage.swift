@@ -83,7 +83,7 @@ struct Printer3dOsSendPage: View {
                                 OrcaIconView(.dropDown, tint: colors.textSide, size: theme.dimensions.iconSmall)
                                     .padding(.horizontal, 8)
                             }
-                            .buttonStyle(.orcaPlain)
+                            .buttonStyle(.iconClickable)
                             .accessibilityLabel(catalog.translate("Project:"))
                         })
                         .orcaPickerAnchor(projectAnchor)

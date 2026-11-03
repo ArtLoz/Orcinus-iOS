@@ -160,7 +160,7 @@ private struct MenuItem: View {
             .overlay(shape.strokeBorder(colors.border, lineWidth: 1))
             .contentShape(shape)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: shape))
     }
 }
 
@@ -191,6 +191,8 @@ private struct RecentFileItem: View {
                         .accessibilityHidden(true)
                     }
                     .clipShape(thumbnailShape)
+                    // The whole item takes the tap, and the picture, the card that shows, ripples.
+                    .indication(in: thumbnailShape)
                 Text(file.name)
                     .foregroundStyle(colors.text)
                     .font(theme.typography.body14)

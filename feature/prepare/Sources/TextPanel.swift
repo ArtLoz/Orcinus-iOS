@@ -693,6 +693,8 @@ private struct StyleSheetRow: View {
     @State private var dragged: CGFloat = 0
     /// The drag's translation at its last change, from which a change moves it.
     @State private var translation: CGFloat = 0
+    /// selectable's press: the finger down and not yet dragging the row.
+    @GestureState private var pressed = false
     @ScaledMetric(relativeTo: .body) private var sampleSize: CGFloat = 14
     @Environment(\.orcaTheme) private var theme
 
@@ -719,12 +721,16 @@ private struct StyleSheetRow: View {
         .frame(maxWidth: .infinity, minHeight: styleRowHeight, alignment: .leading)
         .background(selected ? colors.accentSelected : Color.clear)
         .contentShape(Rectangle())
+        .indication(pressed: pressed)
         .onTapGesture { onChoose(at) }
         .gesture(
             // The finger's own movement, as Compose's drag amounts are: the row
             // moving to its new place under the finger changes nothing of it.
             LongPressGesture()
                 .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+                .updating($pressed) { value, pressed, _ in
+                    if case .first(true) = value { pressed = true } else { pressed = false }
+                }
                 .onChanged { value in
                     guard case .second(true, let drag?) = value else { return }
                     dragged += drag.translation.height - translation
@@ -1361,7 +1367,7 @@ struct EmbossOperation: View {
                             .font(theme.typography.body12)
                     }
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable)
                 .disabled(!enabled)
                 .accessibilityAddTraits(type == operation.item ? .isSelected : [])
             }
@@ -1471,7 +1477,7 @@ private struct FontSheetContent: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(selected ? colors.accentSelected : Color.clear)
                         }
-                        .buttonStyle(.orcaPlain)
+                        .buttonStyle(.clickable)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }

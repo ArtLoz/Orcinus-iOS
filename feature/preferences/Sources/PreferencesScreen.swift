@@ -233,7 +233,7 @@ private struct PreferenceRow: View {
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.orcaPlain)
+            .buttonStyle(.clickable)
             Spacer()
                 .frame(width: 12)
             switch item {

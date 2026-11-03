@@ -3137,7 +3137,7 @@ private struct FilamentRemap: View {
             .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         if open {
             FlowRow(horizontalSpacing: 8, verticalSpacing: 8) {
                 ForEach(state.paintedFilaments.indices, id: \.self) { position in
@@ -4477,9 +4477,11 @@ private struct ModuleCanvasTool: View {
             if fitted {
                 OrcaIconView(image: image, tint: tint, size: theme.dimensions.iconLarge)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .indication(in: Circle())
             } else {
                 OrcaIconView(image: image, tint: tint, size: theme.dimensions.iconLarge)
                     .frame(width: 40, height: 40)
+                    .indication(in: Circle())
                     .orcaMinimumTouchTarget()
             }
         }
@@ -4542,7 +4544,7 @@ private struct FilamentSwatch: View {
                 .background(color)
                 .overlay(Rectangle().strokeBorder(chosen ? theme.colors.accent : theme.colors.border, lineWidth: chosen ? 2 : 1))
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
     }
 }
 

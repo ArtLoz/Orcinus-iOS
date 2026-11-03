@@ -262,7 +262,7 @@ private struct AccessoryRow: View {
             .frame(maxWidth: .infinity)
             .contentShape(theme.shapes.control)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: theme.shapes.control))
     }
 }
 
@@ -285,10 +285,12 @@ private struct Pictures: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 8) {
                         ForEach(files.indices, id: \.self) { index in
-                            FileImage(file: files[index], scale: .fit)
-                                .contentShape(Rectangle())
-                                .onTapGesture { viewed = files[index] }
-                                .containerRelativeFrame([.horizontal, .vertical])
+                            Button { viewed = files[index] } label: {
+                                FileImage(file: files[index], scale: .fit)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.clickable)
+                            .containerRelativeFrame([.horizontal, .vertical])
                         }
                     }
                     .scrollTargetLayout()
@@ -324,6 +326,7 @@ private struct Pictures: View {
                     FileImage(file: file, scale: .fit)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .contentShape(Rectangle())
+                        // A tap anywhere closes the picture; a ripple over the whole screen would only flash.
                         .onTapGesture { viewed = nil }
                         .presentationBackground(dialogScrim)
                 }
@@ -512,7 +515,7 @@ private struct AddFileTile: View {
             .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
             .contentShape(theme.shapes.control)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: theme.shapes.control))
     }
 }
 
@@ -560,7 +563,7 @@ private struct FileTile: View {
                         .padding(8)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable(in: Circle()))
                 .accessibilityLabel(catalog.translate("Delete"))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             }
@@ -604,7 +607,7 @@ private struct MaskButton: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
     }
 }
 

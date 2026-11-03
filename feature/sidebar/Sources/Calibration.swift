@@ -1068,7 +1068,7 @@ private struct ChoiceRow: View {
             }
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

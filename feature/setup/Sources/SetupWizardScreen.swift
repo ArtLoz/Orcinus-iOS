@@ -288,7 +288,7 @@ private struct PrinterCard: View {
             .overlay(shape.strokeBorder(checked ? colors.accent : colors.border, lineWidth: checked ? 2 : 1))
             .clipShape(shape)
         }
-        .toggleStyle(RowToggleStyle())
+        .toggleStyle(RowToggleStyle(in: shape))
     }
 }
 
@@ -799,16 +799,18 @@ private struct ToggleChip: View {
     var body: some View {
         if role == .checkbox {
             Toggle(isOn: Binding(get: { checked }, set: { _ in onClick() })) { chip }
-                .toggleStyle(RowToggleStyle())
+                .toggleStyle(RowToggleStyle(in: chipShape))
         } else {
             Button(action: onClick) { chip }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable(in: chipShape))
         }
     }
 
+    private var chipShape: RoundedRectangle { RoundedRectangle(cornerRadius: 16, style: .circular) }
+
     private var chip: some View {
         let colors = theme.colors
-        let shape = RoundedRectangle(cornerRadius: 16, style: .circular)
+        let shape = chipShape
         return Text(label)
             .foregroundStyle(checked ? colors.onAccent : colors.text)
             .font(theme.typography.body13)

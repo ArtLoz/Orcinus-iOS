@@ -184,7 +184,7 @@ struct AssemblyPaintToolbar: View {
                     .background(Color(.sRGB, red: Double(color.red), green: Double(color.green), blue: Double(color.blue), opacity: Double(color.alpha)))
                     .clipShape(theme.shapes.control)
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable(in: theme.shapes.control))
             }
         }
         .padding(4)
@@ -217,7 +217,7 @@ private struct AssemblyReturnButton: View {
             .frame(minHeight: 48)
             .orcaSurface(colors.canvasPanel, in: Capsule(style: .circular), elevation: 2)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: Capsule(style: .circular)))
     }
 }
 
