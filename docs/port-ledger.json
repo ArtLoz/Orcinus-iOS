@@ -4873,8 +4873,8 @@
       "ios": [
         "feature/project/Sources/ProjectViewModel.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
-      "note": "Ошибка Kotlin (перенесено): change() запускает по записи на каждое нажатие клавиши на Dispatchers.IO без порядка и без блокировки в ProjectInfoUseCase — быстрый ввод может сохранить и показать старое значение. Channel(BUFFERED) документов — ConflatedChannel."
+      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "note": "iOS: change() и reload() идут по очереди, а info.json пишется целиком через переименование. У Kotlin записи на каждое нажатие клавиши идут без порядка и блокировки и теряют поля (docs/android-bugs.md, 17). Channel(BUFFERED) документов — ConflatedChannel."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/navigation/ProjectNavigation.kt": {
       "module": "feature/project",

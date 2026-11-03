@@ -171,8 +171,18 @@ public final class ProjectViewModel {
         }
     }
 
+    /// iOS: the changes and reads of the information run one after another,
+    /// in the order they are made. Kotlin's change() launches each on
+    /// Dispatchers.IO with no order and no lock, and every key typed is one:
+    /// a write could read info.json while another rewrote it, take it for
+    /// empty and write back its own field alone, so the author, model name
+    /// and licence went once the description was typed (docs/android-bugs.md).
+    private var lastChange: Task<Void, Never>?
+
     private func change(_ action: @escaping @Sendable () async -> ProjectInfo) {
-        viewModelScope.launch { @MainActor [weak self] in
+        let previous = lastChange
+        lastChange = viewModelScope.launch { @MainActor [weak self] in
+            await previous?.value
             let info = await action()
             guard let self, !Task.isCancelled else { return }
             update { $0.info = info }
@@ -181,11 +191,7 @@ public final class ProjectViewModel {
 
     private func reload() {
         let projectInfo = self.projectInfo
-        viewModelScope.launch { @MainActor [weak self] in
-            let info = await projectInfo.read()
-            guard let self, !Task.isCancelled else { return }
-            update { $0.info = info }
-        }
+        change { await projectInfo.read() }
     }
 
     /// mutableState.update { }

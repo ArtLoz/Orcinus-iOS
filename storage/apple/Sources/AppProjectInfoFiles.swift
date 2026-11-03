@@ -220,7 +220,9 @@ public final class AppProjectInfoFiles: ProjectInfoFiles {
         guard JSONSerialization.isValidJSONObject(info),
               let data = try? JSONSerialization.data(withJSONObject: info, options: [.sortedKeys])
         else { return }
-        try? File(File(directory.value), Self.infoFile).writeText(String(decoding: data, as: UTF8.self))
+        // iOS: written whole, by a rename, so a read never meets the file
+        // emptied for its rewrite (Kotlin's writeText() truncates it first).
+        try? data.write(to: File(File(directory.value), Self.infoFile).url, options: .atomic)
     }
 
     private func folderOf(_ directory: ScenePath, _ folder: AuxiliaryFolder) -> File {
