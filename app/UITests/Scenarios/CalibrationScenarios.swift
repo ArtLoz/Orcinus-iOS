@@ -542,7 +542,7 @@ extension M7Steps {
 
     /// The field in the row of `label` given `text` in place of what it held.
     func calType(_ label: String, _ text: String, index: Int = 0) {
-        guard let field = calField(label, index: index) else {
+        guard let field = calRaise(label, index: index) else {
             XCTFail("The sheet has the field \(label)")
             return
         }
@@ -570,6 +570,32 @@ extension M7Steps {
             eventually(2) { value() == text }
         }
         XCTAssertEqual(value(), text, "\(label) holds what was typed")
+    }
+
+    /// The field in the row of `label`, clear of the keyboard a field above it
+    /// left up: a touch on a field the keyboard covers reaches the keyboard,
+    /// and the field before keeps the focus and the text typed next. The
+    /// sheet's list is pulled up, as the user scrolls it, until the field
+    /// stands above the keyboard and the bar of suggestions over its keys,
+    /// which XCUITest leaves out of the keyboard's frame.
+    func calRaise(_ label: String, index: Int = 0) -> XCUIElement? {
+        let keyboard = app.keyboards.firstMatch
+        // The top of the keyboard's bar of suggestions.
+        let top = { min(keyboard.frame.minY - 60, self.window.frame.height) }
+        for _ in 0..<4 {
+            guard let field = calField(label, index: index) else { return nil }
+            guard keyboard.exists, field.frame.maxY > top() else { return field }
+            print("MC \(label) under the keyboard: field \(field.frame), keyboard \(keyboard.frame)")
+            // In the sheet's margin right of the field, clear of its fields and choices.
+            let x = min(field.frame.maxX + 6, window.frame.width - 4)
+            let origin = window.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: x, dy: top() - 20))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: x, dy: top() - 220)), withVelocity: .default, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        let field = calField(label, index: index)
+        print("MC \(label) left under the keyboard: field \(field?.frame ?? .null), keyboard \(keyboard.frame)")
+        return field
     }
 
     /// The PA sheet's start, end and step.
