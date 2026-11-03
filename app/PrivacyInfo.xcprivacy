@@ -2,14 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- No tracking: no advertising, no data shared with data brokers. -->
+	<!-- No tracking: no advertising identifier (FirebaseAnalyticsCore, without
+	     GoogleAppMeasurementIdentitySupport and AdSupport), no identifier for vendor
+	     and no ad personalization signals (app/Info.plist), nothing shared with data
+	     brokers or combined with other companies' data. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<!-- What Firebase Crashlytics and Analytics send while Stealth mode is off
-	     (app/Sources/Telemetry.swift): crash reports and which pages are opened,
-	     neither linked to the user. -->
+	     (app/Sources/Telemetry.swift), none of it linked to the user: the app has no
+	     account of its own, sets no user ID and no user properties. Google
+	     Analytics (GoogleAppMeasurement) brings no privacy manifest of its own, so
+	     its data is declared here: the pages opened and the sessions, its app
+	     instance ID, and the general location it derives from masked IP addresses.
+	     Crashlytics, Firebase Installations and GoogleDataTransport declare theirs
+	     in their own manifests too. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
@@ -34,6 +42,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>
@@ -48,8 +57,77 @@
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
 	</array>
+	<!-- The required-reason APIs of the app's own code and the engine
+	     (OrcaEngine.framework, built from OrcaSlicer and its dependencies). The
+	     Firebase packages that have manifests declare theirs. No disk space API is
+	     reached: the engine's Boost.Filesystem space() and Open CASCADE's OSD_Disk
+	     are stripped from the framework. docs/release.md tells how to check again. -->
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<!-- stat/fstat/lstat in the engine (Boost.Filesystem, Boost.Iostreams,
+		     Open CASCADE, FreeType, OpenSSL, miniz, OpenCV: the profiles, the
+		     resources, the models and G-code the app works on) and in the app's
+		     File helpers (storage/apple, network/printhost): files of the app's
+		     container (C617.1) and documents the user picked or handed over
+		     (3B52.1). The Home tab shows when a recent project was last changed
+		     (DDA9.1, AppDocumentAccess.describe). -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+				<string>3B52.1</string>
+				<string>DDA9.1</string>
+			</array>
+		</dict>
+		<!-- ProcessInfo.systemUptime for the time between touches and of frames
+		     (render/scene, feature/prepare, feature/sidebar), mach_absolute_time in
+		     the engine (Boost.Chrono, OpenCV's tick count) for the time its steps
+		     take. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<!-- The app's own defaults: the language chosen in the app
+		     (AppleAppLanguage writes AppleLanguages of the app's domain). -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
