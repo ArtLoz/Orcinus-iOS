@@ -12,8 +12,9 @@
 # format, the 3D view's triangle tree and convex hull with their suite, the
 # libvgcode OpenGL ES patch, the modules' strings (strings.xml in
 # every language, which scripts/generate-strings.py turns into String
-# Catalogs), and the G-code comparison with desktop OrcaSlicer (scripts/golden).
-# The Android-only files of those directories (the JNI bridges, the logcat sink,
+# Catalogs), the G-code comparison with desktop OrcaSlicer (scripts/golden),
+# and the launcher icon (branding/icon.svg and the adaptive icon's layers, which
+# scripts/generate-app-icon.swift draws the app icon from). The Android-only files of those directories (the JNI bridges, the logcat sink,
 # the JNI library's build) are left out; the lock keeps their hashes, so a
 # change to the code the iOS version ports by hand shows. The copy is never
 # edited here: a change goes to the Android version first and comes back with
@@ -43,6 +44,10 @@ paths=(
     engine/patches
     ':(glob)**/src/main/res/values*/strings.xml'
     scripts/golden
+    branding/icon.svg
+    app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml
+    app/src/main/res/values/launcher_colors.xml
+    app/src/main/res/drawable/ic_launcher_foreground.xml
 )
 excluded=(
     slicing/native/src/main/cpp/native_bridge.cpp

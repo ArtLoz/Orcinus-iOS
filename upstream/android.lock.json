@@ -11,7 +11,11 @@
     "render/scene/src/test/cpp",
     "engine/patches",
     ":(glob)**/src/main/res/values*/strings.xml",
-    "scripts/golden"
+    "scripts/golden",
+    "branding/icon.svg",
+    "app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml",
+    "app/src/main/res/values/launcher_colors.xml",
+    "app/src/main/res/drawable/ic_launcher_foreground.xml"
   ],
   "excluded": [
     "slicing/native/src/main/cpp/native_bridge.cpp",
@@ -30,6 +34,8 @@
     "slicing/native/src/main/cpp/native_bridge.cpp": "d0c608f1a9d5a3a421d87bb933dc862ee2fa68707b773479fc3868c9716ab4c2"
   },
   "files": {
+    "app/src/main/res/drawable/ic_launcher_foreground.xml": "c413b03fb17b89c1208a8daa0c78a1b6a948dd009295ee53928947c708b8320a",
+    "app/src/main/res/mipmap-anydpi-v33/ic_launcher.xml": "12856628d52f96190795feb84fe4d32ee8b371c67ebb1ac3c6c25c2af05d3595",
     "app/src/main/res/values-ca/strings.xml": "67f3deeb3d3281515a30574571382dd8cb4964a18217470605714dfcd710bba3",
     "app/src/main/res/values-cs/strings.xml": "c5423a0648cb2ab8cb674e7d659c823ab1416a13efa1f1e29a9e4a9fd5d9edd2",
     "app/src/main/res/values-de/strings.xml": "8b06afc031e8b9bbca3e8f91056b5a5ad3d7f1dd2f43cdaf695d7aa1800364a8",
@@ -51,7 +57,9 @@
     "app/src/main/res/values-vi/strings.xml": "82f5bbd3ef39c96093cfe362e4ff5120282b4b1e3b3895403de24f810119d96c",
     "app/src/main/res/values-zh-rCN/strings.xml": "13f396a3c85373369804b45365ab38bedfeb5f1cc5226d6c5889d41735ca7829",
     "app/src/main/res/values-zh-rTW/strings.xml": "9a380bef5f96e55a6fe2196d1d096143a3d2b127b68381592fe88f17a6f4a3c4",
+    "app/src/main/res/values/launcher_colors.xml": "c6876e8098b7a3cb8c095a5922d8c4dc91a2a83d2ba3dfa914342c41403079b9",
     "app/src/main/res/values/strings.xml": "abc7de0f31c564c9932c6ba347e095d9d5d30350cf930c0b6c8eb6dfb149c059",
+    "branding/icon.svg": "deba16c217935f0664ff1501f0e76ad1dcef557da09639f4af44899080062e9b",
     "core/ui/src/main/res/values-ca/strings.xml": "19edda841bad0d463dbd333de081a5fe47ccc43b4d54c0a50de4ddba70b24565",
     "core/ui/src/main/res/values-cs/strings.xml": "92d9b64f301995c919236e09b09af5bb32f214e823cc7bcb8075a9e9e8c636ae",
     "core/ui/src/main/res/values-de/strings.xml": "c0e5a0973b8f128a77a62c33aa82a7494f47d9943ca5d6f54756617649e3ceb3",
