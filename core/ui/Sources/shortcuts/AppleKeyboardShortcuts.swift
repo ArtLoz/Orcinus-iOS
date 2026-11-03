@@ -285,3 +285,31 @@ private func typedKey(_ typed: Unicode.Scalar?) -> ShortcutKey? {
 private func singleScalar(_ characters: String) -> Unicode.Scalar? {
     characters.unicodeScalars.count == 1 ? characters.unicodeScalars.first : nil
 }
+
+/// The keys of a row of KBShortcutsDialog as OrcaSlicer writes them on a Mac,
+/// whose shortkey_ctrl_prefix() is "⌘+" and shortkey_alt_prefix() "⌥+", where
+/// the Android version writes them as off a Mac (OrcaKeyboardShortcuts.label()):
+/// the keyboards of an iPad are Apple's, and ⌘ is the app's Ctrl. Ctrl+Tab is
+/// Control's, "⌃+Tab", as iPadOS keeps ⌘Tab for itself.
+public func appleShortcutLabel(_ keys: ShortcutKeys) -> String {
+    switch keys {
+    case .words(let words):
+        let prefix = switch words.prefix {
+        case OrcaKeyboardShortcuts.ctrl: appleCommandPrefix
+        case OrcaKeyboardShortcuts.alt: appleOptionPrefix
+        default: words.prefix
+        }
+        return prefix + words.msgid
+    case .combo(let combo):
+        var label = ""
+        if combo.ctrl { label += combo.key == .tab ? appleControlPrefix : appleCommandPrefix }
+        if combo.alt { label += appleOptionPrefix }
+        if combo.shift { label += OrcaKeyboardShortcuts.shift }
+        label += OrcaKeyboardShortcuts.keyName(combo.key)
+        return label
+    }
+}
+
+private let appleCommandPrefix = "\u{2318}+"
+private let appleOptionPrefix = "\u{2325}+"
+private let appleControlPrefix = "\u{2303}+"

@@ -28,9 +28,9 @@ final class KeyboardShortcutsUITests: XCTestCase {
         let dialog = app.navigationBars["Keyboard Shortcuts"]
         app.typeKey("?", modifierFlags: [])
         XCTAssertTrue(dialog.waitForExistence(timeout: 5), "\"?\" shows the list of the shortcuts")
-        XCTAssertTrue(app.staticTexts["Ctrl+R"].exists, "The Global page's rows")
+        XCTAssertTrue(app.staticTexts["⌘+R"].exists, "The Global page's rows")
         app.buttons["Objects list"].tap()
-        XCTAssertTrue(app.staticTexts["Ctrl+K"].waitForExistence(timeout: 2), "The Objects list page's rows")
+        XCTAssertTrue(app.staticTexts["⌘+K"].waitForExistence(timeout: 2), "The Objects list page's rows")
         snapshot("shortcuts-1-dialog")
         // The dialog keeps the keys while it shows: the tab under it stays.
         app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: .control)

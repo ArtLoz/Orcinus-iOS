@@ -118,7 +118,8 @@ private struct ShortcutRows: View {
                     let row = group.rows[index]
                     HStack(alignment: .center, spacing: 20) {
                         // _(shortcut): the keys as a whole, which a catalogue translates when it names them alone ("Del", "Esc").
-                        Text(catalog.translate(OrcaKeyboardShortcuts.label(row.keys)))
+                        // iOS: as OrcaSlicer writes them on a Mac, with ⌘ for Ctrl (appleShortcutLabel()).
+                        Text(catalog.translate(appleShortcutLabel(row.keys)))
                             .foregroundStyle(colors.text)
                             // Body13 in bold is Head13.
                             .font(theme.typography.head13)
