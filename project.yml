@@ -129,8 +129,10 @@ targets:
       base:
         PRODUCT_NAME: Orcinus
         PRODUCT_BUNDLE_IDENTIFIER: app.orcinus.shadow
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        # The Android version's orcinus.versionName and orcinus.versionCode
+        # (gradle.properties), which the port follows.
+        MARKETING_VERSION: "0.1.2"
+        CURRENT_PROJECT_VERSION: "4"
         # The public repository with the source code of this build, which the
         # About page shows (app/Info.plist's OrcinusSourceURL): the Android
         # version's orcinus.sourceUrl. The GNU AGPL obliges whoever distributes
