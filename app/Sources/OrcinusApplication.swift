@@ -192,18 +192,32 @@ final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
     /// The scene's phase, which the content's views read as a SwiftUI scene's.
     private let phase = ScenePhaseValue()
 
+    /// The files handed over that the workspace has not taken yet.
+    private let openedDocuments = OpenedDocuments()
+
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        if let windowScene = scene as? UIWindowScene { connect(windowScene) }
+        if let windowScene = scene as? UIWindowScene { connect(windowScene, urlContexts: connectionOptions.urlContexts) }
     }
 
-    /// setContent(): the window of the scene shows the content.
-    func connect(_ scene: UIWindowScene) {
-        guard window == nil, let application = UIApplication.shared as? OrcinusApplication else { return }
+    /// onNewIntent(): files opened with the app or shared with it while the window is up.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        takeDocuments(URLContexts)
+    }
+
+    /// setContent(): the window of the scene shows the content. The files
+    /// [urlContexts] hands over, which the app was launched to open, are taken
+    /// as the window is built (takeDocuments(intent) of onCreate()).
+    func connect(_ scene: UIWindowScene, urlContexts: Set<UIOpenURLContext> = []) {
+        guard let application = UIApplication.shared as? OrcinusApplication else { return }
+        defer { takeDocuments(urlContexts) }
+        guard window == nil else { return }
         // Windows another scene delegate made before this one took the scene.
         for other in scene.windows { other.isHidden = true }
+        // iOS: the documents of the launch argument -OrcinusOpen, which the simulator's scenarios open their models with.
+        openedDocuments.value = OrcinusRoot.launchDocuments(application.container)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(
-            rootView: OrcinusRoot(container: application.container, shortcuts: shortcuts, phase: phase)
+            rootView: OrcinusRoot(container: application.container, shortcuts: shortcuts, phase: phase, documents: openedDocuments)
         )
         self.window = window
         window.makeKeyAndVisible()
@@ -216,6 +230,21 @@ final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
         application.container.setEngineLanguage(
             EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)
         )
+    }
+
+    /// takeDocuments(): the files another app opens with the app ("Open in",
+    /// a file of the Files app it is chosen for) or shares with it (the share
+    /// sheet's copy to the app), which the workspace loads as the desktop app
+    /// loads files handed over to it (GUI_App::MacOpenFiles()).
+    ///
+    /// iOS: a file opened in place comes with its access, which the reference
+    /// the app makes of it keeps (AppDocumentAccess); one copied for the app
+    /// lies in its Documents/Inbox. A URL that is no file's is none of them.
+    private func takeDocuments(_ contexts: Set<UIOpenURLContext>) {
+        guard let application = UIApplication.shared as? OrcinusApplication else { return }
+        // The set has no order: the files go by their names, as a picker lists them.
+        let urls = contexts.map(\.url).filter(\.isFileURL).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        if !urls.isEmpty { openedDocuments.value = urls.map { application.container.documentReference(to: $0) } }
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) { phase.value = .active }
@@ -252,6 +281,14 @@ final class ScenePhaseValue {
     var value: ScenePhase = .inactive
 }
 
+/// MainActivity's openedDocuments: the files handed over to a window that its
+/// workspace has not taken yet.
+@MainActor
+@Observable
+final class OpenedDocuments {
+    var value: [ExternalDocumentReference] = []
+}
+
 /// MainActivity's content: the workspace in OrcaSlicer's theme, with the
 /// window's shortcuts and OrcaSlicer's catalogue.
 ///
@@ -263,26 +300,15 @@ struct OrcinusRoot: View {
     let container: AppContainer
     let shortcuts: KeyboardShortcuts
     let phase: ScenePhaseValue
-    /// LocalToolpathsExport: the preview offers the File menu its toolpaths while it shows them.
-    @State private var toolpathsExport: ToolpathsWriter?
     /// MainActivity's documents another app handed over, which the workspace
     /// opens once a printer is set up.
-    ///
-    /// iOS: so far those of the launch argument -OrcinusOpen <path>..., which
-    /// the simulator's scenarios open their models with; the documents of
-    /// "Open in" come with stage M9.
-    @State private var openedDocuments: [ExternalDocumentReference]
-
-    init(container: AppContainer, shortcuts: KeyboardShortcuts, phase: ScenePhaseValue) {
-        self.container = container
-        self.shortcuts = shortcuts
-        self.phase = phase
-        _openedDocuments = State(initialValue: Self.launchDocuments(container))
-    }
+    let documents: OpenedDocuments
+    /// LocalToolpathsExport: the preview offers the File menu its toolpaths while it shows them.
+    @State private var toolpathsExport: ToolpathsWriter?
 
     /// The paths after -OrcinusOpen, up to the next argument, for the first window alone.
     @MainActor
-    private static func launchDocuments(_ container: AppContainer) -> [ExternalDocumentReference] {
+    static func launchDocuments(_ container: AppContainer) -> [ExternalDocumentReference] {
         if launchDocumentsTaken { return [] }
         launchDocumentsTaken = true
         let arguments = ProcessInfo.processInfo.arguments
@@ -325,7 +351,7 @@ struct OrcinusRoot: View {
         } else {
             // The notifications' close button, "More" and minimize button in the app's language.
             ProvideOrcaNotificationLabels {
-                OrcinusApp(container: container, openedDocuments: openedDocuments, onDocumentsTaken: { openedDocuments = [] })
+                OrcinusApp(container: container, openedDocuments: documents.value, onDocumentsTaken: { documents.value = [] })
             }
             .environment(\.toolpathsExport, $toolpathsExport)
             .environment(\.keyboardShortcuts, shortcuts)
