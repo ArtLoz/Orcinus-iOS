@@ -160,7 +160,7 @@ public struct OrcaUnderlineTabs: View {
                                 }
                                 .padding(.horizontal, 10)
                         }
-                        .buttonStyle(.orcaPlain)
+                        .buttonStyle(.clickable)
                         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                     }
                 }

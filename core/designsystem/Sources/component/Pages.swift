@@ -39,7 +39,7 @@ public struct OrcaListRow: View {
                 .padding(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 12))
                 .frame(minHeight: theme.dimensions.minimumTouchTarget)
             }
-            .buttonStyle(.orcaPlain)
+            .buttonStyle(.clickable)
             Rectangle()
                 .fill(colors.separator)
                 .frame(height: 1)
@@ -65,6 +65,7 @@ public struct OrcaLink: View {
                 .font(theme.typography.body14)
                 .foregroundStyle(theme.colors.accent)
                 .padding(.vertical, 4)
+                .indication(in: theme.shapes.control)
                 .orcaMinimumTouchTarget()
         }
         .buttonStyle(.orcaPlain)

@@ -2,23 +2,27 @@
 // SwiftUI has not: FlowRow, widthIn(max), a column that scrolls once it
 // reaches a height, and a row that toggles.
 
+import CoreDesignSystem
 import SwiftUI
 
 /// Compose's `toggleable(value, role)` of a row, such as a check box and its
 /// text: a SwiftUI Toggle, so VoiceOver reads its state, drawn by its label
-/// alone, which a tap toggles. A control in the label that takes taps itself,
-/// as OrcaSwitch does, keeps them.
+/// alone, a button which a tap toggles. A control in the label that takes taps
+/// itself, as OrcaSwitch does, keeps them. The row ripples as toggleable's
+/// indication does, in `shape` when Compose clips the row to it first; a nil
+/// `ripple` is `indication = null`.
 public struct RowToggleStyle: ToggleStyle {
-    @Environment(\.isEnabled) private var enabled
+    private let ripple: OrcaRipple?
+    private let shape: AnyShape
 
-    public init() {}
+    public init(_ ripple: OrcaRipple? = OrcaRipple(), in shape: some Shape = Rectangle()) {
+        self.ripple = ripple
+        self.shape = AnyShape(shape)
+    }
 
     public func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if enabled { configuration.isOn.toggle() }
-            }
+        Button { configuration.isOn.toggle() } label: { configuration.label }
+            .buttonStyle(OrcaClickableButtonStyle(ripple, in: shape))
     }
 }
 

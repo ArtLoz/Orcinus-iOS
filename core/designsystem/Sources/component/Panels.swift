@@ -17,6 +17,7 @@ public struct OrcaSidebarToggle: View {
             OrcaIconView(.collapse, size: theme.dimensions.icon)
                 .frame(width: 36, height: 36)
                 .orcaSurface(theme.colors.canvasPanel, in: theme.shapes.canvasPanel, elevation: 2)
+                .indication(in: theme.shapes.canvasPanel)
                 .orcaMinimumTouchTarget()
         }
         .buttonStyle(.orcaPlain)

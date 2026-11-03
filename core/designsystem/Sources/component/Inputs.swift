@@ -264,6 +264,7 @@ public struct OrcaComboField<Leading: View>: View {
     private let onClick: (() -> Void)?
     private let menu: [OrcaMenuElement]?
     private let leading: Leading
+    @Environment(\.orcaTheme) private var theme
 
     public init(_ text: String, enabled: Bool = true, onClick: (() -> Void)? = nil, @ViewBuilder leading: () -> Leading) {
         self.text = text
@@ -295,13 +296,13 @@ public struct OrcaComboField<Leading: View>: View {
                 ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
             }
             .menuStyle(.button)
-            .buttonStyle(.orcaPlain)
+            .buttonStyle(.clickable(in: theme.shapes.control))
             .disabled(!enabled)
         } else if let onClick {
             Button(action: onClick) {
                 ComboFieldBody(text: text, enabled: enabled, arrow: true, leading: leading)
             }
-            .buttonStyle(.orcaPlain)
+            .buttonStyle(.clickable(in: theme.shapes.control))
             .disabled(!enabled)
         } else {
             ComboFieldBody(text: text, enabled: enabled, arrow: false, leading: leading)
@@ -361,6 +362,7 @@ public struct OrcaComboBox<T: Hashable, Leading: View>: View {
     private let enabled: Bool
     private let leading: Leading
     private let itemLeading: ((T) -> Image)?
+    @Environment(\.orcaTheme) private var theme
 
     /// `itemLeading` is what stands before every item of the list, as
     /// OrcaSlicer's BitmapComboBox draws an icon: an image, which iOS's menu
@@ -407,7 +409,7 @@ public struct OrcaComboBox<T: Hashable, Leading: View>: View {
             ComboFieldBody(text: label(selected), enabled: enabled, arrow: true, leading: leading)
         }
         .menuStyle(.button)
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: theme.shapes.control))
         .disabled(!enabled)
     }
 }
@@ -544,7 +546,7 @@ private struct SpinArrow: View {
             OrcaIconView(icon, tint: enabled ? colors.textSide : colors.textDisabled, size: theme.dimensions.iconSmall)
                 .frame(width: theme.dimensions.parameterControlHeight, height: theme.dimensions.parameterControlHeight)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable)
         .disabled(!enabled)
         .accessibilityLabel(description)
     }

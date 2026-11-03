@@ -134,7 +134,7 @@ public struct OrcaPageList: View {
                         .padding(.horizontal, 16)
                         .background(selected ? colors.accentSelected : Color.clear)
                     }
-                    .buttonStyle(.orcaPlain)
+                    .buttonStyle(.clickable)
                     .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
                 }
             }

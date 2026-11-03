@@ -9,6 +9,10 @@ private let modeSwitchDotStep: CGFloat = 15
 private let modeSwitchTouchWidth: CGFloat = 96
 private let modeSwitchTouchHeight: CGFloat = 40
 
+// A tap on a check box, radio button, or switch ripples in a circle around the
+// box or the thumb, as Material's own do, not over the square that takes it.
+private let selectionRipple = OrcaRipple(bounded: false, radius: 20)
+
 /// OrcaSlicer's check box, drawn with its own check_on / check_off /
 /// check_half icons. A nil `checked` shows the mixed state.
 public struct OrcaCheckBox: View {
@@ -32,7 +36,7 @@ public struct OrcaCheckBox: View {
         let box = OrcaIconView(icon, size: theme.dimensions.checkBox)
             .orcaMinimumTouchTarget()
         if let onCheckedChange {
-            OrcaToggle(isOn: checked, onToggle: { onCheckedChange(checked != true) }) { box }
+            OrcaToggle(isOn: checked, ripple: selectionRipple, onToggle: { onCheckedChange(checked != true) }) { box }
                 .disabled(!enabled)
         } else {
             box
@@ -60,7 +64,7 @@ public struct OrcaRadioButton: View {
             .orcaMinimumTouchTarget()
         if let onClick {
             Button(action: onClick) { circle }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(OrcaClickableButtonStyle(selectionRipple))
                 .disabled(!enabled)
                 .accessibilityAddTraits(selected ? .isSelected : [])
         } else {
@@ -92,6 +96,7 @@ public struct OrcaSwitch: View {
         let colors = theme.colors
         let on = checked && !mixed
         let thumbOffset: CGFloat = if mixed { 10 } else if on { 18 } else { 2 }
+        // The track is not clipped, so the ripple of the thumb spreads past it.
         let track = Capsule(style: .circular)
             .fill(on && enabled ? colors.accent.opacity(0.35) : colors.switchTrack)
             .frame(width: 36, height: 20)
@@ -99,15 +104,30 @@ public struct OrcaSwitch: View {
                 Circle()
                     .fill(!enabled ? colors.textDisabledOnBox : on ? colors.accent : colors.switchThumb)
                     .frame(width: 16, height: 16)
+                    // A switch without its own toggle ripples nothing: the row around it does.
+                    .modifier(ThumbIndication(shown: onCheckedChange != nil))
                     .offset(x: thumbOffset, y: 2)
                     .animation(.composeSpring, value: thumbOffset)
             }
             .orcaMinimumTouchTarget()
         if let onCheckedChange {
-            OrcaToggle(isOn: mixed ? nil : checked, onToggle: { onCheckedChange(mixed ? true : !checked) }) { track }
+            OrcaToggle(isOn: mixed ? nil : checked, ripple: nil, onToggle: { onCheckedChange(mixed ? true : !checked) }) { track }
                 .disabled(!enabled)
         } else {
             track
+        }
+    }
+}
+
+/// The thumb's ripple, the press of the switch's own toggle.
+private struct ThumbIndication: ViewModifier {
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if shown {
+            content.indication(selectionRipple)
+        } else {
+            content
         }
     }
 }

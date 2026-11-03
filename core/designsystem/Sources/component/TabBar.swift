@@ -66,7 +66,7 @@ public struct OrcaTabBar<Actions: View>: View {
                     // The selected tab is coloured below the status bar only.
                     .background(selected ? colors.accent : Color.clear, ignoresSafeAreaEdges: [])
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable)
                 .layoutPriority(iconOnly ? 0 : 1)
                 .accessibilityLabel(tab.description ?? tab.title)
                 .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)

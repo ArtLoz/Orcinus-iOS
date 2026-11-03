@@ -183,14 +183,16 @@ public struct OrcaCanvasTool: View {
         let colors = theme.colors
         let tint: Color? = if !enabled { colors.textDisabledOnBox } else if selected { nil } else { colors.onCanvasPanel }
         // Material's IconButton: a 40 point button in the minimum touch target,
-        // or the size OrcaFittedCanvasToolbar gives it.
+        // or the size OrcaFittedCanvasToolbar gives it, which ripples in its circle.
         Button(action: onClick) {
             if fitted {
                 OrcaIconView(icon, tint: tint, size: theme.dimensions.iconLarge)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .indication(in: Circle())
             } else {
                 OrcaIconView(icon, tint: tint, size: theme.dimensions.iconLarge)
                     .frame(width: 40, height: 40)
+                    .indication(in: Circle())
                     .orcaMinimumTouchTarget()
             }
         }
@@ -286,6 +288,7 @@ public struct OrcaCanvasRoundButton: View {
         Button(action: onClick) {
             OrcaIconView(icon, size: 36)
                 .clipShape(Circle())
+                .indication(in: Circle())
                 .orcaMinimumTouchTarget()
         }
         .buttonStyle(.orcaPlain)
@@ -457,7 +460,7 @@ public struct OrcaNotification<Action: View, Content: View>: View {
                                         .underline()
                                         .foregroundStyle(notificationLinkColor(level))
                                 }
-                                .buttonStyle(.orcaPlain)
+                                .buttonStyle(.clickable(in: theme.shapes.control))
                             }
                             .background(background)
                             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { moreWidth = $0 }
@@ -687,7 +690,7 @@ public struct OrcaNotificationLink: View {
                 .underline()
                 .foregroundStyle(notificationLinkColor(level))
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: theme.shapes.control))
         .padding(.top, 4)
     }
 }
@@ -773,7 +776,7 @@ public struct OrcaProgressNotification<Below: View>: View {
                         .foregroundStyle(colors.accent)
                         .padding(.vertical, 4)
                 }
-                .buttonStyle(.orcaPlain)
+                .buttonStyle(.clickable(in: theme.shapes.control))
                 .fixedSize()
                 .padding(.leading, 16)
             }

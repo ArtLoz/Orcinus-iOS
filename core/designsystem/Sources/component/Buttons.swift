@@ -368,8 +368,10 @@ private struct OrcaOutlinedButtonBody: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(height: theme.dimensions.controlHeight)
             .background(enabled ? colors.window : colors.controlDisabledBackground, in: theme.shapes.control)
+            .indication(in: theme.shapes.control)
             .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
             .orcaHoverEffect(theme.shapes.control)
             .orcaMinimumTouchTarget()
+            .environment(\.orcaPressed, configuration.isPressed)
     }
 }

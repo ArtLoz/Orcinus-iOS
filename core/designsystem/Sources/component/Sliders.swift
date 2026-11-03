@@ -511,7 +511,7 @@ private struct ControlButton: View {
                 .frame(width: controlButtonSize, height: controlButtonSize)
                 .orcaSurface(selected ? colors.accent : colors.canvasPanelColor, in: Circle(), elevation: 2)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: Circle()))
         .disabled(!enabled)
         .accessibilityLabel(description)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -720,7 +720,7 @@ private struct PlayerButton: View {
                 .background(highlighted ? colors.accent : Color.clear, in: Circle())
                 .frame(width: 40, height: 40)
         }
-        .buttonStyle(.orcaPlain)
+        .buttonStyle(.clickable(in: Circle()))
         .accessibilityLabel(description)
     }
 }

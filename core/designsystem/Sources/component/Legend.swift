@@ -132,7 +132,7 @@ public struct OrcaChoiceChips: View {
                             .background(isSelected ? colors.accent : Color.clear, in: chipShape)
                             .overlay(chipShape.strokeBorder(isSelected ? colors.accent : colors.border, lineWidth: 1))
                     }
-                    .buttonStyle(.orcaPlain)
+                    .buttonStyle(.clickable(in: chipShape))
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
