@@ -15,6 +15,9 @@
 #   ORCINUS_SIMULATOR=<udid> picks the simulator, as for scripts/engine-test.sh;
 #   by default the first available iPhone with the newest iOS runtime, booted
 #   if needed.
+#   ORCINUS_DESKTOP_APP=<path to OrcaSlicer.app> takes the desktop build from
+#   elsewhere than /Applications, such as a copy of the release's disk image,
+#   so the one installed for daily use need not be replaced.
 #
 # The engine is built without FMA contraction (engine/cmake/ios.toolchain.cmake),
 # as the Android version's is, to compute as OrcaSlicer's x86-64 desktop builds
@@ -25,7 +28,8 @@
 # simulator in the same way, so it is the reference only on request.
 #
 # Needs: OrcaSlicer for macOS of the release in upstream/orca.lock.json in
-# /Applications, Rosetta for its x86_64 slice, Python 3.10 or newer.
+# /Applications (or ORCINUS_DESKTOP_APP), Rosetta for its x86_64 slice,
+# Python 3.10 or newer.
 # Everything goes to engine/build/golden.
 set -euo pipefail
 
@@ -66,9 +70,9 @@ done
 lock="$repo/upstream/orca.lock.json"
 release="$(plutil -extract release raw -o - "$lock")"
 commit="$(plutil -extract commit raw -o - "$lock")"
-desktop_app=/Applications/OrcaSlicer.app
+desktop_app="${ORCINUS_DESKTOP_APP:-/Applications/OrcaSlicer.app}"
 desktop="$desktop_app/Contents/MacOS/OrcaSlicer"
-[[ -x "$desktop" ]] || { echo "OrcaSlicer ${release#v} for macOS is not installed in /Applications" >&2; exit 1; }
+[[ -x "$desktop" ]] || { echo "OrcaSlicer ${release#v} for macOS is not at $desktop_app" >&2; exit 1; }
 version="$(plutil -extract CFBundleShortVersionString raw -o - "$desktop_app/Contents/Info.plist")"
 if [[ "v$version" != "$release" ]]; then
     echo "$desktop_app is $version and upstream is $release: install OrcaSlicer ${release#v}" >&2

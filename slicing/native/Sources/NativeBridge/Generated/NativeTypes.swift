@@ -1286,6 +1286,8 @@ public struct NativeCalibrationParams: Sendable {
     public var shaperType: String
     public var accelerations: [Double]
     public var speeds: [Double]
+    public var vfaLayerHeight: Double
+    public var nozzleBasedResize: Bool
 
     public init() {
         self.init(orcinus.orca.CalibrationParams())
@@ -1306,6 +1308,8 @@ public struct NativeCalibrationParams: Sendable {
         shaperType = String(cxx.shaper_type)
         accelerations = Array(cxx.accelerations)
         speeds = Array(cxx.speeds)
+        vfaLayerHeight = cxx.vfa_layer_height
+        nozzleBasedResize = cxx.nozzle_based_resize
     }
 
     func cxx() -> orcinus.orca.CalibrationParams {
@@ -1324,6 +1328,8 @@ public struct NativeCalibrationParams: Sendable {
         cxx.shaper_type = std.string(shaperType)
         cxx.accelerations = { var value1 = orcinus.bridge.Vector_double(); for value2 in accelerations { value1.push_back(value2) }; return value1 }()
         cxx.speeds = { var value1 = orcinus.bridge.Vector_double(); for value2 in speeds { value1.push_back(value2) }; return value1 }()
+        cxx.vfa_layer_height = vfaLayerHeight
+        cxx.nozzle_based_resize = nozzleBasedResize
         return cxx
     }
 }
@@ -1787,7 +1793,7 @@ public struct NativeValidationMessage: Sendable {
 public struct NativePlateValidation: Sendable {
     public var read: Bool
     public var error: NativeValidationMessage
-    public var warning: NativeValidationMessage
+    public var warnings: [NativeValidationMessage]
     public var clearanceCounts: [Int32]
     public var clearance: [Double]
     public var clearanceFill: [Double]
@@ -1808,7 +1814,7 @@ public struct NativePlateValidation: Sendable {
     init(_ cxx: orcinus.orca.PlateValidation) {
         read = cxx.read
         error = NativeValidationMessage(cxx.error)
-        warning = NativeValidationMessage(cxx.warning)
+        warnings = cxx.warnings.map { value1 in NativeValidationMessage(value1) }
         clearanceCounts = Array(cxx.clearance_counts)
         clearance = Array(cxx.clearance)
         clearanceFill = Array(cxx.clearance_fill)
@@ -1827,7 +1833,7 @@ public struct NativePlateValidation: Sendable {
         var cxx = orcinus.orca.PlateValidation()
         cxx.read = read
         cxx.error = error.cxx()
-        cxx.warning = warning.cxx()
+        cxx.warnings = { var value1 = orcinus.bridge.Vector_ValidationMessage(); for value2 in warnings { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.clearance_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in clearanceCounts { value1.push_back(value2) }; return value1 }()
         cxx.clearance = { var value1 = orcinus.bridge.Vector_double(); for value2 in clearance { value1.push_back(value2) }; return value1 }()
         cxx.clearance_fill = { var value1 = orcinus.bridge.Vector_double(); for value2 in clearanceFill { value1.push_back(value2) }; return value1 }()
@@ -2794,6 +2800,7 @@ public struct NativeSettingState: Sendable {
     public var system: Bool
     public var enabled: Bool
     public var visible: Bool
+    public var disabledReason: NativeUiText
     public var hasChoices: Bool
     public var choiceValues: [String]
     public var choiceLabels: [String]
@@ -2815,6 +2822,7 @@ public struct NativeSettingState: Sendable {
         system = cxx.system
         enabled = cxx.enabled
         visible = cxx.visible
+        disabledReason = NativeUiText(cxx.disabled_reason)
         hasChoices = cxx.has_choices
         choiceValues = cxx.choice_values.map { value1 in String(value1) }
         choiceLabels = cxx.choice_labels.map { value1 in String(value1) }
@@ -2834,6 +2842,7 @@ public struct NativeSettingState: Sendable {
         cxx.system = system
         cxx.enabled = enabled
         cxx.visible = visible
+        cxx.disabled_reason = disabledReason.cxx()
         cxx.has_choices = hasChoices
         cxx.choice_values = { var value1 = orcinus.bridge.Vector_string(); for value2 in choiceValues { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.choice_labels = { var value1 = orcinus.bridge.Vector_string(); for value2 in choiceLabels { value1.push_back(std.string(value2)) }; return value1 }()

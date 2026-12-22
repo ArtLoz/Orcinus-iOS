@@ -829,7 +829,7 @@
       "ios": [
         "core/model/Sources/SceneModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "Для правки в Android: KDoc PlateValidationMessage стоит над PlateNoticeKind (перенесён как есть, отдельным блоком)."
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SelectionModels.kt": {
@@ -846,7 +846,7 @@
       "ios": [
         "core/model/Sources/SettingsModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SlicingModels.kt": {
       "module": "core/model",
@@ -854,7 +854,7 @@
       "ios": [
         "core/model/Sources/SlicingModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "Для правки в Android: лишние KDoc перед PlacedInstance, SimplifyConfig и SlicedPlates сливаются в Swift со следующим комментарием."
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TransformMath.kt": {
@@ -978,14 +978,6 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "note": "LocalOrcaCatalog — значение окружения orcaCatalog, rememberOrcaCatalog — модификатор orcaCatalog(); язык — локализация, которую iOS выбрала приложению."
-    },
-    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/orca/OrcaWebTexts.kt": {
-      "module": "core/ui",
-      "status": "done",
-      "ios": [
-        "core/ui/Sources/orca/OrcaWebTexts.swift"
-      ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/AddObjectItems.kt": {
       "module": "core/ui",
@@ -1363,7 +1355,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsDialogs.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "Ошибки Kotlin перенесены: состояние SavePresetDialog не привязано к пресету (в цепочке ProjectPresetChangesDialog второй открывается с именем первого; исправление — key(next.kind)); showTooltip закрывает более новый диалог, если текст подсказки пришёл после открытия другой."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsPages.kt": {
@@ -1372,7 +1364,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsPages.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "MultilineTextField в Kotlin берёт для текста не-кода FontFamily.Default (системный), а не шрифт темы — вероятно, ошибка Kotlin; перенесено."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearch.kt": {
@@ -1398,7 +1390,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsTabPages.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsView.kt": {
       "module": "core/ui",
@@ -1654,18 +1646,6 @@
       "tests": {
         "kotlin": 2,
         "swift": 2
-      }
-    },
-    "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaWebTextsTest.kt": {
-      "module": "core/ui",
-      "status": "done",
-      "ios": [
-        "core/ui/Tests/OrcaWebTextsTests.swift"
-      ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "tests": {
-        "kotlin": 1,
-        "swift": 1
       }
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareTest.kt": {
@@ -2200,7 +2180,7 @@
         "domain/Sources/plate/PlateUseCases/SlicePlateUseCase.swift",
         "domain/Sources/plate/PlateUseCases/StartEngineUseCase.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "declarations": {
         "ObservePlateUseCase": "done",
         "StartEngineUseCase": "done",
@@ -3025,7 +3005,7 @@
       "ios": [
         "feature/device/Sources/DeviceScreen.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "WebView — WKWebView. Нет аналога у WebKit: страницы ошибки (недоступная страница — пустой белый вид), запрета масштабирования, режима mixed content, вывода консоли. Выбор файла — UIDocumentPickerViewController. Ошибки Kotlin, не перенесённые: нет onShowFileChooser (у WebKit свой выбор файла); onCreateWindow читает hitTestResult, поэтому window.open() вне ссылки ничего не открывает."
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/DeviceViewModel.kt": {
@@ -3265,7 +3245,7 @@
       "ios": [
         "feature/home/Sources/HomeScreen.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "iOS: «Открыть с помощью» Android — Quick Look; долгое нажатие на недавнем файле — контекстное меню iOS. Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/home/src/main/kotlin/app/orcinus/shadow/feature/home/HomeViewModel.kt": {
@@ -3822,7 +3802,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "declarations": {
         "PrepareRoute": "done",
         "PaintingActions": "done",
@@ -3909,7 +3889,7 @@
         "feature/prepare/Sources/PrepareUiState.swift",
         "feature/prepare/Sources/PrepareUiState+Cut.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareViewModel.kt": {
       "module": "feature/prepare",
@@ -4870,7 +4850,7 @@
       "ios": [
         "feature/project/Sources/ProjectScreen.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "iOS: AnnotatedString.fromHtml — свой разбор тегов, которые оставляет Compose (заголовки без увеличения, без маркеров списков, без <img>; курсива нет — у Inter нет курсивного начертания). Ошибки Kotlin: KDoc ProjectRoute называет несуществующий [shown]; FileImage не учитывает EXIF-поворот; в тёмной теме «Set as cover» и «Rename» плохо читаются (как в Android). Рябь (7e6e2101) перенесена, кроме плитки файла (FileTile): кнопка вокруг неё поглотила бы Delete, Set as cover и Rename."
     },
     "feature/project/src/main/kotlin/app/orcinus/shadow/feature/project/ProjectViewModel.kt": {
@@ -5133,7 +5113,7 @@
       "ios": [
         "feature/setup/Sources/SetupWizardScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "На 04a01730: страница материалов — список (Compact), сетка с колонками от 280 pt (Medium), панель фильтров 360 pt и сетка (Expanded). Composable FilamentLine — FilamentLineRow (имя занято моделью)."
     },
     "feature/setup/src/main/kotlin/app/orcinus/shadow/feature/setup/SetupWizardViewModel.kt": {
@@ -5911,7 +5891,7 @@
         "engine/bridge/toolpaths_viewer.hpp",
         "engine/bridge/toolpaths_viewer.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "Логика без JNI перенесена вызов в вызов в engine/bridge/toolpaths_viewer.cpp; заменить общим C++, когда Android вынесет её из JNI."
     },
     "render/gcode/src/main/cpp/toolpaths_file.hpp": {
@@ -6874,6 +6854,15 @@
       "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
+    "slicing/native/src/main/cpp/render_colors.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/render_colors.cpp"
+      ],
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "note": "Общий C++: приходит через scripts/update-android.sh"
+    },
     "slicing/native/src/main/cpp/settings_dialogs.cpp": {
       "module": "slicing/native",
       "status": "shared",
@@ -7097,7 +7086,7 @@
         "slicing/native/Sources/NativeBridge/Generated/NativeCalls.swift",
         "slicing/native/Sources/NativeBridge/Generated/NativeTypes.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "note": "Генерируется из заголовка фасада: scripts/generate-native-bridge.py (все функции и структуры)."
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeMeasureMapping.kt": {
@@ -7114,7 +7103,7 @@
       "ios": [
         "slicing/native/Sources/SlicingNative/NativeSettingsMapping.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeSlicerEngine.kt": {
       "module": "slicing/native",
@@ -7134,7 +7123,7 @@
         "slicing/native/Sources/SlicingNative/NativeMapping.swift",
         "slicing/native/Sources/SlicingNative/NativePlateMapping.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "declarations": {
         "NativeSlicerEngine": "done",
         "status": "done",
@@ -7401,7 +7390,7 @@
       "ios": [
         "slicing/native/Tests/SlicingNativeTests/TabPortTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
       "tests": {
         "kotlin": 3,
         "swift": 3

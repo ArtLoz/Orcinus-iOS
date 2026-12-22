@@ -792,6 +792,9 @@ public struct SettingState: Hashable, Sendable {
     public var overrideEnabled: Bool
     /// The presets of compatible_printers and compatible_prints; empty for every preset.
     public var listValues: [String]
+    /// Why the field is disabled or its line hidden, which OrcaSlicer's tooltip
+    /// tells (OptionStateRegistry); nil when the tab gave no reason.
+    public var disabledReason: OrcaText?
 
     public init(
         id: String,
@@ -806,7 +809,8 @@ public struct SettingState: Hashable, Sendable {
         isNil: Bool = false,
         mixed: Bool = false,
         overrideEnabled: Bool = true,
-        listValues: [String] = []
+        listValues: [String] = [],
+        disabledReason: OrcaText? = nil
     ) {
         self.id = id
         self.key = key
@@ -821,6 +825,7 @@ public struct SettingState: Hashable, Sendable {
         self.mixed = mixed
         self.overrideEnabled = overrideEnabled
         self.listValues = listValues
+        self.disabledReason = disabledReason
     }
 }
 

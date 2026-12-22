@@ -44,7 +44,7 @@ struct TabPortTests {
     }
 
     private func assertLayoutMatches(_ upstreamSignature: String, _ portFile: String, _ portSignature: String) throws {
-        let expected = try layoutOf(functionBody(upstream, upstreamSignature))
+        let expected = try layoutOf(functionBody(upstream, upstreamSignature)).filter { !Self.notPorted.contains($0) }
         let actual = try layoutOf(functionBody(String(contentsOf: adapter.appending(path: portFile), encoding: .utf8), portSignature))
         try #require(!expected.isEmpty, "\(upstreamSignature) lays out nothing")
         try #require(expected == actual, "The port of \(upstreamSignature) differs from OrcaSlicer's")
@@ -140,6 +140,19 @@ struct TabPortTests {
     private static func startsWith(_ source: [UInt16], _ prefix: String, _ index: Int) -> Bool {
         index + prefix.utf16.count <= source.count && source[index..<(index + prefix.utf16.count)].elementsEqual(prefix.utf16)
     }
+
+    /// What the port leaves out on purpose: the settings of OrcaSlicer's
+    /// Python plugins, which the app does not run (slicing pipeline and
+    /// printer connection plugins, and their configuration overrides).
+    private static let notPorted: Set<String> = [
+        "group Slicing Pipeline Plugin",
+        "option slicing_pipeline_plugin",
+        "group Plugin Configuration",
+        "option print_plugin_config_overrides",
+        "option filament_plugin_config_overrides",
+        "option printer_plugin_config_overrides",
+        "option printer_agent",
+    ]
 
     private static let openBrace = UInt16(UInt8(ascii: "{"))
     private static let closeBrace = UInt16(UInt8(ascii: "}"))

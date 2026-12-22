@@ -142,7 +142,7 @@ Orca сам: так сборка ядра остаётся одной для т�
   Проверено: фасад только читает ресурсы — после его тестов submodule чистый.
 - Каталог данных Orca (`OrcaSlicer.conf`, `system/`, `user/`) — в Application
   Support/orca/data; `system/` исключён из резервной копии, ядро ставит его заново
-  из ресурсов. Тексты Orca (`orca/i18n`, `web/text.js`, `data/hints.ini`) и шейдеры
+  из ресурсов. Тексты Orca (`orca/i18n`, `data/hints.ini`) и шейдеры
   лежат в бандле.
 - Файлы приложения — по раскладке Android (`StorageApple`, `AppDirectories`):
   `filesDir` — Application Support/orca-app (импорт, G-code), `noBackupFilesDir` —
@@ -250,7 +250,7 @@ Android готовит из submodule Orca при сборке Gradle-задач
 | Шейдеры: 11 пар из `shaders/140` | `convertOrcaShaders`: `#version 300 es`, точность `highp` | То же преобразование |
 | Иконки Orca: 228 SVG, ночные варианты с заменами цветов Orca | `convertOrcaIcons` (Svg2Vector), `generateOrcaIconLookup` | Asset catalog (Xcode берёт SVG сам), варианты для тёмной темы с теми же заменами |
 | Переводы Orca: 22 файла `.po`, сжатые как `msgfmt` | `prepareOrcaCatalogues` | То же |
-| Тексты веб-страниц и подсказки дня | `prepareOrcaWebTexts`, `prepareOrcaHints` | То же |
+| Подсказки дня (тексты веб-страниц с 2.5.3 — из каталогов `.po`) | `prepareOrcaHints` | То же |
 | Шрифт Inter, урезанный до латиницы и кириллицы | `subset-fonts.ps1`, результат в git | Те же файлы |
 | Уведомления о лицензиях | `update_notices.py` | То же, плюс компоненты iOS |
 | Адрес исходников для AGPL | `checkSourceUrl` не пускает релиз без него | Та же проверка |
@@ -302,8 +302,10 @@ Firebase Crashlytics, статистика открытых страниц — �
 - Модульные тесты Swift-пакетов — порт JVM-тестов Android (domain — 295 тестов,
   printhost — 59, render:scene — 57, core:ui — 43, setup — 10).
 - Сравнение с desktop — `scripts/golden.sh`: `orca_engine_slice` в симуляторе против
-  установленного OrcaSlicer 2.4.2 для macOS (проверяются версия, коммит `8500fcd` и
-  подпись) на десяти моделях `cases.json` Android, с
+  OrcaSlicer для macOS той версии, что в `upstream/orca.lock.json` (сейчас 2.5.3;
+  проверяются версия, коммит и подпись; `/Applications/OrcaSlicer.app` или путь в
+  `ORCINUS_DESKTOP_APP`, например копия из образа релиза в `engine/build/tools`), на
+  десяти моделях `cases.json` Android, с
   [допусками Android](https://github.com/ArtLoz/-Orcinus/blob/main/docs/golden-comparison.md).
   - Эталон — x86_64-часть универсальной сборки, под Rosetta. Ядро iOS, как и Android,
     собирается без слияния `a*b+c` в FMA (`-ffp-contract=off`) и считает как

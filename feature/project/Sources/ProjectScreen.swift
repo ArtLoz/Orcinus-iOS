@@ -58,7 +58,7 @@ private struct ProjectPage: View {
     @State private var scrolled: CGFloat = 0
     /// Where each section starts in the page.
     @State private var sections: [Int: CGFloat] = [:]
-    @Environment(\.orcaWebText) private var text
+    @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
@@ -67,10 +67,10 @@ private struct ProjectPage: View {
             // EmptyArea
             VStack(spacing: 16) {
                 NodpiPicture(name: "project_null")
-                Text(text("orca2", "No model information"))
+                Text(catalog.translate("No model information"))
                     .foregroundStyle(colors.text)
                     .font(theme.typography.head16)
-                OrcaButton(text("orca1", "Edit Project Info"), onClick: onEdit)
+                OrcaButton(catalog.translate("Edit Project Info"), onClick: onEdit)
             }
             .padding(16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -80,11 +80,11 @@ private struct ProjectPage: View {
             let selected = sections.keys.sorted().min { abs(sections[$0]! - scrolled) < abs(sections[$1]! - scrolled) } ?? 0
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    let menu = [text("t95", "Model Information"), text("t96", "Accessories"), text("t97", "Profile Information")]
+                    let menu = [catalog.translate("Model Information"), catalog.translate("Accessories"), catalog.translate("Profile Information")]
                     OrcaUnderlineTabs(menu, selectedIndex: selected, onSelect: { index in
                         if let top = sections[index] { withAnimation { scroll.scrollTo(y: top) } }
                     })
-                    OrcaIconButton(.edit, contentDescription: text("orca1", "Edit Project Info"), onClick: onEdit)
+                    OrcaIconButton(.edit, contentDescription: catalog.translate("Edit Project Info"), onClick: onEdit)
                     Spacer()
                         .frame(width: 8)
                 }
@@ -93,9 +93,9 @@ private struct ProjectPage: View {
                 // The safe area keeps the page off the home indicator and the screen's sides.
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        Section(onTop: { sections[0] = $0 }) { ModelBasic(info: info, text: text) }
-                        Section(onTop: { sections[1] = $0 }) { ModelAccessories(info: info, text: text, onOpen: onOpen) }
-                        Section(onTop: { sections[2] = $0 }) { ModelProfile(info: info, text: text) }
+                        Section(onTop: { sections[0] = $0 }) { ModelBasic(info: info) }
+                        Section(onTop: { sections[1] = $0 }) { ModelAccessories(info: info, onOpen: onOpen) }
+                        Section(onTop: { sections[2] = $0 }) { ModelProfile(info: info) }
                     }
                     .coordinateSpace(.named(pageColumn))
                     // The page's text keeps a readable width on a large window.
@@ -133,21 +133,21 @@ private struct Section<Content: View>: View {
 /// Model_Basic: name, author (by the upload type), licence badge, pictures and description.
 private struct ModelBasic: View {
     let info: ProjectInfo
-    let text: OrcaWebText
+    @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
         let colors = theme.colors
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(text("t98", "Model name") + ": " + info.modelName)
+                Text(catalog.translate("Model name") + ": " + info.modelName)
                     .foregroundStyle(colors.text)
                     .font(theme.typography.head16)
                 // ShowModelInfo(): the author's title follows the upload type.
                 let authorType = switch info.origin.lowercased() {
-                case "remix": text("t93", "Remixed by")
-                case "shared": text("t94", "Shared by")
-                default: text("t92", "Model Author")
+                case "remix": catalog.translate("Remixed by")
+                case "shared": catalog.translate("Shared by")
+                default: catalog.translate("Created by")
                 }
                 Text(authorType + ": " + info.author)
                     .foregroundStyle(colors.textSide)
@@ -163,7 +163,7 @@ private struct ModelBasic: View {
             }
         }
         Pictures(files: info.filesIn(.modelPictures))
-        Text(text("t100", "Model description"))
+        Text(catalog.translate("Model description"))
             .foregroundStyle(colors.text)
             .font(theme.typography.head14)
         HtmlDescription(html: info.description)
@@ -173,18 +173,18 @@ private struct ModelBasic: View {
 /// Model_Accessories: the bill of materials, the assembly guide and the others, each hidden while empty.
 private struct ModelAccessories: View {
     let info: ProjectInfo
-    let text: OrcaWebText
+    @Environment(\.orcaCatalog) private var catalog
     let onOpen: (AuxiliaryFile) -> Void
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
         let colors = theme.colors
         let groups = [
-            (text("t101", "BOM"), info.filesIn(.billOfMaterials)),
-            (text("t102", "Assembly Guide"), info.filesIn(.assemblyGuide)),
-            (text("t103", "Other"), info.filesIn(.others)),
+            (catalog.translate("BOM"), info.filesIn(.billOfMaterials)),
+            (catalog.translate("Assembly Guide"), info.filesIn(.assemblyGuide)),
+            (catalog.translate("Other"), info.filesIn(.others)),
         ]
-        Text(text("t96", "Accessories") + " (" + String(groups.reduce(0) { $0 + $1.1.count }) + ")")
+        Text(catalog.translate("Accessories") + " (" + String(groups.reduce(0) { $0 + $1.1.count }) + ")")
             .foregroundStyle(colors.text)
             .font(theme.typography.head14)
         let shown = groups.filter { !$0.1.isEmpty }
@@ -202,19 +202,19 @@ private struct ModelAccessories: View {
 /// Model_Profile: the profile's name, author, pictures and description.
 private struct ModelProfile: View {
     let info: ProjectInfo
-    let text: OrcaWebText
+    @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
         let colors = theme.colors
-        Text(text("t104", "Profile name") + ": " + info.profileName)
+        Text(catalog.translate("Profile name") + ": " + info.profileName)
             .foregroundStyle(colors.text)
             .font(theme.typography.head16)
-        Text(text("t105", "Profile Author") + ": " + info.profileAuthor)
+        Text(catalog.translate("Profile Author") + ": " + info.profileAuthor)
             .foregroundStyle(colors.textSide)
             .font(theme.typography.body14)
         Pictures(files: info.filesIn(.profilePictures))
-        Text(text("t106", "Profile description"))
+        Text(catalog.translate("Profile description"))
             .foregroundStyle(colors.text)
             .font(theme.typography.head14)
         HtmlDescription(html: info.profileDescription)

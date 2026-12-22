@@ -11,20 +11,20 @@ version's patch, to the same copy of src/libvgcode in the build tree; the
 submodule is not modified.
 
 diff --git a/src/OpenGLUtils.cpp b/src/OpenGLUtils.cpp
-index bc39b29..2626f0a 100644
+index c6617af..bc97b56 100644
 --- a/src/OpenGLUtils.cpp
 +++ b/src/OpenGLUtils.cpp
-@@ -10,6 +10,9 @@
- #include <cctype>
+@@ -11,6 +11,9 @@
  #include <stdio.h>
  #include <cstring>
+ #include <string>
 +#if defined(ENABLE_OPENGL_ES) && defined(__APPLE__)
 +#include <dlfcn.h>
 +#endif
  
  namespace libvgcode {
  
-@@ -70,7 +73,13 @@ bool OpenGLWrapper::load_opengl(const std::string& context_version)
+@@ -71,7 +74,13 @@ bool OpenGLWrapper::load_opengl(const std::string& context_version)
  
  #ifdef ENABLE_OPENGL_ES
      s_valid_context = major > 3 || (major == 3 && minor >= 0);

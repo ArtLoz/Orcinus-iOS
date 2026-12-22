@@ -352,7 +352,7 @@ struct OrcinusApp: View {
                 // A setting the search found on another tab opens that tab in
                 // its place, as the desktop app's search jumps between tabs.
                 onOpenTab: { option in
-                    backStack.popLast()
+                    _ = backStack.popLast()
                     backStack.append(.presetSettings(PresetSettingsNavKey(kind: option.kind, option: option.id, page: option.page.first?.msgid)))
                 }
             )

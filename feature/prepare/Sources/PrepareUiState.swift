@@ -199,9 +199,9 @@ public struct PrepareUiState: Hashable, Sendable {
     public var currentPlateCopies: Set<Int>
     /// The labels' "Sequence#": each copy's place in the print order, -1 for one not printed; empty while the plate prints by layer.
     public var printSequence: [Int]
-    /// The plate's validation (Plater::priv::update_background_process()): its error and its warning.
+    /// The plate's validation (Plater::priv::update_background_process()): its error and its warnings.
     public var validationError: ValidationNotice?
-    public var validationWarning: ValidationNotice?
+    public var validationWarnings: [ValidationNotice]
     /// The notifications of the current plate's G-code, with the objects their "Jump to" selects.
     public var sliceNotices: [SliceNoticeView]
     /// The process names post-processing scripts, which the G-code was sliced without.
@@ -400,7 +400,7 @@ public struct PrepareUiState: Hashable, Sendable {
         currentPlateCopies: Set<Int> = [],
         printSequence: [Int] = [],
         validationError: ValidationNotice? = nil,
-        validationWarning: ValidationNotice? = nil,
+        validationWarnings: [ValidationNotice] = [],
         sliceNotices: [SliceNoticeView] = [],
         postProcessSkipped: Bool = false,
         plateNotices: [PlateNotice] = [],
@@ -521,7 +521,7 @@ public struct PrepareUiState: Hashable, Sendable {
         self.currentPlateCopies = currentPlateCopies
         self.printSequence = printSequence
         self.validationError = validationError
-        self.validationWarning = validationWarning
+        self.validationWarnings = validationWarnings
         self.sliceNotices = sliceNotices
         self.postProcessSkipped = postProcessSkipped
         self.plateNotices = plateNotices
@@ -2047,7 +2047,7 @@ extension PlateState {
             currentPlateCopies: Set(copies.indices.filter { plateOf(copies[$0].instance) == currentPlate }),
             printSequence: validation?.sequence ?? [],
             validationError: validation?.error.map { notice($0, objects) },
-            validationWarning: validation?.warning.map { notice($0, objects) },
+            validationWarnings: (validation?.warnings ?? []).map { notice($0, objects) },
             sliceNotices: sliceNotices,
             postProcessSkipped: result?.postProcessSkipped == true,
             plateNotices: validation?.notices ?? [],

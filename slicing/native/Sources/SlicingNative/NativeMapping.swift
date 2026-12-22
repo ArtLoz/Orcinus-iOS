@@ -211,6 +211,8 @@ func nativeCalibration(_ params: CalibrationParams) -> NativeCalibrationParams {
     native.shaperType = params.shaperType
     native.accelerations = params.accelerations
     native.speeds = params.speeds
+    native.vfaLayerHeight = params.vfaLayerHeight
+    native.nozzleBasedResize = params.nozzleBasedResize
     return native
 }
 

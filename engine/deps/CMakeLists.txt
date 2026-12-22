@@ -53,12 +53,18 @@ endif()
 # deps/CMakeLists.txt. IOS_ARGS_<Name> adds target-specific options without
 # touching the recipe.
 function(orcaslicer_add_cmake_project projectname)
-    cmake_parse_arguments(P_ARGS "" "INSTALL_DIR;BUILD_COMMAND;INSTALL_COMMAND" "CMAKE_ARGS" ${ARGN})
+    # FORWARD_CONFIG only matters to multi-configuration MSVC builds upstream.
+    cmake_parse_arguments(P_ARGS "FORWARD_CONFIG" "INSTALL_DIR;BUILD_COMMAND;INSTALL_COMMAND;SOURCE_DIR" "CMAKE_ARGS" ${ARGN})
+    set(source_dir_arg "")
+    if(P_ARGS_SOURCE_DIR)
+        set(source_dir_arg SOURCE_DIR "${P_ARGS_SOURCE_DIR}")
+    endif()
     ExternalProject_Add(
         dep_${projectname}
         EXCLUDE_FROM_ALL ON
         INSTALL_DIR "${DESTDIR}"
         DOWNLOAD_DIR "${DEP_DOWNLOAD_DIR}/${projectname}"
+        ${source_dir_arg}
         CMAKE_ARGS
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5
             -DCMAKE_TOOLCHAIN_FILE:FILEPATH=${CMAKE_TOOLCHAIN_FILE}
@@ -82,9 +88,9 @@ endfunction()
 set(ZLIB_PKG "")
 
 include("${ORCA_DEPS_DIR}/PNG/PNG.cmake")
+set(PNG_PKG dep_PNG)
 include("${ORCA_DEPS_DIR}/EXPAT/EXPAT.cmake")
 
-set(DEP_Boost_COMPONENTS system iostreams filesystem thread log locale regex date_time)
 include("${ORCA_DEPS_DIR}/Boost/Boost.cmake")
 include("${ORCA_DEPS_DIR}/Cereal/Cereal.cmake")
 include("${ORCA_DEPS_DIR}/Qhull/Qhull.cmake")
@@ -99,16 +105,23 @@ include("${ORCA_DEPS_DIR}/NLopt/NLopt.cmake")
 include("${ORCA_DEPS_DIR}/libnoise/libnoise.cmake")
 include("${ORCA_DEPS_DIR}/Draco/Draco.cmake")
 include("${ORCA_DEPS_DIR}/JPEG/JPEG.cmake")
+set(JPEG_PKG dep_JPEG)
 include("${CMAKE_CURRENT_LIST_DIR}/recipes/OpenSSL.cmake")
 
 # Model.hpp includes the STEP importer header, which includes OpenCASCADE, so
-# every Print translation unit needs OCCT exactly as on desktop.
-include("${ORCA_DEPS_DIR}/FREETYPE/FREETYPE.cmake")
-set(FREETYPE_PKG dep_FREETYPE)
+# every Print translation unit needs OCCT exactly as on desktop. SLIC3R_CAD
+# would add OCCT's ModelingAlgorithms module for the Design tab's CAD kernel,
+# which the app does not have.
+set(SLIC3R_CAD OFF)
 include("${ORCA_DEPS_DIR}/OCCT/OCCT.cmake")
 
-# ObjColorUtils (the OBJ colour dialog's k-means) needs OpenCV's core and
-# imgproc; upstream's recipe builds only those modules and opencv_world.
+# libslic3r links Assimp for textured glTF, OBJ and FBX imports. On Apple the
+# recipe takes zlib from the system, here the iOS SDK's.
+include("${ORCA_DEPS_DIR}/Assimp/Assimp.cmake")
+
+# ObjColorUtils (the OBJ colour dialog's k-means) and the texture-to-colour
+# import need OpenCV's core, imgproc and imgcodecs; upstream's recipe builds
+# only those modules and opencv_world.
 include("${ORCA_DEPS_DIR}/OpenCV/OpenCV.cmake")
 
 add_custom_target(
@@ -129,7 +142,7 @@ add_custom_target(
         dep_Draco
         dep_JPEG
         dep_OpenSSL
-        dep_FREETYPE
         dep_OCCT
+        dep_Assimp
         dep_OpenCV
 )

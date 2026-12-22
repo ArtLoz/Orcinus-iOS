@@ -60,7 +60,7 @@ private struct SetupWizardScreen: View {
     let covered: Bool
     let onEditFilamentPreset: (_ filamentId: String, _ preset: String) -> Void
     @Environment(\.orcaTheme) private var theme
-    @Environment(\.orcaWebText) private var webText
+    @Environment(\.orcaCatalog) private var catalog
 
     var body: some View {
         let colors = theme.colors
@@ -153,7 +153,7 @@ private struct SetupWizardScreen: View {
         switch state.page {
         case .printers: SetupStrings.printerSelection
         case .filaments: SetupStrings.filamentSelection
-        case .stealth: webText("orca3", "Stealth Mode")
+        case .stealth: catalog.translate("Stealth Mode")
         }
     }
 }
@@ -334,27 +334,24 @@ private struct StealthPageContent: View {
     let enabled: Bool
     let onChange: (Bool) -> Void
     @Environment(\.orcaTheme) private var theme
-    @Environment(\.orcaWebText) private var webText
+    @Environment(\.orcaCatalog) private var catalog
 
     var body: some View {
         let colors = theme.colors
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text(
-                    webText(
-                        "orca4",
-                        "This disables all cloud features, including Orca Cloud profile syncing. Users who prefer to work entirely offline can enable this option."
-                    )
+                    catalog.translate("This disables all cloud features, including Orca Cloud profile syncing. Users who prefer to work entirely offline can enable this option.")
                 )
                 .foregroundStyle(colors.text)
                 .font(theme.typography.body14)
-                Text(webText("orca12", "Note: When Stealth Mode is enabled, your user profiles will not be backed up to Orca Cloud."))
+                Text(catalog.translate("Note: When Stealth Mode is enabled, your user profiles will not be backed up to Orca Cloud."))
                     .foregroundStyle(colors.textSide)
                     .font(theme.typography.body13)
                 Toggle(isOn: Binding(get: { enabled }, set: { onChange($0) })) {
                     HStack(spacing: 0) {
                         OrcaCheckBox(checked: enabled, onCheckedChange: nil)
-                        Text(webText("orca5", "Enable Stealth Mode."))
+                        Text(catalog.translate("Enable Stealth Mode."))
                             .foregroundStyle(colors.text)
                             .font(theme.typography.body14)
                     }

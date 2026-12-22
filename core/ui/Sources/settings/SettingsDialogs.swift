@@ -292,25 +292,33 @@ public struct SettingTooltipDialog: ViewModifier {
     let tooltip: [OrcaText]?
     let onDismiss: () -> Void
     let wikiUrl: String?
+    let note: String?
 
-    public init(label: String?, tooltip: [OrcaText]?, onDismiss: @escaping () -> Void, wikiUrl: String? = nil) {
+    public init(label: String?, tooltip: [OrcaText]?, onDismiss: @escaping () -> Void, wikiUrl: String? = nil, note: String? = nil) {
         self.label = label
         self.tooltip = tooltip
         self.onDismiss = onDismiss
         self.wikiUrl = wikiUrl
+        self.note = note
     }
 
     public func body(content: Content) -> some View {
         content.dialogSheet(value: label, onDismissRequest: onDismiss) { label in
-            SettingTooltipContent(label: label, tooltip: tooltip, onDismiss: onDismiss, wikiUrl: wikiUrl)
+            SettingTooltipContent(label: label, tooltip: tooltip, onDismiss: onDismiss, wikiUrl: wikiUrl, note: note)
         }
     }
 }
 
 extension View {
     /// SettingTooltipDialog while `label` is set.
-    public func settingTooltipDialog(label: String?, tooltip: [OrcaText]?, onDismiss: @escaping () -> Void, wikiUrl: String? = nil) -> some View {
-        modifier(SettingTooltipDialog(label: label, tooltip: tooltip, onDismiss: onDismiss, wikiUrl: wikiUrl))
+    public func settingTooltipDialog(
+        label: String?,
+        tooltip: [OrcaText]?,
+        onDismiss: @escaping () -> Void,
+        wikiUrl: String? = nil,
+        note: String? = nil
+    ) -> some View {
+        modifier(SettingTooltipDialog(label: label, tooltip: tooltip, onDismiss: onDismiss, wikiUrl: wikiUrl, note: note))
     }
 }
 
@@ -319,6 +327,7 @@ private struct SettingTooltipContent: View {
     let tooltip: [OrcaText]?
     let onDismiss: () -> Void
     let wikiUrl: String?
+    let note: String?
     @Environment(\.openURL) private var openURL
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
@@ -345,6 +354,12 @@ private struct SettingTooltipContent: View {
             } else {
                 ProgressView()
                     .tint(colors.accent)
+            }
+            // Why the field is disabled, after its tooltip as the desktop app adds it.
+            if let note {
+                Text(note)
+                    .font(theme.typography.body14)
+                    .padding(.top, 12)
             }
         }
     }

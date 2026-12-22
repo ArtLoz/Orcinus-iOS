@@ -5,7 +5,10 @@
 The Android version's ConvertOrcaShaders task (render/scene/build.gradle.kts):
 the two dialects differ only in the version line and in the default
 precisions, which ES requires in fragment shaders, so the shaders stay
-OrcaSlicer's own and follow upstream updates. They are written into
+OrcaSlicer's own and follow upstream updates. The precisions are code, which
+an #extension directive must precede: those a shader opens with stay right
+after the version line. An extension ES lacks is enabled with a warning only,
+and the shader's #ifdef takes the path without it. They are written into
 render/scene/Resources/shaders, which RenderScene ships; --check only compares
 them with what is on disk.
 """
@@ -18,8 +21,9 @@ SOURCE = os.path.join(REPO, 'upstream/OrcaSlicer/resources/shaders/140')
 TARGET = os.path.join(REPO, 'render/scene/Resources/shaders')
 
 DESKTOP_VERSION = '#version 140'
+ES_VERSION = '#version 300 es'
 # ES samples with lowp by default in fragment shaders; the outline of gouraud reads depths.
-ES_HEADER = '#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;'
+ES_PRECISIONS = ['precision highp float;', 'precision highp int;', 'precision highp sampler2D;']
 
 # Shaders the plate view and the G-code thumbnails use, named as in OrcaSlicer.
 NAMES = [
@@ -36,7 +40,14 @@ def outputs():
                 source = f.read().replace('\r\n', '\n')
             if not source.startswith(DESKTOP_VERSION):
                 sys.exit(f'{name}.{extension} does not start with {DESKTOP_VERSION}')
-            files[os.path.join(TARGET, f'{name}.{extension}')] = ES_HEADER + source[len(DESKTOP_VERSION):]
+            lines = source[len(DESKTOP_VERSION):].split('\n')
+            # The opening lines: blank ones, comments and preprocessor directives.
+            opening = 0
+            while opening < len(lines) and (not lines[opening].strip() or lines[opening].strip().startswith(('//', '#'))):
+                opening += 1
+            extensions = [line for line in lines[:opening] if line.strip().startswith('#extension')]
+            body = [line for index, line in enumerate(lines) if index >= opening or line not in extensions]
+            files[os.path.join(TARGET, f'{name}.{extension}')] = '\n'.join([ES_VERSION] + extensions + ES_PRECISIONS) + '\n'.join(body)
     return files
 
 

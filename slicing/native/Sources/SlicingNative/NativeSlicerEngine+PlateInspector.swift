@@ -1168,7 +1168,9 @@ extension NativeSlicerEngine: PlateInspector {
             }
             return PlateValidation(
                 error: Self.validationMessage(result.error.text, Int(result.error.object), Int(result.error.instance), result.error.option),
-                warning: Self.validationMessage(result.warning.text, Int(result.warning.object), Int(result.warning.instance), result.warning.option),
+                warnings: result.warnings.compactMap { warning in
+                    Self.validationMessage(warning.text, Int(warning.object), Int(warning.instance), warning.option)
+                },
                 notices: result.noticeKinds.indices.compactMap { index in
                     PlateNoticeKind.allCases.getOrNull(Int(result.noticeKinds[index])).map { PlateNotice(kind: $0, text: result.noticeTexts[index]) }
                 },

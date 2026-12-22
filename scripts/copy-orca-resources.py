@@ -34,8 +34,8 @@ RULES = [
     # The page the Device tab shows until the printer has a host, with what it
     # loads, and Elegoo's LAN page of a Centauri Carbon 2.
     ("web/orca", True, ["*"]),
-    ("web/data", False, ["text.js"]),
-    ("web/homepage/js", False, ["jquery-3.6.0.min.js", "json2.js", "globalapi.js", "home.js"]),
+    ("web/include", False, ["i18n.js", "jquery-3.6.0.min.js"]),
+    ("web/homepage/js", False, ["json2.js", "globalapi.js", "home.js"]),
     ("web/elegoolink", True, ["*"]),
 ]
 

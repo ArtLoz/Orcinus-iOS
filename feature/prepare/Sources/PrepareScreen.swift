@@ -2438,7 +2438,7 @@ private struct Notifications: View {
         // update_background_process() pushes the validation's messages again after
         // every change of the plate, and reload_scene() the clash: a closed one
         // shows again once the objects change.
-        if let notice = state.validationWarning {
+        ForEach(Array(state.validationWarnings.enumerated()), id: \.offset) { _, notice in
             ValidationNotification(
                 level: .warning,
                 title: catalog.translate("WARNING:"),

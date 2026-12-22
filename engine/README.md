@@ -45,7 +45,7 @@ scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_
 
 # Тесты Orca в симуляторе iOS
 scripts/engine-test.sh fff_print_tests
-scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
+scripts/engine-test.sh libslic3r_tests
 
 # Тесты фасада в симуляторе iOS
 scripts/engine.sh --stage engine --target orca_engine_adapter_tests
@@ -76,7 +76,9 @@ scripts/update-android.sh --from <checkout Android-версии> <коммит>
 | GMP и MPFR собираются своим autotools-хелпером | Рецепты Orca для Apple написаны под macOS (`-mmacosx-version-min`, `--host` под архитектуру Mac). Архив, хеш и заплатка — из рецептов Orca, флаги компилятора — те же. `--host=aarch64-apple-darwin` и `--build` от `config.guess` делают сборку кросс-компиляцией, а ассемблер GMP для arm64 остаётся включённым, как на macOS. |
 | OpenSSL 1.1.1w — тот же архив и те же опции, но цели OpenSSL для iOS (`ios64-xcrun`, `iossimulator-xcrun`) | Apple-ветка рецепта Orca собирает под macOS (`darwin64-*-cc`). `libslic3r` использует из OpenSSL только MD5. CMake-файлы пакета OpenSSL из рецепта (для MSVC) не копируются: движок находит OpenSSL модулем CMake. |
 | Не собирается `SLA/Hollowing.cpp` (OpenVDB) | Как в Android-версии: SLA-hollowing не входит в FFF-слайсинг. OpenCV собирается по рецепту Orca (`deps/OpenCV`), как и в Android-версии: его k-means нужен `ObjColorUtils.cpp`, окну цветов OBJ. |
-| `libvgcode` в варианте OpenGL ES, с двумя заплатками на копии в папке сборки | Orca этот вариант не собирает, и в 2.4.2 он не компилируется. Первая заплатка — Android-версии (`upstream/android/engine/patches/libvgcode-opengl-es.patch`: данные текстур по четыре float, `highp`-сэмплеры). `patches/libvgcode-ios-gles-loader.patch` — загрузка функций OpenGL ES на iOS: в iOS нет EGL и `libGLESv2.dylib`, которые ищет загрузчик glad, функции экспортирует `OpenGLES.framework`, их находит `dlsym`. Заголовку загрузчика нужен `EGL/egl.h`, его даёт `compat/ios`. |
+| `libvgcode` в варианте OpenGL ES, с двумя заплатками на копии в папке сборки | Orca этот вариант не собирает; с 2.5.3 он компилируется. Первая заплатка — Android-версии (`upstream/android/engine/patches/libvgcode-opengl-es.patch`: `highp`-сэмплеры, отрезки порциями, каждый n-й отрезок, пока камера движется). `patches/libvgcode-ios-gles-loader.patch` — загрузка функций OpenGL ES на iOS: в iOS нет EGL и `libGLESv2.dylib`, которые ищет загрузчик glad, функции экспортирует `OpenGLES.framework`, их находит `dlsym`. Заголовку загрузчика нужен `EGL/egl.h`, его даёт `compat/ios`. |
+| `SLIC3R_CAD` выключен | Как в Android-версии: CAD-ядро Orca 2.5.3 (OCCT 8 с модулями моделирования) нужно только вкладке Design, которой в приложении нет; импорт STEP работает без него. |
+| Assimp без своей zlib | Так его собирает рецепт Orca на Apple (`ASSIMP_BUILD_ZLIB=OFF`): берёт zlib из SDK, как остальные зависимости. |
 | `-ffp-contract=off` | Как в Android-версии: без него clang на AArch64 объединяет `a*b+c` в FMA, и последние знаки координат расходятся с desktop x86-64. |
 | `compat/ios/libproc.h` | `utils.cpp` подключает `<libproc.h>` на всех платформах Apple ради `get_process_name()`, а в iOS SDK этого заголовка нет. Заголовок даёт `proc_pidpath()` для собственного процесса — единственный случай, о котором Orca спрашивает на iOS (приложение — один процесс). Исходник Orca не меняется. |
 | `MacUtils.mm` и `Format/ModelIO.mm` собираются, как у Orca на macOS | Они используют только Foundation и ModelIO, которые есть на iOS. ModelIO даёт импорт USD/USDZ/ABC/PLY. Список читается из CMake Orca, файлы `.mm` компилируются без PCH. |
@@ -122,13 +124,23 @@ Orca, пустой каталог данных и временный катал�
 
 Три сценария инструмента «Текст» (`[Emboss]`) режут текст системным шрифтом
 Android `/system/fonts/Roboto-Regular.ttf`, которого в iOS нет, и скрипт их
-пропускает. Результат в симуляторе iOS 26 (7 октября 2026, Android `c2dc23e0`):
-первый запуск — 1 сценарий, 14 проверок; остальные — 151 сценарий, 5 176
-проверок, всё проходит, около 40 секунд.
+пропускает. Результат в симуляторе iOS 26 (22 декабря 2026, Android `d32c5168`,
+OrcaSlicer 2.5.3): первый запуск — 1 сценарий, 18 проверок; остальные — 155
+сценариев, 5 510 проверок, всё проходит.
 
-## Известная ошибка в тестах Orca v2.4.2
+Catch2 v3 запускает сценарии в случайном порядке, с новым сидом в каждом прогоне
+(`Randomness seeded to:` в выводе). Один тест Android от порядка зависит
+(ошибка 22 в `docs/android-bugs.md`): при сиде 515357363 он падает. Повторить
+прогон с тем же порядком: `scripts/engine-test.sh orca_engine_adapter_tests --order rand --rng-seed <сид>`.
 
-Сценарий `Placeholder parser coFloatsOrPercents vector access`
-(`tests/libslic3r/test_placeholder_parser.cpp:244`) обращается к
-`small_perimeter_speed` как к вектору, а в этой версии опция скалярная, и тест
-падает на любой платформе (в Android-версии он тоже исключён фильтром).
+## Тесты Orca
+
+На OrcaSlicer 2.5.3 (22 декабря 2026, симулятор iOS 26): `fff_print_tests` —
+675 сценариев, 646 336 проверок; `libslic3r_tests` — 1 390 сценариев, 106 337
+проверок; всё проходит.
+
+В 2.4.2 сценарий `Placeholder parser coFloatsOrPercents vector access`
+(`tests/libslic3r/test_placeholder_parser.cpp:244`) обращался к
+`small_perimeter_speed` как к вектору, а опция была скалярной, и тест падал на
+любой платформе; его исключал фильтр `~*coFloatsOrPercents*`. В 2.5.3 он
+проходит, фильтр не нужен (Android-версия в своих командах его пока оставляет).

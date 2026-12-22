@@ -207,7 +207,9 @@ extension NativeCalibrationParams {
             shaperType: shaperType,
             accelerations: accelerations,
             speeds: speeds,
-            extruderId: Int(extruderId)
+            extruderId: Int(extruderId),
+            vfaLayerHeight: vfaLayerHeight,
+            nozzleBasedResize: nozzleBasedResize
         )
     }
 }

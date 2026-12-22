@@ -1067,6 +1067,10 @@ public struct CalibrationParams: Hashable, Sendable {
     public var accelerations: [Double]
     public var speeds: [Double]
     public var extruderId: Int
+    /// The VFA tower's layer height, 0 for half the nozzle.
+    public var vfaLayerHeight: Double
+    /// Whether the temperature and VFA towers scale to the nozzle; otherwise the 0.4 mm reference model prints as it is.
+    public var nozzleBasedResize: Bool
 
     public init(
         mode: CalibrationMode,
@@ -1082,7 +1086,9 @@ public struct CalibrationParams: Hashable, Sendable {
         shaperType: String = "",
         accelerations: [Double] = [],
         speeds: [Double] = [],
-        extruderId: Int = 0
+        extruderId: Int = 0,
+        vfaLayerHeight: Double = 0.0,
+        nozzleBasedResize: Bool = true
     ) {
         self.mode = mode
         self.start = start
@@ -1098,6 +1104,8 @@ public struct CalibrationParams: Hashable, Sendable {
         self.accelerations = accelerations
         self.speeds = speeds
         self.extruderId = extruderId
+        self.vfaLayerHeight = vfaLayerHeight
+        self.nozzleBasedResize = nozzleBasedResize
     }
 }
 

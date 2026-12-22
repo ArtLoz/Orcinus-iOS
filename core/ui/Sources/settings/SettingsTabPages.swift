@@ -134,9 +134,9 @@ public final class SettingsTabUi {
         { [self] request in actions.request(state.kind, request) }
     }
 
-    internal var showTooltip: (String, String, String?) -> Void {
-        { [self] id, label, url in
-            tooltip = SettingTooltip(label: label, text: nil, url: url)
+    internal var showTooltip: (String, String, String?, String?) -> Void {
+        { [self] id, label, url, note in
+            tooltip = SettingTooltip(label: label, text: nil, url: url, note: note)
             let kind = state.kind
             scope.launch { @MainActor [self] in
                 let text = await actions.tooltip(kind, id)
@@ -315,7 +315,7 @@ public struct SettingsTabDialogs: ViewModifier {
         let choice = ui.compatible
         let gcodeKey = ui.gcodeEdited
         content
-            .settingTooltipDialog(label: tooltip?.label, tooltip: tooltip?.text, onDismiss: { ui.tooltip = nil }, wikiUrl: tooltip?.url)
+            .settingTooltipDialog(label: tooltip?.label, tooltip: tooltip?.text, onDismiss: { ui.tooltip = nil }, wikiUrl: tooltip?.url, note: tooltip?.note)
             .compatiblePresetsDialog(
                 title: choice.map { $0.key == "compatible_printers" ? "Compatible printers" : "Compatible process profiles" },
                 selected: choice?.selected ?? [],
@@ -499,11 +499,13 @@ internal struct SettingTooltip: Hashable {
     var label: String
     var text: [OrcaText]?
     var url: String?
+    var note: String?
 
-    init(label: String, text: [OrcaText]?, url: String? = nil) {
+    init(label: String, text: [OrcaText]?, url: String? = nil, note: String? = nil) {
         self.label = label
         self.text = text
         self.url = url
+        self.note = note
     }
 }
 

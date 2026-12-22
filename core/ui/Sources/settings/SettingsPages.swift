@@ -134,7 +134,7 @@ private struct SettingsLineRow: View {
     let enabled: Bool
     let changing: Bool
     let onRequest: (SettingsRequest) -> Void
-    let onTooltip: (_ id: String, _ label: String, _ wikiUrl: String?) -> Void
+    let onTooltip: (_ id: String, _ label: String, _ wikiUrl: String?, _ note: String?) -> Void
     let onCompatible: (_ key: String, _ selected: [String]) -> Void
     let onBedShape: () -> Void
     let onEditGcode: (_ key: String) -> Void
@@ -207,7 +207,7 @@ private struct SettingOptionRow: View {
     let enabled: Bool
     let changing: Bool
     let onRequest: (SettingsRequest) -> Void
-    let onTooltip: (_ id: String, _ label: String, _ wikiUrl: String?) -> Void
+    let onTooltip: (_ id: String, _ label: String, _ wikiUrl: String?, _ note: String?) -> Void
     let onCompatible: (_ key: String, _ selected: [String]) -> Void
     let onEditGcode: (_ key: String) -> Void
     @Environment(\.orcaCatalog) private var catalog
@@ -216,6 +216,10 @@ private struct SettingOptionRow: View {
     var body: some View {
         let colors = theme.colors
         let text = catalog.translate(label)
+        // OptionStateRegistry::description(): the tooltip of a disabled field tells why.
+        let disabledNote = state.disabledReason.flatMap { reason in
+            state.enabled ? nil : catalog.format(OrcaText(msgid: "Disabled: %1%", args: [catalog.format(reason)]))
+        }
         let labelColor = switch view.labelColor(state) {
         case .modified: colors.labelModified
         case .system: colors.labelSystem
@@ -240,7 +244,7 @@ private struct SettingOptionRow: View {
                     .accessibilityLabel(CoreUIStrings.settingOverride(text))
                     .padding(.trailing, 6)
                 }
-                Button { onTooltip(state.id, text, line.wikiUrl) } label: {
+                Button { onTooltip(state.id, text, line.wikiUrl, disabledNote) } label: {
                     Text(text)
                         .foregroundStyle(labelColor)
                         .font(theme.typography.body14)

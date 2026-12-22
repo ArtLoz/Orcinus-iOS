@@ -1086,7 +1086,8 @@ public struct PlateValidationMessage: Hashable, Sendable {
 }
 
 /// Plater::priv::update_background_process(): the current plate applied to its
-/// print and validated. The `error` blocks slicing; while there is one the
+/// print and validated. The `error` blocks slicing, and `warnings` do not
+/// (process_validation_warnings()); while there is an error the
 /// plate shows the sequential printing's clearances
 /// (GLCanvas3D::SequentialPrintClearance): the copies' `clearance` outlines,
 /// their union as triangles (`clearanceFill`, on the plate), and the outlines
@@ -1097,7 +1098,7 @@ public struct PlateValidationMessage: Hashable, Sendable {
 /// the objects the print holds, which the preview draws as its shells.
 public struct PlateValidation: Hashable, Sendable {
     public var error: PlateValidationMessage?
-    public var warning: PlateValidationMessage?
+    public var warnings: [PlateValidationMessage]
     /// GLCanvas3D::reload_scene()'s warnings of the plate's filaments, which the 3D editor shows.
     public var notices: [PlateNotice]
     public var clearance: [[Point2]]
@@ -1112,7 +1113,7 @@ public struct PlateValidation: Hashable, Sendable {
 
     public init(
         error: PlateValidationMessage? = nil,
-        warning: PlateValidationMessage? = nil,
+        warnings: [PlateValidationMessage] = [],
         notices: [PlateNotice] = [],
         clearance: [[Point2]] = [],
         clearanceFill: [Point2] = [],
@@ -1122,7 +1123,7 @@ public struct PlateValidation: Hashable, Sendable {
         copyClearances: [CopyClearance] = []
     ) {
         self.error = error
-        self.warning = warning
+        self.warnings = warnings
         self.notices = notices
         self.clearance = clearance
         self.clearanceFill = clearanceFill

@@ -61,38 +61,37 @@ private struct HomeScreen: View {
     let onOpenRecent: (RecentFile) -> Void
     let onRemove: (RecentFile) -> Void
     let onClearAll: () -> Void
-    @Environment(\.orcaWebText) private var text
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
     var body: some View {
         let colors = theme.colors
         let missing = catalog.translate("File is missing")
-        let remove = text("t88", "clear")
+        let remove = catalog.translate("Remove")
         ZStack(alignment: .top) {
             // The safe area keeps the grid off the home indicator and the screen's sides.
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     // The sidebar's button stands in the corner, as over the other tabs.
-                    Text(text("t28", "recent"))
+                    Text(catalog.translate("Recent"))
                         .foregroundStyle(colors.text)
                         .font(theme.typography.head18)
                         .orcaFirstLine()
                         .padding(.leading, OrcaSidebarToggleSpace - 16)
                         .frame(height: OrcaSidebarToggleSpace)
                     HStack(alignment: .top, spacing: 12) {
-                        MenuItem(icon: "homepage_i4", title: text("t31", "new project"), description: text("t32", "create new project"), onClick: onNewProject)
-                        MenuItem(icon: "homepage_i5", title: text("t33", "open project"), description: "3mf", onClick: onOpenProject)
+                        MenuItem(icon: "homepage_i4", title: catalog.translate("New Project"), description: catalog.translate("Create new project"), onClick: onNewProject)
+                        MenuItem(icon: "homepage_i5", title: catalog.translate("Open Project"), description: "3mf", onClick: onOpenProject)
                     }
                     .frame(maxWidth: menuMaxWidth)
                     HStack(spacing: 0) {
-                        Text(text("t35", "recent open"))
+                        Text(catalog.translate("Recently opened"))
                             .foregroundStyle(colors.text)
                             .font(theme.typography.head16)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         // UpdateRecentClearBtnDisplay(): only while there are files.
                         if !state.files.isEmpty {
-                            OrcaButton(text("t12", "Clear all"), onClick: onClearAll, style: .regular)
+                            OrcaButton(catalog.translate("Clear all"), onClick: onClearAll, style: .regular)
                         }
                     }
                     .padding(.top, 12)

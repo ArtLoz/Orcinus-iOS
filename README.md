@@ -11,14 +11,13 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
 
 ## Состояние
 
-- [x] Ядро OrcaSlicer 2.4.2 и 18 его зависимостей собираются под iOS
+- [x] Ядро OrcaSlicer 2.5.3 и 18 его зависимостей собираются под iOS
       (симулятор и устройство, arm64, iOS 18+) из исходников и рецептов Orca
-- [x] Тесты Orca проходят в симуляторе iOS: `fff_print_tests` — 37 сценариев
-      (565 проверок), `libslic3r_tests` — 114 сценариев (48 537 проверок),
-      как у Android-версии на Pixel 8 Pro
+- [x] Тесты Orca проходят в симуляторе iOS: `fff_print_tests` — 675 сценариев
+      (646 336 проверок), `libslic3r_tests` — 1 390 сценариев (106 337 проверок)
 - [x] Фасад ядра Android-версии (`orca_engine_adapter`, копия в `upstream/android`)
       собирается под iOS без изменений; его интеграционные тесты проходят в
-      симуляторе: 151 сценарий (5 176 проверок), кроме трёх, которым нужен
+      симуляторе: 155 сценариев (5 510 проверок), кроме трёх, которым нужен
       системный шрифт Android
 - [x] Ядро упаковано в `OrcaEngine.xcframework`, мост Swift ↔ фасад работает:
       в симуляторе первый запуск ставит принтер Orca по умолчанию и режет
@@ -51,7 +50,7 @@ git clone --recurse-submodules <адрес репозитория>
 # Зависимости, ядро и фасад под симулятор, тесты Orca и фасада в симуляторе
 scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_print_tests,orca_engine_adapter_tests
 scripts/engine-test.sh fff_print_tests
-scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
+scripts/engine-test.sh libslic3r_tests
 scripts/engine-test.sh orca_engine_adapter_tests
 ```
 

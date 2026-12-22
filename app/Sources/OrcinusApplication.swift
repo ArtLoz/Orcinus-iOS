@@ -362,10 +362,8 @@ struct OrcinusRoot: View {
             .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
             // SideEffect { catalog = orcaCatalog }: iPadOS's list of the shortcuts in the content's language.
             .modifier(ShortcutListCatalog())
-            // OrcaSlicer's own texts, such as its settings, come from its catalogue,
-            // and those of its web pages, such as the Setup Wizard's, from text.js.
+            // OrcaSlicer's own texts, such as its settings and its pages', come from its catalogue.
             .orcaCatalog()
-            .orcaWebTexts()
             .orcinusTheme()
             .orcaWindowLayout()
         }

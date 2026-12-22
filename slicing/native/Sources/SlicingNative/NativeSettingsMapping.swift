@@ -168,7 +168,9 @@ private extension NativeSettingState {
             isNil: isNil,
             mixed: mixed,
             overrideEnabled: overrideEnabled,
-            listValues: listValues
+            listValues: listValues,
+            // Why the field is disabled or its line hidden; an empty text when the tab gave no reason.
+            disabledReason: disabledReason.msgid.isEmpty ? nil : disabledReason.toText()
         )
     }
 }

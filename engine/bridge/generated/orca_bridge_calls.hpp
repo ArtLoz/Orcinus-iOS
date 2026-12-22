@@ -68,6 +68,7 @@ using Vector_SvgWarning = std::vector<orca::SvgWarning>;
 using Vector_TextStyle = std::vector<orca::TextStyle>;
 using Vector_ThumbnailImage = std::vector<orca::ThumbnailImage>;
 using Vector_UiText = std::vector<orca::UiText>;
+using Vector_ValidationMessage = std::vector<orca::ValidationMessage>;
 using Vector_Vector_double = std::vector<std::vector<double>>;
 using Vector_bool = std::vector<bool>;
 using Vector_double = std::vector<double>;

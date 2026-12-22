@@ -150,9 +150,15 @@ private struct PrinterWebView: View {
     @Environment(\.orcaCatalog) private var catalog
 
     var body: some View {
+        // add_page_strings(): the texts of the page asking for a connection, in the app's language.
+        let stringsScript = pageStringsScript([
+            "printer_connection": catalog.translate("Printer Connection"),
+            "printer_connection_setup": catalog.translate("Please set up your printer connection to view the device."),
+        ])
         PrinterWebViewHost(
             url: url,
             apiKey: apiKey,
+            stringsScript: stringsScript,
             elegoo: elegoo,
             scope: scope.scope,
             showDialog: { shown in
@@ -193,6 +199,7 @@ private struct PrinterWebView: View {
 private struct PrinterWebViewHost: UIViewRepresentable {
     let url: String
     let apiKey: String
+    let stringsScript: String
     let elegoo: DevicePageActions?
     let scope: AppScope
     let showDialog: @MainActor (PageDialog) -> Void
@@ -236,7 +243,7 @@ private struct PrinterWebViewHost: UIViewRepresentable {
             )
         }
         // load_url(): the page again, with the key its requests carry.
-        let load = PageLoad(url: url, apiKey: apiKey)
+        let load = PageLoad(url: url, apiKey: apiKey, stringsScript: stringsScript)
         if coordinator.loaded != load {
             coordinator.loaded = load
             let contents = view.configuration.userContentController
@@ -247,6 +254,7 @@ private struct PrinterWebViewHost: UIViewRepresentable {
             if !apiKey.isEmpty {
                 contents.addUserScript(WKUserScript(source: apiKeyScript(apiKey), injectionTime: .atDocumentStart, forMainFrameOnly: false))
             }
+            contents.addUserScript(WKUserScript(source: stringsScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
             loadUrl(view, url)
         }
     }
@@ -405,6 +413,7 @@ private struct PrinterWebViewHost: UIViewRepresentable {
 private struct PageLoad: Equatable {
     let url: String
     let apiKey: String
+    let stringsScript: String
 }
 
 /// WebView.loadUrl(): a page of the network, or a file, which WebKit reads
@@ -534,6 +543,12 @@ private let wxHandler = "wx"
 /// window.wx as addJavascriptInterface(messages, "wx") gives it to every page:
 /// postMessage() hands the message to the app's handler.
 private let wxBridge = "window.\(wxHandler) = { postMessage: function (message) { window.webkit.messageHandlers.\(wxHandler).postMessage(message); } };"
+
+/// WebViewHostDialog::localized_strings_script(): the page's texts as window.ORCA_UI_STRINGS, which i18n.js reads.
+private func pageStringsScript(_ strings: [String: String]) -> String {
+    let json = (try? JSONSerialization.data(withJSONObject: strings, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    return "window.ORCA_UI_STRINGS = " + json + ";"
+}
 
 /// PrinterWebView::SendAPIKey(): every fetch() of the page carries X-API-Key.
 private func apiKeyScript(_ apiKey: String) -> String {

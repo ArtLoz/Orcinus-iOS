@@ -6,7 +6,9 @@ import CoreModel
 
 /// ObjectList::toggle_auto_drop() for the object with the [mesh] file: with auto
 /// drop off, manipulations leave the object where the user puts it, above the
-/// plate included; turning it on again rests the object on the plate.
+/// plate included; turning it on again rests the object on the plate. Auto-Drop
+/// belongs to the object (ModelObject::auto_drop), so a copy's switch turns it
+/// for every copy of it.
 public final class SetPlateObjectAutoDropUseCase: Sendable {
     private let repository: any PlateRepository
     private let placePlateObject: PlacePlateObjectUseCase
@@ -16,22 +18,7 @@ public final class SetPlateObjectAutoDropUseCase: Sendable {
         self.placePlateObject = placePlateObject
     }
 
-    public func callAsFunction(_ id: PlateInstanceId, _ autoDrop: Bool) {
-        var changed: PlateInstance?
-        repository.update { state in
-            changed = nil
-            let target = state.objects.withMesh(id.mesh)
-            let copy = target?.instances.getOrNull(id.instance)
-            guard let target, let copy, !state.busy, copy.autoDrop != autoDrop else { return }
-            var updated = copy
-            updated.autoDrop = autoDrop
-            changed = updated
-            state = state.recorded()
-            state.objects = state.objects.replaced(target.withInstance(id.instance, updated))
-        }
-        guard let updated = changed else { return }
-        if autoDrop { placePlateObject(id, updated.inspection.placement, .ensureOnBed, record: false) }
-    }
+    public func callAsFunction(_ id: PlateInstanceId, _ autoDrop: Bool) { wholeObject(id.mesh, autoDrop) }
 
     /// ObjectList::toggle_auto_drop() of the object's row: every copy takes it,
     /// and turned on, the object rests on the plate (ModelObject::ensure_on_bed(),

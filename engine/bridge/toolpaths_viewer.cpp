@@ -279,8 +279,9 @@ Snapshot snapshot(std::uintptr_t viewer)
         }
     }
 
-    for (const libvgcode::Color& color : source.get_tool_colors()) {
-        result.tool_colors.push_back(to_rgb(color));
+    // The legend shows a tool's colour opaque, whatever its opacity.
+    for (const libvgcode::ColorWithAlpha& color : source.get_tool_colors()) {
+        result.tool_colors.push_back(to_rgb({color[0], color[1], color[2]}));
     }
     for (const std::uint8_t extruder : source.get_used_extruders_ids()) {
         result.used_extruders.push_back(static_cast<std::int32_t>(extruder));

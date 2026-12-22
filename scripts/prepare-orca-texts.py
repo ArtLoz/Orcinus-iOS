@@ -8,16 +8,17 @@ core/ui build tasks put them into its assets.
   with what msgfmt keeps of it: the header and the translated entries that are
   not fuzzy, without comments. OrcaCatalog reads the app's language, and the
   engine translates its own messages with it (setLanguage);
-- prepareOrcaWebTexts: resources/web/data/text.js as web/text.js (OrcaWebTexts);
 - prepareOrcaHints: resources/data/hints.ini as data/hints.ini (OrcaHints).
 
 The destination is synchronised: a file is written only when its content
-changed, and a catalogue OrcaSlicer no longer has is removed.
+changed, and a catalogue OrcaSlicer no longer has is removed, as is web/text.js,
+which OrcaSlicer 2.5.3 no longer has: its web pages' texts are its catalogues'.
 """
 
 import glob
 import os
 import re
+import shutil
 import sys
 
 
@@ -87,17 +88,21 @@ def main():
         language = os.path.basename(os.path.dirname(catalogue))
         with open(catalogue, encoding='utf-8') as f:
             changed += write(os.path.join(destination, 'i18n', f'{language}.po'), compact(f.read()), written)
-    for source, target in [('resources/web/data/text.js', 'web/text.js'), ('resources/data/hints.ini', 'data/hints.ini')]:
-        with open(os.path.join(orca, source), encoding='utf-8') as f:
-            changed += write(os.path.join(destination, target), f.read(), written)
+    with open(os.path.join(orca, 'resources/data/hints.ini'), encoding='utf-8') as f:
+        changed += write(os.path.join(destination, 'data/hints.ini'), f.read(), written)
     removed = 0
+    stale = os.path.join(destination, 'web')
+    if os.path.isdir(stale):
+        for root, _, files in os.walk(stale):
+            removed += len(files)
+        shutil.rmtree(stale)
     directory = os.path.join(destination, 'i18n')
     for name in os.listdir(directory):
         path = os.path.join(directory, name)
         if path not in written:
             os.remove(path)
             removed += 1
-    print(f'Orca texts: {len(catalogues)} catalogues, text.js and hints.ini; {changed} written, {removed} removed')
+    print(f'Orca texts: {len(catalogues)} catalogues and hints.ini; {changed} written, {removed} removed')
 
 
 if __name__ == '__main__':

@@ -25,7 +25,7 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 | T | Перенесённые тесты проходят, их столько же, сколько у Android |
 | R-sim | Сценарий строки Android пройден в симуляторе iPhone и iPad и записан |
 | P | Пара снимков экрана Android/iOS утверждена |
-| G | G-code из симулятора совпадает с desktop OrcaSlicer 2.4.2 по критериям `golden.py` Android |
+| G | G-code из симулятора совпадает с desktop OrcaSlicer закреплённой версии (сейчас 2.5.3) по критериям `golden.py` Android |
 | R-dev | Проверено на устройстве |
 | n/a | Не переносится |
 
@@ -74,12 +74,12 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 
 | № | Что (как в Android) | Android | Этап iOS | Уровень iOS | Заметки iOS |
 | --- | --- | --- | --- | --- | --- |
-| 28 | Зависимости Orca под Android (17 шт.) | C | готово | C | 18 зависимостей (с OpenCV) по рецептам Orca, симулятор и устройство |
+| 28 | Зависимости Orca под Android (17 шт.) | C | готово | C | 18 зависимостей по рецептам Orca 2.5.3 (с OpenCV 4.14, Assimp, OCCT 8; без FreeType), симулятор и устройство |
 | 29 | Всё ядро `libslic3r` (201 из 203 файлов, 2 исключены) + `libslic3r_cgal` | C | готово | C | Все исходники `libslic3r` (1 исключён: `SLA/Hollowing.cpp`), симулятор и устройство |
-| 30 | Тесты Orca `fff_print_tests` на Pixel 8 Pro | R | готово | R-sim | 37/37 сценариев, 565 проверок в симуляторе iOS 26 |
-| 31 | Тесты Orca `libslic3r_tests` на Pixel 8 Pro | R | готово | R-sim | 114/114 сценариев, 48 537 проверок (фильтр `~*coFloatsOrPercents*`) |
-| 32 | Фасад приложения над ядром (`orca_engine_adapter`) на Pixel 8 Pro | R | готово | R-sim | 151/154 сценария, 5 176 проверок; 3 сценария «Текста» требуют шрифт Android |
-| 33 | APK со встроенным ядром Orca | R | готово | R-sim, G | `OrcaEngine.framework` в приложении: экран проверки режет кубик 20 мм; `scripts/golden.sh` — 10 из 10 моделей против desktop 2.4.2 (x86_64) |
+| 30 | Тесты Orca `fff_print_tests` на Pixel 8 Pro | R | готово | R-sim | 675/675 сценариев, 646 336 проверок в симуляторе iOS 26 (OrcaSlicer 2.5.3; на 2.4.2 было 37/37) |
+| 31 | Тесты Orca `libslic3r_tests` на Pixel 8 Pro | R | готово | R-sim | 1390/1390 сценариев, 106 337 проверок, без фильтра (OrcaSlicer 2.5.3). На 2.4.2 было 114/114 с фильтром `~*coFloatsOrPercents*`: тест Orca обращался к скалярной опции как к вектору и падал |
+| 32 | Фасад приложения над ядром (`orca_engine_adapter`) на Pixel 8 Pro | R | готово | R-sim | 155/155 сценариев, 5 510 проверок (OrcaSlicer 2.5.3, Android `d32c5168`); 3 сценария «Текста» требуют шрифт Android. Один тест Android зависит от случайного порядка Catch2 (ошибка 22) |
+| 33 | APK со встроенным ядром Orca | R | готово | R-sim, G | `OrcaEngine.framework` в приложении: экран проверки режет кубик 20 мм; `scripts/golden.sh` — 10 из 10 моделей против desktop 2.5.3 (x86_64) |
 | 34 | Ядро в отдельном процессе `:slicer` | R | — | n/a | На iOS второго процесса нет: ядро на своём потоке (`EngineThread`, стек 16 МБ), отмена — мимо очереди |
 | 35 | 3D-вид стола на «Подготовке» | R | M2 | R-sim | UI-тест нарезки: стол и кубик на iPhone и iPad (iOS 26.1) |
 | 36 | Выбор и перемещение объекта | R | M2 | R-sim | `PlateScenarios`: касание выбирает кубик, перетаскивание ведёт его за пальцем, G-code с центром в этой точке (±0,01 мм); за краем стола — ошибка Orca и «Нарезать» выключена. Числа — для принтера Klipper теста, не K2 Plus |
@@ -233,7 +233,7 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 | 184 | Разрез: выбор частей и линия разреза | R (движок, JVM, телефон) | M5 | R-sim | `CutScenarios`: удержание на куске — 10 × 10 × 5 и 30 × 10 × 10; линия разреза на iPad — два кубика по 10 мм |
 | 185 | Разрез: сведения о разрезе | R (движок, JVM, телефон) | M5 | R-sim | `CutScenarios`: «Invalidate cut info» снимает сведения с обеих половин, отмена возвращает, удаление половины задаёт вопрос Orca. Сохранение сведений разреза в 3MF не проверено |
 | 186 | Релизная сборка (R8, подпись, AAB) | R | M9 | C | Debug и Release собираются для симулятора и устройства; Release режет кубик и показывает «О программе» без «-debug» на iPhone и iPad (`SliceUITests`, `ReleaseUITests`). Иконка из Android (светлая, тёмная, тонированная; `scripts/generate-app-icon.swift`), privacy manifest с API по причинам и данными Firebase, лицензии компонентов iOS, символы ядра и приложения для Crashlytics. Архив без `ORCINUS_SOURCE_URL` останавливается. Подпись, Team ID, канал выпуска и публичный репозиторий iOS — от владельца (`docs/release.md`) |
-| 187 | Сравнение с desktop Orca | G (с допусками) | M2 | G | `scripts/golden.sh`: 10 из 10 моделей совпадают с desktop 2.4.2 (срез x86_64); arm64-desktop расходится на одной модели из-за FMA |
+| 187 | Сравнение с desktop Orca | G (с допусками) | M2 | G | `scripts/golden.sh`: 10 из 10 моделей совпадают с desktop 2.5.3 (срез x86_64; 9 моделей дословно, у `sloping_hole` один слой в допуске); на 2.4.2 arm64-desktop расходился на одной модели из-за FMA |
 
 ## 4. Правила
 
@@ -302,7 +302,7 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 - Дизайн-система — то, что нужно M2, и галерея компонентов.
 - `OrcaCatalog`, строки модулей из `strings.xml` Android.
 - Адаптеры хранилища.
-- Генераторы сборки: шейдеры, иконки, `.po`, `text.js`, `hints.ini`, картинки.
+- Генераторы сборки: шейдеры, иконки, `.po`, `hints.ini`, картинки (`text.js` — до 2.5.3).
 - Отчёты о сбоях MetricKit.
 
 Готово: C и T (модели, хранилище, тесты UI-логики Android), P для токенов, иконок и
@@ -525,7 +525,7 @@ scripts/verify-upstream.sh                      # Orca и код Android не и
 scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_print_tests,orca_engine_adapter_tests
 scripts/engine.sh --stage all --platform device --target libslic3r,libvgcode,orca_engine_adapter
 scripts/engine-test.sh fff_print_tests
-scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
+scripts/engine-test.sh libslic3r_tests
 scripts/engine-test.sh orca_engine_adapter_tests
 scripts/package-engine.sh                       # OrcaEngine.xcframework
 (cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.1')

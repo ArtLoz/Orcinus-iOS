@@ -149,7 +149,7 @@ final class TabsScenarios: M7ScenarioCase {
         // The page: name, author, licence, picture and description.
         steps.touch(steps.app.buttons["Return"])
         XCTAssertTrue(steps.app.staticTexts["Model name: Test Cube"].waitForExistence(timeout: 10), "The model's name")
-        // The author's title as text.js words it for a model of one's own ("Create by").
+        // The author's title of a model of one's own ("Created by"), from OrcaSlicer's catalogue.
         XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ': Orcinus Tester'")).firstMatch.exists, "The author")
         XCTAssertTrue(steps.app.images["BY"].exists, "The licence's badge")
         XCTAssertTrue(steps.app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'A cube to test with.'")).firstMatch.exists, "The description")
