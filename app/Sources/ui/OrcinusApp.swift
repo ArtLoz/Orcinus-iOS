@@ -318,6 +318,16 @@ struct OrcinusApp: View {
         }
     }
 
+    /// A page closes itself only while it is on top: it stays on screen, and
+    /// takes taps, through its exit animation, and a second tap on its back
+    /// button closed the page under it, or emptied the back stack (Android:
+    /// Crashlytics 895174dd; here removeLast() on an empty stack ends the
+    /// app). The workspace, the stack's root, never closes. Android's entries
+    /// hand their key to onBack; here each destination has its page already.
+    private func closePage(_ page: AppPage) {
+        if backStack.last == page { backStack.removeLast() }
+    }
+
     @ViewBuilder
     private func destination(_ page: AppPage) -> some View {
         switch page {
@@ -338,18 +348,18 @@ struct OrcinusApp: View {
             presetSettingsEntry(
                 key,
                 createViewModel: { [container] kind in container.presetSettingsViewModel(kind: kind) },
-                onBack: { backStack.removeLast() },
+                onBack: { closePage(page) },
                 // A setting the search found on another tab opens that tab in
                 // its place, as the desktop app's search jumps between tabs.
                 onOpenTab: { option in
-                    backStack.removeLast()
+                    backStack.popLast()
                     backStack.append(.presetSettings(PresetSettingsNavKey(kind: option.kind, option: option.id, page: option.page.first?.msgid)))
                 }
             )
         case .preferences:
             preferencesEntry(
                 createViewModel: { [container] in container.preferencesViewModel() },
-                onBack: { backStack.removeLast() },
+                onBack: { closePage(page) },
                 onOpenNetworkTest: { backStack.append(.about(AboutEntryKey(NetworkTestNavKey()))) }
             )
         case .about(let key):
@@ -359,13 +369,13 @@ struct OrcinusApp: View {
                 viewModels: container,
                 logo: { AppLogo() },
                 onNavigate: { backStack.append(.about($0)) },
-                onBack: { backStack.removeLast() }
+                onBack: { closePage(page) }
             )
         case .objectTable(let key):
             objectTableEntry(
                 key,
                 createViewModel: { [container] in container.objectTableViewModel() },
-                onBack: { backStack.removeLast() }
+                onBack: { closePage(page) }
             )
         }
     }

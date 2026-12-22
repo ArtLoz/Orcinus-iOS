@@ -37,6 +37,16 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 закреплён: строки, которые Android добавит позже, получат номера от 188. Колонка
 «Android» — уровень у Android.
 
+**На 2026-12-22.** Этап A плана `docs/orca-2.5.3-plan.md` пройден: Android 0.1.5
+(`823f9356`) взят на ядре Orca 2.4.2. Общий C++ — без правок, со своим патчем
+`libslic3r-model-volume-split.patch`, который ядро накладывает при сборке; Kotlin этих
+версий перенесён (камера, сеть Flashforge, закрытие страниц). Ядро: `fff_print_tests`
+37/37, `libslic3r_tests` 114/114, фасад 153 из 155 — два теста Android с ошибками в самих
+тестах, Android переписал их в `866eb5c7` (этап B). Golden с настольной 2.4.2 — 10/10.
+Строка 149 теперь R-sim (145 строк из 160); при этом найдены ошибки Android 20 и 21
+(`docs/android-bugs.md`). Симулятор в командах — `OS=26.1`: с iOS 27 имя устройства
+без версии уже не однозначно.
+
 **На 2026-11-03.** Код перенесён с опережением этапов: все модули Android на версии 0.1.2
 (`b638cd43`), кроме служб Android, которых на iOS нет; `scripts/port-status.sh` не
 показывает расхождений. Ядро собрано Xcode 27.
@@ -48,11 +58,11 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 в диалоговом листе теряло набранные символы. Это касалось всех полей в диалогах;
 исправлено в `535e4d5`, сценарии ввода пройдены на обоих устройствах.
 
-- **T:** тесты Swift — 499: 491 перенесённый против 492 у Android и 8 своих (2 теста
+- **T:** тесты Swift — 500: 492 перенесённых против 493 у Android и 8 своих (2 теста
   гонок в `core/concurrency`, 3 шрифтов в `domain`, 3 дерева треугольников в `render`).
-  Проходят: domain 307, core 84, storage 81, network 59 (Mac), render 70, slicing 26,
-  feature 24 (симулятор). Наборы ядра в симуляторе: фасад 151 случай, дерево
-  треугольников 4 случая.
+  Проходят: domain 307, core 84, storage 81, network 59 (Mac), render 71, slicing 26,
+  feature 24 (симулятор); на 0.1.5 перезапущены network, render и slicing. Наборы ядра
+  в симуляторе: фасад 155 случаев (153 проходят, см. выше), дерево треугольников 4 случая.
 - **R-sim** стоит только там, где сценарий пройден на iPhone и на iPad. UI-тесты
   (`app/UITests`): первый запуск, оболочка, нарезка кубика, горячие клавиши, выбор файлов —
   проходят на iPhone 17 Pro и iPad Air 11 (iOS 26.1) и на iPhone 16 Pro с iOS 18.1
@@ -185,7 +195,7 @@ OrcaSlicer 2.4.2 с её 160 функциями. Потом iOS постоянн
 | 146 | Импорт: несколько файлов и вопрос о замене | R (движок), C (окно вопроса) | M4 | R-sim | `SettingsDialogsScenarios`: удалённый пресет возвращается импортом с высотой слоя 0,14; повторный импорт задаёт вопрос о замене (Yes / Yes to All / No / No to All), два архива сразу — один вопрос и «There are 2 configs imported». Окно вопроса проверено, у Android оно на уровне C |
 | 147 | Свой материал | R | M4 | R-sim | `SettingsDialogsScenarios`: мастер, страница материалов → «Создать»: Creality, PLA, серия Orcinus, на основе Generic PLA для MyKlipper 0.4; «Filament Created Successfully», «Creality PLA Orcinus» в Custom Filaments; окно правки показывает его пресет, «Delete Preset» спрашивает и удаляет |
 | 148 | Свой принтер | R | M4 | R-sim | `SettingsDialogsScenarios`: свой производитель и модель («Orcinus Test», сопло 0,4), на второй странице производитель Custom и «Выбрать все» шаблоны; «Printer Created Successfully» → «Printer Setting» открывает страницу Machine нового принтера, удаление вместе с пресетами. Вторая страница открывается без выбранного производителя, как в Kotlin. Не проверены режим «сопло для существующего принтера» и ошибки типа и размера файла |
-| 149 | Вариант экструдера и число экструдеров | R | M4 | C | `SettingsDialogsScenarios` проверяет только, что у Klipper нет переключателя варианта и Extruders = 1. Ввод нового числа экструдеров роняет приложение: `Tab::change_field` → `field_value()` (`settings_fields.cpp`, ветка spin) читает `config.opt_int("extruders_count")`, ключа нет в пресете принтера, разыменование пустой опции. Ошибка общего C++ Android, есть и в 0.1.1; на iOS ядро в процессе приложения, поэтому падает всё приложение. Переключение варианта требует двухсоплового принтера (H2D), он не установлен |
+| 149 | Вариант экструдера и число экструдеров | R | M4 | R-sim | `SettingsDialogsScenarios`: у Klipper нет переключателя варианта, Extruders = 1; с выключенным Single Extruder Multi Material число 2 принимается, приложение живо, страниц «Extruder 1» и «Extruder 2». Падение при вводе числа исправлено в Android 0.1.3 (`36e5a1ac`, ошибка 1). Число назад не возвращается: после смены числа вкладки настроек не отвечают (ошибка Android 21), а сброс принтера роняет ядро (ошибка 20). Переключение варианта требует двухсоплового принтера (H2D), он не установлен |
 | 150 | Импорт моделей всех форматов десктопа | R | M2 | R-sim | `PlateScenarios`: STEP, AMF с вопросом о частях, OBJ в метрах («too small» → 20 мм), DRC, SVG; всё вместе режется (150 слоёв), сетки держатся для отмены и уходят после «Нового проекта». STL и OLTP через выбор файлов не проверены |
 | 151 | Меню объекта: простые команды | R | M5 | R-sim | `ObjectMenuScenarios`: меню холста и списка с теми же командами, копии, центр, опускание, число копий, удаление копии, «Зеркально по X»; «Переименовать» отклоняет «/» и переименовывает. На iPad набор в листе переименования из закреплённой панели зависал — исправлено в `ef1084d` (`DialogSheet` на планшете держит размер формы, а не высоту содержимого) |
 | 152 | Правка сеток объекта | R | M5 | R-sim | `ObjectMenuScenarios`: разделение на детали и на объекты, «Исправить модель», дюймы — 508 мм и обратно 20 мм |
@@ -518,8 +528,8 @@ scripts/engine-test.sh fff_print_tests
 scripts/engine-test.sh libslic3r_tests '~*coFloatsOrPercents*'
 scripts/engine-test.sh orca_engine_adapter_tests
 scripts/package-engine.sh                       # OrcaEngine.xcframework
-(cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro')
-xcodegen generate && xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
+(cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.1')
+xcodegen generate && xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.1' build
 scripts/port-status.sh                          # что изменилось в Android после журнала
 scripts/port-ledger.py set theme/Color.kt --status done --ios core/designsystem/Sources/theme/Color.swift --commit <android>
 scripts/ui-scenarios.sh                         # сценарии и снимки: iPhone и iPad, светлая и тёмная тема

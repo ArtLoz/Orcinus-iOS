@@ -88,23 +88,36 @@ final class Flashforge: Sendable {
         let connect = printer.gcodeFlavor == "klipper" ? Self.connectKlipper : Self.connectLegacy
         _ = await console.run(host: printer.host, port: Self.consolePort, messages: [Self.control, Self.deviceInfo, connect, Self.status])
         let stored = Self.sanitizeFilename(name, gcode.extension.isEmpty ? ".gcode" : ".\(gcode.extension)")
-        // The file goes as raw bytes; ISO 8859-1 carries every byte through a String unchanged.
-        let content: Data
+        // The file goes as raw bytes, a buffer at a time as it is read: the whole
+        // file and its pieces in the heap ran the Android version out of memory
+        // (Crashlytics bc7e5385). ISO 8859-1 carries every byte through a String
+        // unchanged. A read error ends the pieces and fails the upload, as the
+        // IOException the Kotlin sequence throws fails the console's run.
+        var readError: (any Error)?
+        let sent: Result<Void, any Error>
         do {
-            content = try gcode.readBytes()
+            let input = try FileHandle(forReadingFrom: gcode.url)
+            defer { try? input.close() }
+            var header: SerialMessage? = SerialMessage(message: "~M28 \(gcode.length()) 0:/user/\(stored)")
+            let messages = AnyIterator<SerialMessage> {
+                if let first = header {
+                    header = nil
+                    return first
+                }
+                do {
+                    let piece = try input.readFully(Self.bufferSize)
+                    return piece.isEmpty ? nil : SerialMessage(message: isoLatin1(piece), type: .data)
+                } catch {
+                    readError = error
+                    return nil
+                }
+            }
+            sent = await console.run(host: printer.host, port: Self.consolePort, messages: messages)
         } catch {
-            return .failure(.init(message: error.message.orEmpty))
+            sent = .failure(error)
         }
-        var messages = [SerialMessage(message: "~M28 \(gcode.length()) 0:/user/\(stored)")]
-        var start = content.startIndex
-        while start < content.endIndex {
-            let end = content.index(start, offsetBy: Self.bufferSize, limitedBy: content.endIndex) ?? content.endIndex
-            messages.append(SerialMessage(message: isoLatin1(content[start..<end]), type: .data))
-            start = end
-        }
-        if case .failure(let error) = await console.run(host: printer.host, port: Self.consolePort, messages: messages) {
-            return .failure(.init(message: error.message.orEmpty))
-        }
+        if case .failure(let error) = sent { return .failure(.init(message: error.message.orEmpty)) }
+        if let readError { return .failure(.init(message: readError.message.orEmpty)) }
         if case .failure(let error) = await console.run(host: printer.host, port: Self.consolePort, messages: [Self.saveFile], queueDelayMillis: saveDelayMillis) {
             return .failure(.init(message: error.message.orEmpty))
         }
@@ -275,6 +288,18 @@ final class Flashforge: Sendable {
 }
 
 /// String(bytes, ISO_8859_1): every byte the character of its value.
+private extension FileHandle {
+    /// Fills a buffer of [count] bytes from the file as far as it goes; empty at its end.
+    func readFully(_ count: Int) throws -> Data {
+        var filled = Data()
+        while filled.count < count {
+            guard let read = try read(upToCount: count - filled.count), !read.isEmpty else { break }
+            filled.append(read)
+        }
+        return filled
+    }
+}
+
 func isoLatin1<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 {
     var text = ""
     text.unicodeScalars.append(contentsOf: bytes.map { Unicode.Scalar($0) })

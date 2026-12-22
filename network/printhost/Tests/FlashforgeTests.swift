@@ -161,8 +161,9 @@ private final class RecordingConsole: ConsoleClient, @unchecked Sendable {
         let types: [SerialMessage.MessageType]
     }
 
-    func run(host: String, port: Int, messages: [SerialMessage], queueDelayMillis: Int64) async -> Result<Void, any Error> {
-        lock.withLock { _runs.append(Run(host: host, port: port, messages: messages.map(\.message), types: messages.map(\.type))) }
+    func run(host: String, port: Int, messages: any Sequence<SerialMessage>, queueDelayMillis: Int64) async -> Result<Void, any Error> {
+        let taken = Array(messages)
+        lock.withLock { _runs.append(Run(host: host, port: port, messages: taken.map(\.message), types: taken.map(\.type))) }
         return .success(())
     }
 }

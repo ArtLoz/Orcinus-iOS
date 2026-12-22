@@ -886,8 +886,9 @@ private final class FakeConsole: ConsoleClient, @unchecked Sendable {
         let messages: [String]
     }
 
-    func run(host: String, port: Int, messages: [SerialMessage], queueDelayMillis: Int64) async -> Result<Void, any Error> {
-        lock.withLock { _runs.append(Run(host: host, port: port, messages: messages.map(\.message))) }
+    func run(host: String, port: Int, messages: any Sequence<SerialMessage>, queueDelayMillis: Int64) async -> Result<Void, any Error> {
+        let taken = messages.map(\.message)
+        lock.withLock { _runs.append(Run(host: host, port: port, messages: taken)) }
         return .success(())
     }
 }

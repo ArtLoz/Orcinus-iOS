@@ -33,6 +33,18 @@ import Testing
         assertEquals(1000.0 / (350.0 * 1.25), camera.zoom, 1e-9)
     }
 
+    @Test func aPointWithoutAPlaceOnTheScreenProjectsToNothing() {
+        let camera = OrcaCamera()
+        camera.setViewport(1000, 2000)
+        camera.selectPlateView()
+        camera.zoomToBox(plate, 1.25)
+        camera.applyProjection(plate)
+
+        #expect(camera.project(Vec3(x: 175.0, y: 175.0, z: 0.0)) != nil)
+        // A measurement with NaN coordinates, whose label crashed the layout (Crashlytics 18322af3).
+        #expect(camera.project(Vec3(x: Double.nan, y: 175.0, z: 0.0)) == nil)
+    }
+
     @Test func aFullTurnAroundTheTargetReturnsToTheSameView() {
         let camera = OrcaCamera()
         camera.selectPlateView()

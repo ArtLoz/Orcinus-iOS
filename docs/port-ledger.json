@@ -117,7 +117,7 @@
         "app/Sources/ui/OrcinusApp.swift",
         "app/Sources/ui/Workspace.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка. Имя показанной вкладки уходит в Telemetry.screen из Workspace."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
@@ -2799,7 +2799,7 @@
       "ios": [
         "feature/about/Sources/navigation/AboutNavigation.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "iOS: AboutEntryKey несёт ключи страниц в типизированном стеке приложения; внутренние ключи остаются internal."
     },
     "feature/about/src/main/res/values-ca/strings.xml": {
@@ -3025,7 +3025,7 @@
       "ios": [
         "feature/device/Sources/DeviceScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "WebView — WKWebView. Нет аналога у WebKit: страницы ошибки (недоступная страница — пустой белый вид), запрета масштабирования, режима mixed content, вывода консоли. Выбор файла — UIDocumentPickerViewController. Ошибки Kotlin, не перенесённые: нет onShowFileChooser (у WebKit свой выбор файла); onCreateWindow читает hitTestResult, поэтому window.open() вне ссылки ничего не открывает."
     },
     "feature/device/src/main/kotlin/app/orcinus/shadow/feature/device/DeviceViewModel.kt": {
@@ -3314,7 +3314,7 @@
       "ios": [
         "feature/objecttable/Sources/navigation/ObjectTableNavigation.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "feature/objecttable/src/main/res/values-ca/strings.xml": {
       "module": "feature/objecttable",
@@ -3552,7 +3552,7 @@
       "ios": [
         "feature/preferences/Sources/navigation/PreferencesNavigation.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "feature/preferences/src/main/res/values-ca/strings.xml": {
       "module": "feature/preferences",
@@ -4912,7 +4912,7 @@
       "ios": [
         "feature/settings/Sources/navigation/SettingsNavigation.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "feature/settings/src/main/res/values-ca/strings.xml": {
       "module": "feature/settings",
@@ -5738,7 +5738,7 @@
       "ios": [
         "network/printhost/Sources/Flashforge.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/HostErrors.kt": {
       "module": "network/printhost",
@@ -5807,7 +5807,7 @@
         "network/printhost/Sources/TcpConsole.swift",
         "network/printhost/Sources/Socket.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/WebSocketClient.kt": {
       "module": "network/printhost",
@@ -5847,7 +5847,7 @@
       "ios": [
         "network/printhost/Tests/FlashforgeTests.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "tests": {
         "kotlin": 5,
         "swift": 5
@@ -5884,7 +5884,7 @@
       "ios": [
         "network/printhost/Tests/PrintHostUploaderTests.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "tests": {
         "kotlin": 33,
         "swift": 33
@@ -6110,7 +6110,7 @@
       "ios": [
         "render/scene/Sources/MeshData.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeshTree.kt": {
       "module": "render/scene",
@@ -6158,7 +6158,7 @@
       "ios": [
         "render/scene/Sources/OrcaCamera.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PaintCursor.kt": {
       "module": "render/scene",
@@ -6393,10 +6393,10 @@
       "ios": [
         "render/scene/Tests/OrcaCameraTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "tests": {
-        "kotlin": 10,
-        "swift": 10
+        "kotlin": 11,
+        "swift": 11
       }
     },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/PrintVolumeTest.kt": {
@@ -8312,7 +8312,7 @@
         "storage/apple/Sources/AppArchiveFiles.swift",
         "storage/apple/Sources/ZipArchive.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "Для правки в Android: оба метода делят одну копию cache/archive.zip — два архива одновременно мешают друг другу. ZIP читает свой ZipArchive.swift, как ZipFile Android 14+."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppBedFiles.kt": {
@@ -8337,7 +8337,7 @@
       "ios": [
         "storage/apple/Sources/AppConfigFiles.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "Для правки в Android: copyIn оставляет частичный файл после неудачного копирования, copyOut — пустой документ в папке пользователя, если запись не удалась."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppDocumentAccess.kt": {
@@ -8435,7 +8435,7 @@
       "ios": [
         "storage/apple/Sources/AppModelFileImporter.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
       "note": "Для правки в Android: readMetadata ловит только SecurityException, IllegalArgumentException вылетает."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/DocumentCopies.kt": {

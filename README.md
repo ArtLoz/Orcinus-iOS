@@ -65,11 +65,11 @@ brew install xcodegen
 scripts/package-engine.sh
 
 # Тесты Swift-моста в симуляторе
-(cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro')
+(cd slicing && xcodebuild test -scheme slicing-Package -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.1')
 
 # Проект Xcode, затем сборка в Xcode или так
 xcodegen generate
-xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
+xcodebuild -project Orcinus.xcodeproj -scheme Orcinus -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=26.1' build
 ```
 
 Общий с Android-версией код обновляется скриптом `scripts/update-android.sh`,

@@ -694,13 +694,15 @@ extension SettingsDialogsScenarios {
     /// shows no variant switch on the filament's page (m_variant_combo shows
     /// with more than one variant), and the printer's Extruders shows its
     /// count, which TabPrinter::reload_config() fills in as the preset does not
-    /// hold it.
-    ///
-    /// Not driven here: a new count typed into Extruders. The engine's
-    /// Tab::change_field() reads the value held with config.opt_int("extruders_count")
-    /// (settings_fields.cpp, field_value()), a key the preset does not hold,
-    /// and the app crashes on the null option; reported for the Android
-    /// version's shared C++.
+    /// hold it. With Single Extruder Multi Material off, which Orca needs to
+    /// let the count change, a new count typed into Extruders is taken: up to
+    /// the Android version's 0.1.2 the engine's Tab::change_field() read the
+    /// value held with config.opt_int("extruders_count"), a key the preset
+    /// does not hold, and the app crashed on the null option; 0.1.3
+    /// (36e5a1ac) compares with the value the field holds. The count is not
+    /// put back: after a new count the settings tabs take no more requests
+    /// (Android bug 21), and a reset of the printer would end the engine
+    /// (Android bug 20, docs/android-bugs.md).
     @MainActor
     func testExtruderVariantAndCount() throws {
         let driver = SettingsScenarioDriver(self)
@@ -717,6 +719,17 @@ extension SettingsDialogsScenarios {
         driver.openPage("Multimaterial")
         XCTAssertEqual(driver.value(of: "Extruders"), "1", "The printer's count of extruders")
         driver.snapshot("149-02-extruders")
+        let single = "Single Extruder Multi Material"
+        if driver.isOn(single) {
+            driver.toggle(single)
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertFalse(driver.isOn(single), "Single Extruder Multi Material is off")
+        }
+        driver.setValue("Extruders", "2")
+        XCTAssertEqual(driver.app.state, .runningForeground, "A new count of extruders does not end the app")
+        XCTAssertEqual(driver.value(of: "Extruders"), "2", "The new count is taken")
+        driver.snapshot("149-03-two-extruders")
+        XCTAssertEqual(driver.pageTitles(besides: "Multimaterial").filter { $0.hasPrefix("Extruder") }, ["Extruder 1", "Extruder 2"], "A page for each extruder")
         driver.closePage("Machine")
     }
 }

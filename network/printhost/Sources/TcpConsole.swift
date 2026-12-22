@@ -27,12 +27,13 @@ public struct SerialMessage: Hashable, Sendable {
 public protocol ConsoleClient: Sendable {
     /// run_queue(): the messages in order, to [host]:[port], with a pause of
     /// [queueDelayMillis] before every one (set_tcp_queue_delay()); the error
-    /// when the exchange failed.
-    func run(host: String, port: Int, messages: [SerialMessage], queueDelayMillis: Int64) async -> Result<Void, any Error>
+    /// when the exchange failed. They are taken once, one at a time as they are
+    /// sent, so a file's pieces can be read while it goes.
+    func run(host: String, port: Int, messages: any Sequence<SerialMessage>, queueDelayMillis: Int64) async -> Result<Void, any Error>
 }
 
 public extension ConsoleClient {
-    func run(host: String, port: Int, messages: [SerialMessage]) async -> Result<Void, any Error> {
+    func run(host: String, port: Int, messages: any Sequence<SerialMessage>) async -> Result<Void, any Error> {
         await run(host: host, port: port, messages: messages, queueDelayMillis: 0)
     }
 }
@@ -54,7 +55,7 @@ public final class TcpConsole: ConsoleClient {
         self.readTimeoutMillis = readTimeoutMillis
     }
 
-    public func run(host: String, port: Int, messages: [SerialMessage], queueDelayMillis: Int64) async -> Result<Void, any Error> {
+    public func run(host: String, port: Int, messages: any Sequence<SerialMessage>, queueDelayMillis: Int64) async -> Result<Void, any Error> {
         do {
             let socket = try await Socket.connect(host: host, port: port, timeoutMillis: connectTimeoutMillis)
             defer { socket.close() }

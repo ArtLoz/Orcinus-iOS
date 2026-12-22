@@ -259,14 +259,19 @@ internal final class OrcaCamera: @unchecked Sendable {
         return Line3(a: a, b: b)
     }
 
-    /// The point of the viewport, in pixels from the top left, that [point] projects to; null behind the eye.
+    /// The point of the viewport, in pixels from the top left, that [point]
+    /// projects to; null behind the eye, and null when it has no place on the
+    /// screen: a measurement can come with NaN coordinates, which OrcaSlicer
+    /// hands to ImGui as they are, while SwiftUI cannot place them.
     func project(_ point: Vec3) -> (first: Double, second: Double)? {
         let m = Matrix4.multiply(projectionMatrix, viewMatrix.elements())
         let w = m[3] * point.x + m[7] * point.y + m[11] * point.z + m[15]
-        if w <= 0.0 { return nil }
+        if !(w > 0.0) { return nil }
         let ndcX = (m[0] * point.x + m[4] * point.y + m[8] * point.z + m[12]) / w
         let ndcY = (m[1] * point.x + m[5] * point.y + m[9] * point.z + m[13]) / w
-        return ((ndcX + 1.0) * 0.5 * Double(viewportWidth), Double(viewportHeight) - (ndcY + 1.0) * 0.5 * Double(viewportHeight))
+        let x = (ndcX + 1.0) * 0.5 * Double(viewportWidth)
+        let y = Double(viewportHeight) - (ndcY + 1.0) * 0.5 * Double(viewportHeight)
+        return x.isFinite && y.isFinite ? (x, y) : nil
     }
 
     /// Camera::look_at()

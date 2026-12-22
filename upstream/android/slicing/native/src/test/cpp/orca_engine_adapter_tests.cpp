@@ -2954,6 +2954,13 @@ TEST_CASE("The flushing volumes of the plate reach the G-code", "[Adapter][Scene
         }
     }
     CHECK(matrix == "; flush_volumes_matrix = 0,300,200,0");
+
+    // A matrix of one filament the plate kept from before the second joined:
+    // ToolOrdering read the rows of two past its end (Crashlytics 47325b5f).
+    plate_settings.values = {"0", "1"};
+    const orca::SliceResult stale = orca::slice("flush-stale", plate, output_path("flush-stale.gcode"), {}, profiles, plate_settings, {});
+    INFO(stale.message);
+    CHECK(stale.status == orca::SliceStatus::success);
 }
 
 TEST_CASE("A painting tool's section view hides the model beyond its plane", "[Adapter][Scene][PaintSection]")
@@ -3306,6 +3313,17 @@ TEST_CASE("The printer tab shows how many extruders the printer has", "[Adapter]
                                     [](const orca::SettingState& state) { return state.key == "extruders_count"; });
     REQUIRE(count != settings.settings.end());
     CHECK(count->value == "1");
+
+    // Changing it compared the number with the preset's value, which it has
+    // none of, and crashed (Crashlytics 1f0b4f62).
+    const orca::PresetSettings two = orca::change_setting(orca::PresetKind::printer, "Multimaterial", "extruders_count", "2", {});
+    INFO(two.message);
+    REQUIRE(two.status == orca::SceneStatus::success);
+    const auto changed = std::find_if(two.settings.begin(), two.settings.end(),
+                                      [](const orca::SettingState& state) { return state.key == "extruders_count"; });
+    REQUIRE(changed != two.settings.end());
+    CHECK(changed->value == "2");
+    REQUIRE(orca::reset_settings(orca::PresetKind::printer, {}, {}, {}, {}).status == orca::SceneStatus::success);
 }
 
 TEST_CASE("The condition of compatible presets is edited only while none is listed", "[Adapter][Settings]")
@@ -5458,6 +5476,76 @@ TEST_CASE("Fix model closes an open mesh with CGAL", "[Adapter][Edit]")
     CHECK(fixed.notices.front().text.front().msgid == "Following model object has been repaired");
 }
 
+TEST_CASE("Split to parts drops a flat shell, even the one the volume keeps", "[Adapter][Edit]")
+{
+    require_engine();
+    // A 20 mm cube and a flat 10 mm square beside it, the square's faces
+    // first, so that the first piece of the split, which the volume itself
+    // becomes, is the flat one.
+    std::string vertices;
+    std::string cube_faces;
+    std::istringstream cube(cube_obj(20.0));
+    for (std::string line; std::getline(cube, line);) {
+        (line.rfind("v ", 0) == 0 ? vertices : cube_faces) += line + "\n";
+    }
+    const std::string obj = device_dir + "/tmp/import/cube-and-square.obj";
+    write_text(obj, vertices + "v 30 0 10\nv 40 0 10\nv 40 10 10\nv 30 10 10\nf 9 10 11\nf 9 11 12\n" + cube_faces);
+    const orca::ImportedModels imported = orca::import_model(obj, k2_plus_profiles(), {}, import_prefix("cube-and-square"), {});
+    INFO(imported.message);
+    REQUIRE(imported.objects.size() == 1);
+    REQUIRE(imported.objects.front().volume_splittable);
+
+    // OrcaSlicer 2.4.2 deleted the volume itself here and read it after
+    // (Crashlytics 489cae1a); patches/libslic3r-model-volume-split.patch.
+    const orca::ImportedModels split = orca::edit_object({plate_object_of(imported.objects.front())}, 0, orca::ObjectEdit::split_to_parts,
+                                                         -1, k2_plus_profiles(), import_prefix("cube-and-square-parts"), {});
+    INFO(split.message);
+    REQUIRE(split.status == orca::SceneStatus::success);
+    REQUIRE(split.objects.size() == 1);
+    CHECK(split.objects.front().parts.empty());
+    CHECK(split.objects.front().instances.front().facet_count == 12);
+    CHECK(split.objects.front().instances.front().size_x == Catch::Approx(20.0));
+}
+
+TEST_CASE("Fix model of a flat mesh fails and leaves the object as it was", "[Adapter][Edit]")
+{
+    require_engine();
+    // A 10 mm square 10 mm above the origin: a surface without thickness,
+    // whose signed volume still passes the zero-volume check of the import.
+    const std::string obj = device_dir + "/tmp/import/flat-square.obj";
+    write_text(obj, "v 0 0 10\nv 10 0 10\nv 10 10 10\nv 0 10 10\nf 1 2 3\nf 1 3 4\n");
+    const orca::ImportedModels flat = orca::import_model(obj, k2_plus_profiles(), {}, import_prefix("flat-square"), {});
+    INFO(flat.message);
+    REQUIRE(flat.objects.size() == 1);
+
+    // The repair drops the square as not a solid; the object would be left
+    // without a volume, which crashed writing it (Crashlytics a0afdc96).
+    const orca::ImportedModels fixed = orca::edit_object({plate_object_of(flat.objects.front())}, 0, orca::ObjectEdit::fix, -1,
+                                                         k2_plus_profiles(), import_prefix("flat-square-fixed"), {});
+    INFO(fixed.message);
+    REQUIRE(fixed.status == orca::SceneStatus::success);
+    CHECK(fixed.objects.empty());
+    REQUIRE(fixed.notices.size() == 1);
+    REQUIRE(fixed.notices.front().text.size() == 2);
+    CHECK(fixed.notices.front().text.front().msgid == "Failed to repair following model object");
+    CHECK(fixed.notices.front().text[1].args.back() == "The volume of the object is zero");
+
+    // Of several objects, the flat one is written as the plate has it, in its place.
+    const std::string cube = device_dir + "/tmp/import/fix-cube.obj";
+    write_text(cube, cube_obj(20.0));
+    const orca::ImportedModels solid = orca::import_model(cube, k2_plus_profiles(), {}, import_prefix("fix-cube"), {});
+    REQUIRE(solid.objects.size() == 1);
+    const orca::ImportedModels pair = orca::edit_objects({plate_object_of(solid.objects.front()), plate_object_of(flat.objects.front())}, {0, 1},
+                                                         orca::ObjectEdit::fix, k2_plus_profiles(), import_prefix("fix-pair"), {});
+    INFO(pair.message);
+    REQUIRE(pair.status == orca::SceneStatus::success);
+    REQUIRE(pair.objects.size() == 2);
+    CHECK(pair.objects[0].instances.front().facet_count == 12);
+    CHECK(pair.objects[1].instances.front().facet_count == 2);
+    REQUIRE(pair.notices.size() == 1);
+    CHECK(pair.notices.front().text.back().args.back() == "The volume of the object is zero");
+}
+
 // A generated cylinder, a tenth of the bed wide, made 7 mm wide and moved into
 // the middle of a 20 mm cube, through its top.
 orca::ObjectPart through_hole(orca::ObjectPart part)
@@ -5482,6 +5570,97 @@ TEST_CASE("Subdivision mesh gives every triangle four, and the object rests on t
     const orca::ModelInspection& copy = smoothed.objects.front().instances.front();
     CHECK(copy.facet_count == 48);
     CHECK(copy.box_center[2] == Catch::Approx(copy.size_z / 2).margin(1e-4));
+}
+
+TEST_CASE("Subdivision mesh takes a mesh with unused vertices, and refuses one with an edge of four triangles", "[Adapter][Edit]")
+{
+    require_engine();
+    const auto smooth = [](const std::string& name, const std::string& obj_text) {
+        const std::string obj = device_dir + "/tmp/import/" + name + ".obj";
+        write_text(obj, obj_text);
+        const orca::ImportedModels imported = orca::import_model(obj, k2_plus_profiles(), {}, import_prefix(name), {});
+        INFO(imported.message);
+        REQUIRE(imported.objects.size() == 1);
+        REQUIRE(imported.objects.front().instances.front().open_edges == 0);
+        return orca::edit_object({plate_object_of(imported.objects.front())}, 0, orca::ObjectEdit::smooth_mesh, -1, k2_plus_profiles(),
+                                 import_prefix(name + "-smoothed"), {});
+    };
+
+    // A vertex no triangle uses, last: igl::loop() read past its adjacency (Crashlytics 68777e90).
+    const orca::ImportedModels unused = smooth("smooth-unused-vertex", cube_obj(20.0) + "v 50 50 50\n");
+    INFO(unused.message);
+    REQUIRE(unused.status == orca::SceneStatus::success);
+    REQUIRE(unused.objects.size() == 1);
+    CHECK(unused.objects.front().instances.front().facet_count == 48);
+    CHECK(unused.notices.empty());
+
+    // Two cubes on one edge, which four triangles share: the mesh error upstream shows, the mesh as it was.
+    std::vector<std::string> vertices;
+    std::string faces;
+    for (const std::string& cube : {cube_obj(20.0), cube_obj_at(20.0, 20.0, 20.0, 0.0)}) {
+        std::vector<std::size_t> index;
+        std::istringstream lines(cube);
+        for (std::string line; std::getline(lines, line);) {
+            if (line.rfind("v ", 0) == 0) {
+                const auto found = std::find(vertices.begin(), vertices.end(), line);
+                index.push_back(std::size_t(found - vertices.begin()) + 1);
+                if (found == vertices.end()) {
+                    vertices.push_back(line);
+                }
+            } else if (line.rfind("f ", 0) == 0) {
+                std::istringstream corners(line.substr(2));
+                faces += "f";
+                for (std::size_t corner = 0; corners >> corner;) {
+                    faces += " " + std::to_string(index[corner - 1]);
+                }
+                faces += "\n";
+            }
+        }
+    }
+    REQUIRE(vertices.size() == 14);
+    std::string shared;
+    for (const std::string& vertex : vertices) {
+        shared += vertex + "\n";
+    }
+    const orca::ImportedModels refused = smooth("smooth-shared-edge", shared + faces);
+    INFO(refused.message);
+    REQUIRE(refused.status == orca::SceneStatus::success);
+    REQUIRE(refused.objects.size() == 1);
+    CHECK(refused.objects.front().instances.front().facet_count == 24);
+    REQUIRE(refused.notices.size() == 1);
+    CHECK(refused.notices.front().id == "smooth_mesh_error");
+}
+
+TEST_CASE("Painting that does not fit the mesh is dropped instead of read past it", "[Adapter][Edit]")
+{
+    require_engine();
+    const orca::ModelInspection cube = orca::inspect_model({}, k2_plus_profiles(), output_path("unfit-paint.mesh"), {});
+    REQUIRE(cube.status == orca::SceneStatus::success);
+    // The cube subdivided: each triangle becomes four, so its top lies past the cube's twelve.
+    const orca::ImportedModels smoothed = orca::edit_object(plate_of({}, matrix_of(cube)), 0, orca::ObjectEdit::smooth_mesh, -1,
+                                                            k2_plus_profiles(), import_prefix("unfit-smoothed"), {});
+    REQUIRE(smoothed.objects.size() == 1);
+    const orca::PlateObject fine = plate_object_of(smoothed.objects.front());
+    orca::ProfileSelection profiles = k2_plus_profiles();
+    profiles.filaments = {profiles.filament, profiles.filament};
+    REQUIRE(orca::begin_painting(fine, orca::PaintKind::color, profiles, output_path("unfit-paint")).status == orca::SceneStatus::success);
+    orca::PaintStroke stroke;
+    stroke.origin[0] = smoothed.objects.front().instances.front().instance_matrix[12];
+    stroke.origin[1] = smoothed.objects.front().instances.front().instance_matrix[13];
+    stroke.origin[2] = 100.0;
+    stroke.direction[2] = -1.0;
+    stroke.state = 2;
+    stroke.radius = 6.0;
+    REQUIRE(orca::paint(stroke, output_path("unfit-paint")).hit);
+    const orca::PaintingState closed = orca::end_painting();
+    REQUIRE_FALSE(closed.facets.empty());
+
+    // That painting on the cube itself, as painting kept for a mesh that changed:
+    // Print::apply() read past the cube's triangles (Crashlytics c6f469ec).
+    std::vector<orca::PlateObject> coarse = plate_of({}, matrix_of(cube));
+    coarse.front().painted = closed.facets;
+    const orca::PlateValidation validation = orca::validate_plate(coarse, profiles, {});
+    CHECK(validation.read);
 }
 
 TEST_CASE("Mesh boolean makes one mesh of the object and its copies, its negative volumes taken out", "[Adapter][Edit]")
