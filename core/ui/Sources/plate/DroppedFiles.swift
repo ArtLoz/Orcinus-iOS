@@ -48,6 +48,10 @@ public enum DroppedFiles {
 
     /// The file of one item, nil for an item that has none.
     private static func load(_ provider: NSItemProvider) async -> URL? {
+        // Text dragged out of a field, which a ClipData item holds without a URI:
+        // a provider would write it into a file it calls "text".
+        if provider.suggestedName == nil && provider.registeredContentTypes.contains(.utf8PlainText)
+            && provider.registeredContentTypesForOpenInPlace.isEmpty { return nil }
         let inPlace = provider.registeredContentTypes(conformingTo: .data, openInPlace: true)
         let types = inPlace + provider.registeredContentTypes(conformingTo: .data, openInPlace: false).filter { !inPlace.contains($0) }
         // A file URL is the reference of a file, not its content.

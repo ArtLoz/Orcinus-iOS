@@ -229,6 +229,8 @@ final class OrcinusScene: UIResponder, UIWindowSceneDelegate {
         if OrcinusRoot.checkScreenShown { return }
         // MainActivity: the profiles load while the first screen is laid out; the UI waits for them anyway.
         application.container.startEngineEarly()
+        // MainActivity: the splash screen stays while the engine starts.
+        SplashScreen.keepWhileEngineStarts(over: scene, container: application.container)
         // MainActivity: the engine's own messages follow the language the app shows.
         application.container.setEngineLanguage(
             EngineLanguage(catalog: orcaLanguageOf(appLocale()).catalog, calibrationCubeName: CoreUIStrings.calibrationCubeName)

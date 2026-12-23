@@ -106,6 +106,71 @@ final class IntegrationScenarios: XCTestCase {
         m9Snapshot("m9-background-2-sliced")
     }
 
+    /// Files dragged from the Files app's window beside the app's (Windowed
+    /// Apps, iPadOS 26), as PlaterDropTarget takes them: dropped on the Home
+    /// tab, a model opens on the Prepare tab; dropped on the 3D view, it
+    /// joins the plate.
+    @MainActor
+    func test5FilesDroppedOnTheWindowAndOnTheCanvasLoad() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "A phone shows one app at a time")
+        let names = ["m9-dropped-home.obj", "m9-dropped-canvas.obj"]
+        for name in names {
+            XCTAssertNotNil(M9Files.put(URL(fileURLWithPath: Fixtures.path("upstream/OrcaSlicer/tests/data/20mm_cube.obj")), as: name))
+        }
+        defer { names.forEach(M9Files.remove) }
+        let app = self.app
+        app.launch()
+        app.ready()
+        let home = app.buttons["Home"]
+        XCTAssertTrue(home.waitForExistence(timeout: 30))
+        home.tap()
+        XCTAssertTrue(home.isSelected)
+
+        // Both apps become windows: a full screen one leaves as another app comes. The Files app's,
+        // the smaller, lies over the app's, which shows around it.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let screen = springboard.windows.firstMatch
+        func resize(_ app: String, _ corner: CGVector) throws {
+            let grabber = springboard.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == 'resize-grabber' AND label ENDSWITH %@", app)).firstMatch
+            try XCTSkipUnless(grabber.waitForExistence(timeout: 10), "Settings > Multitasking & Gestures > Windowed Apps shows windows side by side")
+            grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).press(
+                forDuration: 0.2,
+                thenDragTo: screen.coordinate(withNormalizedOffset: corner),
+                withVelocity: .slow,
+                thenHoldForDuration: 0.5
+            )
+        }
+        try resize("Orcinus", CGVector(dx: 0.97, dy: 0.95))
+        // Not launch(): the window of a Files app ended and started again stays black in the simulator.
+        files.activate()
+        try resize("Files", CGVector(dx: 0.9, dy: 0.5))
+        m9Snapshot("m9-drop-1-windows")
+        // The buttons of a window (close, minimize, resize) lie beside the first tab, not over it.
+        XCTAssertGreaterThan(home.frame.minX - app.windows.firstMatch.frame.minX, 40, "Home starts after the window's buttons")
+
+        for (name, tab) in zip(names, ["Home", "Prepare"]) {
+            XCTAssertTrue(app.buttons[tab].isSelected, "The app shows \(tab)")
+            try m9FileCell(name).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).press(
+                forDuration: 1.0,
+                thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)),
+                withVelocity: .slow,
+                thenHoldForDuration: 1.0
+            )
+            m9ExpectOnThePlate(name)
+            m9Snapshot("m9-drop-2-on-\(tab)")
+        }
+
+        // Both windows full screen again, as the other scenarios have them.
+        try resize("Files", CGVector(dx: 1, dy: 1))
+        app.activate()
+        try resize("Orcinus", CGVector(dx: 1, dy: 1))
+        expectation(for: NSPredicate { _, _ in app.windows.firstMatch.frame.height == screen.frame.height }, evaluatedWith: nil)
+        waitForExpectations(timeout: 10)
+        XCTAssertLessThan(home.frame.minX, 8, "Without the window's buttons Home starts at the edge")
+        m9Snapshot("m9-drop-3-full-screen")
+    }
+
     /// The model `name` is on the plate of the Prepare tab, selected, and the plate can be sliced.
     @MainActor
     private func m9ExpectOnThePlate(_ name: String) {

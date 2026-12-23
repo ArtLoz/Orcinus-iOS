@@ -41,6 +41,7 @@ final class ProjectScenarios: PlateScenarioCase {
         // The app ends as the system would end it; the next start offers the backup.
         app.terminate()
         app.launch()
+        app.splashScreenGone()
         let restore = app.alerts["Restore"]
         expect(restore, 60, "The next start asks to restore the backup")
         let message = restore.staticTexts.matching(NSPredicate(format: "label CONTAINS 'unsaved'")).firstMatch
@@ -92,6 +93,7 @@ final class ProjectScenarios: PlateScenarioCase {
             app = XCUIApplication()
             app.launchArguments = ["-OrcinusTab", "prepare", "-OrcinusOpen", Fixtures.path("app/UITests/Fixtures/tiny.obj")]
             app.launch()
+            app.splashScreenGone()
             // Whatever asks first is answered, until both have asked.
             var asked: [String] = []
             let tiny = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The object from file tiny.obj is too small'")).firstMatch
@@ -385,7 +387,8 @@ extension PlateScenarioCase {
                 .min { $0.frame.minY < $1.frame.minY }
             if let printer {
                 printer.tap()
-                let offered = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Generic Klipper Printer' OR label BEGINSWITH 'MyKlipper 0.4'")).firstMatch
+                // By its whole name: a user's printer made of it is "MyKlipper 0.4 nozzle - Copy".
+                let offered = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Generic Klipper Printer' OR label == 'MyKlipper 0.4 nozzle'")).firstMatch
                 expect(offered, 10, "The Klipper printer is offered")
                 snapshot("klipper-offered")
                 offered.tap()

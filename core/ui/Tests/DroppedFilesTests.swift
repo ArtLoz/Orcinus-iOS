@@ -55,6 +55,11 @@ import UniformTypeIdentifiers
         #expect(files == [named])
     }
 
+    @Test func textDraggedOutOfAFieldIsNoFile() async {
+        let files = await DroppedFiles.load([NSItemProvider(object: "20 mm" as NSString)])
+        #expect(files.isEmpty)
+    }
+
     @Test func theItemsKeepTheirOrderAndOnesWithoutAFileAreLeftOut() async throws {
         let first = try file("a.stl", "solid a\n")
         let second = try file("b.stl", "solid b\n")

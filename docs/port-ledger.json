@@ -32,21 +32,23 @@
     },
     "app/src/main/java/app/orcinus/shadow/MainActivity.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
-        "app/Sources/OrcinusApplication.swift"
+        "app/Sources/OrcinusApplication.swift",
+        "app/Sources/SplashScreen.swift"
       ],
       "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
-      "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9, придут через делегат сцены), смены языка пересозданием (на iOS язык приложения меняет система)."
+      "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Заставка (keepSplashWhileEngineStarts, animateSplashAway, splash_icon.xml и его анимации) — SplashScreen.swift: окно над окном сцены; экран запуска iOS даёт только фон. Открытые документы — через делегат сцены (takeDocuments). Язык приложения на iOS меняет система, пересоздания нет."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
-        "app/Sources/NetworkWork.swift"
+        "app/Sources/NetworkWork.swift",
+        "app/Sources/ContinuedWork.swift"
       ],
-      "android_commit": "4eedac0eb9cf78737dd0f4ca70995b12d6d7a071",
-      "note": "Роль службы: beginBackgroundTask на каждую работу (около 30 с после ухода с экрана) и фоновый URLSession для простых отправок. Уведомления с ходом и «Отмена» нет: на iOS это BGContinuedProcessingTask (M9)"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Роль службы: beginBackgroundTask на каждую работу (около 30 с после ухода с экрана) и фоновый URLSession для простых отправок. Уведомление отправки с ходом и «Отмена» — BGContinuedProcessingTask (UploadBackgroundTask, iOS 26); до iOS 26 их показывает только очередь в приложении. Уведомления об ожидании входа в облако нет: вход идёт в окне системы поверх приложения."
     },
     "app/src/main/java/app/orcinus/shadow/OrcaSlicerService.kt": {
       "module": "app",
@@ -112,13 +114,13 @@
     },
     "app/src/main/java/app/orcinus/shadow/ui/OrcinusApp.kt": {
       "module": "app",
-      "status": "partial",
+      "status": "done",
       "ios": [
         "app/Sources/ui/OrcinusApp.swift",
         "app/Sources/ui/Workspace.swift"
       ],
       "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
-      "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка. Имя показанной вкладки уходит в Telemetry.screen из Workspace."
+      "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Файлы, перетащенные на окно, принимает onDrop рабочей области (DroppedFiles). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка. Имя показанной вкладки уходит в Telemetry.screen из Workspace."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
       "module": "app",
@@ -6057,7 +6059,7 @@
         "app/Sources/SlicingBackgroundTask.swift"
       ],
       "android_commit": null,
-      "note": "Фоновая задача UIApplication на время нарезки, как foreground-сервис нарезки Android; через ~30 с iOS приостанавливает приложение. BGContinuedProcessingTask — M9."
+      "note": "Фоновая задача UIApplication на время нарезки, как foreground-сервис нарезки Android; через ~30 с iOS приостанавливает приложение. С iOS 26 ход и «Отмену» показывает BGContinuedProcessingTask (ContinuedWork.swift)."
     },
     "network/printhost/build.gradle.kts": {
       "module": "network/printhost",
@@ -8867,10 +8869,13 @@
     },
     "slicing/service/src/main/kotlin/app/orcinus/shadow/slicing/service/SliceNotifications.kt": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Не IPC, а то, что видит пользователь: уведомление о нарезке в фоне с процентом и кнопкой Cancel. На iOS — BGContinuedProcessingTask (iOS 26: системный прогресс с отменой), этап M9. Сейчас SlicingBackgroundTask держит нарезку в фоне около 30 с и ничего не показывает."
+      "status": "done",
+      "ios": [
+        "app/Sources/SlicingBackgroundTask.swift",
+        "app/Sources/ContinuedWork.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Уведомление о нарезке — BGContinuedProcessingTask (iOS 26): название, этап и процент показывает система, её «Отмена» отменяет нарезку. На iOS 18–25 такого нет: beginBackgroundTask держит нарезку около 30 с и ничего не показывает. Симулятор запрос отклоняет, системный индикатор — R-dev."
     },
     "slicing/service/src/main/kotlin/app/orcinus/shadow/slicing/service/SlicerService.kt": {
       "module": "slicing/service",
@@ -8881,157 +8886,201 @@
     },
     "slicing/service/src/main/res/values-ca/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/ca.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-cs/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/cs.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-de/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/de.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-es/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/es.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-fr/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/fr.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-hu/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/hu.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-it/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/it.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-ja/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/ja.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-ko/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/ko.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-lt/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/lt.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-nl/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/nl.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-pl/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/pl.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-pt-rBR/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/pt-BR.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-ru/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/ru.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-sv/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/sv.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-th/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/th.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-tr/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/tr.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-uk/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/uk.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-vi/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/vi.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-zh-rCN/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/zh-Hans.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values-zh-rTW/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/zh-Hant.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "slicing/service/src/main/res/values/strings.xml": {
       "module": "slicing/service",
-      "status": "todo",
-      "ios": [],
-      "android_commit": null,
-      "note": "Тексты уведомления о нарезке (SliceNotifications.kt) — этап M9."
+      "status": "done",
+      "ios": [
+        "app/Resources/en.lproj/SliceNotifications.strings"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Собирает scripts/generate-strings.py; тексты показывает ход нарезки системы (ContinuedWork.swift)."
     },
     "storage/android/build.gradle.kts": {
       "module": "storage/android",

@@ -47,7 +47,7 @@ App Store Connect, как Google Play, принимает только раст�
      лицензиях совпадают с собранным (нужны `engine/build` и папка `SourcePackages`
      сборки Xcode в `build/`);
    - `xcrun swift scripts/generate-app-icon.swift --check` — иконка совпадает с
-     иконкой Android-версии.
+     иконкой Android-версии, а фон экрана запуска — с её фоном.
 4. Релизная сборка в симуляторах iPhone и iPad режет кубик (`SliceUITests`), а её
    страница «О программе» не помечена как отладочная и перечисляет сторонние
    компоненты (`ReleaseUITests`):

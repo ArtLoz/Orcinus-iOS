@@ -975,6 +975,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         let restoring = XCUIApplication()
         restoring.launchArguments = ["-OrcinusTab", "prepare"]
         restoring.launch()
+        restoring.splashScreenGone()
         let yes = restoring.alerts.buttons["Yes"]
         XCTAssertTrue(yes.waitForExistence(timeout: 60), "The backup is offered")
         yes.tap()

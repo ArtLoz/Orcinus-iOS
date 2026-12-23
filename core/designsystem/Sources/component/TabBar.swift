@@ -86,7 +86,26 @@ public struct OrcaTabBar<Actions: View>: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: theme.dimensions.tabBarHeight)
+        .modifier(BesideWindowControls())
         .background(colors.tabBar)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// iOS: an iPad's window that is not full screen has its close, minimize and
+/// resize buttons in the top leading corner (iPadOS 26), over the content: the
+/// first tab starts after them, as the system's own bars do. A full screen
+/// window and a phone have none.
+private struct BesideWindowControls: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .pad {
+            content.containerCornerOffset(.leading, sizeToFit: true)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }

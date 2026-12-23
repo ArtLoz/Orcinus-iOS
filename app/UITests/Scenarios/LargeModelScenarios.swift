@@ -33,6 +33,7 @@ final class LargeModelScenarios: PlateScenarioCase {
         let launched = Date()
         timings.append(String(format: "launched at %.1f", launched.timeIntervalSince1970))
         app.launch()
+        app.splashScreenGone()
         let sliceButton = app.buttons["Slice plate"]
         expect(sliceButton, 120, "The Prepare tab shows")
         wait(until: "isEnabled == true", sliceButton, 600, "The engine reads the model")

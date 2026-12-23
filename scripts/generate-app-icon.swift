@@ -19,6 +19,11 @@
 //   system tints, as an Android launcher draws the monochrome layer in the
 //   theme's colour.
 //
+// The background colour is LaunchBackground.colorset too, the background of
+// the launch screen (app/Info.plist) and of the splash screen that goes on
+// from it (app/Sources/SplashScreen.swift), as windowSplashScreenBackground is
+// the launcher's.
+//
 // The vector drawables are drawn with Core Graphics. Run it after
 // scripts/update-android.sh brings a changed icon; --check only compares the
 // generated files with what is on disk.
@@ -33,6 +38,7 @@ let android = repository.appendingPathComponent("upstream/android")
 let resources = android.appendingPathComponent("app/src/main/res")
 let catalog = repository.appendingPathComponent("app/Resources/Assets.xcassets")
 let iconSet = catalog.appendingPathComponent("AppIcon.appiconset")
+let colorSet = catalog.appendingPathComponent("LaunchBackground.colorset")
 let pixels = 1024
 
 func fail(_ message: String) -> Never {
@@ -441,9 +447,35 @@ let catalogContents = """
 
 """
 
+func byte(_ component: CGFloat) -> String { String(format: "0x%02X", Int((component * 255).rounded())) }
+let launchBackground = """
+{
+  "colors" : [
+    {
+      "color" : {
+        "color-space" : "srgb",
+        "components" : {
+          "alpha" : "1.000",
+          "blue" : "\(byte(background.blue))",
+          "green" : "\(byte(background.green))",
+          "red" : "\(byte(background.red))"
+        }
+      },
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
+
+"""
+
 let files: [(URL, Data)] = [
     (catalog.appendingPathComponent("Contents.json"), Data(catalogContents.utf8)),
     (iconSet.appendingPathComponent("Contents.json"), Data(contents.utf8)),
+    (colorSet.appendingPathComponent("Contents.json"), Data(launchBackground.utf8)),
     (iconSet.appendingPathComponent("AppIcon.png"), render(background: background, layer: foreground, paint: .own, crop: crop)),
     (iconSet.appendingPathComponent("AppIcon-dark.png"), render(background: nil, layer: foreground, paint: .own, crop: crop)),
     (iconSet.appendingPathComponent("AppIcon-tinted.png"), render(background: Colour("#000000"), layer: monochrome, paint: .single(.white), crop: crop)),
@@ -457,8 +489,10 @@ if CommandLine.arguments.dropFirst().contains("--check") {
     print("The app icon is up to date")
     exit(0)
 }
-try FileManager.default.createDirectory(at: iconSet, withIntermediateDirectories: true)
+for folder in [iconSet, colorSet] {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+}
 for (url, data) in stale {
     try data.write(to: url)
 }
-print("Wrote \(stale.count) of \(files.count) files to \(iconSet.path.replacingOccurrences(of: repository.path + "/", with: ""))")
+print("Wrote \(stale.count) of \(files.count) files to \(catalog.path.replacingOccurrences(of: repository.path + "/", with: ""))")

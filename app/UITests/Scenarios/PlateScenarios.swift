@@ -473,6 +473,7 @@ final class PlateScenarios: PlateScenarioCase {
         app.launchArguments = ["-OrcinusTab", "prepare", "-OrcinusTrace"]
         let started = Date()
         app.launch()
+        app.splashScreenGone()
         let launched = Date().timeIntervalSince(started)
         let cube = app.buttons["Add a 20 mm test cube"]
         var bedShown: TimeInterval?
@@ -725,6 +726,7 @@ final class PlateScenarios: PlateScenarioCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OrcinusTab", "prepare", "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
         app.launch()
+        app.splashScreenGone()
         waitForPlate(app, cube: "Добавить тестовый куб 20 мм")
         tool(app, "Добавить тестовый куб 20 мм")
         expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Тестовый куб 20 мм'")).firstMatch, 30, "The cube, named in Russian")

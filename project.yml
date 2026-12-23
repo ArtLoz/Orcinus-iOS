@@ -131,8 +131,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.orcinus.shadow
         # The Android version's orcinus.versionName and orcinus.versionCode
         # (gradle.properties), which the port follows.
-        MARKETING_VERSION: "0.1.2"
-        CURRENT_PROJECT_VERSION: "4"
+        MARKETING_VERSION: "0.1.5"
+        CURRENT_PROJECT_VERSION: "7"
         # The public repository with the source code of this build, which the
         # About page shows (app/Info.plist's OrcinusSourceURL): the Android
         # version's orcinus.sourceUrl. The GNU AGPL obliges whoever distributes
@@ -147,7 +147,6 @@ targets:
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Orcinus
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         # Light status bar icons over OrcaSlicer's dark tab bar and page bars,
         # as the Android version's SystemBarStyle.dark. app/Info.plist holds the
         # keys Xcode has no build settings for; it adds them to the generated ones.

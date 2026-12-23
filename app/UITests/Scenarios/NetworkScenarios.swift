@@ -53,6 +53,8 @@ final class NetworkScenarios: XCTestCase {
         // Slow, as a printer's board takes a file: the queue shows the upload under way.
         let host = try FakeOctoPrint(readDelay: 0.25)
         defer { host.stop() }
+        // The connection makes a user's printer of the Klipper one, which the other scenarios work with.
+        addTeardownBlock { @MainActor in try self.removeTheConnectedPrinter() }
         let name = "Orcinus Scenario \(host.port)"
         XCTAssertTrue(host.announce(name), "The Mac's mDNS took the fake OctoPrint")
 
@@ -141,6 +143,28 @@ final class NetworkScenarios: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// The Setup Wizard's printer selected again, and the user's one that the connection was kept in deleted.
+    @MainActor
+    private func removeTheConnectedPrinter() throws {
+        let copy = "MyKlipper 0.4 nozzle - Copy"
+        let app = XCUIApplication()
+        app.launchArguments = ["-OrcinusTab", "prepare"]
+        app.launch()
+        app.ready()
+        openSidebar(app)
+        let printer = app.buttons[copy]
+        if printer.waitForExistence(timeout: 5) {
+            printer.tap()
+            let klipper = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Generic Klipper Printer'")).firstMatch
+            XCTAssertTrue(klipper.waitForExistence(timeout: 10), "The Klipper printer is offered")
+            klipper.tap()
+            XCTAssertTrue(app.buttons["Generic Klipper Printer"].waitForExistence(timeout: 30), "The Klipper printer again")
+            XCTAssertTrue(app.buttons["0.20mm Standard @MyKlipper"].waitForExistence(timeout: 30), "With its 0.4 mm nozzle")
+        }
+        app.terminate()
+        try SettingsScenarioFiles.removeUserPreset("machine", copy)
+    }
 
     /// The sidebar's drawer, scrolled to the action `title`, which is tapped.
     @MainActor

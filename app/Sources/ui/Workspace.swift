@@ -56,6 +56,8 @@ struct Workspace: View {
     /// currentOrcaSidebarDocked(): the sidebar stands beside the content rather than opening over it.
     @Environment(\.orcaSidebarDocked) private var currentOrcaSidebarDocked
     @Environment(\.orcaCatalog) private var catalog
+    /// The reference a dropped document becomes, which the app can open again.
+    @Environment(\.documentReference) private var documentReference
     // GUI_App::on_init_inner() selects the Home tab first (MainFrame::tpHome);
     // -OrcinusTab <tab> opens another one, for screenshots in the simulator.
     @State private var shownTab: WorkspaceTab = Self.launchTab ?? .home
@@ -139,6 +141,24 @@ struct Workspace: View {
                         .accessibilityHidden(!shown)
                 }
             }
+        }
+        // PlaterDropTarget::OnDropFiles(): documents another app drags onto the window (split
+        // screen, a desktop mode) load as load_files() loads them, on the Prepare tab
+        // (select_tab(tp3DEditor)); the 3D view takes a drop on itself where it lands.
+        //
+        // iOS: the drop's items give their files (DroppedFiles), which come in once loaded.
+        .onDrop(of: DroppedFiles.types, isTargeted: nil) { providers, _ in
+            if providers.isEmpty { return false }
+            let items = DroppedFiles.Items(providers)
+            Task { @MainActor in
+                // The documents of another app are readable while the activity holds the drop's permissions.
+                // iOS: while the references the app's root makes of them keep their access.
+                let dropped = await DroppedFiles.load(items).map { documentReference($0) }
+                if dropped.isEmpty { return }
+                showTab(.prepare)
+                shell.openFiles(dropped)
+            }
+            return true
         }
         // The shortcuts draw nothing: they stand behind the workspace.
         .background {

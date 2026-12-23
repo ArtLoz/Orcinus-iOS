@@ -10,6 +10,7 @@ final class SetupUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
+        app.splashScreenGone()
 
         let printers = app.navigationBars["Printer Selection"]
         try XCTSkipUnless(printers.waitForExistence(timeout: 20), "A printer is set up: run on a fresh install")

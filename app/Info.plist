@@ -6,6 +6,13 @@
 	<string>$(ORCINUS_SOURCE_URL)</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<!-- The launch screen until the first frame: the background of the splash screen,
+	     whose icon the app then prints on it (SplashScreen.swift). -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<!-- Printers are reached at the address the user gives, most over plain HTTP on
 	     the local network, as the Android version's usesCleartextTraffic allows. -->
 	<key>NSAppTransportSecurity</key>

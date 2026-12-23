@@ -13,7 +13,7 @@ Android, здесь — их iOS-соответствия и то, чем iOS о
 | --- | --- | --- | --- |
 | Ядро OrcaSlicer (`libslic3r`, 18 зависимостей) | `engine/` под NDK | `engine/` под iOS | Те же рецепты и списки исходников Orca, submodule на том же commit |
 | `libvgcode` (просмотр G-code), вариант OpenGL ES | `engine/` + заплатка | то же + заплатка загрузчика GL | Заплатка Android — копией в `upstream/android` |
-| Фасад ядра `orca_engine_adapter` (C++, ~40 тыс. строк) и его тесты | `slicing/native/src/main/cpp` | тот же код без изменений | Копией в `upstream/android`, см. «Как iOS догоняет Android» |
+| Фасад ядра `orca_engine_adapter` (C++, ~46 тыс. строк) и его тесты | `slicing/native/src/main/cpp` | тот же код без изменений | Копией в `upstream/android`, см. «Как iOS догоняет Android» |
 | Мост к фасаду | JNI (`native_bridge.cpp`, 6 тыс. строк) + маппинг на Kotlin | Swift C++ interop напрямую + маппинг на Swift | Пишется заново, слой тоньше |
 | Процесс ядра | `:slicer` за AIDL (`:slicing:service`) | Процесс приложения, `EngineRuntime` | Пишется заново: второго процесса на iOS нет |
 | Use cases, модели, логика из GUI Orca | Kotlin | Swift | Порт 1:1 |
@@ -95,7 +95,15 @@ iOS не даёт приложению запустить свой процес�
   переименование), а при следующем запуске приложение предлагает её открыть. Логи
   Orca пишутся в `os_log` (`engine/adapter/os_log_sink.cpp`);
 - память: entitlement `com.apple.developer.kernel.increased-memory-limit`. Для
-  ориентира: Android намерил 394 МБ пика на сфере из 638 400 треугольников.
+  ориентира: Android намерил 394 МБ пика на сфере из 638 400 треугольников. На iOS
+  (Release, симулятор) сфера из 2 млн треугольников занимает 0,95 ГБ в «Подготовке»,
+  до 1,99 ГБ при нарезке и 1,71 ГБ в «Просмотре»; около 400 МБ из них — вторая копия
+  сетки для прозрачных оболочек «Просмотра», как у Orca;
+- пул потоков TBB: Orca перед первой нарезкой ждёт, пока на перекличку
+  (`name_tbb_thread_pool_threads_set_locale()`) придут все потоки пула, а TBB этого
+  не обещает, и нарезка изредка вставала на 0 %. Поэтому мост вызывает перекличку
+  сам, при запуске ядра, в арене из одного потока (`engine/bridge/thread_pool.cpp`).
+  Исходники Orca не меняются.
 
 ## Мост Swift ↔ C++
 
@@ -107,7 +115,7 @@ iOS не даёт приложению запустить свой процес�
   разделён на два слоя: `NativeBridge` возвращает зеркала структур фасада
   (`NativeSliceResult`, `NativePresetState`), а `SlicingNative` переводит их в
   модель приложения.
-- `orca_engine_adapter.hpp` — около 180 функций, 126 структур и 38 enum на STL — Swift
+- `orca_engine_adapter.hpp` — около 200 функций, 160 структур и 47 enum на STL — Swift
   импортирует напрямую (проверено компиляцией под симулятор). Слоя
   маршалинга, как JNI, не нужно; остаётся перевод в типы `CoreModel`, как в
   `NativeBindings.kt`.
@@ -125,7 +133,8 @@ iOS не даёт приложению запустить свой процес�
 
 `engine/` собирает `OrcaEngine.framework` — динамический фреймворк, как
 `liborcinus_engine.so` у Android: ядро, зависимости, `libvgcode` и фасад, наружу
-только API фасада (512 символов), остальное вырезано при линковке; около 40 МБ.
+только API моста и фасада (около 1050 символов), остальное вырезано при линковке; 52 МБ
+с OCCT 8, Assimp и OpenCV, которые пришли с OrcaSlicer 2.5.
 `scripts/package-engine.sh` собирает его для симулятора и устройства и делает
 `slicing/Frameworks/OrcaEngine.xcframework`, который пакет `slicing` подключает
 как `binaryTarget`, а Xcode встраивает в приложение. Xcode не компилирует C++
@@ -194,8 +203,26 @@ Orca сам: так сборка ядра остаётся одной для т�
 - Ядро не рисует, поэтому миниатюры рисует приложение вне экрана: превью для
   G-code (для K2 Plus — 300×300 и 96×96) и картинки столов для 3MF.
 - Жесты — распознаватели UIKit; на iPad — Apple Pencil для покраски и указатель.
+- Texture Displacement (2.5): рельеф считает ядро (`TextureDisplacementUseCase` →
+  порт `TextureDisplacementEditor`), а вид «Fast», «Checker» и «Distortion», швы и
+  острова рисует `TextureViewLayer` по файлам, которые отдал фасад, как и Android.
+  Маски слоёв рисует обычный инструмент покраски.
 
 ## Интерфейс
+
+- Запуск. Экран запуска iOS не умеет анимацию и показывает только фон
+  (`UILaunchScreen`), а значок, который «печатается», пока ядро читает профили,
+  рисует своё окно поверх рабочего (`SplashScreen.swift`): до ответа ядра, но не
+  дольше 2,5 с. Выключается настройкой Orca «Show splash screen».
+- Окна iPad. Полоса вкладок отступает от кнопок окна iPadOS 26
+  (`containerCornerOffset`); страницы с системной навигацией делают это сами. Файлы,
+  перетащенные из другого приложения, принимают 3D-вид (в место касания) и всё окно
+  (на вкладку «Подготовка») — `DroppedFiles`.
+- Speed Dial (2.5) — порт `ui/SpeedDial.kt`: у Orca это веб-страница, у Android и
+  iOS — свой лист. Горячие клавиши приложения идут через `sendEvent` объекта
+  приложения, а их список для iPadOS — `buildMenu`.
+- Фокус поля. SwiftUI иногда отказывает `focused = true`, поэтому касание рамки
+  поля отдаёт клавиатуру самому `UITextField` (`editsFieldOnTap`, `FieldTouch.swift`).
 
 - SwiftUI, iOS 18+, iPhone и iPad. Раскладки Compact и Wide — по ширине окна
   600 pt, как 600 dp у Android, а не по size class: iPhone в альбомной ориентации у
@@ -299,8 +326,9 @@ Firebase Crashlytics, статистика открытых страниц — �
 
 - Тесты Orca (`libslic3r_tests`, `fff_print_tests`) и интеграционные тесты фасада
   (`orca_engine_adapter_tests`) — в симуляторе iOS, `scripts/engine-test.sh`.
-- Модульные тесты Swift-пакетов — порт JVM-тестов Android (domain — 295 тестов,
-  printhost — 59, render:scene — 57, core:ui — 43, setup — 10).
+- Модульные тесты Swift-пакетов — порт JVM-тестов Android и несколько своих
+  (domain — 357 тестов, core — 94, render — 87, storage — 87, network — 59,
+  slicing — 26, feature — 24).
 - Сравнение с desktop — `scripts/golden.sh`: `orca_engine_slice` в симуляторе против
   OrcaSlicer для macOS той версии, что в `upstream/orca.lock.json` (сейчас 2.5.3;
   проверяются версия, коммит и подпись; `/Applications/OrcaSlicer.app` или путь в
@@ -316,6 +344,8 @@ Firebase Crashlytics, статистика открытых страниц — �
   - 8 октября 2026 прошли все десять моделей. Семь совпадают построчно, кроме даты и
     значений командной строки. Prusa, extruder_idler и frog_legs расходятся не больше
     чем на 0,044 % в слое и 0,0014 % филамента, время печати то же.
+  - 23 декабря 2026, на 2.5.3, прошли все десять: филамент и время совпадают, у
+    sloping_hole один слой отличается в пределах допуска.
 
 ## Решения
 

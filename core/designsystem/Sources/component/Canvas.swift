@@ -42,6 +42,9 @@ public struct OrcaCanvasToolbar<Content: View>: View {
             }
         }
         .orcaSurface(theme.colors.canvasPanel, in: theme.shapes.canvasPanel, elevation: 2)
+        // iOS: SwiftUI gave the tools of a toolbar that comes and goes (the plates' strip, the
+        // IDEX mode's icon) the frame of the whole page, which VoiceOver touches the middle of.
+        .accessibilityElement(children: .contain)
     }
 
     private var row: some View {

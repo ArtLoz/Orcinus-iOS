@@ -620,7 +620,9 @@ final class M7Steps {
     /// A slice that starts by itself, as picking an unsliced plate in the
     /// preview starts one: its notification shows, then goes with the toolpaths.
     func waitForSliceStartedByItself(timeout: TimeInterval = 180) {
-        XCTAssertTrue(eventually(15) { slicing }, "The plate starts slicing by itself")
+        // A cube may be sliced before the notification is looked for: its toolpaths then show already.
+        let seen = eventually(15) { slicing }
+        XCTAssertTrue(seen || app.descendants(matching: .any)["Layer slider"].exists, "The plate starts slicing by itself")
         XCTAssertTrue(eventually(timeout) { !slicing && app.descendants(matching: .any)["Layer slider"].exists }, "The slice ends with its toolpaths")
         Thread.sleep(forTimeInterval: 1.5)
     }

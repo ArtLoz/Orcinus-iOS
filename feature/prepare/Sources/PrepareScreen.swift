@@ -2010,9 +2010,6 @@ struct PrepareScreen: View {
                                     onCycle: { plateActions.cycleImexMode(state.currentPlate) }
                                 )
                             }
-                            // iOS: SwiftUI gave the icon of a toolbar that comes with its printer the
-                            // frame of the whole page, which VoiceOver touches the middle of.
-                            .accessibilityElement(children: .contain)
                         }
                     }
                 }

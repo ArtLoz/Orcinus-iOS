@@ -57,6 +57,12 @@ extension XCUIApplication {
         return found
     }
 
+    /// The splash screen takes the touches of the window until the engine has answered (SplashScreen).
+    @MainActor
+    func splashScreenGone() {
+        XCTAssertTrue(otherElements["splash-screen"].waitForNonExistence(timeout: 20), "The splash screen goes")
+    }
+
     /// The app as a scenario starts from: the Setup Wizard of a fresh install
     /// gone through, and the backup of an earlier run declined. Call it right
     /// after launch().
@@ -67,6 +73,7 @@ extension XCUIApplication {
     /// scenarios pass in any order.
     @MainActor
     func ready() {
+        splashScreenGone()
         let wizard = navigationBars["Printer Selection"]
         let no = alerts.buttons["No"]
         // The plate takes objects once the engine is ready and has asked what it asks at a start.
