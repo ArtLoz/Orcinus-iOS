@@ -32,6 +32,23 @@ import Testing
         )
     }
 
+    /// iOS: the addresses a scan asks one by one, without the multicast entitlement.
+    @Test func aScanAsksEveryOtherAddressOfTheNetwork() throws {
+        func neighbours(_ address: String, _ mask: UInt32) throws -> [String] {
+            Ipv4Network(address: try #require(InetAddress.getByName(address)), mask: mask).neighbours.map(\.hostAddress)
+        }
+        let home = try neighbours("192.168.1.66", 0xffff_ff00)
+        #expect(home.count == 253)
+        #expect(home.first == "192.168.1.1" && home.last == "192.168.1.254")
+        #expect(!home.contains("192.168.1.66"))
+        #expect(try neighbours("172.20.10.2", 0xffff_fff0).count == 13)
+        #expect(try neighbours("10.0.2.5", 0xffff_fc00).count == 1021)
+        // A larger network: the addresses near the device's own.
+        let large = try neighbours("10.1.2.3", 0xff00_0000)
+        #expect(large.count == 253 && large.first == "10.1.2.1")
+        #expect(try neighbours("10.1.2.3", 0xffff_ffff).isEmpty)
+    }
+
     @Test func theCrealityScanReadsTheServiceTypeAK2PlusAnswersWith() throws {
         // What the K2 Plus at 192.168.8.186 answered the query of the scan.
         let reply = hex(

@@ -5,7 +5,9 @@
 // iOS lets an app send multicast (mDNS's 224.0.0.251) or broadcast datagrams
 // only with Apple's com.apple.developer.networking.multicast entitlement;
 // without it the send fails, mostly with EHOSTUNREACH ("No route to host").
-// The callers tell such a refusal apart (sendRefused) and fail plainly.
+// The callers tell such a refusal apart (sendRefused). A datagram to one address
+// needs the user's permission for the local network alone, so the discoveries
+// also ask every address of the network in turn (NetworkInterface.neighbours).
 
 import Foundation
 
@@ -58,6 +60,8 @@ struct NetworkInterface: Sendable {
     private let flags: UInt32
     /// getInetAddresses()
     let inetAddresses: [InetAddress]
+    /// getInterfaceAddresses(): the IPv4 addresses with their networks' masks.
+    let networks: [Ipv4Network]
 
     var isUp: Bool { flags & UInt32(IFF_UP) != 0 }
     var isLoopback: Bool { flags & UInt32(IFF_LOOPBACK) != 0 }
@@ -72,6 +76,7 @@ struct NetworkInterface: Sendable {
         var names: [String] = []
         var flags: [String: UInt32] = [:]
         var addresses: [String: [InetAddress]] = [:]
+        var networks: [String: [Ipv4Network]] = [:]
         for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
             let name = String(cString: entry.pointee.ifa_name)
             if flags[name] == nil {
@@ -82,7 +87,12 @@ struct NetworkInterface: Sendable {
             switch Int32(address.pointee.sa_family) {
             case AF_INET:
                 let ipv4 = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
-                addresses[name, default: []].append(InetAddress(address: withUnsafeBytes(of: ipv4) { Array($0) }))
+                let own = InetAddress(address: withUnsafeBytes(of: ipv4) { Array($0) })
+                addresses[name, default: []].append(own)
+                if let mask = entry.pointee.ifa_netmask {
+                    let bits = mask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
+                    networks[name, default: []].append(Ipv4Network(address: own, mask: bits))
+                }
             case AF_INET6:
                 let ipv6 = address.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
                 addresses[name, default: []].append(InetAddress(address: withUnsafeBytes(of: ipv6) { Array($0) }))
@@ -91,7 +101,41 @@ struct NetworkInterface: Sendable {
             }
         }
         return names.map { name in
-            NetworkInterface(name: name, index: if_nametoindex(name), flags: flags[name] ?? 0, inetAddresses: addresses[name] ?? [])
+            NetworkInterface(
+                name: name,
+                index: if_nametoindex(name),
+                flags: flags[name] ?? 0,
+                inetAddresses: addresses[name] ?? [],
+                networks: networks[name] ?? []
+            )
+        }
+    }
+
+    /// iOS: the interfaces of the local networks, whose devices a discovery asks.
+    static func localNetworks() -> [NetworkInterface] {
+        getNetworkInterfaces().filter { $0.isUp && !$0.isLoopback && !$0.isPointToPoint && $0.inetAddresses.contains(where: \.isIPv4) }
+    }
+
+    /// iOS: the other addresses of the interface's networks, each of which a
+    /// discovery asks where the system sends no multicast and no broadcast.
+    var neighbours: [InetAddress] { networks.flatMap(\.neighbours) }
+}
+
+/// java.net.InterfaceAddress: an IPv4 address and the mask of its network.
+struct Ipv4Network: Hashable, Sendable {
+    let address: InetAddress
+    let mask: UInt32
+
+    /// Every other address a device of the network can have; of a network
+    /// larger than 1024 addresses, those that share the first three numbers.
+    var neighbours: [InetAddress] {
+        let own = address.address.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+        let mask = max(mask, 0xffff_fc00) == mask ? mask : 0xffff_ff00
+        let first = own & mask, last = first | ~mask
+        // Neither the network's own address nor its broadcast address, which a /31 and a /32 do without.
+        guard last - first >= 3 else { return [] }
+        return ((first + 1)..<last).filter { $0 != own }.map { value in
+            InetAddress(address: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: value >> UInt32($0)) })
         }
     }
 }
@@ -155,6 +199,11 @@ final class DatagramChannel: @unchecked Sendable {
             var index = nif.index
             try check(setsockopt(descriptor, IPPROTO_IPV6, IPV6_MULTICAST_IF, &index, socklen_t(MemoryLayout<UInt32>.size)))
         }
+    }
+
+    /// iOS: IP_BOUND_IF: whatever is sent goes out of [nif], past a VPN's routes.
+    func setInterface(_ nif: NetworkInterface) throws {
+        try option(IPPROTO_IP, IP_BOUND_IF, Int32(nif.index))
     }
 
     /// StandardSocketOptions.IP_MULTICAST_TTL

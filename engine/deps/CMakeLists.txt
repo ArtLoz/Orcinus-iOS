@@ -87,6 +87,9 @@ endfunction()
 # uses on Linux and macOS.
 set(ZLIB_PKG "")
 
+# libpng builds png.framework, a dynamic one, on Apple unless told otherwise, and
+# OpenCV and the engine would link it instead of the static library.
+set(IOS_ARGS_PNG -DPNG_FRAMEWORK=OFF)
 include("${ORCA_DEPS_DIR}/PNG/PNG.cmake")
 set(PNG_PKG dep_PNG)
 include("${ORCA_DEPS_DIR}/EXPAT/EXPAT.cmake")

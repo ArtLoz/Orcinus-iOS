@@ -46,6 +46,9 @@ RULES = [
     ("web/elegoolink", True, ["*"]),
 ]
 
+# What macOS and git leave in a directory.
+IGNORED = {".DS_Store", ".gitignore", ".gitkeep", ".gitattributes"}
+
 
 def shipped_files(resources):
     files = set()
@@ -57,7 +60,9 @@ def shipped_files(resources):
             if not recursive:
                 subdirectories.clear()
             for name in names:
-                if name.startswith(".") or not any(fnmatch.fnmatchcase(name, p) for p in patterns):
+                # Not every dot file: Dremel's processes are named ".20mm Standard @…", and
+                # a vendor with a missing preset does not load at all.
+                if name in IGNORED or not any(fnmatch.fnmatchcase(name, p) for p in patterns):
                     continue
                 files.add(os.path.relpath(os.path.join(current, name), resources))
     return files

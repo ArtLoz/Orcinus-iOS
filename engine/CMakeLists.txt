@@ -83,6 +83,9 @@ endfunction()
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
 endif()
+# As upstream on Apple: libpng installs png.framework, a dynamic one, beside its
+# static library. A simulator loads it from this Mac's disk; a device has none.
+set(CMAKE_FIND_FRAMEWORK LAST)
 set(Boost_USE_STATIC_LIBS ON)
 find_package(Boost 1.83.0 REQUIRED COMPONENTS system filesystem thread log log_setup locale regex chrono atomic date_time iostreams program_options nowide)
 find_package(Eigen3 5.0.1 REQUIRED)
@@ -298,13 +301,15 @@ endforeach()
 # as in the Android version, the sources are copied into the build tree and
 # patched there: first with the Android version's engine/patches/
 # libvgcode-opengl-es.patch, then with patches/libvgcode-ios-gles-loader.patch,
-# which loads OpenGL ES on iOS (see README.md). The copy is redone whenever the
+# which loads OpenGL ES on iOS (see README.md), and patches/libvgcode-ios-light-
+# segments.patch, which turns a large print whole. The copy is redone whenever the
 # upstream sources or a patch change.
 # ---------------------------------------------------------------------------
 set(LIBVGCODE_UPSTREAM_DIR "${LIBDIR}/libvgcode")
 set(LIBVGCODE_PATCHES
     "${ORCINUS_ANDROID_DIR}/engine/patches/libvgcode-opengl-es.patch"
     "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-gles-loader.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-light-segments.patch"
 )
 # As the Android version's engine/CMakeLists.txt: the copy sits in a directory
 # named libvgcode, so "libvgcode/include/..." from LIBVGCODE_PATCHED_ROOT sees
@@ -452,6 +457,8 @@ set_target_properties(
         MACOSX_FRAMEWORK_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/OrcaEngine-Info.plist"
         INSTALL_NAME_DIR "@rpath"
         BUILD_WITH_INSTALL_NAME_DIR TRUE
+        # No path of this Mac in the framework's run path.
+        BUILD_WITH_INSTALL_RPATH TRUE
 )
 target_link_options(
     OrcaEngine

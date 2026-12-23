@@ -312,6 +312,7 @@ struct OrcinusRoot: View {
     @State private var toolpathsExport: ToolpathsWriter?
 
     /// The paths after -OrcinusOpen, up to the next argument, for the first window alone.
+    /// A path from ~ is one of the app's own container, whose name on a device nobody knows.
     @MainActor
     static func launchDocuments(_ container: AppContainer) -> [ExternalDocumentReference] {
         if launchDocumentsTaken { return [] }
@@ -320,7 +321,7 @@ struct OrcinusRoot: View {
         guard let index = arguments.firstIndex(of: "-OrcinusOpen") else { return [] }
         return arguments.dropFirst(index + 1)
             .prefix { !$0.hasPrefix("-") }
-            .map { container.documentReference(to: URL(fileURLWithPath: $0)) }
+            .map { container.documentReference(to: URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) }
     }
 
     @MainActor private static var launchDocumentsTaken = false

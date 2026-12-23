@@ -3,9 +3,11 @@
 // iOS: the query goes to the mDNS group from sockets of its own, as on
 // Android, which iOS allows only with Apple's multicast entitlement
 // (com.apple.developer.networking.multicast); the system's DNS-SD cannot ask
-// for every service type of a network on an app's behalf without it either.
-// A scan whose every send is refused ends at once with nothing found, and
-// says why in the log; the printer's address can still be typed in.
+// for every service type of a network on an app's behalf without it either. So
+// the same query also goes to every address of the network in turn, which needs
+// the user's permission for the local network alone and which the printers
+// answer alike (checked with a K2 Plus). Until the user answers the system's
+// question, every send is refused: the query is repeated for a while.
 
 import CoreModel
 import Foundation
@@ -68,19 +70,25 @@ public final class CrealityHostDiscovery: Sendable {
     private func discoverServices(_ prefixes: [String]) async -> [Found] {
         await onIoThread { flag in
             var found: [Found] = []
-            let sockets = Self.openClientSockets()
-            defer { sockets.forEach { $0.close() } }
-            let failures = sockets.compactMap { send($0, BonjourRequest.mcastIp4, Self.servicesQuery) }
-            // iOS: a scan whose every query was refused waits for nothing.
-            if sockets.isEmpty || failures.count == sockets.count {
-                let reason = sockets.isEmpty ? "no interface takes multicast" : failures.map { $0.message.orEmpty }.joined(separator: ", ")
-                let refused = failures.contains(where: sendRefused) ? " (iOS sends multicast only with the multicast networking entitlement)" : ""
-                Logger(subsystem: "app.orcinus", category: "Discovery").error("The Creality scan sent no query: \(reason, privacy: .public)\(refused, privacy: .public)")
-                return found
-            }
+            let links = Self.openClientSockets()
+            defer { links.forEach { $0.socket.close() } }
+            let sockets = links.map(\.socket)
+            let start = nanoTime()
+            // iOS: the query goes out [rounds] times, and until it went once, for [refusedNanos].
+            var sent = 0
+            var askedAt = start - Self.roundNanos
+            var refusal: (any Error)?
             // It reads for as long as replies come, and five seconds more.
-            var quietSince = nanoTime()
-            while nanoTime() - quietSince < Self.quietNanos {
+            var quietSince = start
+            while !links.isEmpty && (sent == 0 ? nanoTime() - start < Self.refusedNanos : nanoTime() - quietSince < Self.quietNanos) {
+                if sent < Self.rounds && nanoTime() - askedAt >= Self.roundNanos {
+                    askedAt = nanoTime()
+                    refusal = Self.ask(links)
+                    if refusal == nil {
+                        if sent == 0 { quietSince = askedAt }
+                        sent += 1
+                    }
+                }
                 let ready = DatagramChannel.select(sockets, timeoutMillis: Self.pollMillis)
                 if !ready.isEmpty {
                     for channel in ready {
@@ -93,6 +101,10 @@ public final class CrealityHostDiscovery: Sendable {
                 // ensureActive()
                 if flag.isCancelled { break }
             }
+            if sent == 0 && !flag.isCancelled {
+                let reason = refusal.map { $0.message.orEmpty + (sendRefused($0) ? " (the local network has to be allowed in Settings)" : "") } ?? "no local network"
+                Logger(subsystem: "app.orcinus", category: "Discovery").error("The Creality scan sent no query: \(reason, privacy: .public)")
+            }
             return found
         }
     }
@@ -100,13 +112,43 @@ public final class CrealityHostDiscovery: Sendable {
     /// An answer of the scan: the printer's address and its service type.
     typealias Found = (ip: String, type: String)
 
+    /// A socket of the scan, and the addresses of its interface's network.
+    private typealias Link = (socket: DatagramChannel, neighbours: [InetAddress])
+
     /// open_client_sockets(): a socket on a port of its own for every interface with an IPv4 address.
-    private static func openClientSockets() -> [DatagramChannel] {
-        let interfaces = NetworkInterface.getNetworkInterfaces()
-            .filter { $0.isUp && $0.supportsMulticast() && !$0.isLoopback && !$0.isPointToPoint }
-        return interfaces.filter { $0.hasAddress(ipv4: true) }.compactMap { nif in
-            openMulticast(ipv4: true, port: 0, group: BonjourRequest.mcastIp4, nif: nif)
+    private static func openClientSockets() -> [Link] {
+        NetworkInterface.localNetworks().compactMap { nif in
+            // iOS: one that takes no multicast still asks the addresses.
+            let multicast = nif.supportsMulticast() ? openMulticast(ipv4: true, port: 0, group: BonjourRequest.mcastIp4, nif: nif) : nil
+            guard let socket = multicast ?? openSocket() else { return nil }
+            try? socket.setInterface(nif)
+            return (socket, nif.neighbours)
         }
+    }
+
+    private static func openSocket() -> DatagramChannel? {
+        guard let socket = try? DatagramChannel.open(ipv4: true) else { return nil }
+        do {
+            try socket.bind(port: 0)
+            try socket.configureNonBlocking()
+            return socket
+        } catch {
+            socket.close()
+            return nil
+        }
+    }
+
+    /// iOS: the query to the mDNS group and to every address of the networks;
+    /// why it did not go when none of them could be sent.
+    private static func ask(_ links: [Link]) -> (any Error)? {
+        var refusal: (any Error)?
+        var sent = false
+        for link in links {
+            for address in [BonjourRequest.mcastIp4] + link.neighbours {
+                if let error = send(link.socket, address, servicesQuery) { refusal = error } else { sent = true }
+            }
+        }
+        return sent ? nil : refusal
     }
 
     /// The K2 family, which prints from CFS boxes, by the model code /info reports.
@@ -123,6 +165,9 @@ public final class CrealityHostDiscovery: Sendable {
     private static let capacity = 2048
     private static let maxSubstrings = 64
     private static let quietNanos: Int64 = 5_000_000_000
+    private static let rounds = 3
+    private static let roundNanos: Int64 = 1_500_000_000
+    private static let refusedNanos: Int64 = 20_000_000_000
     private static let pollMillis = 250
     // iOS: public, as the default of the public init names them.
     public static let probeConnectMillis = 2_000

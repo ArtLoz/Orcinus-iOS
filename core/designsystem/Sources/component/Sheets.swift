@@ -32,7 +32,8 @@ public enum OrcaDialogWidth {
 /// window, iOS's sheet `dialogWidth` wide in the middle of the window and as
 /// tall as its content, within the window (OrcaDialogSurface). Both are in
 /// OrcaSlicer's window colour, the content in a column from the top. A swipe
-/// down, or a tap beside the dialog, is onDismissRequest.
+/// down, a tap beside the dialog, or the dialog's close button is
+/// onDismissRequest.
 public struct OrcaSheet<Value: Equatable, SheetContent: View>: ViewModifier {
     private let value: Value?
     private let onDismissRequest: () -> Void
@@ -149,12 +150,29 @@ private struct SheetFrame<Content: View>: View {
         } else {
             OrcaDialogSurface(width: dialogWidth) {
                 VStack(alignment: .leading, spacing: 0) {
+                    DialogCaption()
                     content
                 }
-                .padding(.top, 12)
                 .padding(.bottom, 8)
             }
         }
+    }
+}
+
+/// The caption of a dialog on a larger window, with the button that closes it,
+/// as the desktop's dialogs have one.
+///
+/// iOS: Android closes the dialog with its Back, which an iPad has none of, and
+/// nothing on the screen tells that a tap beside the dialog closes it.
+private struct DialogCaption: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.orcaNotificationLabels) private var labels
+
+    var body: some View {
+        OrcaIconButton(image: Image(systemName: "xmark"), contentDescription: labels.close, onClick: { dismiss() })
+            .accessibilityIdentifier("OrcaDialogClose")
+            .padding(.trailing, 4)
+            .frame(maxWidth: .infinity, minHeight: captionHeight, alignment: .trailing)
     }
 }
 
@@ -189,7 +207,9 @@ public struct OrcaDialogSurface<Content: View>: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { idealHeight = $0 }
                 .accessibilityHidden(true)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        // The ideal height of the root as well: iOS 27 asks the sizing again only when the
+        // root's own size changes, and left a dialog as tall as its content was while it loaded.
+        .frame(idealHeight: idealHeight > 0 ? idealHeight : nil, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(theme.colors.text)
         .tint(theme.colors.accent)
         .presentationSizing(DialogSizing(width: width, height: nil, window: window, idealHeight: idealHeight))
@@ -600,6 +620,7 @@ private struct PresentationTracking<Value: Equatable>: ViewModifier {
 }
 
 private let dialogMargin: CGFloat = 24
+private let captionHeight: CGFloat = 44
 /// MIN_POPUP_WIDTH, under another name than the parameter it is the default of,
 /// which a default argument of a public function can read.
 @usableFromInline let defaultMinPopupWidth: CGFloat = 280

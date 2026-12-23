@@ -45,6 +45,49 @@ final class NetworkScenarios: XCTestCase {
         snapshot("network-host-1-not-there")
     }
 
+    /// iOS: on a larger window a dialog closes with its button, or with a tap beside it;
+    /// on a phone with a swipe down. One opened from another closes alone.
+    @MainActor
+    func testTheLookupAndThePrinterDialogClose() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-OrcinusTab", "prepare"]
+        app.launch()
+        app.ready()
+        openConnection(app)
+        let form = app.staticTexts["Host Type"], lookup = app.staticTexts["Network lookup"]
+        let close = app.buttons.matching(identifier: "OrcaDialogClose")
+        let window = app.windows.firstMatch
+        let browse = app.buttons.matching(identifier: "Browse ...").firstMatch
+        if window.frame.width >= 840 || close.firstMatch.exists {
+            // The dialog opened while its settings loaded, and grew to hold them.
+            XCTAssertTrue(app.buttons["OK"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1)
+            snapshot("network-printer-whole")
+            XCTAssertTrue(app.buttons["OK"].isHittable, "The dialog shows its last button")
+        }
+        browse.tap()
+        XCTAssertTrue(lookup.waitForExistence(timeout: 10))
+        snapshot("network-lookup-close")
+        guard window.frame.width >= 840 || close.firstMatch.exists else {
+            lookup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
+            XCTAssertTrue(lookup.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(form.exists)
+            return
+        }
+        try XCTUnwrap(close.allElementsBoundByIndex.last(where: \.isHittable)).tap()
+        XCTAssertTrue(lookup.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(form.exists, "The printer's dialog stays")
+        browse.tap()
+        XCTAssertTrue(lookup.waitForExistence(timeout: 10))
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.96)).tap()
+        XCTAssertTrue(lookup.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(form.exists, "The printer's dialog stays")
+        snapshot("network-printer-close")
+        try XCTUnwrap(close.allElementsBoundByIndex.last(where: \.isHittable)).tap()
+        XCTAssertTrue(form.waitForNonExistence(timeout: 5))
+    }
+
     /// Browse finds the test's OctoPrint on the network, Test says it answers,
     /// and Preview's "Send to printer" uploads the sliced cube to it, with its
     /// progress in the queue; an upload the host refuses ends with its error.
@@ -69,7 +112,8 @@ final class NetworkScenarios: XCTestCase {
         // The host's Browse, above the CA file's.
         app.buttons.matching(identifier: "Browse ...").firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Network lookup"].waitForExistence(timeout: 10))
-        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ":\(host.port)")).firstMatch
+        // Not the link-local address of a device connected to the Mac by cable, which leads nowhere from the app.
+        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS 'fe80'", ":\(host.port)")).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 20), "Browse found the host")
         Thread.sleep(forTimeInterval: 1)
         snapshot("network-printer-2-browse")

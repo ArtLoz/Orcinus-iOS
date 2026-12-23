@@ -84,10 +84,10 @@ targets:
         product: StorageAPI
       - package: storage
         product: StorageApple
-      # The printers' network (:network:printhost). Its Creality and Flashforge
-      # scans send multicast and broadcast, which iOS allows with Apple's
-      # com.apple.developer.networking.multicast entitlement only; without it
-      # they find nothing and say why in the log (docs/architecture.md, "Сеть").
+      # The printers' network (:network:printhost). iOS refuses the multicast and
+      # broadcast of its Creality and Flashforge scans without an entitlement of
+      # Apple's, so they also ask every address of the network, which the local
+      # network permission alone allows (docs/architecture.md, "Сеть").
       - package: network
         product: NetworkPrintHost
       - package: feature
@@ -144,6 +144,12 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         # OpenGL ES is deprecated on iOS; the app draws with it on purpose.
         OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DGLES_SILENCE_DEPRECATION"
+        # The main thread's stack: a device gives it 1 MB, which SwiftUI runs out
+        # of laying out the Prepare tab, and the simulator the 8 MB of a Mac.
+        OTHER_LDFLAGS: "$(inherited) -Wl,-stack_size,0x800000"
+        # The linker takes the stack for an executable alone, and a Debug build
+        # would put the app into a library beside it.
+        ENABLE_DEBUG_DYLIB: NO
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Orcinus

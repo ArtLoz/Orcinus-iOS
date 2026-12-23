@@ -2,9 +2,11 @@
 //
 // iOS: FlashforgeDiscovery broadcasts from a socket of its own, as on
 // Android, which iOS allows only with Apple's multicast entitlement
-// (com.apple.developer.networking.multicast). A round whose every send is
-// refused fails the discovery at once with the reason, where Kotlin goes on
-// waiting for answers no printer was asked for.
+// (com.apple.developer.networking.multicast), and sends the same message to
+// every address of the network, which needs the user's permission for the local
+// network alone. A round whose every send is refused fails the discovery at
+// once with the reason, where Kotlin goes on waiting for answers no printer was
+// asked for.
 
 import CoreModel
 import Foundation
@@ -331,7 +333,8 @@ public final class FlashforgeDiscovery: Sendable {
 
     public func discover() async -> FlashforgeDiscoveryOutcome {
         await onIoThread { [self] flag in
-            let addresses = broadcastAddresses()
+            // iOS: without the entitlement no broadcast goes, a datagram to one address does.
+            let addresses = broadcastAddresses() + NetworkInterface.localNetworks().flatMap(\.neighbours)
             var byIp: [String: FlashforgeDiscoveredPrinter] = [:]
             do {
                 for _ in 0..<max(maxRetries, 1) {
@@ -392,7 +395,7 @@ public final class FlashforgeDiscovery: Sendable {
     /// iOS: why the broadcast did not go, with what an app needs for it.
     private static func refusal(_ error: any Error) -> String {
         let reason = "The discovery broadcast could not be sent: \(error.message.orEmpty)."
-        return sendRefused(error) ? reason + " iOS lets an app broadcast on the local network only with the multicast networking entitlement." : reason
+        return sendRefused(error) ? reason + " Allow the app the local network in Settings, Privacy & Security." : reason
     }
 
     /// get_discovery_broadcast_addresses(): 255.255.255.255, 192.168.0.255,

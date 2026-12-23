@@ -341,10 +341,9 @@ void set_view_visible_range(std::uintptr_t viewer, std::int32_t first, std::int3
 
 void set_segment_budget(std::uintptr_t viewer, std::int32_t budget)
 {
-    libvgcode::Viewer& shown = viewer_of(viewer);
-    const size_t count = shown.get_enabled_segments_count();
-    const size_t stride = budget <= 0 ? 1 : std::max<size_t>(1, (count + static_cast<size_t>(budget) - 1) / static_cast<size_t>(budget));
-    shown.set_segments_stride(static_cast<uint32_t>(stride));
+    // iOS: libvgcode chooses what to leave out (patches/libvgcode-ios-light-segments.patch),
+    // where the Android version's bridge sets the stride of set_segments_stride().
+    viewer_of(viewer).set_segments_budget(static_cast<uint32_t>(std::max<std::int32_t>(0, budget)));
 }
 
 // GCodeViewer::set_clipping_plane(): the section view's plane, as the shaders take it.

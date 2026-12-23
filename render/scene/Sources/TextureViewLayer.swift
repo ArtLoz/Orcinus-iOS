@@ -388,9 +388,9 @@ final class TextureViewRenderer: @unchecked Sendable {
         if let clip = frame.clippingPlane, frame.clippedIndex == nil || frame.clippedIndex == copy.index {
             program.setVec4("clipping_plane", clip[0], clip[1], clip[2], clip[3])
         } else {
-            program.setVec4("clipping_plane", 0, 0, 1, Float.greatestFiniteMagnitude)
+            program.setVec4("clipping_plane", 0, 0, 1, PlateRenderer.unclipped)
         }
-        program.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+        program.setVec2("z_range", -PlateRenderer.unclipped, PlateRenderer.unclipped)
         // The shaders work on world-space normals (they project the texture in world millimetres, as the
         // bake does), so the normal matrix is the view rotation alone - no model part.
         program.setMatrix3("view_normal_matrix", frame.view.linearToFloatArray())

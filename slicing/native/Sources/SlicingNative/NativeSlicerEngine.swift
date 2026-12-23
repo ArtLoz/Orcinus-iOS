@@ -162,6 +162,8 @@ public actor NativeSlicerEngine: SlicerEngine {
     private static func start(_ directories: EngineDirectories) -> EngineStatus {
         // iOS: Orca's rendezvous of its threads, which may otherwise hang the first slice.
         NativeBindings.prepareThreadPool()
+        // iOS: bundles the app was closed in the middle of installing.
+        OrcaAssets.removeUnfinishedBundles(directories)
         let version = EngineVersion((try? NativeBindings.engineVersion()) ?? "")
         var native = NativeEngineDirectories()
         native.dataDir = fileSystemPath(directories.data)

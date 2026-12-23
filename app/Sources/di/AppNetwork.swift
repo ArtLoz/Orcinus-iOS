@@ -84,8 +84,8 @@ struct AppGcodeSender: GcodeSender {
 /// (the Android version's `object : PrintHostDiscovery`). iOS: there is no
 /// Wi-Fi multicast lock to hold. The system's mDNS takes Bonjour's replies
 /// (NSBonjourServices lists _octoprint._tcp); the Creality and Flashforge scans
-/// send multicast and broadcast of their own, which iOS lets an app do only
-/// with the multicast networking entitlement (docs/architecture.md, "Сеть").
+/// send datagrams of their own, to every address of the network too, since iOS
+/// refuses multicast and broadcast without an entitlement (docs/architecture.md, "Сеть").
 struct AppPrintHostDiscovery: PrintHostDiscovery {
     func lookup(service: String, txtKeys: Set<String>, retries: Int, timeoutSeconds: Int) -> AsyncStream<BonjourReply> {
         Bonjour(service: service, txtKeys: txtKeys, timeoutSeconds: timeoutSeconds, retries: retries).lookup()

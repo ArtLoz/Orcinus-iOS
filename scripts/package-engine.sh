@@ -23,6 +23,14 @@ frameworks=()
 for platform in simulator device; do
     "$repo/scripts/engine.sh" --stage engine --platform "$platform" --target OrcaEngine ${engine_args[@]+"${engine_args[@]}"}
     framework="$repo/engine/build/engine-ios-$platform/OrcaEngine.framework"
+    # A device has the system's libraries and nothing of this Mac's disk, which
+    # the simulator would load a library from without a word.
+    foreign="$(xcrun otool -L "$framework/OrcaEngine" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/Library/|@rpath/OrcaEngine\.framework/)' || true)"
+    foreign+="$(xcrun otool -l "$framework/OrcaEngine" | awk '/LC_RPATH/{r=1} r&&$1=="path"{print $2; r=0}' | grep '^/' || true)"
+    if [[ -n "$foreign" ]]; then
+        echo "OrcaEngine for the $platform needs what no device has: $foreign" >&2
+        exit 1
+    fi
     # The framework's symbols for crash reports, which the XCFramework carries
     # and an archive keeps beside the app's: Crashlytics and Xcode's Organizer
     # name the engine's frames with them. The engine is built without debug

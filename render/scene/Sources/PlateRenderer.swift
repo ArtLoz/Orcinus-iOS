@@ -1601,7 +1601,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                     program.use()
                     program.setMatrix4("projection_matrix", lightProjection.toFloatArray())
                     // Clipped as _render_objects() clips them, so a cut away part casts no shadow.
-                    program.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+                    program.setVec2("z_range", -PlateRenderer.unclipped, PlateRenderer.unclipped)
                     for volume in casters {
                         guard let mesh = gpuObjects[volume.key]?.1 else { continue }
                         let plane = clippingPlaneOf(frame, volume)
@@ -1846,12 +1846,12 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         program.setFloat("z_far", frame.farZ)
         program.setFloat("z_near", frame.nearZ)
         program.setMatrix4("projection_matrix", frame.projection)
-        program.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+        program.setVec2("z_range", -PlateRenderer.unclipped, PlateRenderer.unclipped)
         // ClippingPlane::ClipsNothing(), or the plane the cut gizmo shows its section at.
         if let clippingPlane = frame.clippingPlane {
             program.setVec4("clipping_plane", clippingPlane[0], clippingPlane[1], clippingPlane[2], clippingPlane[3])
         } else {
-            program.setVec4("clipping_plane", 0, 0, 1, Float.greatestFiniteMagnitude)
+            program.setVec4("clipping_plane", 0, 0, 1, PlateRenderer.unclipped)
         }
         // GLGizmoCut3D::apply_color_clip_plane_colors() for the planar cut.
         let colorClipPlane = frame.colorClipPlane
@@ -1949,11 +1949,11 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         glDisable(GLenum(GL_CULL_FACE))
         xray.use()
         xray.setMatrix4("projection_matrix", frame.projection)
-        xray.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+        xray.setVec2("z_range", -PlateRenderer.unclipped, PlateRenderer.unclipped)
         if let clippingPlane = frame.clippingPlane {
             xray.setVec4("clipping_plane", clippingPlane[0], clippingPlane[1], clippingPlane[2], clippingPlane[3])
         } else {
-            xray.setVec4("clipping_plane", 0, 0, 1, Float.greatestFiniteMagnitude)
+            xray.setVec4("clipping_plane", 0, 0, 1, PlateRenderer.unclipped)
         }
         for volume in volumes {
             if frame.assembly && (volume.modifier || volume.index == wipeTowerIndex) { continue }
@@ -2213,7 +2213,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             if let plane {
                 program.setVec4("clipping_plane", plane[0], plane[1], plane[2], plane[3])
             } else {
-                program.setVec4("clipping_plane", 0, 0, 1, Float.greatestFiniteMagnitude)
+                program.setVec4("clipping_plane", 0, 0, 1, PlateRenderer.unclipped)
             }
         }
         // GLVolumeCollection::render(): a volume across the current plate's
@@ -2884,7 +2884,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     private static let shadowMapUnit: Int32 = 4
     private static let shadowIntensity: Float = 0.35
     // ClippingPlane::ClipsNothing(), as the shaders take it.
-    private static let clipsNothing: [Float] = [0, 0, 1, Float.greatestFiniteMagnitude]
+    private static let clipsNothing: [Float] = [0, 0, 1, unclipped]
 
     /// boost::hash_combine(), which the shadow casters' signature folds its values with.
     private static func hashCombine(_ seed: Int64, _ value: Int64) -> Int64 {
@@ -2896,6 +2896,13 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     private static func hashCombine(_ seed: Int64, _ value: Double) -> Int64 { hashCombine(seed, Int64(bitPattern: value.bitPattern)) }
 
     // ColorRGB::X(), Y() and Z(), the colours of Bed3D's axes.
+    /// iOS: the far end of a volume's clipping plane and Z range where nothing is
+    /// clipped, FLT_MAX in Orca. The shaders interpolate the distance to it over a
+    /// face, which overflows on the GPU of an iPad and discards the most of a face
+    /// larger than a few tiles (the top of a 160 mm cube on an A14); not in the
+    /// simulator, which draws on the Mac's.
+    static let unclipped: Float = 1e10
+
     private static let axisXColor: [Float] = [255 / 255, 60 / 255, 91 / 255, 1]
     private static let axisYColor: [Float] = [100 / 255, 200 / 255, 24 / 255, 1]
     private static let axisZColor: [Float] = [47 / 255, 136 / 255, 233 / 255, 1]

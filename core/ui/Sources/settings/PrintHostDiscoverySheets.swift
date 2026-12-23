@@ -308,6 +308,8 @@ private struct DiscoverySheet<Footer: View, Rows: View>: View {
             Text(status)
                 .foregroundStyle(colors.textSide)
                 .font(theme.typography.body13)
+                // iOS: all of its lines, which the list under it would take the room of.
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
             if busy {

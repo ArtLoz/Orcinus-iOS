@@ -282,9 +282,10 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             appliedClippingPlane = plane.map { [-Float($0.normal.x), -Float($0.normal.y), -Float($0.normal.z), Float($0.offset)] } ?? [0, 0, 0, 1]
             viewer.setClippingPlane(appliedClippingPlane)
             // While the camera moves, or the layers, the moves shown or the section do,
-            // a print of millions of segments draws one in so many, MOVING_SEGMENTS at
-            // most, which a phone's GPU turns smoothly, where it draws the whole print
-            // a frame a second.
+            // a print of millions of segments draws MOVING_SEGMENTS at most, which a
+            // phone's GPU turns smoothly, where it draws the whole print a frame a second.
+            // iOS: not one in so many, but without what the print hides inside itself and
+            // with the pieces of a line drawn as one (libvgcode-ios-light-segments.patch).
             moving = held.load(ordering: .sequentiallyConsistent) || rangesMoved || plane != drawnClippingPlane
                 || !contentEquals(view, drawnView) || !contentEquals(projection, drawnProjection)
             drawnView = view
@@ -532,8 +533,9 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         requests.withLock { dirty = true }
     }
 
-    /// The segments drawn while the view moves: about forty frames a second on a Pixel 8 Pro.
-    private static let movingSegments = 130_000
+    /// The segments drawn while the view moves. iOS: an iPad of 2022 (A14) draws so many
+    /// in 15 ms; Android's 130 000 are about forty frames a second on a Pixel 8 Pro.
+    private static let movingSegments = 320_000
 
     /// How long the view keeps still before the whole print is drawn.
     private static let settleMillis = 250
