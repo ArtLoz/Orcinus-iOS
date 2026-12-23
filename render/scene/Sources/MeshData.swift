@@ -21,12 +21,30 @@ internal final class MeshData: @unchecked Sendable {
     /// x, y, z each, which reach as far as the mesh in every direction; null
     /// for a small mesh, whose corners serve as well.
     let hull: [Float]?
+    /// iOS only: of a mesh that is only drawn, where its corners are taken from; null for one that keeps them.
+    private let corners: DrawnCorners?
 
     init(vertices: [Float], cornerCount: Int, bounds: Box3, hull: [Float]? = nil) {
         self.vertices = vertices
         self.cornerCount = cornerCount
         self.bounds = bounds
         self.hull = hull
+        corners = nil
+    }
+
+    /// iOS only: [mesh] to be drawn and nothing else: it has its bounds, and
+    /// gives its corners to the GPU without keeping them. [read] reads it again.
+    init(drawn mesh: MeshData, _ read: @escaping @Sendable () throws -> MeshData) {
+        vertices = []
+        cornerCount = 0
+        bounds = mesh.bounds
+        hull = nil
+        corners = DrawnCorners(mesh.vertices) { try read().vertices }
+    }
+
+    /// The corners to draw, laid out as [vertices].
+    func takeVertices() -> [Float] {
+        corners?.take() ?? vertices
     }
 
     /// The tree a large mesh's rays find its triangles with, built the first
@@ -43,6 +61,28 @@ internal final class MeshData: @unchecked Sendable {
 
     /// Kotlin's `by lazy`, which builds the tree once, under its lock: nil until it is built.
     private let treeState = Mutex<MeshTree??>(nil)
+}
+
+/// The corners of a mesh until the GPU has them: the shells of a large model take
+/// tens of megabytes, which the slice needs more.
+private final class DrawnCorners: Sendable {
+    private let first: Mutex<[Float]?>
+    private let read: @Sendable () throws -> [Float]
+
+    init(_ first: [Float], _ read: @escaping @Sendable () throws -> [Float]) {
+        self.first = Mutex(first)
+        self.read = read
+    }
+
+    /// The corners as they were read, and from the file once more when a new GL context asks again.
+    func take() -> [Float] {
+        let kept = first.withLock { first in
+            let kept = first
+            first = nil
+            return kept
+        }
+        return kept ?? (try? read()) ?? []
+    }
 }
 
 /// java.io.IOException, which a mesh that cannot be read throws.
@@ -152,25 +192,76 @@ internal enum MeshFiles {
     /// iOS: [buffer] is the bytes from the buffer's position to its limit, little-endian.
     static func read(_ buffer: Data, _ smooth: Bool = false, _ hull: Bool = false) throws -> MeshData {
         try buffer.withUnsafeBytes { (data: UnsafeRawBufferPointer) throws -> MeshData in
-            if data.count < headerBytes { throw IOException("Mesh file is truncated") }
-            if !data.prefix(4).elementsEqual(magic) { throw IOException("Not a mesh file") }
-            let version = Int(int32(data, 4))
-            if version != Self.version { throw IOException("Unsupported mesh file version \(version)") }
-            let vertexCount = Int(int32(data, 8))
-            let triangleCount = Int(int32(data, 12))
-            if vertexCount < 0 || triangleCount < 0 { throw IOException("Mesh file is corrupt") }
-            let expected = headerBytes + 12 * vertexCount + 12 * triangleCount
-            if data.count < expected { throw IOException("Mesh file is truncated") }
-
-            // The positions are read whole, which the triangles pick from in any order.
-            // iOS: copied as they lie, little-endian as every iOS device is.
-            let indicesStart = headerBytes + 12 * vertexCount
-            var positions = [Float](repeating: 0, count: vertexCount * 3)
-            positions.withUnsafeMutableBytes { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: data[headerBytes..<indicesStart])) }
-            let indices = UnsafeRawBufferPointer(rebasing: data[indicesStart..<expected])
+            let (positions, indices, triangleCount) = try contents(data)
             // ModelVolume::calculate_convex_hull(): its_convex_hull() of the vertices.
             let outline = hull && triangleCount >= MeshTree.minTriangles ? NativeMeshes.convexHull(positions) : nil
             return try build(positions, indices, triangleCount, smooth, outline.flatMap { $0.isEmpty ? nil : $0 })
+        }
+    }
+
+    /// iOS: the checks and the arrays of read(), which readUnpainted() needs too.
+    private static func contents(_ data: UnsafeRawBufferPointer) throws -> (positions: [Float], indices: UnsafeRawBufferPointer, triangleCount: Int) {
+        if data.count < headerBytes { throw IOException("Mesh file is truncated") }
+        if !data.prefix(4).elementsEqual(magic) { throw IOException("Not a mesh file") }
+        let version = Int(int32(data, 4))
+        if version != Self.version { throw IOException("Unsupported mesh file version \(version)") }
+        let vertexCount = Int(int32(data, 8))
+        let triangleCount = Int(int32(data, 12))
+        if vertexCount < 0 || triangleCount < 0 { throw IOException("Mesh file is corrupt") }
+        let expected = headerBytes + 12 * vertexCount + 12 * triangleCount
+        if data.count < expected { throw IOException("Mesh file is truncated") }
+
+        // The positions are read whole, which the triangles pick from in any order.
+        // iOS: copied as they lie, little-endian as every iOS device is.
+        let indicesStart = headerBytes + 12 * vertexCount
+        var positions = [Float](repeating: 0, count: vertexCount * 3)
+        positions.withUnsafeMutableBytes { $0.copyMemory(from: UnsafeRawBufferPointer(rebasing: data[headerBytes..<indicesStart])) }
+        return (positions, UnsafeRawBufferPointer(rebasing: data[indicesStart..<expected]), triangleCount)
+    }
+
+    /// iOS only: the triangles of [file] that are none of the [painted] meshes'
+    /// (TriangleSelector::get_facets()' state 0, which the engine does not
+    /// write). A triangle the brush has split comes whole, with its paint over it.
+    static func readUnpainted(_ file: URL, _ painted: [URL], _ smooth: Bool = false) throws -> MeshData {
+        var paint = Set<UInt64>()
+        for url in painted {
+            let mesh = try Data(contentsOf: url, options: .alwaysMapped)
+            try forEachTriangle(mesh) { _, hash in paint.insert(hash) }
+        }
+        let buffer = try Data(contentsOf: file, options: .alwaysMapped)
+        var rest: [Int32] = []
+        var positions: [Float] = []
+        try forEachTriangle(buffer, { positions = $0 }) { triangle, hash in
+            if !paint.contains(hash) { rest += [triangle.0, triangle.1, triangle.2] }
+        }
+        return try rest.withUnsafeBytes { try build(positions, $0, rest.count / 3, smooth) }
+    }
+
+    /// Every triangle of a mesh file: its vertex indices, little-endian, and a hash of its corners' positions.
+    private static func forEachTriangle(
+        _ buffer: Data, _ positions: ([Float]) -> Void = { _ in }, _ action: (_ triangle: (Int32, Int32, Int32), _ hash: UInt64) -> Void
+    ) throws {
+        try buffer.withUnsafeBytes { data in
+            let file = try contents(data)
+            positions(file.positions)
+            let vertexCount = file.positions.count / 3
+            try file.positions.withUnsafeBufferPointer { points in
+                for triangle in 0..<file.triangleCount {
+                    var hash: UInt64 = 0
+                    var corners: (Int32, Int32, Int32) = (0, 0, 0)
+                    for k in 0..<3 {
+                        let vertex = index(file.indices, triangle * 3 + k)
+                        if vertex < 0 || vertex >= vertexCount { throw IOException("Mesh file is corrupt") }
+                        for axis in 0..<3 {
+                            hash = (hash ^ UInt64(points[vertex * 3 + axis].bitPattern)) &* 0x9E37_79B9_7F4A_7C15
+                            hash ^= hash >> 32
+                        }
+                        let word = Int32(truncatingIfNeeded: vertex).littleEndian
+                        if k == 0 { corners.0 = word } else if k == 1 { corners.1 = word } else { corners.2 = word }
+                    }
+                    action(corners, hash)
+                }
+            }
         }
     }
 

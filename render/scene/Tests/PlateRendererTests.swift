@@ -236,6 +236,49 @@ import UniformTypeIdentifiers
         #expect(tinted.g < plain.g * 2 / 3 && tinted.r > tinted.g * 2, "\(plain) became \(tinted)")
     }
 
+    /// GLVolume::simple_render(): the preview's shell of a painted cube shows the paint in its own
+    /// colour, and the rest in the cube's, each as see-through as an unpainted shell. The second time,
+    /// as with a new GL context, the corners come from the files again.
+    /// iOS only: Android draws the whole shell in the cube's colour (Android bug 47).
+    @Test func paintedShellsShowTheirPaint() throws {
+        let directory = try Fixture.directory("shells")
+        let scene = try Fixture.Scene(directory)
+        let white = ColorRgba(red: 1, green: 1, blue: 1)
+        let green = ColorRgba(red: 0, green: 0.6, blue: 0.1)
+        let cube = try Fixture.cube(in: directory, at: Vec3(x: 180, y: 80, z: 10))
+        let top = directory.appending(path: "top.mesh")
+        try Fixture.writeMesh([4, 5, 6, 4, 6, 7], to: top)
+        let painted = cube.withPainted(cube.painted, [PaintedMesh(state: 2, mesh: ScenePath(top.path))])
+        let meshes = MeshCache(drawn: true)
+        func pixels(_ name: String, _ plateObject: PlateObject, _ colors: [ColorRgba]) throws -> [(r: Int, g: Int, b: Int, a: Int)] {
+            let shells = PlateShells(objects: [(first: plateObject, second: 0)], alpha: 0.5)
+            let loaded = try ShellLoader.load(shells, colors, white, meshes)
+            #expect(loaded.allSatisfy { $0.mesh.vertices.isEmpty })
+            let pixels = try Fixture.draw(scene, Fixture.frame(scene), plates: nil, fxaa: false, samples: 0) {
+                $0.setObjects([])
+                $0.setShells(loaded)
+            }
+            try Fixture.save(pixels, Fixture.width, Fixture.height, directory.appending(path: "shells-\(name).png"))
+            return try [Vec3(x: 180, y: 80, z: 20), Vec3(x: 180, y: 70, z: 10)].map { try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: scene.camera.project($0)) }
+        }
+        let allWhite = try pixels("white", cube, [white])
+        let allGreen = try pixels("green", cube, [green])
+        #expect(allWhite[0] != allGreen[0] && allWhite[1] != allGreen[1])
+        for time in 1...2 {
+            let both = try pixels("painted-\(time)", painted, [white, green])
+            #expect(both[0] == allGreen[0], "top: \(both[0]) instead of \(allGreen[0])")
+            #expect(both[1] == allWhite[1], "side: \(both[1]) instead of \(allWhite[1])")
+        }
+        // Painted all over, the cube leaves nothing in its own colour.
+        let whole = directory.appending(path: "whole.mesh")
+        try Data(contentsOf: URL(filePath: cube.mesh.value)).write(to: whole)
+        let covered = cube.withPainted(cube.painted, [PaintedMesh(state: 2, mesh: ScenePath(whole.path))])
+        let shells = try ShellLoader.load(PlateShells(objects: [(first: covered, second: 0)], alpha: 0.5), [white, green], white, meshes)
+        #expect(shells.map(\.key) == [whole.path])
+        // The preview keeps the meshes of what it shows, and no others.
+        #expect(ShellLoader.meshKeys(PlateShells(objects: [(first: painted, second: 0)], alpha: 0.5)) == [MeshCache.key(painted.mesh.value, [top.path]), top.path])
+    }
+
     /// _render_shadows(): the cube darkens the plate beside it, under the plate's own light and
     /// under the camera's, and nothing else; the realistic view alone has shadows.
     @Test(arguments: [ShadowMode.static, .orbit])
@@ -639,13 +682,7 @@ private enum Fixture {
     /// "OMSH", version 1, the counts, the positions and the triangles).
     static func cube(in directory: URL, at position: Vec3) throws -> PlateObject {
         let mesh = directory.appending(path: "cube.mesh")
-        let positions: [Float] = [-10, -10, -10, 10, -10, -10, 10, 10, -10, -10, 10, -10, -10, -10, 10, 10, -10, 10, 10, 10, 10, -10, 10, 10]
-        let triangles: [Int32] = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]
-        var data = Data("OMSH".utf8)
-        for value: Int32 in [1, 8, 12] { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        for value in positions { withUnsafeBytes(of: value.bitPattern.littleEndian) { data.append(contentsOf: $0) } }
-        for value in triangles { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
-        try data.write(to: mesh)
+        try writeMesh([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7], to: mesh)
         let center = Vector3(x: position.x, y: position.y, z: position.z)
         let dimensions = ModelDimensions(widthMillimeters: 20, depthMillimeters: 20, heightMillimeters: 20)
         let inspection = ModelInspection(
@@ -660,6 +697,16 @@ private enum Fixture {
             unscaledDimensions: dimensions
         )
         return .calibrationCube(PlateObject.CalibrationCube(instances: [PlateInstance(inspection: inspection)]))
+    }
+
+    /// A mesh file of [triangles] between the corners of the 20 mm cube.
+    static func writeMesh(_ triangles: [Int32], to file: URL) throws {
+        let positions: [Float] = [-10, -10, -10, 10, -10, -10, 10, 10, -10, -10, 10, -10, -10, -10, 10, 10, -10, 10, 10, 10, 10, -10, 10, 10]
+        var data = Data("OMSH".utf8)
+        for value: Int32 in [1, 8, Int32(triangles.count / 3)] { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        for value in positions { withUnsafeBytes(of: value.bitPattern.littleEndian) { data.append(contentsOf: $0) } }
+        for value in triangles { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        try data.write(to: file)
     }
 
     /// The frame drawn by a PlateRenderer of a context of its own into a framebuffer

@@ -617,12 +617,16 @@ internal enum VolumeColors {
 /// Meshes already read, by file: moving an object changes its placement, not
 /// its mesh. With [hulls], large meshes come with their convex hulls, which the
 /// plate view measures them with.
+///
+/// iOS: with [drawn], the meshes are only drawn, and their corners are not kept once the GPU has them.
 internal final class MeshCache: @unchecked Sendable {
     private let hulls: Bool
+    private let drawn: Bool
     private let meshes = Mutex<[String: MeshData]>([:])
 
-    init(hulls: Bool = false) {
+    init(hulls: Bool = false, drawn: Bool = false) {
         self.hulls = hulls
+        self.drawn = drawn
     }
 
     private let smoothNormalsField = Atomic<Bool>(false)
@@ -637,16 +641,29 @@ internal final class MeshCache: @unchecked Sendable {
     }
 
     /// ConcurrentMap.getOrPut(): a mesh two threads read at once is read twice, and the first one kept.
-    subscript(path: String) -> MeshData {
+    /// iOS: with [painted], the triangles without the paint of those meshes.
+    subscript(path: String, painted: [String] = []) -> MeshData {
         get throws {
-            if let mesh = meshes.withLock({ $0[path] }) { return mesh }
-            let mesh = try MeshFiles.read(URL(filePath: path), smoothNormals, hulls)
+            let key = MeshCache.key(path, painted)
+            if let mesh = meshes.withLock({ $0[key] }) { return mesh }
+            let smooth = smoothNormals
+            let read = { @Sendable [hulls] in
+                painted.isEmpty
+                    ? try MeshFiles.read(URL(filePath: path), smooth, hulls)
+                    : try MeshFiles.readUnpainted(URL(filePath: path), painted.map { URL(filePath: $0) }, smooth)
+            }
+            let mesh = drawn ? MeshData(drawn: try read(), read) : try read()
             return meshes.withLock { meshes in
-                if let existing = meshes[path] { return existing }
-                meshes[path] = mesh
+                if let existing = meshes[key] { return existing }
+                meshes[key] = mesh
                 return mesh
             }
         }
+    }
+
+    /// What [retain] knows a mesh by: its file, and those of the paint it is without.
+    static func key(_ path: String, _ painted: [String] = []) -> String {
+        ([path] + painted).joined(separator: "\n")
     }
 
     /// Forgets the meshes of objects no longer in the scene.
@@ -720,9 +737,12 @@ internal enum SceneLoader {
     /// copy's transformation, which every copy of an object shares
     /// (ModelObject::instances).
     /// One part of an object as the scene draws it: its mesh, inside the copy.
-    static func loadPart(_ index: Int, _ part: ObjectPart, _ instance: PlateInstance, _ color: ColorRgba, _ meshes: MeshCache) throws -> SceneObject {
+    /// iOS: without the triangles of the [painted] meshes, as loadObject().
+    static func loadPart(
+        _ index: Int, _ part: ObjectPart, _ instance: PlateInstance, _ color: ColorRgba, _ meshes: MeshCache, painted: [String] = []
+    ) throws -> SceneObject {
         let world = Affine3(instance.inspection.placement.columns) * Affine3(part.placement.columns)
-        let mesh = try meshes[part.mesh.value]
+        let mesh = try meshes[part.mesh.value, painted]
         return SceneObject(
             index: index,
             key: part.mesh.value,
@@ -738,14 +758,16 @@ internal enum SceneLoader {
         )
     }
 
-    static func loadObject(_ index: Int, _ plateObject: PlateObject, _ instance: PlateInstance, _ color: ColorRgba, _ meshes: MeshCache) throws -> SceneObject {
+    static func loadObject(
+        _ index: Int, _ plateObject: PlateObject, _ instance: PlateInstance, _ color: ColorRgba, _ meshes: MeshCache, painted: [String] = []
+    ) throws -> SceneObject {
         let inspection = instance.inspection
         let world = Affine3(inspection.placement.columns)
         let sphere = inspection.boundingSphere
         return SceneObject(
             index: index,
             key: inspection.mesh.value,
-            mesh: try meshes[inspection.mesh.value],
+            mesh: try meshes[inspection.mesh.value, painted],
             world: world,
             color: color,
             sphereCenter: world.inverse().transformPoint(Vec3(x: sphere.center.x, y: sphere.center.y, z: sphere.center.z)),

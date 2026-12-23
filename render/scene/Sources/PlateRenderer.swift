@@ -3049,7 +3049,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
 
     private static func meshArray(_ mesh: MeshData) -> GlVertexArray {
         GlVertexArray(
-            data: mesh.vertices,
+            data: mesh.takeVertices(),
             layout: [(GlProgram.position, 3), (GlProgram.normal, 3)],
             mode: GLenum(GL_TRIANGLES)
         )

@@ -1092,7 +1092,8 @@ private final class Remembered {
 
     /// remember { MeshCache(hulls = true) }
     private(set) lazy var meshes = MeshCache(hulls: true)
-    private(set) lazy var shellMeshes = MeshCache(hulls: true)
+    /// iOS: Kotlin's has the hulls too, which take qhull seconds and which nobody asks a shell for.
+    private(set) lazy var shellMeshes = MeshCache(drawn: true)
 
     /// remember(controller) { NavigatorInput(controller) }
     private(set) lazy var navigatorInput = NavigatorInput(controller: controller)
@@ -1394,8 +1395,7 @@ private func loadHotend(_ path: ScenePath?) async -> MeshData? {
 @concurrent
 private func loadShells(_ shells: PlateShells?, _ filamentColors: [ColorRgba], _ color: ColorRgba, _ smoothNormals: Bool, _ shellMeshes: MeshCache) async -> [SceneObject] {
     shellMeshes.smoothNormals = smoothNormals
-    let objects = (shells?.objects ?? []).map(\.first)
-    shellMeshes.retain(Set(objects.flatMap { [$0.mesh.value] + $0.parts.map { part in part.mesh.value } }))
+    shellMeshes.retain(shells.map(ShellLoader.meshKeys) ?? [])
     return shells.flatMap { try? ShellLoader.load($0, filamentColors, color, shellMeshes) } ?? []
 }
 

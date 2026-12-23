@@ -43,6 +43,10 @@ internal enum ShellLoader {
     /// colour of its filament (update_colors_by_extruder(), the first
     /// filament's for one out of range) at the shells' alpha, and raised by
     /// its object's raft.
+    ///
+    /// iOS: a painted volume is drawn as GLVolume::simple_render() draws it, the
+    /// triangles of every filament in its colour and the rest in the volume's
+    /// own. Android draws the whole volume in its own (Android bug 47).
     static func load(_ shells: PlateShells, _ filamentColors: [ColorRgba], _ fallback: ColorRgba, _ meshes: MeshCache) throws -> [SceneObject] {
         try shells.objects.flatMap { plateObject, lift in
             let raise = Affine3().translated(Vec3(x: 0.0, y: 0.0, z: lift))
@@ -54,12 +58,48 @@ internal enum ShellLoader {
                 return color
             }
             return try plateObject.instances.filter(\.printable).flatMap { instance in
-                let own = try SceneLoader.loadObject(shellIndex, plateObject, instance, colorOf(plateObject.volume.settings.extruderNumber), meshes)
-                let parts = try plateObject.parts.filter { $0.type == .part }.map { part in
-                    try SceneLoader.loadPart(shellIndex, part, instance, colorOf(part.settings.extruderNumber), meshes)
+                // The paint of the [volume] of the object (ModelObject::volumes) and the colour of the rest.
+                let paintOf = { (volume: Int) -> [PaintedMesh] in paint(plateObject, volume) }
+                let restOf = { (color: ColorRgba, painted: [PaintedMesh]) -> ColorRgba in
+                    painted.isEmpty ? color : VolumeColors.adjustForRendering(color)
                 }
-                return ([own] + parts).map { $0.withWorld(raise * $0.world) }
+                let onOwn = paintOf(0)
+                let own = try SceneLoader.loadObject(
+                    shellIndex, plateObject, instance, restOf(colorOf(plateObject.volume.settings.extruderNumber), onOwn), meshes,
+                    painted: onOwn.map(\.mesh.value)
+                )
+                let parts = try plateObject.parts.enumerated().filter { $0.element.type == .part }.flatMap { index, part in
+                    let onPart = paintOf(index + 1)
+                    let rest = try SceneLoader.loadPart(
+                        shellIndex, part, instance, restOf(colorOf(part.settings.extruderNumber), onPart), meshes, painted: onPart.map(\.mesh.value)
+                    )
+                    return try [rest] + onPart.map { mesh in
+                        try SceneLoader.loadPaintedMesh(shellIndex, mesh, instance, VolumeColors.adjustForRendering(colorOf(mesh.state)), meshes, part)
+                    }
+                }
+                let painted = try onOwn.map { mesh in
+                    try SceneLoader.loadPaintedMesh(shellIndex, mesh, instance, VolumeColors.adjustForRendering(colorOf(mesh.state)), meshes)
+                }
+                // A volume painted all over leaves an empty mesh.
+                return ([own] + painted + parts).filter { $0.mesh.bounds.maxSize() > 0 }.map { $0.withWorld(raise * $0.world) }
             }
         }
+    }
+
+    /// The meshes [load] reads, as [MeshCache] knows them.
+    static func meshKeys(_ shells: PlateShells) -> Set<String> {
+        Set(
+            shells.objects.flatMap { plateObject, _ in
+                ([plateObject.mesh] + plateObject.parts.map(\.mesh)).enumerated().flatMap { volume, mesh in
+                    let painted = paint(plateObject, volume).map(\.mesh.value)
+                    return [MeshCache.key(mesh.value, painted)] + painted
+                }
+            }
+        )
+    }
+
+    /// The colours [volume] of the object (ModelObject::volumes) is painted with.
+    private static func paint(_ plateObject: PlateObject, _ volume: Int) -> [PaintedMesh] {
+        plateObject.paintedMeshes.filter { $0.kind == .color && $0.volume == volume }
     }
 }
