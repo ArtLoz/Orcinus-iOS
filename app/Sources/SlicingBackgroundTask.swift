@@ -14,7 +14,7 @@ import UIKit
 /// notification's does.
 @MainActor
 final class SlicingBackgroundTask {
-    private var task: UIBackgroundTaskIdentifier = .invalid
+    private var hold: BackgroundHold?
     private var work: ContinuedWork?
 
     /// Holds a background task while a plate slices, or Slice all goes from plate to plate.
@@ -25,7 +25,8 @@ final class SlicingBackgroundTask {
         scope.launch { @MainActor [self] in
             for await notice in slicing {
                 if let notice {
-                    begin()
+                    // Taken again too, once the app is back from more time than iOS gives.
+                    if let hold { hold.take() } else { hold = BackgroundHold("Slicing") }
                     // SliceNotifications.build(): the title, the stage or "Preparing…", and the percentage.
                     work.show(
                         title: SliceNotificationStrings.slicingNotificationTitle(notice.name),
@@ -34,24 +35,11 @@ final class SlicingBackgroundTask {
                     )
                 } else {
                     work.end(success: true)
-                    end()
+                    hold?.end()
+                    hold = nil
                 }
             }
         }
-    }
-
-    private func begin() {
-        guard task == .invalid else { return }
-        task = UIApplication.shared.beginBackgroundTask(withName: "Slicing") { [weak self] in
-            // The time is up: the app is suspended with the slice.
-            MainActor.assumeIsolated { self?.end() }
-        }
-    }
-
-    private func end() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
-        task = .invalid
     }
 }
 

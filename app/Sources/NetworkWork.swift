@@ -37,22 +37,3 @@ final class NetworkWork: Sendable {
         return result
     }
 }
-
-/// A background task of UIApplication, ended once: by the work, or by iOS when the time is up.
-@MainActor
-private final class BackgroundHold {
-    private var task: UIBackgroundTaskIdentifier = .invalid
-
-    init(_ title: String) {
-        task = UIApplication.shared.beginBackgroundTask(withName: title) { [weak self] in
-            // The time is up: the app is suspended with the work, which goes on when it is back.
-            MainActor.assumeIsolated { self?.end() }
-        }
-    }
-
-    func end() {
-        guard task != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(task)
-        task = .invalid
-    }
-}
