@@ -116,6 +116,8 @@ internal final class PlateViewController {
     private var cutPartMeshes: LinkedHashMap<String, MeshData> = [:]
     private var layer: (any PlateLayer)?
     private var layerBox: Box3?
+    /// GCodeViewer::m_shell_bounding_box. iOS only: Android leaves the shells out of the scene's box (Android bug 46).
+    private var shellBox: Box3?
     private var selectedIndex: Int?
     private var selectedIndexes: Set<Int> = []
 
@@ -677,6 +679,7 @@ internal final class PlateViewController {
     }
 
     func setShells(_ shells: [SceneObject]) {
+        shellBox = shells.map(\.bounds).reduceOrNull { $0.merge($1) }
         renderer.setShells(shells)
         invalidate()
     }
@@ -3610,7 +3613,8 @@ internal final class PlateViewController {
     private func objectsBox() -> Box3? { objects.map(\.bounds).reduceOrNull { $0.merge($1) } }
 
     /// GLCanvas3D::_max_bounding_box(): the objects, the bed and its model, and
-    /// with a gizmo, room for it around the selection.
+    /// with a gizmo, room for it around the selection; the toolpaths, or until
+    /// there are any, the shells, which the near plane cuts off otherwise.
     private func sceneBox() -> Box3? {
         let gizmoBox = objects.first { $0.index == selectedIndex && (gizmo != nil || cut != nil) }.map { volume -> Box3 in
             let selection = volume.bounds
@@ -3618,7 +3622,7 @@ internal final class PlateViewController {
             return Box3(min: selection.center() - extend, max: selection.center() + extend)
         }
         let plateBoxes = bed.map { bed in plates.origins.map { Box3(min: bed.extendedBox.min + $0, max: bed.extendedBox.max + $0) } } ?? []
-        return (plateBoxes + [objectsBox(), layerBox, gizmoBox].compactMap { $0 }).reduceOrNull { $0.merge($1) }
+        return (plateBoxes + [objectsBox(), layerBox ?? shellBox, gizmoBox].compactMap { $0 }).reduceOrNull { $0.merge($1) }
     }
 
     // Kotlin's companion object.

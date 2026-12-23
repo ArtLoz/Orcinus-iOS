@@ -104,6 +104,26 @@ import Testing
         controller.endMove(cancelled: true)
     }
 
+    /// GLCanvas3D::_max_bounding_box(): the preview before the toolpaths has the shells alone, and the
+    /// camera's near plane stays in front of the tallest (Android bug 46).
+    @Test func theNearPlaneSparesTheShells() {
+        controller.setObjects([], false, source: [])
+        // Where the front of the box's top stands between the near plane, -1, and the far one, 1.
+        func depth() -> Double {
+            let camera = controller.matrices()
+            func times(_ matrix: [Double], _ v: [Double]) -> [Double] {
+                (0..<4).map { row in (0..<4).reduce(0.0) { $0 + matrix[$1 * 4 + row] * v[$1] } }
+            }
+            let clip = times(camera.projection, times(camera.view, [125, 115, 240, 1]))
+            return clip[2] / clip[3]
+        }
+        #expect(depth() < -1)
+        controller.setShells([cube.withWorld(Affine3().withTranslation(Vec3(x: 125, y: 125, z: 230)))])
+        #expect((-1...1).contains(depth()), "\(depth())")
+        controller.setShells([])
+        #expect(depth() < -1)
+    }
+
     /// CenterOfMass::on_left_down() and render_details(): the marker under the finger, its details
     /// two radii right of it, and gone with the marker, which a tool hides.
     @Test func aMarkerShowsItsDetails() throws {
