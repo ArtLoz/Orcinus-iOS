@@ -8,7 +8,8 @@ import SwiftUI
 /// the printer's material station is read first (Plater::send_gcode_legacy()
 /// gives up with "Unable to log in" when it cannot be), then the dialog's three
 /// switches — level the bed, record a time-lapse, print from the station (IFS),
-/// on when the printer has one — and, with the station, the slot every filament
+/// on when the printer has one — a fourth on a Creator 5 that calibrates the
+/// flow first, off by default, and, with the station, the slot every filament
 /// of the slice is fed from, the loaded slot of its kind nearest in colour
 /// first. The desktop's slot picker offers only loaded slots of the filament's
 /// kind; so does the list here. The choices are checked as the dialog checks
@@ -27,6 +28,8 @@ struct FlashforgeSendPage: View {
     @State private var leveling = false
     @State private var timeLapse = false
     @State private var useStation = false
+    // m_flow_calibration{false}: off whenever the dialog opens.
+    @State private var flowCalibration = false
     @State private var assigned: [Int?] = []
     @State private var problem: String?
     @Environment(\.orcaCatalog) private var catalog
@@ -80,9 +83,21 @@ struct FlashforgeSendPage: View {
                 Option(label: catalog.translate("Leveling before print"), checked: leveling) { leveling = $0 }
                 Option(label: catalog.translate("Time-lapse"), checked: timeLapse) { timeLapse = $0 }
                 Option(label: catalog.translate("Enable IFS"), checked: useStation, enabled: answer.supportsMaterialStation) { useStation = $0 }
+                // init(): a Creator 5 or Creator 5 Pro, by the printer preset's printer_model, also calibrates the flow.
+                let calibratesFlow = FlashforgeOptions.flowCalibrationModels.contains(printer.printerModel)
+                if calibratesFlow {
+                    Option(label: catalog.translate("Flow calibration"), checked: flowCalibration) { flowCalibration = $0 }
+                }
                 Text(
                     answer.supportsMaterialStation
-                        ? catalog.translate("Detected %d IFS slots on printer.").replacingOccurrences(of: "%d", with: String(slots.count))
+                        ? catalog.format(
+                            OrcaText(
+                                msgid: "Detected %d IFS slot on printer.",
+                                args: [String(slots.count)],
+                                msgidPlural: "Detected %d IFS slots on printer.",
+                                count: Int64(slots.count)
+                            )
+                        )
                         : catalog.translate("This printer does not report a material station.")
                 )
                 .foregroundStyle(colors.textSide)
@@ -135,7 +150,8 @@ struct FlashforgeSendPage: View {
                                     levelingBeforePrint: leveling,
                                     timeLapseVideo: timeLapse,
                                     useMaterialStation: useStation,
-                                    mappings: FlashforgeSend.mappings(filaments: used, assigned: assigned, slots: slots)
+                                    mappings: FlashforgeSend.mappings(filaments: used, assigned: assigned, slots: slots),
+                                    flowCalibration: calibratesFlow && flowCalibration
                                 )
                             )
                         }

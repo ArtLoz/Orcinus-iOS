@@ -417,6 +417,7 @@ set(ORCA_ENGINE_HEADERS
     "${ADAPTER_DIR}/orca_engine_adapter.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/thread_pool.hpp"
     "${SCENE_DIR}/mesh_tree.hpp"
     "${SCENE_DIR}/convex_hull.hpp"
 )
@@ -425,6 +426,8 @@ add_library(
     "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.cpp"
     # The G-code viewer: libvgcode drawing the toolpaths file the engine writes.
     "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.cpp"
+    # Orca's rendezvous of the pool's threads, which may otherwise hang the first slice.
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/thread_pool.cpp"
     ${ORCA_ENGINE_HEADERS}
 )
 find_library(OPENGLES OpenGLES REQUIRED)

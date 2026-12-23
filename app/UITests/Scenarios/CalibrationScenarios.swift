@@ -258,7 +258,7 @@ final class CalibrationScenarios: M7ScenarioCase {
         for plate in 1...max(plates, 1) {
             steps.touch(steps.stripPlate(plate))
             steps.waitIdle()
-            steps.app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+            steps.app.typeKey(UITestRun.idleKey, modifierFlags: [])
             steps.app.typeKey("a", modifierFlags: .command)
             let selected = steps.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Number of currently selected objects: '")).firstMatch
             let single = steps.app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Object name: '")).firstMatch
@@ -385,8 +385,8 @@ final class CalibrationScenarios: M7ScenarioCase {
         XCTAssertTrue(app.staticTexts["Input shaping Damp test"].waitForExistence(timeout: 20), "The damping sheet opens")
         XCTAssertEqual(steps.calValue("Frequency X / Y:"), "30")
         XCTAssertEqual(steps.calValue("Frequency X / Y:", index: 1), "30")
-        XCTAssertEqual(steps.calValue("Damp Start / End:"), "0.000")
-        XCTAssertEqual(steps.calValue("Damp Start / End:", index: 1), "0.400")
+        XCTAssertEqual(steps.calValue("Damp (Start / End):"), "0.000")
+        XCTAssertEqual(steps.calValue("Damp (Start / End):", index: 1), "0.400")
         steps.shot("176-6-damping-sheet")
         steps.calDismissSheet()
     }
@@ -552,9 +552,14 @@ extension M7Steps {
         let frame = field.frame
         let old = field.value as? String ?? ""
         let placeholder = field.placeholderValue ?? ""
-        if field.isHittable { field.tap() } else { touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY)) }
         let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
-        _ = focused.waitForExistence(timeout: 5)
+        // iPadOS 26 shows the number pad in a popover, which takes the first
+        // touch outside it to close: the field before keeps the focus then.
+        for _ in 0..<2 {
+            if field.isHittable { field.tap() } else { touch(at: CGPoint(x: frame.maxX - 3, y: frame.midY)) }
+            _ = focused.waitForExistence(timeout: 5)
+            if let now = calField(label, index: index), focused.exists, abs(focused.frame.midY - now.frame.midY) < 8 { break }
+        }
         Thread.sleep(forTimeInterval: 0.5)
         // The field is found again for each read: the keyboard coming up
         // changes the tree, where an element found by its index goes stale.
@@ -650,13 +655,19 @@ extension M7Steps {
             Thread.sleep(forTimeInterval: 0.5)
         }
         touch(ok)
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 1.5)
+        // iPadOS 26 shows the number pad in a popover, which takes the first touch outside it to close;
+        // the keyboard that then comes for the field moves the sheet from under the next.
+        for _ in 0..<3 where window.frame.width >= 700 && !app.alerts.firstMatch.exists && ok.exists && ok.isHittable {
+            touch(ok)
+            Thread.sleep(forTimeInterval: 2)
+        }
     }
 
     /// The test's project: its name in the sidebar's title, and its plate settled.
     func calWaitForTest(_ project: String) {
         // A test starts a new project: the presets' changes left by an earlier one are discarded.
-        let presets = app.navigationBars["Creating a new project"]
+        let presets = app.navigationBars["Creating a new project: unsaved changes"]
         if presets.waitForExistence(timeout: 3) {
             shot("presets-changed-before-the-test")
             app.buttons["Discard"].tap()
@@ -724,7 +735,7 @@ extension M7Steps {
         newProject.tap()
         let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The current project has unsaved changes'")).firstMatch
         if question.waitForExistence(timeout: 10) { app.buttons["No"].tap() }
-        let presets = app.navigationBars["Creating a new project"]
+        let presets = app.navigationBars["Creating a new project: unsaved changes"]
         let asked = presets.waitForExistence(timeout: expectChanges == false ? 5 : 15)
         // nil: the test's changes may all be the printer's own values already (the retraction's on the Klipper printer).
         if let expectChanges {

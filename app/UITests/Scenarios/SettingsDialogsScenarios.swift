@@ -475,7 +475,7 @@ extension SettingsDialogsScenarios {
         // A run stopped half way may have left the preset selected.
         if driver.button(preset).exists {
             driver.tapButton("Delete this preset")
-            driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes")
+            driver.answer(containing: "the selected preset?", "Yes")
             driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
         }
         driver.setValue("Layer height", "0.14")
@@ -519,7 +519,7 @@ extension SettingsDialogsScenarios {
         driver.openSidebar()
         driver.sidebarToTop()
         driver.tapButton("Delete this preset")
-        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes")
+        driver.answer(containing: "the selected preset?", "Yes")
         driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
         driver.tapButton("Import Configs")
         steps.openInPicker("Process presets.zip")
@@ -551,7 +551,7 @@ extension SettingsDialogsScenarios {
         driver.openSidebar()
         driver.sidebarToTop()
         driver.tapButton("Delete this preset")
-        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes")
+        driver.answer(containing: "the selected preset?", "Yes")
         driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
     }
 
@@ -688,11 +688,22 @@ extension SettingsDialogsScenarios {
         driver.closePage("Machine")
         driver.openSidebar()
         driver.waitFor(driver.button("Generic Klipper Printer"), 20)
+        // Orca selects the printer beside the deleted one, the 0.8 mm nozzle; the scenarios work with 0.4 mm.
+        let row = driver.app.staticTexts["Nozzle Diameter"].frame
+        let nozzle = driver.snapshots(.button)
+            .filter { abs($0.frame.midY - row.midY) < 24 && $0.frame.minX > row.maxX }
+            .min { $0.frame.minX < $1.frame.minX }
+        if let nozzle, nozzle.label != "0.4" {
+            driver.tap(at: CGPoint(x: nozzle.frame.midX, y: nozzle.frame.midY))
+            driver.waitFor(driver.app.buttons["0.4"].firstMatch)
+            driver.app.buttons["0.4"].firstMatch.tap()
+        }
+        driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
     }
 
-    /// Row 149, the extruder's variant and count: a printer of one extruder
-    /// shows no variant switch on the filament's page (m_variant_combo shows
-    /// with more than one variant), and the printer's Extruders shows its
+    /// Row 149, the extruder's variant and count: OrcaSlicer 2.5.3's Generic
+    /// PLA has six variants, which the filament's page offers on its switch
+    /// (m_variant_combo), and the printer's Extruders shows its
     /// count, which TabPrinter::reload_config() fills in as the preset does not
     /// hold it. With Single Extruder Multi Material off, which Orca needs to
     /// let the count change, a new count typed into Extruders is taken: up to
@@ -712,8 +723,11 @@ extension SettingsDialogsScenarios {
         driver.chooseMode("Expert")
         XCTAssertEqual(driver.m4FilamentSlots(), 1, "One extruder, one filament")
         driver.openPresetPage(1, "Filament")
-        XCTAssertFalse(driver.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Direct Drive' OR label CONTAINS 'Bowden'")).firstMatch.exists, "One variant: no switch")
-        driver.snapshot("149-01-no-variant")
+        let variants = driver.app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Direct Drive ' OR label BEGINSWITH 'Bowden '"))
+        driver.waitFor(variants.firstMatch)
+        XCTAssertEqual(variants.count, 6, "The filament's variants")
+        XCTAssertTrue(variants.element(boundBy: 0).isSelected, "The first one shows")
+        driver.snapshot("149-01-variants")
         driver.closePage("Filament")
         driver.openPresetPage(0, "Machine")
         driver.openPage("Multimaterial")
@@ -729,7 +743,15 @@ extension SettingsDialogsScenarios {
         XCTAssertEqual(driver.app.state, .runningForeground, "A new count of extruders does not end the app")
         XCTAssertEqual(driver.value(of: "Extruders"), "2", "The new count is taken")
         driver.snapshot("149-03-two-extruders")
-        XCTAssertEqual(driver.pageTitles(besides: "Multimaterial").filter { $0.hasPrefix("Extruder") }, ["Extruder 1", "Extruder 2"], "A page for each extruder")
+        // 2.5.3 has one page for the extruders, with a tag for each on its switch.
+        XCTAssertEqual(driver.pageTitles(besides: "Multimaterial").filter { $0.hasPrefix("Extruder") }, ["Extruder"], "One page for the extruders")
+        driver.openPage("Extruder")
+        // The tag names the extruder's variant too: "Extruder 2: SF".
+        let second = driver.button(startingWith: "Extruder 2")
+        driver.waitFor(second)
+        driver.tap(second)
+        driver.waitUntil(second, "isSelected == true", 10)
+        driver.snapshot("149-04-second-extruder")
         driver.closePage("Machine")
     }
 }
@@ -1194,19 +1216,24 @@ extension SettingsScenarioDriver {
             return nil
         }
         tap(at: CGPoint(x: swatch.frame.midX, y: swatch.frame.midY))
-        let bar = app.navigationBars["Color"]
-        waitFor(bar)
-        let field = snapshots(.textField).last { (($0.value as? String) ?? "").hasPrefix("#") }
-        let original = field?.value as? String
-        let swatchButton = app.buttons[color]
-        if swatchButton.exists {
-            tap(swatchButton)
-        } else if let field {
-            replaceText(at: field.frame, holding: original ?? "", with: color)
+        // OrcaSlicer 2.5.3's own picker: a title in the sheet, its OK at the bottom.
+        let title = app.staticTexts["Color Picker"]
+        waitFor(title)
+        // "Hex color", whose "#" stands before the field.
+        guard let field = snapshots(.textField).last(where: { $0.label == "Hex color" }) else {
+            XCTFail("The picker has its hex colour")
+            return nil
         }
+        let original = field.value as? String
+        replaceText(at: field.frame, holding: original ?? "", with: color.replacingOccurrences(of: "#", with: "") + "\n")
         if let name { snapshot(name) }
-        tap(bar.buttons["OK"])
-        waitUntil(bar, "exists == false", 10)
+        let top = title.frame.maxY
+        if let ok = snapshots(.button).filter({ $0.label == "OK" && $0.frame.minY > top }).max(by: { $0.frame.minY < $1.frame.minY }) {
+            tap(at: CGPoint(x: ok.frame.midX, y: ok.frame.midY))
+        } else {
+            XCTFail("The picker has its OK")
+        }
+        waitUntil(title, "exists == false", 10)
         Thread.sleep(forTimeInterval: 1.5)
         return original
     }
@@ -1242,6 +1269,7 @@ extension SettingsScenarioDriver {
             if browse.exists { browse.tap() }
             let place = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if place.waitForExistence(timeout: 10) { place.tap() }
+            if !cell.waitForExistence(timeout: 5) { app.scrollPicker(to: cell) }
         }
         waitFor(cell, 20)
         Thread.sleep(forTimeInterval: 2)

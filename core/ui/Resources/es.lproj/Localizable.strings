@@ -81,3 +81,6 @@
 "plate_locked" = "Cama bloqueada";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimizar";
+"obj_folder_title" = "Archivos de materiales y texturas";
+"obj_folder_message" = "%1$@ usa archivos que están junto a él: %2$@. iOS solo ha dado a la aplicación el archivo elegido. Elija la carpeta en la que está para cargarlos también.";
+"obj_folder_choose" = "Elegir carpeta";

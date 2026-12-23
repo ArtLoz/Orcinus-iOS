@@ -188,7 +188,7 @@ private struct ConfigsOverwriteConfirmDialog: ViewModifier {
             Button(catalog.translate("No")) { onAnswer(.no) }
             Button(catalog.translate("No to All")) { onAnswer(.noToAll) }
         } message: { preset in
-            Text(catalog.format(OrcaText(msgid: "A config exists with the same name: %s, do you want to overwrite it?", args: [preset])))
+            Text(catalog.format(OrcaText(msgid: "A config exists with the same name: %s. Do you want to overwrite it?", args: [preset])))
         }
     }
 }
@@ -373,8 +373,7 @@ final class ProjectActions: @unchecked Sendable {
 /// ("Untitled" until it has a name), with the Save button of its quick-access
 /// bar, the Calibration menu of its top bar, and its File menu under the arrow.
 ///
-/// The menus are iOS's, which their buttons open. The dialogs of the tests are
-/// sheets, and the message of a printer they cannot read is iOS's alert.
+/// The menus are iOS's, which their buttons open.
 private struct ProjectTitle: View {
     let name: String?
     let dirty: Bool
@@ -389,12 +388,10 @@ private struct ProjectTitle: View {
     let prepareShown: Bool
     /// Plater::is_view3D_shown(), which every item of the Calibration menu wants.
     let view3DShown: Bool
-    @State private var temperature = false
-    @State private var rangeTest: RangeTest?
-    @State private var pressureAdvance = false
-    @State private var flowRate = false
-    @State private var printerTest: PrinterTest?
-    @State private var calibrationPrinter: CalibrationPrinterOutcome?
+    /// The dialogs the Calibration menu opens, which stand outside the sidebar's list.
+    let calibration: CalibrationSheetState
+    /// GUI_App::open_speed_dial(): the File menu's "Open Speed Dial" (MainFrame's File menu on a Mac); null for none.
+    let onOpenSpeedDial: (() -> Void)?
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.openURL) private var openURL
 
@@ -408,7 +405,9 @@ private struct ProjectTitle: View {
         canExportModel: Bool = false,
         canStartProject: Bool? = nil,
         prepareShown: Bool = true,
-        view3DShown: Bool = true
+        view3DShown: Bool = true,
+        calibration: CalibrationSheetState = CalibrationSheetState(),
+        onOpenSpeedDial: (() -> Void)? = nil
     ) {
         self.name = name
         self.dirty = dirty
@@ -420,13 +419,12 @@ private struct ProjectTitle: View {
         self.canStartProject = canStartProject
         self.prepareShown = prepareShown
         self.view3DShown = view3DShown
+        self.calibration = calibration
+        self.onOpenSpeedDial = onOpenSpeedDial
     }
 
     var body: some View {
         let canStartProject = self.canStartProject ?? canSave
-        // var pressureAdvanceChoice by CalibrationDialogs::pressureAdvance, read here so that a choice redraws the sheet.
-        let pressureAdvanceChoice = CalibrationDialogs.pressureAdvance
-        let flowRateChoice = CalibrationDialogs.flowRate
         // Plater::priv::update_title_dirty_status()
         let title = (dirty ? "*" : "") + (name ?? catalog.translate("Untitled"))
         OrcaSidebarTitle(title, icon: .openProject) {
@@ -436,11 +434,11 @@ private struct ProjectTitle: View {
                 CalibrationMenuItems(
                     enabled: canStartProject,
                     view3D: view3DShown,
-                    onTemperature: { temperature = true },
-                    onRange: { rangeTest = $0 },
-                    onPressureAdvance: { pressureAdvance = true },
-                    onFlowRate: { flowRate = true },
-                    onPrinterTest: { printerTest = $0 },
+                    onTemperature: { calibration.temperature = true },
+                    onRange: { calibration.rangeTest = $0 },
+                    onPressureAdvance: { calibration.pressureAdvance = true },
+                    onFlowRate: { calibration.flowRate = true },
+                    onPrinterTest: { calibration.printerTest = $0 },
                     openURL: openURL,
                     catalog: catalog
                 )
@@ -449,48 +447,6 @@ private struct ProjectTitle: View {
                 fileMenu(canStartProject: canStartProject)
             }
         }
-        .temperatureCalibrationSheet(
-            isPresented: temperature,
-            onDismiss: { temperature = false },
-            onStart: { params in
-                temperature = false
-                actions.calibrate(params)
-            }
-        )
-        .pressureAdvanceSheet(
-            isPresented: pressureAdvance,
-            choice: pressureAdvanceChoice,
-            onChoice: { CalibrationDialogs.pressureAdvance = $0 },
-            onDismiss: { pressureAdvance = false },
-            onStart: { params in
-                pressureAdvance = false
-                actions.calibrate(params)
-            }
-        )
-        .flowRateSheet(
-            isPresented: flowRate,
-            choice: flowRateChoice,
-            onChoice: { CalibrationDialogs.flowRate = $0 },
-            onDismiss: { flowRate = false },
-            onStart: { test in
-                flowRate = false
-                actions.calibrateFlowRate(test)
-            }
-        )
-        .modifier(PrinterTestDialogs(test: printerTest, printer: $calibrationPrinter, actions: actions, onClose: closePrinterTest))
-        .rangeCalibrationSheet(
-            test: rangeTest,
-            onDismiss: { rangeTest = nil },
-            onStart: { params in
-                rangeTest = nil
-                actions.calibrate(params)
-            }
-        )
-    }
-
-    private func closePrinterTest() {
-        printerTest = nil
-        calibrationPrinter = nil
     }
 
     @OrcaMenuBuilder
@@ -515,6 +471,11 @@ private struct ProjectTitle: View {
             onClick: { actions.exportToolpaths?() },
             enabled: actions.exportToolpaths != nil
         )
+        // MainFrame's File menu on a Mac: a separator, then "Open Speed Dial".
+        if let onOpenSpeedDial {
+            OrcaMenuSeparator()
+            OrcaMenuItem(catalog.translate("Open Speed Dial"), onClick: onOpenSpeedDial)
+        }
     }
 }
 
@@ -525,6 +486,103 @@ private let meshExports: [(String, MeshFormat, Bool)] = [
     ("Export all objects as one DRC", .drc, false),
     ("Export all objects as DRCs", .drc, true),
 ]
+
+/// The Calibration menu's dialogs (MainFrame::run_calibration()), which the
+/// menu and the Speed Dial's calibration commands open (CalibrationSheetState.open).
+@MainActor
+@Observable
+final class CalibrationSheetState {
+    var temperature = false
+    var rangeTest: RangeTest?
+    var pressureAdvance = false
+    var flowRate = false
+    var printerTest: PrinterTest?
+
+    /// CalibKind's dialog, as the menu's item of it opens it.
+    func open(_ kind: CalibrationKind) {
+        switch kind {
+        case .temperature: temperature = true
+        case .maxVolumetric: rangeTest = .maxFlowrate
+        case .pressureAdvance: pressureAdvance = true
+        case .flowRatio: flowRate = true
+        case .retraction: rangeTest = .retraction
+        case .cornering: printerTest = .cornering
+        case .inputShapingFrequency: printerTest = .inputShapingFrequency
+        case .inputShapingDamping: printerTest = .inputShapingDamping
+        case .vfa: rangeTest = .vfa
+        }
+    }
+}
+
+/// The dialogs `calibration` has open, each starting its test's project through `actions`.
+///
+/// iOS: the dialogs of the tests are sheets, and the message of a printer they
+/// cannot read is iOS's alert.
+private struct CalibrationSheets: ViewModifier {
+    let calibration: CalibrationSheetState
+    let actions: ProjectActions
+    @State private var calibrationPrinter: CalibrationPrinterOutcome?
+    // is_belt_printer_selected() as the temperature and PA dialogs show (on_show()).
+    @State private var beltPrinter = false
+
+    func body(content: Content) -> some View {
+        // var pressureAdvanceChoice by CalibrationDialogs::pressureAdvance, read here so that a choice redraws the sheet.
+        let pressureAdvanceChoice = CalibrationDialogs.pressureAdvance
+        let flowRateChoice = CalibrationDialogs.flowRate
+        let asksForBelt = calibration.temperature || calibration.pressureAdvance
+        content
+            .task(id: asksForBelt) {
+                if !asksForBelt { return }
+                let outcome = await actions.describeCalibrationPrinter()
+                if Task.isCancelled { return }
+                beltPrinter = if case .success(let success) = outcome { success.printer.beltPrinter } else { false }
+            }
+            .temperatureCalibrationSheet(
+                isPresented: calibration.temperature,
+                onDismiss: { calibration.temperature = false },
+                onStart: { params in
+                    calibration.temperature = false
+                    actions.calibrate(params)
+                },
+                belt: beltPrinter
+            )
+            .pressureAdvanceSheet(
+                isPresented: calibration.pressureAdvance,
+                choice: pressureAdvanceChoice,
+                onChoice: { CalibrationDialogs.pressureAdvance = $0 },
+                onDismiss: { calibration.pressureAdvance = false },
+                onStart: { params in
+                    calibration.pressureAdvance = false
+                    actions.calibrate(params)
+                },
+                belt: beltPrinter
+            )
+            .flowRateSheet(
+                isPresented: calibration.flowRate,
+                choice: flowRateChoice,
+                onChoice: { CalibrationDialogs.flowRate = $0 },
+                onDismiss: { calibration.flowRate = false },
+                onStart: { test in
+                    calibration.flowRate = false
+                    actions.calibrateFlowRate(test)
+                }
+            )
+            .modifier(PrinterTestDialogs(test: calibration.printerTest, printer: $calibrationPrinter, actions: actions, onClose: closePrinterTest))
+            .rangeCalibrationSheet(
+                test: calibration.rangeTest,
+                onDismiss: { calibration.rangeTest = nil },
+                onStart: { params in
+                    calibration.rangeTest = nil
+                    actions.calibrate(params)
+                }
+            )
+    }
+
+    private func closePrinterTest() {
+        calibration.printerTest = nil
+        calibrationPrinter = nil
+    }
+}
 
 /// The dialogs of Input Shaping and Cornering, once they read the printer:
 /// the test's sheet, or iOS's alert of why the printer could not be read.
@@ -565,7 +623,8 @@ final class FilamentActions: @unchecked Sendable {
     let add: () -> Void
     let remove: (Int) -> Void
     let select: (Int, ProfileId) -> Void
-    let setColor: (Int, String) -> Void
+    /// PlaterPresetComboBox::sync_colour_config(): the slot's colours, fading when the flag is set.
+    let setColor: (_ index: Int, _ colors: [String], _ gradient: Bool) -> Void
     /// "Merge with": the slot leaves, and the other one takes its objects.
     let merge: (_ index: Int, _ into: Int) -> Void
     /// "Edit": the filament tab edits the slot.
@@ -573,16 +632,40 @@ final class FilamentActions: @unchecked Sendable {
     /// WipingDialog: the flushing volumes of the plate, read when its sheet opens.
     let describeFlushVolumes: @MainActor () async -> FlushVolumesOutcome
     let setFlushVolumes: (_ matrix: [Double], _ multipliers: [Double]) -> Void
+    /// MixedFilamentDialog's OK: a new mix, or the mix of a mixed slot.
+    let addMixed: (MixedFilament) -> Void
+    let editMixed: (_ slot: Int, MixedFilament) -> Void
+    /// Sidebar::remove_all_mixed_filaments() after its question.
+    let removeAllMixed: () -> Void
+    /// The dialog's preview, OK state and recommendations.
+    let previewMixed: @MainActor (MixedFilament) async -> MixedFilamentPreview?
+    /// "Decompose Color": ColorDecomposeDialog's results for a slot and a type, and its OK.
+    let decomposition: @MainActor (_ slot: Int, _ preferredType: String) async -> ColorDecomposition?
+    let decompose: (ColorDecomposeResult) -> Void
+    /// The swatch's FilamentPickerDialog: the official colours of a slot's filament; null leaves ColorPickerDialog.
+    let colorCodes: @MainActor (_ index: Int) async -> FilamentColorCodes?
+    /// confirm_create_decompose_missing_components()'s "Don't show again": whether it is ticked, and ticking it.
+    let decomposeTipOff: () -> Bool
+    let turnDecomposeTipOff: () -> Void
 
     init(
         add: @escaping () -> Void,
         remove: @escaping (Int) -> Void,
         select: @escaping (Int, ProfileId) -> Void,
-        setColor: @escaping (Int, String) -> Void,
+        setColor: @escaping (_ index: Int, _ colors: [String], _ gradient: Bool) -> Void,
         merge: @escaping (_ index: Int, _ into: Int) -> Void = { _, _ in },
         edit: @escaping (Int) -> Void = { _ in },
         describeFlushVolumes: @escaping @MainActor () async -> FlushVolumesOutcome = { .failure(FlushVolumesOutcome.Failure(message: "")) },
-        setFlushVolumes: @escaping (_ matrix: [Double], _ multipliers: [Double]) -> Void = { _, _ in }
+        setFlushVolumes: @escaping (_ matrix: [Double], _ multipliers: [Double]) -> Void = { _, _ in },
+        addMixed: @escaping (MixedFilament) -> Void = { _ in },
+        editMixed: @escaping (_ slot: Int, MixedFilament) -> Void = { _, _ in },
+        removeAllMixed: @escaping () -> Void = {},
+        previewMixed: @escaping @MainActor (MixedFilament) async -> MixedFilamentPreview? = { _ in nil },
+        decomposition: @escaping @MainActor (_ slot: Int, _ preferredType: String) async -> ColorDecomposition? = { _, _ in nil },
+        decompose: @escaping (ColorDecomposeResult) -> Void = { _ in },
+        colorCodes: @escaping @MainActor (_ index: Int) async -> FilamentColorCodes? = { _ in nil },
+        decomposeTipOff: @escaping () -> Bool = { false },
+        turnDecomposeTipOff: @escaping () -> Void = {}
     ) {
         self.add = add
         self.remove = remove
@@ -592,14 +675,24 @@ final class FilamentActions: @unchecked Sendable {
         self.edit = edit
         self.describeFlushVolumes = describeFlushVolumes
         self.setFlushVolumes = setFlushVolumes
+        self.addMixed = addMixed
+        self.editMixed = editMixed
+        self.removeAllMixed = removeAllMixed
+        self.previewMixed = previewMixed
+        self.decomposition = decomposition
+        self.decompose = decompose
+        self.colorCodes = colorCodes
+        self.decomposeTipOff = decomposeTipOff
+        self.turnDecomposeTipOff = turnDecomposeTipOff
     }
 
-    static let none = FilamentActions(add: {}, remove: { _ in }, select: { _, _ in }, setColor: { _, _ in })
+    static let none = FilamentActions(add: {}, remove: { _ in }, select: { _, _ in }, setColor: { _, _, _ in })
 }
 
 /// The edit button of a slot with several materials and its menu
 /// (MenuFactory::create_filament_action_menu()): "Edit", "Merge with" the other
-/// slots, each by its preset's name and colour, and "Delete" last, apart.
+/// slots, each by its preset's name and colour, "Decompose Color" with two
+/// physical filaments or more, and "Delete" last, apart.
 ///
 /// The menu is iOS's, which the button opens.
 private struct FilamentSlotMenu: View {
@@ -609,6 +702,7 @@ private struct FilamentSlotMenu: View {
     let enabled: Bool
     let onEdit: () -> Void
     let onMerge: (Int) -> Void
+    let onDecompose: () -> Void
     let onDelete: () -> Void
     @Environment(\.orcaCatalog) private var catalog
 
@@ -626,6 +720,7 @@ private struct FilamentSlotMenu: View {
                     }
                 }
             }
+            OrcaMenuItem(catalog.translate("Decompose Color"), onClick: onDecompose, enabled: labels.count >= 2)
             OrcaMenuItem(catalog.translate("Delete"), onClick: onDelete)
         }
     }
@@ -694,6 +789,7 @@ public struct PlateSidebar: View {
     private let onOpenNetworkTest: () -> Void
     private let createPrinterPending: Bool
     private let onCreatePrinterTaken: () -> Void
+    private let onOpenSpeedDial: (() -> Void)?
     // rememberSaveable keeps strings, which a Bundle holds; @State keeps the values.
     @State private var meshExport: (mesh: ScenePath, format: MeshFormat)?
     @State private var replacingAll: PlateInstanceId?
@@ -741,7 +837,9 @@ public struct PlateSidebar: View {
         /// (Sidebar::create_printer_preset()), which opens once the sidebar shows
         /// and [onCreatePrinterTaken] is told.
         createPrinterPending: Bool = false,
-        onCreatePrinterTaken: @escaping () -> Void = {}
+        onCreatePrinterTaken: @escaping () -> Void = {},
+        /// GUI_App::open_speed_dial(), which the top menu's and the File menu's "Open Speed Dial" run; null for none.
+        onOpenSpeedDial: (() -> Void)? = nil
     ) {
         self.viewModel = viewModel
         self.onOpenWizard = onOpenWizard
@@ -758,6 +856,7 @@ public struct PlateSidebar: View {
         self.onOpenNetworkTest = onOpenNetworkTest
         self.createPrinterPending = createPrinterPending
         self.onCreatePrinterTaken = onCreatePrinterTaken
+        self.onOpenSpeedDial = onOpenSpeedDial
     }
 
     public var body: some View {
@@ -768,6 +867,11 @@ public struct PlateSidebar: View {
             onChoose: { viewModel.choose($0) },
             onChooseScope: { viewModel.chooseSettingsScope($0) },
             onChooseBedType: { viewModel.chooseBedType($0) },
+            extruderCards: ExtruderCardActions(
+                onDiameter: { viewModel.chooseExtruderDiameter($0, $1) },
+                onFlow: { viewModel.chooseNozzleVolumeType($0, $1) },
+                onAmsCount: { viewModel.setAmsCount($0, $1, $2) }
+            ),
             objectList: objectListActions(),
             onOpenWizard: onOpenWizard,
             onOpenSettings: onOpenSettings,
@@ -783,8 +887,8 @@ public struct PlateSidebar: View {
             onExportConfig: { exporting = true },
             settings: settingsActions(),
             presetChange: PresetChangeActions(
-                resolve: { viewModel.resolvePresetChange($0) },
-                save: { viewModel.savePresetChange($0) },
+                resolve: { viewModel.resolvePresetChange($0, $1) },
+                save: { viewModel.savePresetChange($0, $1) },
                 cancel: { viewModel.cancelPresetChange() }
             ),
             filaments: filamentActions(),
@@ -798,7 +902,8 @@ public struct PlateSidebar: View {
             prepareShown: prepareShown,
             view3DShown: view3DShown,
             onOpenNetworkTest: onOpenNetworkTest,
-            filamentsPreferredCount: viewModel.filamentsPreferredCount
+            filamentsPreferredCount: viewModel.filamentsPreferredCount,
+            onOpenSpeedDial: onOpenSpeedDial
         )
         .onChange(of: createPrinterPending, initial: true) {
             if createPrinterPending {
@@ -1153,6 +1258,7 @@ public struct PlateSidebar: View {
             dropVolume: { viewModel.dropVolume($0) },
             mirrorVolume: { viewModel.mirrorVolume($0, $1) },
             changeVolumeType: { viewModel.setVolumeType($0, $1) },
+            setPreciseSeamType: { viewModel.setPreciseSeamType($0, $1) },
             selectPlate: { viewModel.choosePlate($0) },
             selectPlateSettings: { viewModel.openPlateSettings($0) },
             selectPlateObjects: { viewModel.selectPlateObjects() },
@@ -1250,11 +1356,20 @@ public struct PlateSidebar: View {
             add: { viewModel.addFilament() },
             remove: { viewModel.removeFilament($0) },
             select: { viewModel.selectFilament($0, $1) },
-            setColor: { viewModel.setFilamentColor($0, $1) },
+            setColor: { viewModel.setFilamentColor($0, $1, $2) },
             merge: { viewModel.mergeFilament($0, $1) },
             edit: { viewModel.editFilament($0) },
             describeFlushVolumes: { await viewModel.describeFlushVolumes() },
-            setFlushVolumes: { viewModel.setFlushVolumes($0, $1) }
+            setFlushVolumes: { viewModel.setFlushVolumes($0, $1) },
+            addMixed: { viewModel.addMixedFilament($0) },
+            editMixed: { viewModel.editMixedFilament($0, $1) },
+            removeAllMixed: { viewModel.removeAllMixedFilaments() },
+            previewMixed: { await viewModel.previewMixedFilament($0) },
+            decomposition: { await viewModel.colorDecomposition($0, $1) },
+            decompose: { viewModel.decomposeColor($0) },
+            colorCodes: { await viewModel.filamentColorCodes($0) },
+            decomposeTipOff: { viewModel.decomposeTipOff() },
+            turnDecomposeTipOff: { viewModel.turnDecomposeTipOff() }
         )
     }
 
@@ -1271,7 +1386,8 @@ public struct PlateSidebar: View {
             setBedShape: { await viewModel.setBedShape($0) },
             bedShapeFiles: viewModel.bedFiles,
             gcodePlaceholders: { await viewModel.gcodePlaceholders($0, $1) },
-            gcodePlaceholder: { await viewModel.gcodePlaceholder($0, $1) }
+            gcodePlaceholder: { await viewModel.gcodePlaceholder($0, $1) },
+            extruderSync: { await viewModel.extruderSync($0) }
         )
     }
 
@@ -1405,6 +1521,23 @@ final class NetworkPrinterActions: @unchecked Sendable {
 
 private enum PresetList: Hashable { case printers, filaments, processes }
 
+/// What the sidebar's extruder cards change (ExtruderGroup's combo boxes and AMSCountPopupWindow).
+final class ExtruderCardActions: @unchecked Sendable {
+    let onDiameter: (_ extruder: Int, _ diameter: String) -> Void
+    let onFlow: (_ extruder: Int, _ volumeType: Int) -> Void
+    let onAmsCount: (_ extruder: Int, _ ams4: Int, _ ams1: Int) -> Void
+
+    init(
+        onDiameter: @escaping (_ extruder: Int, _ diameter: String) -> Void = { _, _ in },
+        onFlow: @escaping (_ extruder: Int, _ volumeType: Int) -> Void = { _, _ in },
+        onAmsCount: @escaping (_ extruder: Int, _ ams4: Int, _ ams1: Int) -> Void = { _, _, _ in }
+    ) {
+        self.onDiameter = onDiameter
+        self.onFlow = onFlow
+        self.onAmsCount = onAmsCount
+    }
+}
+
 /// The sidebar itself, its state and what it asks for given (PlateSidebar
 /// gives the view model's): the sections of the printer, the filaments and the
 /// process, the object list, the settings tab and the footer, as one list.
@@ -1419,6 +1552,8 @@ struct PlateSidebarContent: View {
     let onChooseScope: (SettingsScope) -> Void
     /// The sidebar's plate type (Plater::priv::on_select_bed_type).
     let onChooseBedType: (String) -> Void
+    /// The combo boxes and the AMS of the printer's extruder cards.
+    let extruderCards: ExtruderCardActions
     let objectList: ObjectListActions
     let onOpenWizard: (PresetWizardPage) -> Void
     let onOpenSettings: (PresetKind) -> Void
@@ -1449,12 +1584,16 @@ struct PlateSidebarContent: View {
     let onOpenNetworkTest: () -> Void
     /// filaments_area_preferred_count, up to which the filament title leaves out the count.
     let filamentsPreferredCount: Int
+    /// GUI_App::open_speed_dial() of the top menu and the File menu; null for none.
+    let onOpenSpeedDial: (() -> Void)?
 
     // DiffPresetDialog, which the compare button of the process panel opens.
     @State private var comparing = false
     // Plater::PopupObjectTable()'s "Not available" of a printer with several extruders.
     @State private var tableUnavailable = false
     @State private var showingTips = false
+    // The Calibration menu's dialogs, outside the list, which the Speed Dial opens too.
+    @State private var calibration = CalibrationSheetState()
     // Search::SearchDialog, which the search button of the panel opens.
     @State private var searching = false
     // PhysicalPrinterDialog, which the Connection button of the printer opens
@@ -1470,6 +1609,16 @@ struct PlateSidebarContent: View {
     @State private var editingSlot = 0
     // The filament whose colour is being picked (the combo box's clr_picker).
     @State private var pickingColor: Int?
+    // FilamentPickerDialog of a Bambu Lab filament: the slot and its official colours.
+    @State private var pickingFilament: (index: Int, codes: FilamentColorCodes)?
+    /// rememberCoroutineScope()
+    @State private var colorScope = ViewScope()
+    // MixedFilamentDialog: a new mix (slot null) or the mix of a mixed slot.
+    @State private var mixedDialog: (slot: Int?, mix: MixedFilament)?
+    @State private var removingAllMixed = false
+    // ColorDecomposeDialog of a physical slot, then its question about the base colours the project lacks.
+    @State private var decomposingSlot: Int?
+    @State private var decomposeQuestion: ColorDecomposeResult?
     // The height range whose heights are being edited.
     @State private var editingRange: LayerRangeId?
     // The drag of a row of the object list onto another, which its rows share.
@@ -1519,6 +1668,7 @@ struct PlateSidebarContent: View {
         onChoose: @escaping (PresetChoice) -> Void,
         onChooseScope: @escaping (SettingsScope) -> Void,
         onChooseBedType: @escaping (String) -> Void = { _ in },
+        extruderCards: ExtruderCardActions = ExtruderCardActions(),
         objectList: ObjectListActions,
         onOpenWizard: @escaping (PresetWizardPage) -> Void,
         onOpenSettings: @escaping (PresetKind) -> Void,
@@ -1542,12 +1692,14 @@ struct PlateSidebarContent: View {
         prepareShown: Bool = true,
         view3DShown: Bool = true,
         onOpenNetworkTest: @escaping () -> Void = {},
-        filamentsPreferredCount: Int = AppConfigKeys.filamentsAreaPreferredCount(value: nil)
+        filamentsPreferredCount: Int = AppConfigKeys.filamentsAreaPreferredCount(value: nil),
+        onOpenSpeedDial: (() -> Void)? = nil
     ) {
         self.state = state
         self.onChoose = onChoose
         self.onChooseScope = onChooseScope
         self.onChooseBedType = onChooseBedType
+        self.extruderCards = extruderCards
         self.objectList = objectList
         self.onOpenWizard = onOpenWizard
         self.onOpenSettings = onOpenSettings
@@ -1572,6 +1724,7 @@ struct PlateSidebarContent: View {
         self.view3DShown = view3DShown
         self.onOpenNetworkTest = onOpenNetworkTest
         self.filamentsPreferredCount = filamentsPreferredCount
+        self.onOpenSpeedDial = onOpenSpeedDial
         _arrowHints = State(initialValue: state.objectProcessHints)
     }
 
@@ -1583,6 +1736,26 @@ struct PlateSidebarContent: View {
         let tab = global ? processTab : modelTab
         let content = list(presets: presets, enabled: enabled, process: process, global: global, tab: tab)
             .background(theme.colors.window)
+            // The Speed Dial's commands of the File menu, the top menu and Help that the sidebar holds,
+            // each when its item is enabled; a calibration on the Prepare tab's 3D view alone.
+            .shortcutHandler { action in
+                switch action {
+                case .calibrate(let action):
+                    if !prepareShown || !view3DShown { return false }
+                    if state.canStartProject { calibration.open(action.kind) }
+                case .showTipOfTheDay: showingTips = true
+                case .openPresetBundles: onOpenPresetBundles()
+                case .importConfigs: onImportConfig()
+                case .exportPresetBundle: onExportConfig()
+                case .exportGcode: if state.canExportSliced { project.exportGcode() }
+                case .exportAllSlicedFiles: if state.canExportAllSliced { project.exportSliced(true) }
+                case .exportMeshes(let action): if state.canExportModel { project.exportMeshes(action.format, action.multi) }
+                case .exportGeneric3mf: if state.canExportModel { project.exportGeneric() }
+                case .exportToolpaths: project.exportToolpaths?()
+                default: return false
+                }
+                return true
+            }
             // Sidebar::show_object_list(false) hides the search bar with the list, which ends a search.
             .onChange(of: global, initial: true) {
                 if global && objectSearch.active { objectSearch.close() }
@@ -1601,7 +1774,9 @@ struct PlateSidebarContent: View {
             .rememberSettingsTab(processTab, state: process, actions: settings, enabled: enabled)
             .rememberSettingsTab(modelTab, state: state.modelSettings, actions: settings, enabled: enabled)
             // The settings of the plate and of an object are described for what the
-            // plate has selected, and again when the user picks other objects.
+            // plate has selected, and again when the user picks other objects, or
+            // another plate (ObjectList::on_plate_selected() refreshes the panel with
+            // part_selection_changed(), so Plate Settings show the plate picked in the 3D view).
             .onChange(
                 of: DescribeKey(
                     global: global,
@@ -1609,13 +1784,14 @@ struct PlateSidebarContent: View {
                     selectedInstances: state.selectedInstances,
                     selectedParts: state.selectedParts,
                     selectedRanges: state.selectedRanges,
+                    currentPlate: state.currentPlate,
                     enabled: enabled
                 ),
                 initial: true
             ) {
                 if !global && enabled { settings.request(state.modelKind, .describe) }
             }
-        objectDialogs(presetDialogs(settingsDialogs(content, tab: tab, process: process, presets: presets), presets: presets))
+        objectDialogs(presetDialogs(mixedDialogs(settingsDialogs(content, tab: tab, process: process, presets: presets), presets: presets), presets: presets))
     }
 
     /// The LazyColumn of the sidebar: its items, by Kotlin's keys. The rows
@@ -1652,7 +1828,9 @@ struct PlateSidebarContent: View {
                         canExportModel: state.canExportModel,
                         canStartProject: state.canStartProject,
                         prepareShown: prepareShown,
-                        view3DShown: view3DShown
+                        view3DShown: view3DShown,
+                        calibration: calibration,
+                        onOpenSpeedDial: onOpenSpeedDial
                     )
                     .id("project")
                     printerItem(presets: presets, enabled: enabled, openConnection: openConnection)
@@ -1789,6 +1967,22 @@ struct PlateSidebarContent: View {
                         }
                         .padding(.top, 8)
                     }
+                    // Sidebar::priv::layout_printer(): the card of a printer that is
+                    // not a dual one, shown for its flow variants, under its nozzle;
+                    // the left and right cards of a Bambu Lab printer with two extruders.
+                    let extruderCardList = presets?.extruderCards ?? []
+                    if extruderCardList.count == 1, let card = extruderCardList.first, card.flowShown {
+                        NozzleFlowRow(card: card, enabled: enabled, onFlow: extruderCards.onFlow)
+                    }
+                    if extruderCardList.count == 2 {
+                        DualExtruderCards(
+                            cards: extruderCardList,
+                            enabled: enabled,
+                            onDiameter: extruderCards.onDiameter,
+                            onFlow: extruderCards.onFlow,
+                            onAmsCount: extruderCards.onAmsCount
+                        )
+                    }
                     // Sidebar's plate type (combo_printer_bed), which a Bambu Lab printer and
                     // one that supports several plate types show (panel_printer_bed).
                     if let presets, presets.bedTypeSelectable, !presets.bedTypes.isEmpty {
@@ -1829,8 +2023,10 @@ struct PlateSidebarContent: View {
         // last one, edits the flushing volumes and has a menu on each slot;
         // another printer's slots each open their own preset.
         let colors = theme.colors
+        // Sidebar::combos_filament: the physical filaments; mixed ones follow them in a section of their own.
+        let physicalCount = presets.map { $0.mixedFilaments.isEmpty ? slotCount : $0.physicalFilaments } ?? 0
         let semm = presets?.multiMaterialButtons == true
-        let multiMaterial = semm && slotCount > 1
+        let multiMaterial = semm && physicalCount > 1
         // Sidebar::update_presets(): a pellet printer's section is "Pellets";
         // update_filaments_counter(): the count follows the title while the
         // list is folded or longer than filaments_area_preferred_count.
@@ -1839,7 +2035,7 @@ struct PlateSidebarContent: View {
         VStack(alignment: .leading, spacing: 0) {
             // A tap on the title folds the filaments.
             OrcaSidebarTitle(
-                filamentTitle + (filamentsFolded || slotCount > filamentsPreferredCount ? " (\(slotCount))" : ""),
+                filamentTitle + (filamentsFolded || physicalCount > filamentsPreferredCount ? " (\(physicalCount))" : ""),
                 icon: pellets ? .pellets : .filament
             ) {
                 if multiMaterial {
@@ -1857,7 +2053,7 @@ struct PlateSidebarContent: View {
                         onClick: {
                             filamentsFolded = false
                             revealFilaments = true
-                            filaments.remove(slotCount - 1)
+                            filaments.remove(physicalCount - 1)
                         },
                         enabled: enabled
                     )
@@ -1879,19 +2075,54 @@ struct PlateSidebarContent: View {
             .onTapGesture { filamentsFolded.toggle() }
             if !filamentsFolded {
                 OrcaSidebarSection {
-                    let slots = presets?.selection.allFilaments ?? []
+                    let slots = Array((presets?.selection.allFilaments ?? []).prefix(max(physicalCount, 0)))
                     ForEach(slots.indices, id: \.self) { index in
                         filamentRow(presets: presets, slots: slots, index: index, enabled: enabled, multiMaterial: multiMaterial)
                             .padding(.top, index == 0 ? 0 : 6)
+                    }
+                    // Sidebar::update_mixed_filament_list(): two physical filaments can be mixed.
+                    if let presets {
+                        MixedFilamentSection(
+                            presets: presets,
+                            colorOf: colorOfFilaments(presets),
+                            enabled: enabled,
+                            onAdd: { mixedDialog = (nil, MixedFilamentEditing.initial(physicalCount)) },
+                            onEdit: { slot in mixedDialog = (slot.slot, slot.mix) },
+                            onRemove: { slot in filaments.remove(slot) },
+                            onRemoveAll: { removingAllMixed = true }
+                        )
                     }
                 }
             }
         }
     }
 
+    /// The colour of every filament of the plate, a mixed one included, by its index.
+    private func colorOfFilaments(_ presets: Presets?) -> (Int) -> Color {
+        let mixColors = (presets?.selection.allFilaments ?? []).indices.map { slotColor(presets, state, $0, colors: theme.colors) }
+        let fallback = theme.colors.accent
+        return { mixColors.getOrNull($0) ?? fallback }
+    }
+
+    /// clr_picker's click: an official filament whose colours the catalogue
+    /// holds opens FilamentPickerDialog; any other, or when FilamentPicker
+    /// fails, the default colour picker.
+    private func pickColor(_ index: Int) {
+        let filaments = self.filaments
+        colorScope.launch {
+            let codes = await filaments.colorCodes(index)
+            if Task.isCancelled { return }
+            if let codes, codes.official, codes.dataLoaded { pickingFilament = (index, codes) } else { pickingColor = index }
+        }
+    }
+
     private func filamentRow(presets: Presets?, slots: [ProfileId], index: Int, enabled: Bool, multiMaterial: Bool) -> some View {
         let slot = slots[index]
-        let color = slotColor(presets, state, index, colors: theme.colors)
+        // PresetComboBox's clr_picker shows the filament's colours as get_extruder_color_icons() draws them.
+        let swatch = presets.flatMap { FilamentSwatch.of($0, index) }
+        let colors = swatch?.colors.map { Color(.sRGB, red: Double($0.red), green: Double($0.green), blue: Double($0.blue), opacity: Double($0.alpha)) }
+            ?? [slotColor(presets, state, index, colors: theme.colors)]
+        let picture = OrcaFilamentSlot(index + 1, colors: colors, gradient: swatch?.gradient == true)
         // The slot's edit button: with several materials, the filament
         // action menu (MenuFactory::create_filament_action_menu());
         // otherwise the filament tab on the slot's preset.
@@ -1912,16 +2143,14 @@ struct PlateSidebarContent: View {
             ) {
                 // The swatch's place: its button lies over the field, as a button
                 // inside the field's own would not take the tap.
-                OrcaFilamentSlot(index + 1, color: color).hidden()
+                picture.hidden()
                 Color.clear.frame(width: 8, height: 0)
             }
             // filamentAnchors.getOrNull(index): the row is one of the slots.
             .orcaPickerAnchor(filamentAnchors(index))
             .overlay(alignment: .leading) {
                 // PresetComboBox's clr_picker: the swatch picks the filament's colour.
-                Button { pickingColor = index } label: {
-                    OrcaFilamentSlot(index + 1, color: color)
-                }
+                Button { pickColor(index) } label: { picture }
                 .buttonStyle(.orcaPlain)
                 .disabled(!enabled)
                 .accessibilityHint(catalog.translate("Click to select filament color"))
@@ -1936,6 +2165,7 @@ struct PlateSidebarContent: View {
                     enabled: enabled,
                     onEdit: edit,
                     onMerge: { into in filaments.merge(index, into) },
+                    onDecompose: { decomposingSlot = index },
                     onDelete: {
                         revealFilaments = true
                         filaments.remove(index)
@@ -2050,6 +2280,8 @@ struct PlateSidebarContent: View {
             SidebarAction(.save, catalog.translate("Export Preset Bundle"), onClick: onExportConfig)
             // The top menu's Preferences (MainFrame's ConfigMenuPreferences).
             SidebarAction(.cog, catalog.translate("Preferences"), onClick: onOpenPreferences)
+            // Its "Open Speed Dial", between Preferences and Preset Bundle (MainFrame's top menu).
+            if let onOpenSpeedDial { SidebarAction(.search, catalog.translate("Open Speed Dial"), onClick: onOpenSpeedDial) }
             // Its Preset Bundle, after Preferences (MainFrame's top menu).
             SidebarAction(.menuEditPreset, catalog.translate("Preset Bundle"), onClick: onOpenPresetBundles)
             // Help's "Keyboard Shortcuts" (GUI_App::keyboard_shortcuts()), first of generate_help_menu()'s items.
@@ -2071,6 +2303,7 @@ struct PlateSidebarContent: View {
     private func settingsDialogs(_ content: some View, tab: SettingsTabUi, process: SettingsTabState, presets: Presets?) -> some View {
         content
             .settingsTabDialogs(tab)
+            .modifier(CalibrationSheets(calibration: calibration, actions: project))
             .dailyTipsWindow(isPresented: showingTips, onDismiss: { showingTips = false })
             .diffPresetDialog(isPresented: comparing, actions: comparison, onDismiss: { comparing = false })
             // Plater::PopupObjectTable(): MessageDialog(..., _L("Not available"), wxOK | wxICON_WARNING).
@@ -2126,6 +2359,66 @@ struct PlateSidebarContent: View {
             )
     }
 
+    /// The mixed filaments' dialog, "Decompose Color" with its question, and the
+    /// question before every mixed filament goes.
+    private func mixedDialogs(_ content: some View, presets: Presets?) -> some View {
+        content
+            .mixedFilamentDialog(
+                initial: mixedDialog?.mix,
+                editing: mixedDialog?.slot != nil,
+                presets: presets,
+                colorOf: colorOfFilaments(presets),
+                preview: filaments.previewMixed,
+                onConfirm: { result in
+                    guard let dialog = mixedDialog else { return }
+                    mixedDialog = nil
+                    if let slot = dialog.slot { filaments.editMixed(slot, result) } else { filaments.addMixed(result) }
+                },
+                onDismiss: { mixedDialog = nil }
+            )
+            .colorDecomposeDialog(
+                value: decomposingSlot,
+                load: { slot, type in await filaments.decomposition(slot, type) },
+                maxFilaments: maxFilaments,
+                onConfirm: { _, _, result in
+                    decomposingSlot = nil
+                    // prepare_decompose_mixed_result(), then confirm_create_decompose_missing_components().
+                    if result.mix != nil {
+                        if result.missing.isEmpty || filaments.decomposeTipOff() { filaments.decompose(result) } else { decomposeQuestion = result }
+                    }
+                },
+                onDismiss: { decomposingSlot = nil }
+            )
+            .decomposeMissingQuestion(
+                result: decomposeQuestion,
+                onAnswer: { ok, dontShowAgain in
+                    guard let result = decomposeQuestion else { return }
+                    decomposeQuestion = nil
+                    if ok && dontShowAgain { filaments.turnDecomposeTipOff() }
+                    if ok { filaments.decompose(result) }
+                }
+            )
+            // Sidebar::remove_all_mixed_filaments(): painting of a mixed filament falls back to a plain one.
+            .dialogAlert(catalog.translate("Mixed Filament"), value: removingAllMixed ? presets?.mixedFilaments.count ?? 0 : nil) { _ in
+                Button(catalog.translate("Yes")) {
+                    removingAllMixed = false
+                    filaments.removeAllMixed()
+                }
+                Button(catalog.translate("No"), role: .cancel) { removingAllMixed = false }
+            } message: { count in
+                Text(
+                    catalog.format(
+                        OrcaText(
+                            msgid: "Remove %1% mixed filament?",
+                            args: [String(count)],
+                            msgidPlural: "Remove all %1% mixed filaments?",
+                            count: Int64(count)
+                        )
+                    )
+                )
+            }
+    }
+
     /// The filament's colour, the flushing volumes, and the preset lists with the preset change they make.
     private func presetDialogs(_ content: some View, presets: Presets?) -> some View {
         let flushFailure: String? = if openFlushVolumes, case .failure(let failure)? = flushVolumes { failure.message } else { nil }
@@ -2134,17 +2427,39 @@ struct PlateSidebarContent: View {
             openFlushVolumes = false
             flushVolumes = nil
         }
+        let value = pickingColor.map { index in presets.map { FilamentColorPicker.value($0, index) } ?? FilamentColorPickerValue(colors: []) }
+        let initial = value.map { FilamentColorPicker.initial($0) }
         return content
             // The colour of a filament, which the plate then paints its objects with
             // and works the flushing volumes out again for (on_filament_color_changed).
-            .settingColorDialog(
-                value: pickingColor.map { presets?.filamentColors.getOrNull($0) ?? "" },
-                onPick: { color in
-                    guard let index = pickingColor else { return }
+            // PlaterPresetComboBox::show_default_color_picker(): the slot's colours, a gradient and
+            // transparency allowed; colours the picker cannot hold stay until another is chosen.
+            .colorPickerDialog(
+                initial: initial,
+                onConfirm: { selection in
+                    guard let index = pickingColor, let initial else { return }
                     pickingColor = nil
-                    if !equalsIgnoringCase(color, presets?.filamentColors.getOrNull(index)) { filaments.setColor(index, color) }
+                    if FilamentColorPicker.changed(initial, selection) {
+                        let selected = FilamentColorPicker.result(selection)
+                        filaments.setColor(index, selected.colors, selected.gradient)
+                    }
                 },
-                onDismiss: { pickingColor = nil }
+                onDismiss: { pickingColor = nil },
+                options: FilamentColorPicker.options,
+                preserveMultiColor: value.map { FilamentColorPicker.selection($0) == nil } ?? false
+            )
+            // PlaterPresetComboBox's clr_picker for an official filament: FilamentPickerDialog,
+            // whose OK with a colour chosen writes it as sync_colour_config() does.
+            .filamentPickerDialog(
+                codes: pickingFilament?.codes,
+                ordered: pickingFilament.flatMap { picking in presets.map { FilamentColorPicker.value($0, picking.index) } }
+                    ?? FilamentColorPickerValue(colors: []),
+                onConfirm: { colors, gradient in
+                    guard let index = pickingFilament?.index else { return }
+                    pickingFilament = nil
+                    filaments.setColor(index, colors, gradient)
+                },
+                onDismiss: { pickingFilament = nil }
             )
             // WipingDialog: the flushing volumes of the plate, read when the sheet opens.
             .task(id: openFlushVolumes) {
@@ -2353,27 +2668,22 @@ private let objectTableUnavailable = SettingsDialog(
     no: nil
 )
 
-/// LaunchedEffect(global, state.modelKind, state.selectedInstances, state.selectedParts, state.selectedRanges, enabled)
+/// LaunchedEffect(global, state.modelKind, state.selectedInstances, state.selectedParts, state.selectedRanges, state.currentPlate, enabled)
 private struct DescribeKey: Hashable {
     let global: Bool
     let modelKind: PresetKind
     let selectedInstances: LinkedHashSet<PlateInstanceId>
     let selectedParts: [ObjectPartId]
     let selectedRanges: [LayerRangeId]
+    let currentPlate: Int
     let enabled: Bool
-}
-
-/// Kotlin's String.equals(other, ignoreCase = true) of a colour "#RRGGBB", whose letters are ASCII.
-private func equalsIgnoringCase(_ value: String, _ other: String?) -> Bool {
-    guard let other else { return false }
-    return value.uppercased() == other.uppercased()
 }
 
 extension [PresetListItem] {
     /// The label the combo box shows for its selected entry.
     fileprivate func selectedLabel(_ fallback: String) -> String { first(where: \.selected)?.label ?? fallback }
 
-    fileprivate func labelOf(_ name: String) -> String { first { $0.name == name }?.label ?? name }
+    func labelOf(_ name: String) -> String { first { $0.name == name }?.label ?? name }
 }
 
 /// PRINTER_THUMBNAIL_SIZE of the sidebar's printer and plate pictures.
@@ -2525,7 +2835,7 @@ private struct IconMenuButtonStyle: ButtonStyle {
 /// Compose's Row whose children have weight(): a child of weight 0 is as wide
 /// as it wants, the others share the width left by their weights; each stands
 /// centred in the row's height.
-private struct WeightedRow: Layout {
+struct WeightedRow: Layout {
     let weights: [CGFloat]
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -2675,7 +2985,7 @@ private struct PlateSidebarPreview: View {
                 gcodePlaceholders: { _, _ in .failure(GcodePlaceholdersOutcome.Failure(message: "preview")) },
                 gcodePlaceholder: { _, _ in GcodePlaceholderInfo(label: [], type: "", description: [], undefined: true) }
             ),
-            presetChange: PresetChangeActions(resolve: { _ in }, save: { _ in }, cancel: {})
+            presetChange: PresetChangeActions(resolve: { _, _ in }, save: { _, _ in }, cancel: {})
         )
         .frame(width: 320, height: 480)
         .orcinusTheme(darkTheme: dark)

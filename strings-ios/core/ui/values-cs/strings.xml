@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s používá soubory, které leží vedle něj: %2$s. iOS aplikaci zpřístupnil jen vybraný soubor. Vyberte složku, ve které je, aby se načetly i ony.</string>
+</resources>

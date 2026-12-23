@@ -19,7 +19,7 @@ final class OpenUITests: XCTestCase {
         expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: slice)
         waitForExpectations(timeout: 60)
         XCTAssertTrue(app.buttons["Prepare"].isSelected, "The model opens on the Prepare tab")
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = "open-1-model"
         attachment.lifetime = .keepAlways
         add(attachment)

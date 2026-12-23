@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s fa servir fitxers que són al seu costat: %2$s. iOS només ha donat a l\'aplicació el fitxer triat. Trieu la carpeta on és per carregar-los també.</string>
+</resources>

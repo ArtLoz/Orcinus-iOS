@@ -289,9 +289,10 @@ final class PaintScenarios: ToolScenarioCase {
         XCTAssertGreaterThan(after, before + 100, "The painted triangle's walls are fuzzy: many more moves")
     }
 
-    /// Row 110. "Section view" of the painting tools: past 0 the plane clips
-    /// the half nearer the camera and "Reset direction" shows; back at 0 the
-    /// model is whole and the button goes. Every painting tool has it.
+    /// Row 110. The canvas section view under the painting tools (Orca 2.5.3 took
+    /// the slider out of their windows): the canvas button opens its panel; past 0
+    /// the plane, which faces the camera, clips the half nearer it; "Reset" of the
+    /// panel makes the model whole; and it stays as it was from tool to tool.
     @MainActor
     func testSectionViewOfThePaintingTools() throws {
         launchOnPrepare()
@@ -299,33 +300,44 @@ final class PaintScenarios: ToolScenarioCase {
         addTestCube()
         tapCanvasButton("Fit camera to scene or selected object.")
         settle()
-        for tool in ["Seam painting", "Paint-on fuzzy skin"] {
-            tapToolbarButton(tool)
-            XCTAssertTrue(app.staticTexts[tool].waitForExistence(timeout: 10))
-            XCTAssertNotNil(slider("Section view"), "\(tool) has the section view")
-            tapToolbarButton(tool)
-            _ = app.staticTexts[tool].waitForNonExistence(timeout: 5)
-        }
         tapToolbarButton("Support Painting")
         XCTAssertTrue(app.staticTexts["Support Painting"].waitForExistence(timeout: 10))
+        XCTAssertNil(slider("Section view"), "The tool's window has no section view of its own")
         foldToolWindow()
         let cube = try XCTUnwrap(objectBounds(), "The cube is drawn")
         let whole = pixels()
-        expandToolWindow()
-        XCTAssertFalse(app.buttons["Reset direction"].exists, "No reset while the section is at 0")
-        try XCTUnwrap(slider("Section view")).adjust(toNormalizedSliderPosition: 0.54)
+        tapCanvasButton("Section view")
+        XCTAssertTrue(app.staticTexts["Section view"].waitForExistence(timeout: 5), "The panel opens")
+        XCTAssertFalse(app.buttons["Reset"].firstMatch.isEnabled, "No reset while the section is at 0")
+        app.sliders["Section view"].firstMatch.adjust(toNormalizedSliderPosition: 0.54)
         settle(2)
-        XCTAssertTrue(app.buttons["Reset direction"].waitForExistence(timeout: 5), "Reset direction shows")
-        foldToolWindow()
+        XCTAssertTrue(app.buttons["Reset"].firstMatch.isEnabled, "The section can be reset")
+        tapCanvasButton("Section view")
+        XCTAssertTrue(app.staticTexts["Section view"].waitForNonExistence(timeout: 5), "The panel closes")
         snapshot("110-1-section")
         XCTAssertGreaterThan(pixels().differing(from: whole, in: cube), 0.1, "The plane clips the cube")
         expandToolWindow()
-        tapButton("Reset direction")
-        settle()
-        slideToStart(try XCTUnwrap(slider("Section view")))
+        tapButton("Done")
+        for tool in ["Seam painting", "Paint-on fuzzy skin"] {
+            tapToolbarButton(tool)
+            XCTAssertTrue(app.staticTexts[tool].waitForExistence(timeout: 10))
+            foldToolWindow()
+            settle(2)
+            snapshot("110-section-\(tool)")
+            XCTAssertGreaterThan(pixels().differing(from: whole, in: cube), 0.1, "\(tool) keeps the section")
+            expandToolWindow()
+            tapButton("Done")
+        }
+        tapCanvasButton("Section view")
+        XCTAssertTrue(app.buttons["Reset"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Reset"].firstMatch.tap()
         settle(2)
-        XCTAssertTrue(app.buttons["Reset direction"].waitForNonExistence(timeout: 5), "Reset direction goes at 0")
+        XCTAssertFalse(app.buttons["Reset"].firstMatch.isEnabled, "The section is back at 0")
+        tapCanvasButton("Section view")
+        tapToolbarButton("Support Painting")
+        XCTAssertTrue(app.staticTexts["Support Painting"].waitForExistence(timeout: 10))
         foldToolWindow()
+        settle(2)
         snapshot("110-2-whole")
         XCTAssertLessThan(pixels().differing(from: whole, in: cube), 0.02, "At 0 the cube is whole")
         expandToolWindow()

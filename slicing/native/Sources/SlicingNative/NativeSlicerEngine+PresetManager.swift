@@ -46,11 +46,33 @@ extension NativeSlicerEngine: PresetManager {
         await whenReady({ _ in }) { () throws(NativeEngineError) in try NativeBindings.updateSavedPresets() }
     }
 
-    public func resetProjectPresets() async -> PresetsOutcome {
+    public func selectNozzleVolumeType(extruder: Int, volumeType: Int) async -> PresetsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.resetProjectPresets().toOutcome()
+            try NativeBindings.selectNozzleVolumeType(extruder: Int32(extruder), volumeType: Int32(volumeType)).toOutcome()
         }
     }
+
+    public func setExtruderAmsCount(extruder: Int, ams4: Int, ams1: Int) async -> PresetsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.setExtruderAmsCount(extruder: Int32(extruder), ams4: Int32(ams4), ams1: Int32(ams1)).toOutcome()
+        }
+    }
+
+    public func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.resetProjectPresets(kept: kept.map(unselectedOptions)).toOutcome()
+        }
+    }
+}
+
+/// The unticked changes of every preset kind (UnselectedOptions in
+/// orca_engine_adapter.hpp); Kotlin hands the bridge no kind without one.
+private func unselectedOptions(_ unticked: LinkedHashMap<PresetKind, [String]>) -> [NativePresetKind: [String]] {
+    var options: [NativePresetKind: [String]] = [:]
+    for (kind, ids) in unticked where !ids.isEmpty {
+        options[kind.native] = ids
+    }
+    return options
 }
 
 private extension PresetChangeAction {
@@ -66,19 +88,26 @@ private extension PresetChangeAction {
 }
 
 extension NativeSlicerEngine {
-    public func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome {
+    public func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            let selection = answers.map(\.native)
-            let state = switch choice {
-            case .printer(let choice): try NativeBindings.selectPreset(choice: .printer, value: choice.preset.value, answers: selection)
-            case .printerModel(let choice): try NativeBindings.selectPreset(choice: .printerModel, value: choice.model, answers: selection)
-            case .nozzleDiameter(let choice): try NativeBindings.selectPreset(choice: .nozzleDiameter, value: choice.diameter, answers: selection)
-            case .filament(let choice): try NativeBindings.selectPreset(choice: .filament, value: choice.preset.value, answers: selection)
-            case .process(let choice): try NativeBindings.selectPreset(choice: .process, value: choice.preset.value, answers: selection)
-            case .slotFilament(let choice): try NativeBindings.selectPreset(choice: .slotFilament, value: choice.preset.value, answers: selection)
-            case .editFilament(let choice): try NativeBindings.selectPreset(choice: .editFilament, value: String(choice.slot), answers: selection)
+            let selection = answers.map { answer in
+                var native = NativePresetChangeAnswer()
+                native.action = answer.action.native
+                native.unselected = answer.unticked
+                return native
             }
-            return state.toOutcome()
+            let (native, value): (NativePresetChoice, String) = switch choice {
+            case .printer(let choice): (.printer, choice.preset.value)
+            case .printerModel(let choice): (.printerModel, choice.model)
+            case .nozzleDiameter(let choice): (.nozzleDiameter, choice.diameter)
+            // EXTRUDER_DIAMETERS: the left and right diameters, separated by commas.
+            case .extruderDiameters(let choice): (.extruderDiameters, choice.diameters.joined(separator: ","))
+            case .filament(let choice): (.filament, choice.preset.value)
+            case .process(let choice): (.process, choice.preset.value)
+            case .slotFilament(let choice): (.slotFilament, choice.preset.value)
+            case .editFilament(let choice): (.editFilament, String(choice.slot))
+            }
+            return try NativeBindings.selectPreset(choice: native, value: value, answers: selection).toOutcome()
         }
     }
 
@@ -126,9 +155,19 @@ extension NativeSlicerEngine {
         }
     }
 
-    public func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome {
+    public func applySetup(
+        models: [String],
+        filaments: [String],
+        keepChanges: Bool,
+        unticked: LinkedHashMap<PresetKind, [String]>
+    ) async -> PresetsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.applySetup(models: models, filaments: filaments, keepChanges: keepChanges).toOutcome()
+            try NativeBindings.applySetup(
+                models: models,
+                filaments: filaments,
+                keepChanges: keepChanges,
+                unselected: unselectedOptions(unticked)
+            ).toOutcome()
         }
     }
 
@@ -300,9 +339,9 @@ extension NativeSlicerEngine {
         }
     }
 
-    public func addFilament(color: String?) async -> PresetsOutcome {
+    public func addFilament(color: String?, preset: String?) async -> PresetsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.addFilament(color: color ?? "").toOutcome()
+            try NativeBindings.addFilament(color: color ?? "", presetName: preset ?? "").toOutcome()
         }
     }
 
@@ -326,9 +365,129 @@ extension NativeSlicerEngine {
         await whenReady({ _ in false }) { () throws(NativeEngineError) in try NativeBindings.takeConfigCorrupted() }
     }
 
-    public func setFilamentColor(index: Int, color: String) async -> PresetsOutcome {
+    public func addMixedFilament(mix: MixedFilament) async -> PresetsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.setFilamentColor(index: Int64(index), color: color).toOutcome()
+            try NativeBindings.addMixedFilament(mix: mix.toNative()).toOutcome()
+        }
+    }
+
+    public func editMixedFilament(slot: Int, mix: MixedFilament) async -> PresetsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.editMixedFilament(slot: Int64(slot), mix: mix.toNative()).toOutcome()
+        }
+    }
+
+    public func previewMixedFilament(mix: MixedFilament) async -> MixedFilamentPreview? {
+        await whenReady({ _ in nil }) { () throws(NativeEngineError) in
+            let preview = try NativeBindings.previewMixedFilament(mix: mix.toNative())
+            if preview.status != .success {
+                return nil
+            }
+            return MixedFilamentPreview(
+                color: preview.color,
+                ramp: preview.ramp,
+                hasUnselected: preview.hasUnselected,
+                mismatchedTypes: preview.mismatchedTypes,
+                mismatchedSlots: preview.mismatchedSlots.map { $0.map { Int($0) } },
+                recommendations: preview.recommendations.map { recommendation in
+                    MixedFilamentRecommendation(
+                        components: recommendation.components.map { Int($0) },
+                        ratios: recommendation.ratios.map { Int($0) },
+                        color: recommendation.color,
+                        names: recommendation.names
+                    )
+                }
+            )
+        }
+    }
+
+    public func filamentColorCodes(index: Int) async -> FilamentColorCodesOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            let result = try NativeBindings.filamentColorCodes(filamentIndex: Int64(index))
+            if result.status != .success {
+                return .failure(.init(message: result.message.ifBlank("OrcaSlicer could not read the official colours")))
+            }
+            return .success(.init(codes: FilamentColorCodes(
+                filamentType: result.filamentType,
+                official: result.official,
+                currentColors: result.currentColors,
+                currentType: FilamentColorType.allCases.getOrNull(Int(result.currentType)) ?? .single,
+                codes: result.codes.map { code in
+                    FilamentColorCode(
+                        code: code.code,
+                        colors: code.colors,
+                        type: FilamentColorType.allCases.getOrNull(Int(code.type)) ?? .single,
+                        names: LinkedHashMap(zip(code.nameLanguages, code.names))
+                    )
+                },
+                currentCode: Int(result.currentCode)
+            )))
+        }
+    }
+
+    public func decomposeColor(slot: Int, target: String, preferredType: String) async -> ColorDecomposition? {
+        await whenReady({ _ in nil }) { () throws(NativeEngineError) in
+            let dialog = try NativeBindings.decomposeColor(slot: Int64(slot), target: target, preferredType: preferredType)
+            if dialog.status != .success {
+                return nil
+            }
+            func baseColor(_ base: NativeDecomposeBaseColor) -> DecomposeBaseColor {
+                DecomposeBaseColor.allCases.getOrNull(Int(base.rawValue)) ?? DecomposeBaseColor.none
+            }
+            return ColorDecomposition(
+                target: dialog.target,
+                colors: dialog.colors,
+                names: dialog.names,
+                types: dialog.types,
+                official: dialog.official,
+                source: Int(dialog.source),
+                filamentCount: dialog.filamentCount,
+                preferredType: dialog.preferredType,
+                results: dialog.results.map { result in
+                    ColorDecomposeResult(
+                        mode: ColorDecomposeMode.allCases.getOrNull(Int(result.mode.rawValue)) ?? .materialList,
+                        matchedColor: result.matchedColor,
+                        components: result.components.map { component in
+                            DecomposeComponent(
+                                color: component.color,
+                                ratio: Int(component.ratio),
+                                filament: Int(component.filament),
+                                base: baseColor(component.base)
+                            )
+                        },
+                        newPhysical: result.newPhysical,
+                        mix: result.mixable ? result.mix.toMix() : nil,
+                        missing: result.missing.map { missing in
+                            DecomposeMissingComponent(
+                                component: missing.component,
+                                color: missing.color,
+                                preset: missing.preset,
+                                base: baseColor(missing.base),
+                                basicType: missing.basicType
+                            )
+                        }
+                    )
+                }
+            )
+        }
+    }
+
+    public func standardRecipes(colors: [String], mode: ColorDecomposeMode) async -> [StandardRecipe?]? {
+        await whenReady({ _ in nil }) { () throws(NativeEngineError) in
+            try NativeBindings.standardRecipes(
+                colors: colors,
+                mode: NativeColorDecomposeMode(rawValue: Int64(mode.ordinal)) ?? .materialList
+            ).map { recipe in
+                recipe.valid
+                    ? StandardRecipe(matchedColor: recipe.matchedColor, colors: recipe.colors, ratios: recipe.ratios.map { Int($0) })
+                    : nil
+            }
+        }
+    }
+
+    public func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.setFilamentColor(index: Int64(index), colors: colors, gradient: gradient).toOutcome()
         }
     }
 }
@@ -348,7 +507,7 @@ extension NativePresetState {
                 saveNameCopySuffix: saveNameCopySuffix,
                 saveCanOverwrite: saveCanOverwrite,
                 presetName: changedPreset,
-                transferDropsVariants: transferDropsVariants,
+                transferDropped: transferDropped,
                 cancelSelects: cancelSelects
             ))
         }
@@ -370,6 +529,8 @@ extension NativePresetState {
             tabPrinters: tabPrinters.map { $0.toItem() },
             tabFilaments: tabFilaments.map { $0.toItem() },
             filamentColors: filamentColors,
+            filamentMultiColors: filamentMultiColors,
+            filamentColorTypes: filamentColourTypes,
             filamentTypes: filamentTypes,
             filamentDisplayTypes: filamentDisplayTypes,
             nozzleDiameters: nozzleDiameters,
@@ -385,7 +546,67 @@ extension NativePresetState {
             printerCover: printerCover,
             nozzleType: nozzleType,
             extruderCount: Int(extruderCount),
-            pelletPrinter: pelletPrinter
+            pelletPrinter: pelletPrinter,
+            physicalFilaments: physicalFilaments,
+            mixedFilaments: mixedFilaments.map { slot in
+                MixedFilamentSlot(slot: slot.slot, mix: slot.mix.toMix(), broken: slot.broken, ramp: slot.ramp)
+            },
+            imexModes: imexModes.indices.map { index in
+                ImexModeChoice(
+                    name: imexModes[index],
+                    kind: ImexModeKind.allCases.getOrNull(Int(imexModeKinds.getOrNull(index) ?? 0)) ?? .primary
+                )
+            },
+            imexProcessMode: imexProcessMode,
+            imexPhysicalExtruderMap: imexPhysicalExtruderMap.map { Int($0) },
+            extruderCards: extruderCards.map { card in
+                ExtruderCard(
+                    extruder: Int(card.extruder),
+                    title: card.title,
+                    diameters: card.diameters,
+                    diameter: card.diameter,
+                    flowTypes: card.flowTypes.indices.map { index in
+                        NozzleFlowType(value: Int(card.flowTypes[index]), label: card.flowLabels.getOrNull(index) ?? "")
+                    },
+                    flowType: Int(card.flowType),
+                    flowShown: card.flowShown,
+                    ams4: Int(card.ams4),
+                    ams1: Int(card.ams1)
+                )
+            }
+        )
+    }
+}
+
+extension MixedFilament {
+    func toNative() -> NativeMixedFilament {
+        var native = NativeMixedFilament()
+        native.components = components.map { Int32($0) }
+        native.ratios = ratios.map { Int32($0) }
+        native.gradient = gradient
+        native.gradientDirection = Int32(gradientDirection)
+        native.perPartGradient = perPartGradient
+        native.gradientCurve = gradientCurve.map { point in
+            var native = NativeGradientPoint()
+            native.x = point.x
+            native.y = point.y
+            native.mIn = point.tangentIn
+            native.mOut = point.tangentOut
+            return native
+        }
+        return native
+    }
+}
+
+extension NativeMixedFilament {
+    func toMix() -> MixedFilament {
+        MixedFilament(
+            components: components.map { Int($0) },
+            ratios: ratios.map { Int($0) },
+            gradient: gradient,
+            gradientDirection: Int(gradientDirection),
+            perPartGradient: perPartGradient,
+            gradientCurve: gradientCurve.map { GradientPoint(x: $0.x, y: $0.y, tangentIn: $0.mIn, tangentOut: $0.mOut) }
         )
     }
 }

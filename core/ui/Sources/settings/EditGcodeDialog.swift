@@ -24,19 +24,25 @@ public struct EditGcodeDialog: ViewModifier {
     let describePlaceholder: @MainActor (_ key: String, _ presets: Bool) async -> GcodePlaceholderInfo
     let onApply: (String) -> Void
     let onDismiss: () -> Void
+    /// The G-code the dialog opens with when it is given one rather than read
+    /// from the tab: IMEXModesCtrl's EditGCodeDialog(this, "imex_mode_gcode",
+    /// <the row's G-code>); nil for the setting's.
+    let initial: String?
 
     public init(
         key: String?,
         loadPlaceholders: @escaping @MainActor () async -> GcodePlaceholdersOutcome,
         describePlaceholder: @escaping @MainActor (_ key: String, _ presets: Bool) async -> GcodePlaceholderInfo,
         onApply: @escaping (String) -> Void,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        initial: String? = nil
     ) {
         self.key = key
         self.loadPlaceholders = loadPlaceholders
         self.describePlaceholder = describePlaceholder
         self.onApply = onApply
         self.onDismiss = onDismiss
+        self.initial = initial
     }
 
     public func body(content: Content) -> some View {
@@ -47,7 +53,8 @@ public struct EditGcodeDialog: ViewModifier {
                 loadPlaceholders: loadPlaceholders,
                 describePlaceholder: describePlaceholder,
                 onApply: onApply,
-                onDismiss: onDismiss
+                onDismiss: onDismiss,
+                initial: initial
             )
         }
     }
@@ -60,7 +67,8 @@ extension View {
         loadPlaceholders: @escaping @MainActor () async -> GcodePlaceholdersOutcome,
         describePlaceholder: @escaping @MainActor (_ key: String, _ presets: Bool) async -> GcodePlaceholderInfo,
         onApply: @escaping (String) -> Void,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        initial: String? = nil
     ) -> some View {
         modifier(
             EditGcodeDialog(
@@ -68,7 +76,8 @@ extension View {
                 loadPlaceholders: loadPlaceholders,
                 describePlaceholder: describePlaceholder,
                 onApply: onApply,
-                onDismiss: onDismiss
+                onDismiss: onDismiss,
+                initial: initial
             )
         )
     }
@@ -80,6 +89,7 @@ private struct EditGcodeContent: View {
     let describePlaceholder: @MainActor (_ key: String, _ presets: Bool) async -> GcodePlaceholderInfo
     let onApply: (String) -> Void
     let onDismiss: () -> Void
+    let initial: String?
     @State private var loaded: GcodePlaceholders?
     @State private var problem: String?
     @State private var gcode = TextFieldValue()
@@ -172,7 +182,8 @@ private struct EditGcodeContent: View {
                 tree = loadedTree
                 browser = PlaceholderBrowserState(loadedTree)
                 // m_gcode_editor->SetInsertionPointEnd()
-                gcode = TextFieldValue(outcome.placeholders.value, TextRange(outcome.placeholders.value.utf16.count))
+                let value = initial ?? outcome.placeholders.value
+                gcode = TextFieldValue(value, TextRange(value.utf16.count))
             case .failure(let outcome):
                 if Task.isCancelled { return }
                 problem = outcome.message

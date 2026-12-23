@@ -38,8 +38,53 @@ public final class CalibrateUseCase: Sendable {
 
     public func callAsFunction(_ params: CalibrationParams) {
         guard let test = Self.testOf(params) else { return }
-        start(test, params: params) { selection, prefix in
+        start(test, params: params, refusal: { await self.refusalOf(params) }) { selection, prefix in
             await self.inspector.prepareCalibration(params: params, profiles: selection, prefix: prefix)
+        }
+    }
+
+    /// ORCA-Belt: what Plater::calib_pa() and calib_temp() refuse on a belt
+    /// printer before the current project is replaced, as a message box; null
+    /// for a test the printer may print.
+    private func refusalOf(_ params: CalibrationParams) async -> SettingsDialog? {
+        if !Self.beltChecked.contains(params.mode) { return nil }
+        guard let profiles = repository.state.value.profiles else { return nil }
+        guard case .success(let success) = await inspector.describeCalibrationPrinter(profiles: profiles) else { return nil }
+        let printer = success.printer
+        switch params.mode {
+        // PA Line / PA Pattern have the belt plumbing in place but are not validated yet.
+        case .paLine, .paPattern:
+            if !printer.beltTilted { return nil }
+            return SettingsDialog(
+                id: "belt_calib_pa",
+                icon: .warning,
+                title: [],
+                text: [OrcaText(msgid: "PA Line and PA Pattern tests are not enabled yet on belt printers.\nPlease use the PA Tower method instead.")],
+                question: false,
+                yes: nil,
+                no: nil
+            )
+        // A belt provini tower exists only for the ranges it was embossed for, and another
+        // range's model would print numbers that do not match its temperatures.
+        default:
+            let start = params.start.roundToInt()
+            let end = params.end.roundToInt()
+            if params.testModel < 1 || !printer.beltPrinter || printer.beltTempTowers.contains(BeltTempTower(start: start, end: end)) { return nil }
+            return SettingsDialog(
+                id: "belt_temp_tower",
+                icon: .error,
+                title: [OrcaText(msgid: "Temperature tower")],
+                text: [
+                    OrcaText(
+                        msgid: "No belt temperature tower is available for the range %1% to %2%℃. "
+                            + "Use a range the tower models cover, for example 230 to 190.",
+                        args: [String(start), String(end)]
+                    ),
+                ],
+                question: false,
+                yes: nil,
+                no: nil
+            )
         }
     }
 
@@ -60,9 +105,15 @@ public final class CalibrateUseCase: Sendable {
     private func start(
         _ test: Test,
         params: CalibrationParams?,
+        refusal: @escaping @Sendable () async -> SettingsDialog? = { nil },
         _ prepare: @escaping @Sendable (SlicingProfileSelection, ScenePath) async -> ModelLoadOutcome
     ) {
         applicationScope.launch {
+            if let box = await refusal() {
+                self.repository.update { $0.plateNotices = $0.plateNotices + [box] }
+                return
+            }
+            if Task.isCancelled { return }
             if !(await self.projectLifecycle.startNewProject(name: test.projectName)) { return }
             var profiles: SlicingProfileSelection?
             self.repository.update { state in
@@ -111,6 +162,8 @@ public final class CalibrateUseCase: Sendable {
                         return calibrated
                     }
                     loaded.paPattern = params.flatMap { $0.mode == .paPattern ? $0 : nil }
+                    // model().plates_custom_gcodes of the current plate the test set (the belt provini's M104s).
+                    if !outcome.layerGcodes.isEmpty { loaded.layerGcodes = outcome.layerGcodes }
                     loaded.presets = if case .success(let success)? = presets { success.presets } else { state.presets }
                     loaded.plateNotices = state.plateNotices + outcome.notices
                     loaded.result = nil
@@ -120,7 +173,7 @@ public final class CalibrateUseCase: Sendable {
                     state.problem = PlateProblem(kind: .importFailed, detail: outcome.message)
                     state.plateNotices = state.plateNotices + outcome.notices
                 // A calibration loads OrcaSlicer's own models, which ask nothing and show no progress dialog.
-                case .question, .stepMesh, .objColors, .cancelled:
+                case .question, .stepMesh, .texture, .cancelled:
                     state.importing = false
                 }
             }
@@ -140,6 +193,9 @@ public final class CalibrateUseCase: Sendable {
     }
 
     // The companion object.
+
+    /// The tests a belt printer may refuse before the project is replaced.
+    private static let beltChecked: Set<CalibrationMode> = [.paLine, .paPattern, .tempTower]
 
     /// A test of the menu, whose model the dialog's test model may choose.
     private static func testOf(_ params: CalibrationParams) -> Test? {

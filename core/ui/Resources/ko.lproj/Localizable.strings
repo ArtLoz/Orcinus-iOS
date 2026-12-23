@@ -81,3 +81,6 @@
 "plate_locked" = "플레이트 잠김";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "최소화";
+"obj_folder_title" = "재질 및 텍스처 파일";
+"obj_folder_message" = "%1$@은(는) 옆에 있는 파일을 사용합니다: %2$@. iOS는 선택한 파일만 앱에 제공했습니다. 이 파일들도 불러오려면 해당 파일이 있는 폴더를 선택하세요.";
+"obj_folder_choose" = "폴더 선택";

@@ -167,9 +167,9 @@ import UniformTypeIdentifiers
             OrcaText(msgid: "illegal suffix:"), OrcaText(msgid: "%s", args: ["\n\t (modified)"]),
         ])))
         #expect(files.rename(file: file, name: "taken") == .invalid(.init(message: [OrcaText(msgid: "The name \"%1%\" already exists.", args: ["taken"])])))
-        #expect(files.rename(file: file, name: "") == .invalid(.init(message: [OrcaText(msgid: "The name is not allowed to be empty.")])))
-        #expect(files.rename(file: file, name: " a") == .invalid(.init(message: [OrcaText(msgid: "The name is not allowed to start with space character.")])))
-        #expect(files.rename(file: file, name: "a ") == .invalid(.init(message: [OrcaText(msgid: "The name is not allowed to end with space character.")])))
+        #expect(files.rename(file: file, name: "") == .invalid(.init(message: [OrcaText(msgid: "The name field is not allowed to be empty.")])))
+        #expect(files.rename(file: file, name: " a") == .invalid(.init(message: [OrcaText(msgid: "The name is not allowed to start with a space.")])))
+        #expect(files.rename(file: file, name: "a ") == .invalid(.init(message: [OrcaText(msgid: "The name is not allowed to end with a space.")])))
 
         #expect(files.rename(file: file, name: "assembly notes") == .renamed)
         #expect(names(others) == ["assembly notes.txt", "taken.txt"])

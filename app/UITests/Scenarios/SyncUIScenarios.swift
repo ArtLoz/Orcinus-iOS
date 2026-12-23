@@ -168,7 +168,7 @@ extension XCTestCase {
     /// `below`, from its top; `from` points left of its left edge.
     @MainActor
     func suCloseUp(_ name: String, around rect: CGRect, width: CGFloat, height: CGFloat, below: Bool = false, from left: CGFloat? = nil) {
-        let screenshot = XCUIScreen.main.screenshot()
+        let screenshot = XCUIScreen.main.drawnScreenshot()
         let image = screenshot.image
         let scale = image.scale
         let x = left.map { rect.minX + $0 } ?? rect.midX - width / 2

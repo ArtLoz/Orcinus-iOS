@@ -222,12 +222,33 @@ public final class SaveProjectUseCase: Sendable {
         icon: .warning,
         title: [OrcaText(msgid: "Save project")],
         text: [
-            OrcaText(msgid: "Failed to save the project.\nPlease check whether the folder exists online or if other programs open the project file."),
+            OrcaText(msgid: "Failed to save the project.\nPlease check whether the folder exists online or if other programs have the project file open."),
         ],
         question: false,
         yes: nil,
         no: nil
     )
+}
+
+/// What GUI_App::check_and_keep_current_preset_changes() leaves for the presets
+/// selected next: whether they take the unsaved changes ([keep], the Transfer,
+/// whose apply is postponed to them), but for the ones left unticked,
+/// [unticked] by preset kind.
+public struct KeptPresetChanges: Hashable, Sendable {
+    public var keep: Bool
+    public var unticked: LinkedHashMap<PresetKind, [String]>
+
+    public init(keep: Bool, unticked: LinkedHashMap<PresetKind, [String]> = [:]) {
+        self.keep = keep
+        self.unticked = unticked
+    }
+
+    // The companion object.
+
+    /// Nothing kept: the changes were saved, discarded, or there were none.
+    // Where a `KeptPresetChanges?` is expected, write `KeptPresetChanges.none`:
+    // `.none` alone is the optional's, a Cancel.
+    public static let none = KeptPresetChanges(keep: false)
 }
 
 /// What a project that is to be left behind asks first, before another one takes the plate.
@@ -314,9 +335,10 @@ public final class ProjectLifecycleUseCase: Sendable {
     public func startNewProject(name: String? = nil, previewOnly: PreviewOnly? = nil) async -> Bool {
         let state = repository.state.value
         if state.busy || state.projectPrompt != nil || state.profiles == nil { return false }
-        if !(await confirm(newProject: true)) { return false }
+        guard let kept = await closeWithConfirm(newProject: true) else { return false }
         let before = repository.state.value.profiles
-        let presets = await presetManager.resetProjectPresets()
+        // Plater::priv::reset(transfer_preset_changes)
+        let presets = await presetManager.resetProjectPresets(kept: kept.keep ? kept.unticked : nil)
         await presetManager.updateSavedPresets()
         repository.update { current in
             let kept = current.projectConfigSettings()
@@ -354,16 +376,20 @@ public final class ProjectLifecycleUseCase: Sendable {
         return true
     }
 
-    public func confirm(newProject: Bool) async -> Bool {
+    public func confirm(newProject: Bool) async -> Bool { await closeWithConfirm(newProject: newProject) != nil }
+
+    /// Plater::close_with_confirm() with its second check, the presets: null
+    /// when the user stayed, otherwise what a new project's presets keep of
+    /// their unsaved changes.
+    private func closeWithConfirm(newProject: Bool) async -> KeptPresetChanges? {
         let state = repository.state.value
-        // Plater::close_with_confirm()
         var saved = false
         if !state.projectUpToDate {
             // The choice "Remember my choice." kept answers without asking.
             let remembered = preferences[AppConfigKeys.saveProjectChoise]
             let reply: Reply<Bool>
             if remembered.isEmpty {
-                guard let asked = await ask(.saveChanges, saveChanges) else { return false }
+                guard let asked = await ask(.saveChanges, saveChanges) else { return nil }
                 reply = asked
             } else {
                 reply = Reply(answer: remembered == "yes", remember: false)
@@ -374,13 +400,13 @@ public final class ProjectLifecycleUseCase: Sendable {
                 if document == nil { document = await ask(.saveAs, saveAs) }
                 if let document { saved = await saveProject.save(document) }
                 // A save that did not happen stays here; with a remembered Yes the project goes on unsaved, as with No.
-                if !saved && remembered.isEmpty { return false }
+                if !saved && remembered.isEmpty { return nil }
             }
         }
         // Its second check: the presets.
         if newProject { return await keepPresetChanges(saved) }
-        if saved { return true }
-        return await savePresetChanges()
+        if saved { return KeptPresetChanges.none }
+        return await savePresetChanges() ? KeptPresetChanges.none : nil
     }
 
     /// UnsavedChangesDialog::ShowModal(): the remembered action (save_preset_choise)
@@ -398,100 +424,85 @@ public final class ProjectLifecycleUseCase: Sendable {
         return reply.answer
     }
 
-    /// GUI_App::check_and_keep_current_preset_changes() for a new project: the
-    /// changes move to it (Transfer), are discarded, or are saved as presets
-    /// when the project was not just saved.
-    private func keepPresetChanges(_ saved: Bool) async -> Bool {
-        guard let dirty = await dirtyPresets() else { return true }
-        let header = [
-            OrcaText(msgid: "Some presets are modified."),
-            OrcaText(msgid: "\n"),
-            OrcaText(
-                msgid: saved
-                    ? "You can keep the modified presets to the new project or discard them"
-                    : "You can keep the modified presets to the new project, discard or save changes as new presets."
-            ),
-        ]
-        let prompt = ProjectPrompt.PresetChanges(caption: OrcaText(msgid: "Creating a new project"), header: header, presets: dirty, transfer: true, save: !saved)
-        // A remembered action answers alone. The desktop app collects the names
-        // of the presets to save only when Save is clicked, so a remembered Save
-        // saves nothing and, as Discard, loses the changes.
+    /// GUI_App::check_and_keep_current_preset_changes() of Plater::new_project()
+    /// (KEEP, SAVE when the project was not just saved, REMEMBER_CHOISE): the
+    /// ticked changes move to the new project (Transfer), or the changes are
+    /// discarded, or saved as presets but for the unticked ones, after which
+    /// whatever is left is discarded. Null for Cancel.
+    private func keepPresetChanges(_ saved: Bool) async -> KeptPresetChanges? {
+        guard let dirty = await dirtyPresets() else { return KeptPresetChanges.none }
+        // no_need_change: a dialog that lists nothing is not shown, and the changes go.
+        if dirty.allSatisfy({ $0.changes.isEmpty }) {
+            await resetModifications()
+            return KeptPresetChanges.none
+        }
+        let prompt = ProjectPrompt.PresetChanges(caption: OrcaText(msgid: "Creating a new project"), presets: dirty, transfer: true, save: !saved)
+        // A remembered action answers alone. The desktop app collects the
+        // presets (get_names_and_types()) only when a button is clicked, so a
+        // remembered Transfer moves nothing of its own: the presets keep their
+        // changes as they are. A remembered Save saves nothing and, as
+        // Discard, loses the changes.
         switch rememberedPresetAction(Self.keep | (saved ? 0 : Self.save)) {
         case Self.actionTransfer?:
-            return true
+            return KeptPresetChanges.none
         case Self.actionDiscard?, Self.actionSave?:
             await resetModifications()
-            return true
+            return KeptPresetChanges.none
         default:
             break
         }
-        switch await askPresetChanges(prompt) {
-        case nil:
-            return false
-        case .transfer:
-            return true
-        case .discard:
-            await resetModifications()
-            return true
-        case .save(let answer):
-            await savePresets(dirty, answer)
-            // The presets saved, whatever is left is discarded.
-            await resetModifications()
-            return true
-        }
+        guard let answer = await askPresetChanges(prompt) else { return nil }
+        return await keptBy(answer, dirty)
     }
 
-    /// GUI_App::check_and_keep_current_preset_changes() of GuideFrame::apply_config():
-    /// the Setup Wizard that changes the installed printers or filaments asks
-    /// what happens to the presets' unsaved changes. True keeps them for the
-    /// presets the wizard leaves selected; false when they were saved,
-    /// discarded or there were none; null for Cancel, which applies nothing.
-    public func keepPresetChangesForSetup() async -> Bool? {
-        guard let dirty = await dirtyPresets() else { return false }
-        let prompt = ProjectPrompt.PresetChanges(
-            caption: OrcaText(msgid: "Configuration package changed"),
-            header: [OrcaText(msgid: "The configuration package is changed in previous Config Guide")],
-            presets: dirty,
-            transfer: true,
-            save: true
-        )
-        switch rememberedPresetAction(Self.keep | Self.save) {
-        case Self.actionTransfer?:
-            return true
-        case Self.actionDiscard?, Self.actionSave?:
+    /// GUI_App::check_and_keep_current_preset_changes() of GuideFrame::apply_config()
+    /// (KEEP and SAVE, without REMEMBER_CHOISE): the Setup Wizard that changes
+    /// the installed printers or filaments asks what happens to the presets'
+    /// unsaved changes, which the presets it leaves selected keep when told
+    /// to. Null for Cancel, which applies nothing.
+    public func keepPresetChangesForSetup() async -> KeptPresetChanges? {
+        guard let dirty = await dirtyPresets() else { return KeptPresetChanges.none }
+        if dirty.allSatisfy({ $0.changes.isEmpty }) {
             await resetModifications()
-            return false
-        default:
-            break
+            return KeptPresetChanges.none
         }
-        switch await askPresetChanges(prompt) {
-        case nil:
-            return nil
-        case .transfer:
-            return true
+        let prompt = ProjectPrompt.PresetChanges(
+            caption: OrcaText(msgid: "Configuration package changed"), presets: dirty, transfer: true, save: true, remember: false
+        )
+        guard let answer = await askPresetChanges(prompt) else { return nil }
+        return await keptBy(answer, dirty)
+    }
+
+    /// What check_and_keep_current_preset_changes() does with the dialog's
+    /// answer: Transfer keeps the ticked changes for the presets selected next
+    /// (cache_config_diff() of get_selected_options(type), applied with them);
+    /// Discard drops them (reset_modifications()); Save saves them but for the
+    /// unticked ones, which are then dropped with the rest.
+    private func keptBy(_ answer: PresetChangesAnswer, _ dirty: [DirtyPreset]) async -> KeptPresetChanges {
+        switch answer {
+        case .transfer(let answer):
+            return KeptPresetChanges(keep: true, unticked: answer.unticked)
         case .discard:
             await resetModifications()
-            return false
+            return KeptPresetChanges.none
         case .save(let answer):
             await savePresets(dirty, answer)
             await resetModifications()
-            return false
+            return KeptPresetChanges.none
         }
     }
 
     /// GUI_App::check_and_save_current_preset_changes() of
     /// reload_configs_update_gui(): before the configuration updates load, the
-    /// changes are saved as presets or discarded, which the presets loaded anew
-    /// do; it offers no "Remember my choice.". False for Cancel.
+    /// changes are saved as presets but for the unticked ones, or discarded,
+    /// which the presets loaded anew do; it offers no "Remember my choice.".
+    /// False for Cancel.
     public func savePresetChangesForUpdate() async -> Bool {
         guard let dirty = await dirtyPresets() else { return true }
+        // no_need_change: a dialog that lists nothing is not shown.
+        if dirty.allSatisfy({ $0.changes.isEmpty }) { return true }
         let prompt = ProjectPrompt.PresetChanges(
-            caption: OrcaText(msgid: "Configuration updates"),
-            header: [OrcaText(msgid: "Need to check the unsaved changes before configuration updates.")],
-            presets: dirty,
-            transfer: false,
-            save: true,
-            remember: false
+            caption: OrcaText(msgid: "Configuration updates"), presets: dirty, transfer: false, save: true, remember: false
         )
         guard let reply = await ask(.presetChanges(prompt), presetChanges) else { return false }
         if case .save(let save) = reply.answer { await savePresets(dirty, save) }
@@ -499,12 +510,12 @@ public final class ProjectLifecycleUseCase: Sendable {
     }
 
     /// GUI_App::check_and_save_current_preset_changes() before a project
-    /// loads: the changes are saved as presets, or left to the project's own.
+    /// loads (SAVE, REMEMBER_CHOISE): the changes are saved as presets but for
+    /// the unticked ones, or left to the project's own.
     private func savePresetChanges() async -> Bool {
         guard let dirty = await dirtyPresets() else { return true }
-        let prompt = ProjectPrompt.PresetChanges(
-            caption: OrcaText(msgid: "Load project"), header: [OrcaText(msgid: "Some presets are modified.")], presets: dirty, transfer: false, save: true
-        )
+        if dirty.allSatisfy({ $0.changes.isEmpty }) { return true }
+        let prompt = ProjectPrompt.PresetChanges(caption: OrcaText(msgid: "Load project"), presets: dirty, transfer: false, save: true)
         // A remembered action answers alone and, as a remembered Save names no
         // preset, saves nothing: the project brings its own.
         if rememberedPresetAction(Self.save) != nil { return true }
@@ -524,13 +535,17 @@ public final class ProjectLifecycleUseCase: Sendable {
         return success.presets
     }
 
-    /// UnsavedChangesDialog::save() and PresetBundle::save_changes_for_preset() for every modified preset.
+    /// UnsavedChangesDialog::save() and PresetBundle::save_changes_for_preset()
+    /// for every modified preset, whose unticked changes go back to the saved
+    /// values first (get_unselected_options(type)).
     private func savePresets(_ dirty: [DirtyPreset], _ answer: PresetChangesAnswer.Save) async {
         let before = repository.state.value.profiles
         for preset in dirty {
             // A preset of its own name stays where it is; SavePresetDialog says where a new one goes.
             guard let save = preset.canOverwrite ? PresetSave(name: preset.name) : answer.names[preset.kind] else { continue }
-            _ = await settingsEditor.savePreset(kind: preset.kind, name: save.name, saveToProject: save.toProject)
+            _ = await settingsEditor.savePreset(
+                kind: preset.kind, name: save.name, saveToProject: save.toProject, unticked: answer.unticked[preset.kind] ?? []
+            )
         }
         await platePresets(before, presetManager.presets())
     }

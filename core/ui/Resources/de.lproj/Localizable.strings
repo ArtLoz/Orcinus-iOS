@@ -81,3 +81,6 @@
 "plate_locked" = "Druckplatte gesperrt";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimieren";
+"obj_folder_title" = "Material- und Texturdateien";
+"obj_folder_message" = "%1$@ verweist auf Dateien, die daneben liegen: %2$@. iOS hat der App nur die gewählte Datei freigegeben. Wählen Sie den Ordner, in dem sie liegt, um auch diese zu laden.";
+"obj_folder_choose" = "Ordner wählen";

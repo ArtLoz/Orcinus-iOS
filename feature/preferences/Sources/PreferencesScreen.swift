@@ -273,7 +273,7 @@ private struct PreferenceRow: View {
                     decreaseDescription: PreferencesStrings.preferencesDecrease,
                     increaseDescription: PreferencesStrings.preferencesIncrease,
                     unit: catalog.translate(spin.unit),
-                    enabled: enabled
+                    enabled: enabled && (spin.enabledBy.map { AppConfigKeys.bool(value: values[$0]) } ?? true)
                 )
                 .frame(width: controlWidth)
             case .decimal(let decimal):
@@ -436,7 +436,7 @@ private struct LanguageDialog: ViewModifier {
             Button(catalog.translate("OK")) { onContinue(chosen) }
             Button(catalog.translate("Cancel"), role: .cancel, action: onCancel)
         } message: { _ in
-            Text(catalog.translate("Switching the language requires application restart.\n") + "\n" + catalog.translate("Do you want to continue?"))
+            Text(catalog.translate("Switching languages requires the application to restart.\n") + "\n" + catalog.translate("Do you want to continue?"))
         }
     }
 }

@@ -104,6 +104,7 @@ extension NativePresetSettings {
                 activePage: activePage,
                 variants: variants,
                 variant: Int(variant),
+                extruderSync: extruderSync,
                 settings: settings.map { $0.toState() },
                 saveName: saveName,
                 saveNameCopySuffix: saveNameCopySuffix,
@@ -169,6 +170,7 @@ private extension NativeSettingState {
             mixed: mixed,
             overrideEnabled: overrideEnabled,
             listValues: listValues,
+            savedListValues: savedListValues,
             // Why the field is disabled or its line hidden; an empty text when the tab gave no reason.
             disabledReason: disabledReason.msgid.isEmpty ? nil : disabledReason.toText()
         )
@@ -329,9 +331,37 @@ extension NativeSearchCatalog {
                 page: option.page.map { $0.toText() },
                 group: option.group.map { $0.toText() },
                 label: option.label.map { $0.toText() },
-                mode: SettingsMode.allCases.getOrNull(Int(option.mode.rawValue)) ?? .simple
+                mode: SettingsMode.allCases.getOrNull(Int(option.mode.rawValue)) ?? .simple,
+                tooltip: option.tooltip.map { $0.toText() },
+                labelPath: option.labelPath
             )
         }))
+    }
+}
+
+extension NativeExtruderSync {
+    /// ExtruderSync in orca_engine_adapter.hpp.
+    func toOutcome() -> ExtruderSyncOutcome {
+        if status != .success {
+            return .failure(.init(message: message.ifBlank("OrcaSlicer could not describe what to copy")))
+        }
+        return .success(.init(sync: ExtruderSync(
+            columns: columns,
+            source: Int(source),
+            title: title.map { $0.toText() },
+            header: header.map { $0.toText() },
+            rows: rows.map { row in
+                ExtruderSyncRow(
+                    key: row.key,
+                    category: row.category.map { $0.toText() },
+                    group: row.group.map { $0.toText() },
+                    label: row.label.map { $0.toText() },
+                    cells: row.cells.map { cell in
+                        ExtruderSyncCell(index: Int(cell.index), copies: cell.copies, value: cell.value.map { $0.toText() })
+                    }
+                )
+            }
+        )))
     }
 }
 

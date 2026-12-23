@@ -263,10 +263,10 @@ public func conversionsOf(_ volumes: [ObjectPart]) -> [ObjectEdit] {
 /// The text MenuFactory gives a conversion of units.
 public func conversionName(_ edit: ObjectEdit) -> String {
     switch edit {
-    case .convertFromInches: "Convert from inches"
-    case .restoreToInches: "Restore to inches"
-    case .convertFromMeters: "Convert from meters"
-    default: "Restore to meters"
+    case .convertFromInches: "Convert from Inches"
+    case .restoreToInches: "Restore to Inch"
+    case .convertFromMeters: "Convert from Meters"
+    default: "Restore to Meter"
     }
 }
 
@@ -429,7 +429,7 @@ public struct ObjectMenuItems: OrcaMenuComponent {
         OrcaMenuSeparator()
         OrcaMenuItem(catalog.translate("Clone"), onClick: actions.clone, enabled: state.enabled)
         // append_menu_item_fix_through_cgal(): FIX_THROUGH_CGAL_ALWAYS.
-        OrcaMenuItem(catalog.translate("Fix model"), onClick: { actions.edit(.fix) }, enabled: state.enabled)
+        OrcaMenuItem(catalog.translate("Fix Model"), onClick: { actions.edit(.fix) }, enabled: state.enabled)
         OrcaMenuItem(catalog.translate("Simplify Model"), onClick: actions.simplify, enabled: state.canSimplify)
         SmoothMeshItem(enabled: state.canSmooth, onClick: { actions.edit(.smoothMesh) }, catalog: catalog)
         // append_menu_item_merge_parts_to_single_part()
@@ -439,13 +439,13 @@ public struct ObjectMenuItems: OrcaMenuComponent {
         OrcaMenuItem(catalog.translate("Drop"), onClick: actions.drop, enabled: state.canDrop)
         OrcaSubmenu(catalog.translate("Split"), enabled: state.canSplitToObjects || state.canSplitToParts) {
             OrcaMenuItem(
-                catalog.translate("To objects"),
+                catalog.translate("To Objects"),
                 onClick: { actions.edit(.splitToObjects) },
                 enabled: state.canSplitToObjects,
                 leading: .icon(.menuSplitObjects)
             )
             OrcaMenuItem(
-                catalog.translate("To parts"),
+                catalog.translate("To Parts"),
                 onClick: { actions.edit(.splitToParts) },
                 enabled: state.canSplitToParts,
                 leading: .icon(.menuSplitParts)
@@ -455,11 +455,13 @@ public struct ObjectMenuItems: OrcaMenuComponent {
         OrcaMenuItem(CoreUIStrings.objectMenuDelete, onClick: actions.delete, enabled: state.enabled)
         OrcaMenuSeparator()
         // append_menu_items_add_volume(): every kind of part the desktop app adds,
-        // whose submenu of shapes a phone shows as a sheet once the kind is picked.
-        for type in VolumeType.allCases {
-            OrcaMenuItem(addPartName(type), onClick: { actions.addPart(type) }, enabled: state.enabled)
+        // whose submenu of shapes a phone shows as a sheet once the kind is picked;
+        // "Add Precise Seam" adds a Seam Center, the other subtypes being for the
+        // icons of the list alone.
+        for type in VolumeType.allCases where !type.isPreciseSeam || type == .preciseSeamCenter {
+            OrcaMenuItem(addPartName(type, catalog), onClick: { actions.addPart(type) }, enabled: state.enabled)
         }
-        OrcaMenuItem(catalog.translate("Height range Modifier"), onClick: actions.addHeightRange, enabled: state.enabled)
+        OrcaMenuItem(catalog.translate("Height Range Modifier"), onClick: actions.addHeightRange, enabled: state.enabled)
         OrcaMenuSeparator()
         // append_menu_item_printable(): the object list's check box.
         OrcaMenuCheckItem(
@@ -537,7 +539,7 @@ public struct SmoothMeshItem: OrcaMenuComponent {
     }
 
     @OrcaMenuBuilder public var elements: [OrcaMenuElement] {
-        OrcaMenuItem(catalog.translate("Subdivision mesh") + catalog.translate("(Lost color)"), onClick: onClick, enabled: enabled)
+        OrcaMenuItem(catalog.translate("Subdivision mesh (Lost color)"), onClick: onClick, enabled: enabled)
     }
 }
 
@@ -676,7 +678,7 @@ public struct SetAsIndividualItem: OrcaMenuComponent {
 
     @OrcaMenuBuilder public var elements: [OrcaMenuElement] {
         OrcaMenuItem(
-            catalog.translate(wholeObject ? "Set as individual objects" : "Set as an individual object"),
+            catalog.translate(wholeObject ? "Set as Individual Objects" : "Set as An Individual Object"),
             onClick: onClick,
             enabled: enabled
         )
@@ -688,14 +690,16 @@ public struct SetAsIndividualItem: OrcaMenuComponent {
 /// The shapes of the submenus that add a part (MenuFactory::append_submenu_add_generic), in their order.
 public let partShapes = ["Cube", "Cylinder", "Sphere", "Cone", "Disc", "Torus"]
 
-/// What the menu calls adding a part of that kind (MenuFactory).
-public func addPartName(_ type: VolumeType) -> String {
+/// What the menu calls adding a part of that kind (ADD_VOLUME_MENU_ITEMS of GUI_Factories.cpp).
+public func addPartName(_ type: VolumeType, _ catalog: OrcaCatalog) -> String {
     switch type {
     case .part: CoreUIStrings.objectMenuAddPart
     case .negative: CoreUIStrings.objectMenuAddNegative
     case .modifier: CoreUIStrings.objectMenuAddModifier
     case .supportBlocker: CoreUIStrings.objectMenuAddSupportBlocker
     case .supportEnforcer: CoreUIStrings.objectMenuAddSupportEnforcer
+    case .preciseSeamCenter, .preciseSeamLeft, .preciseSeamRight, .preciseSeamEnforced, .preciseSeamBlocked, .preciseSeamNeutral:
+        catalog.translate("Add Precise Seam")
     }
 }
 
@@ -750,7 +754,7 @@ public struct PartShapeSheet: ViewModifier {
         content.orcaSheet(value: type, onDismissRequest: onDismiss, dialogWidth: OrcaDialogWidth.small) { type in
             let colors = theme.colors
             VStack(alignment: .leading, spacing: 0) {
-                Text(addPartName(type))
+                Text(addPartName(type, catalog))
                     .foregroundStyle(colors.text)
                     .font(theme.typography.head16)
                     .padding(.horizontal, 16)
@@ -1105,7 +1109,7 @@ public struct MirrorSubmenu: OrcaMenuComponent {
 
 /// The submenu of append_menu_items_mirror(): the axis, its text and its icon.
 private let mirrorItems: [(CoreModel.Axis, String, OrcaIconName)] = [
-    (.x, "Along X axis", .menuMirrorX),
-    (.y, "Along Y axis", .menuMirrorY),
-    (.z, "Along Z axis", .menuMirrorZ),
+    (.x, "Along X Axis", .menuMirrorX),
+    (.y, "Along Y Axis", .menuMirrorY),
+    (.z, "Along Z Axis", .menuMirrorZ),
 ]

@@ -193,6 +193,13 @@ internal struct ToolpathsControls: View {
             switchOneLayer(!oneLayer)
         case .goToLayer:
             if layerGcodes != nil && !view.layerZs.isEmpty { jumping = true } else { return false }
+        case .goToLayerPercent(let goTo):
+            // The Speed Dial's go_to_layer(): the upper thumb at the percentage of the range (the lower too in
+            // one-layer mode), the moves slider at its end; nothing without layers.
+            if last <= 0 { return false }
+            // Math.round() rounds a half up.
+            let target = Int((min(max(goTo.percent, 0.0), 100.0) / 100.0 * Double(last) + 0.5).rounded(.down))
+            layer.setLayerRange(oneLayer ? target : min(view.lowerLayer, target), target)
         default:
             return false
         }

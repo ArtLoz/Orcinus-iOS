@@ -358,6 +358,8 @@ struct OrcinusRoot: View {
             }
             .environment(\.toolpathsExport, $toolpathsExport)
             .environment(\.keyboardShortcuts, shortcuts)
+            // ColorPickerDialog keeps its favorites in OrcaSlicer.conf.
+            .environment(\.colorPickerStore, container.colorPickerPreferences)
             // A document a page picks becomes a reference the app can open again.
             .environment(\.documentReference) { [container] url in container.documentReference(to: url) }
             // SideEffect { catalog = orcaCatalog }: iPadOS's list of the shortcuts in the content's language.

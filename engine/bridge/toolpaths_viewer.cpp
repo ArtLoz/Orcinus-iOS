@@ -11,8 +11,10 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <functional>
 #include <memory>
 
 namespace orcinus::bridge::toolpaths {
@@ -22,7 +24,58 @@ namespace {
 struct ToolpathsData {
     libvgcode::GCodeInputData input;
     orcinus::toolpaths::Statistics statistics;
+    orcinus::toolpaths::Belt belt;
+    std::vector<orcinus::toolpaths::Mass> masses;
 };
+
+// GCodeProcessorResult::ObjectMass::transform(): a mass into the model's frame by a
+// belt print's G-code back-transform [m], column-major; mass and volume stay as
+// printed, and the box is the moves' box under the transform's linear part
+// (belt_box), moved by its translation.
+void transform(orcinus::toolpaths::Mass& mass, const std::array<double, 16>& m)
+{
+    const auto linear = [&m](std::size_t row, std::size_t column) { return m[column * 4 + row]; };
+    const std::array<double, 3> translation{m[12], m[13], m[14]};
+    for (std::array<double, 11>& sum : mass.printed_up_to_layer) {
+        const double weight = sum[0];
+        // The sum of m x x^T, from the second moments and the cross ones (xy, xz, yz).
+        const double second[3][3] = {{sum[5], sum[8], sum[9]}, {sum[8], sum[6], sum[10]}, {sum[9], sum[10], sum[7]}};
+        std::array<double, 3> moment{};
+        for (std::size_t row = 0; row < 3; ++row) {
+            for (std::size_t k = 0; k < 3; ++k) {
+                moment[row] += linear(row, k) * sum[2 + k];
+            }
+        }
+        double sums[3][3] = {};
+        for (std::size_t row = 0; row < 3; ++row) {
+            for (std::size_t column = 0; column < 3; ++column) {
+                double value = 0.0;
+                for (std::size_t i = 0; i < 3; ++i) {
+                    for (std::size_t j = 0; j < 3; ++j) {
+                        value += linear(row, i) * second[i][j] * linear(column, j);
+                    }
+                }
+                sums[row][column] = value + moment[row] * translation[column] + translation[row] * moment[column] +
+                    weight * translation[row] * translation[column];
+            }
+        }
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            sum[2 + axis] = moment[axis] + weight * translation[axis];
+            sum[5 + axis] = sums[axis][axis];
+        }
+        sum[8] = sums[0][1];
+        sum[9] = sums[0][2];
+        sum[10] = sums[1][2];
+    }
+    mass.box_defined = mass.belt_box_defined;
+    mass.box = mass.belt_box;
+    if (mass.box_defined) {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            mass.box[axis] += translation[axis];
+            mass.box[axis + 3] += translation[axis];
+        }
+    }
+}
 
 libvgcode::Viewer& viewer_of(std::uintptr_t viewer)
 {
@@ -32,6 +85,13 @@ libvgcode::Viewer& viewer_of(std::uintptr_t viewer)
 std::int32_t to_rgb(const libvgcode::Color& color)
 {
     return (static_cast<std::int32_t>(color[0]) << 16) | (static_cast<std::int32_t>(color[1]) << 8) | static_cast<std::int32_t>(color[2]);
+}
+
+// boost::hash_combine(), which GCodeViewer::shadow_casters_signature() folds its values with.
+template<typename T>
+void hash_combine(std::size_t& seed, const T& value)
+{
+    seed ^= std::hash<T>{}(value) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
 }
 
 // The view types whose legend is a colour range (GCodeViewer::render_legend()'s append_range()).
@@ -59,18 +119,36 @@ bool has_color_range(libvgcode::EViewType type)
 
 }  // namespace
 
-ReadResult read(const std::string& path)
+ReadResult read(const std::string& path, bool designed)
 {
     ReadResult result;
     auto data = std::make_unique<ToolpathsData>();
     try {
-        if (!orcinus::toolpaths::read_file(path, data->input, data->statistics)) {
+        if (!orcinus::toolpaths::read_file(path, data->input, data->statistics, data->belt, data->masses)) {
             result.error = "Unable to read " + path;
             return result;
         }
     } catch (const std::exception& error) {
         result.error = error.what();
         return result;
+    }
+    // GCodeViewer::load_as_gcode(): the designed (upright) view of a belt G-code maps
+    // every vertex's display position by the belt back-transform, as libvgcode::convert()
+    // does with belt_xform; the raw view keeps the machine-frame positions.
+    if (designed && data->belt.designed) {
+        const std::array<double, 16>& m = data->belt.transform;
+        for (libvgcode::PathVertex& vertex : data->input.vertices) {
+            const double x = vertex.position[0];
+            const double y = vertex.position[1];
+            const double z = vertex.position[2];
+            for (std::size_t row = 0; row < 3; ++row) {
+                vertex.position[row] = static_cast<float>(m[row] * x + m[4 + row] * y + m[8 + row] * z + m[12 + row]);
+            }
+        }
+        // GCodeViewer::load(): the masses into the toolpaths' frame.
+        for (orcinus::toolpaths::Mass& mass : data->masses) {
+            transform(mass, m);
+        }
     }
     // Every move but no-ops, as Viewer::get_bounding_box() takes them.
     Bounds box{FLT_MAX, FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX, -FLT_MAX};
@@ -131,6 +209,38 @@ DataStatistics statistics(std::uintptr_t data)
     return result;
 }
 
+BeltView belt(std::uintptr_t data)
+{
+    // GCodeViewer::is_belt_view(): belt G-code with a tilt.
+    const orcinus::toolpaths::Belt& belt = reinterpret_cast<ToolpathsData*>(data)->belt;
+    BeltView result;
+    if (!belt.enabled || belt.angle <= 0.0f) {
+        return result;
+    }
+    result.belt = true;
+    result.angle = belt.angle;
+    result.designed = belt.designed;
+    result.nozzle_axis.assign(belt.nozzle_axis.begin(), belt.nozzle_axis.end());
+    result.layer_zs = belt.layer_zs;
+    return result;
+}
+
+Masses masses(std::uintptr_t data)
+{
+    Masses result;
+    for (const orcinus::toolpaths::Mass& mass : reinterpret_cast<ToolpathsData*>(data)->masses) {
+        result.kinds.push_back(mass.kind);
+        result.assembly.push_back(mass.assembly ? 1 : 0);
+        result.box_defined.push_back(mass.box_defined ? 1 : 0);
+        result.boxes.insert(result.boxes.end(), mass.box.begin(), mass.box.end());
+        result.layer_counts.push_back(static_cast<std::int32_t>(mass.printed_up_to_layer.size()));
+        for (const std::array<double, 11>& sum : mass.printed_up_to_layer) {
+            result.sums.insert(result.sums.end(), sum.begin(), sum.end());
+        }
+    }
+    return result;
+}
+
 void destroy_data(std::uintptr_t data)
 {
     delete reinterpret_cast<ToolpathsData*>(data);
@@ -175,6 +285,31 @@ void render(std::uintptr_t viewer, const Matrix& view, const Matrix& projection)
     glDisable(GL_DEPTH_TEST);
 }
 
+// GCodeViewer::render_translucent_toolpaths(): the toolpaths of the translucent
+// filaments render() left out, drawn over the scene once everything opaque is.
+void render_translucent(std::uintptr_t viewer, const Matrix& view, const Matrix& projection)
+{
+    glEnable(GL_DEPTH_TEST);
+    try {
+        viewer_of(viewer).render_translucent(view, projection);
+    } catch (const std::exception&) {
+    }
+    glDisable(GL_DEPTH_TEST);
+}
+
+bool has_translucent(std::uintptr_t viewer)
+{
+    return viewer_of(viewer).has_translucent_toolpaths();
+}
+
+void set_display(std::uintptr_t viewer, bool translucent, bool dim, float brightness)
+{
+    libvgcode::Viewer& shown = viewer_of(viewer);
+    shown.set_translucent_filaments(translucent);
+    shown.set_dim_previous_layers(dim);
+    shown.set_dim_previous_layers_brightness(brightness);
+}
+
 void destroy_viewer(std::uintptr_t viewer)
 {
     delete reinterpret_cast<libvgcode::Viewer*>(viewer);
@@ -210,6 +345,81 @@ void set_segment_budget(std::uintptr_t viewer, std::int32_t budget)
     const size_t count = shown.get_enabled_segments_count();
     const size_t stride = budget <= 0 ? 1 : std::max<size_t>(1, (count + static_cast<size_t>(budget) - 1) / static_cast<size_t>(budget));
     shown.set_segments_stride(static_cast<uint32_t>(stride));
+}
+
+// GCodeViewer::set_clipping_plane(): the section view's plane, as the shaders take it.
+void set_clipping_plane(std::uintptr_t viewer, const Plane& plane)
+{
+    viewer_of(viewer).set_clipping_plane(plane);
+}
+
+Bounds paths_bounding_box(std::uintptr_t viewer)
+{
+    const libvgcode::AABox box = viewer_of(viewer).get_extrusion_bounding_box({
+        libvgcode::EGCodeExtrusionRole::Perimeter, libvgcode::EGCodeExtrusionRole::ExternalPerimeter, libvgcode::EGCodeExtrusionRole::OverhangPerimeter,
+        libvgcode::EGCodeExtrusionRole::InternalInfill, libvgcode::EGCodeExtrusionRole::SolidInfill, libvgcode::EGCodeExtrusionRole::TopSolidInfill,
+        libvgcode::EGCodeExtrusionRole::Ironing, libvgcode::EGCodeExtrusionRole::BridgeInfill, libvgcode::EGCodeExtrusionRole::GapFill,
+        libvgcode::EGCodeExtrusionRole::Skirt, libvgcode::EGCodeExtrusionRole::SupportMaterial, libvgcode::EGCodeExtrusionRole::SupportMaterialInterface,
+        libvgcode::EGCodeExtrusionRole::WipeTower,
+        // ORCA
+        libvgcode::EGCodeExtrusionRole::BottomSurface, libvgcode::EGCodeExtrusionRole::InternalBridgeInfill, libvgcode::EGCodeExtrusionRole::Brim,
+        libvgcode::EGCodeExtrusionRole::SupportTransition, libvgcode::EGCodeExtrusionRole::Mixed
+    });
+    return { box[0][0], box[0][1], box[0][2], box[1][0], box[1][1], box[1][2] };
+}
+
+std::int64_t shadow_casters_signature(std::uintptr_t viewer, const Bounds& paths_bounds, const Plane& clipping_plane, std::int32_t budget)
+{
+    const libvgcode::Viewer& source = viewer_of(viewer);
+    std::size_t hash = source.get_vertices_count();
+    const libvgcode::Interval& visible = source.get_view_visible_range();
+    const libvgcode::Interval& layers = source.get_layers_view_range();
+    for (std::size_t value : { std::size_t(visible[0]), std::size_t(visible[1]), std::size_t(layers[0]), std::size_t(layers[1]) })
+        hash_combine(hash, value);
+    for (float value : paths_bounds)
+        hash_combine(hash, static_cast<double>(value));
+    hash_combine(hash, source.is_top_layer_only_view_range());
+    for (std::size_t i = 0; i < libvgcode::GCODE_EXTRUSION_ROLES_COUNT; ++i)
+        hash_combine(hash, source.is_extrusion_role_visible(libvgcode::EGCodeExtrusionRole(i)));
+    hash_combine(hash, source.is_option_visible(libvgcode::EOptionType::Travels));
+    hash_combine(hash, source.is_option_visible(libvgcode::EOptionType::Wipes));
+    for (float value : clipping_plane)
+        hash_combine(hash, value);
+    hash_combine(hash, static_cast<int>(budget));
+    return static_cast<std::int64_t>(hash);
+}
+
+// GCodeViewer::render_shadow_casters()
+void render_shadow_casters(std::uintptr_t viewer, const Matrix& view, const Matrix& projection, const Direction& light_position)
+{
+    try {
+        viewer_of(viewer).render_shadow_casters(view, projection, light_position);
+    } catch (const std::exception&) {
+    }
+}
+
+// GCodeViewer::set_shadow_map()
+void set_shadow_map(std::uintptr_t viewer, std::int32_t texture_unit, const Matrix& light_view_projection, float intensity, float texel_size)
+{
+    viewer_of(viewer).set_shadow_map(texture_unit, light_view_projection, intensity, texel_size);
+}
+
+// GCodeViewer::set_tone()
+void set_tone(std::uintptr_t viewer, float exposure, float saturation)
+{
+    viewer_of(viewer).set_tone(exposure, saturation);
+}
+
+// GCodeViewer::set_light_top_dir()
+void set_light_top_dir(std::uintptr_t viewer, const Direction& direction)
+{
+    viewer_of(viewer).set_light_top_dir(direction);
+}
+
+// GCodeViewer::set_gloss()
+void set_gloss(std::uintptr_t viewer, bool gloss)
+{
+    viewer_of(viewer).set_gloss(gloss);
 }
 
 void toggle_extrusion_role_visibility(std::uintptr_t viewer, std::int32_t role)
@@ -279,9 +489,9 @@ Snapshot snapshot(std::uintptr_t viewer)
         }
     }
 
-    // The legend shows a tool's colour opaque, whatever its opacity.
+    // ARGB: the legend shows a translucent filament over a checkerboard (GCodeViewer::shown_filament_color()).
     for (const libvgcode::ColorWithAlpha& color : source.get_tool_colors()) {
-        result.tool_colors.push_back(to_rgb({color[0], color[1], color[2]}));
+        result.tool_colors.push_back(static_cast<std::int32_t>((static_cast<std::uint32_t>(color[3]) << 24) | static_cast<std::uint32_t>(to_rgb({color[0], color[1], color[2]}))));
     }
     for (const std::uint8_t extruder : source.get_used_extruders_ids()) {
         result.used_extruders.push_back(static_cast<std::int32_t>(extruder));

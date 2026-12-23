@@ -60,6 +60,11 @@ final class GlProgram {
         if location >= 0 { glUniform4f(location, x, y, z, w) }
     }
 
+    func setVec3(_ name: String, _ x: Float, _ y: Float, _ z: Float) {
+        let location = location(name)
+        if location >= 0 { glUniform3f(location, x, y, z) }
+    }
+
     func setVec2(_ name: String, _ x: Float, _ y: Float) {
         let location = location(name)
         if location >= 0 { glUniform2f(location, x, y) }
@@ -294,7 +299,7 @@ final class GlOffscreenFrame {
         glBindRenderbuffer(GLenum(GL_RENDERBUFFER), renderbuffers[0])
         glRenderbufferStorageMultisample(GLenum(GL_RENDERBUFFER), GLsizei(samples), GLenum(GL_RGBA8), GLsizei(width), GLsizei(height))
         glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_RENDERBUFFER), renderbuffers[0])
-        // The surface's depth and stencil, which the shadows of the realistic view need.
+        // The surface's depth and stencil, as the canvas asks for them.
         glBindRenderbuffer(GLenum(GL_RENDERBUFFER), renderbuffers[1])
         glRenderbufferStorageMultisample(GLenum(GL_RENDERBUFFER), GLsizei(samples), GLenum(GL_DEPTH24_STENCIL8), GLsizei(width), GLsizei(height))
         glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_DEPTH_STENCIL_ATTACHMENT), GLenum(GL_RENDERBUFFER), renderbuffers[1])

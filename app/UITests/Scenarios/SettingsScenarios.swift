@@ -45,15 +45,18 @@ final class SettingsScenarios: XCTestCase {
         driver.snapshot("44-02-modified")
 
         // Tab::on_value_change(): a layer height of 0 is set to the printer's
-        // smallest, one above its largest asks, and ConfigManipulation sets it
-        // to the largest when the question is ignored.
+        // smallest, one above its largest asks, and stays when the question is
+        // ignored (OrcaSlicer 2.4.2 set it to the largest then).
         driver.setValue("Layer height", "0")
         driver.answer(containing: "Layer height is too small", "OK")
-        XCTAssertEqual(driver.value(of: "Layer height"), "0.08")
+        driver.expectValue(of: "Layer height", "0.08")
         driver.setValue("Layer height", "0.35")
         driver.answer(containing: "Adjust to the set range automatically?", "Ignore", snapshot: "44-03-question")
-        driver.answer(containing: "Too large layer height. Reset to 0.320.", "OK", snapshot: "44-04-too-large")
-        XCTAssertEqual(driver.value(of: "Layer height"), "0.32")
+        driver.expectValue(of: "Layer height", "0.35")
+        driver.setValue("Layer height", "0.36")
+        driver.answer(containing: "Adjust to the set range automatically?", "Adjust")
+        driver.expectValue(of: "Layer height", "0.32")
+        driver.snapshot("44-04-adjusted")
 
         // A tap on the label shows its tooltip: the parameter's name and default.
         driver.tapLabel("Layer height")
@@ -79,7 +82,7 @@ final class SettingsScenarios: XCTestCase {
 
         // Delete, with OrcaSlicer's question: the plate goes back to the system preset.
         driver.tapButton("Delete this preset")
-        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes", snapshot: "44-08-delete")
+        driver.answer(containing: "the selected preset?", "Yes", snapshot: "44-08-delete")
         driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
         XCTAssertEqual(driver.value(of: "Layer height"), "0.2")
     }
@@ -224,7 +227,9 @@ final class SettingsScenarios: XCTestCase {
         let changes = driver.app.navigationBars["Transfer or discard changes"]
         driver.choosePreset("* Generic PLA @System", "Generic PLA-CF @System")
         driver.waitFor(changes)
-        driver.waitFor(driver.app.staticTexts["Setting Overrides • Retraction"])
+        // 2.5.3 lists the changes under their page and group.
+        driver.waitFor(driver.app.staticTexts["Setting Overrides"])
+        XCTAssertTrue(driver.app.staticTexts["Retraction"].exists)
         XCTAssertTrue(driver.app.staticTexts["Length"].exists)
         XCTAssertTrue(driver.button("Save").exists)
         XCTAssertFalse(driver.button("Transfer").exists, "PLA-CF is another type of filament")
@@ -261,7 +266,7 @@ final class SettingsScenarios: XCTestCase {
         // The saved preset goes with OrcaSlicer's question.
         driver.choosePreset("Generic PLA-CF @System", "Generic PLA @System - Copy")
         driver.tapButton("Delete this preset")
-        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes", snapshot: "45-09-delete")
+        driver.answer(containing: "the selected preset?", "Yes", snapshot: "45-09-delete")
         driver.waitFor(driver.button("Generic PLA @System"))
         XCTAssertFalse(driver.button("Generic PLA @System - Copy").exists)
         driver.closePage("Filament")
@@ -450,6 +455,7 @@ final class SettingsScenarios: XCTestCase {
         driver.pressRow("Test cube 20 mm")
         driver.pickMenuItem("Add negative part")
         driver.tap(driver.button("Cube"))
+        driver.app.acceptPrimitiveSize()
         // ObjectList::load_generic_subobject(): the part is named after its shape,
         // and Orca says where the modifier's settings are edited.
         driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
@@ -476,6 +482,7 @@ final class SettingsScenarios: XCTestCase {
         driver.pressRow("Test cube 20 mm")
         driver.pickMenuItem("Add modifier")
         driver.tap(driver.button("Cylinder"))
+        driver.app.acceptPrimitiveSize()
         driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
         let modifier = driver.row("Generic-Cylinder")
         driver.waitFor(modifier)
@@ -643,6 +650,13 @@ final class SettingsScenarios: XCTestCase {
         driver.openPresetPage(0, "Machine")
         driver.search("gcode")
         let printerOption = driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Use 3MF instead of G-code' AND label CONTAINS 'Machine : '")).firstMatch
+        // A tablet's popover over its keyboard shows five of the results, the others as it scrolls.
+        let results = driver.app.buttons.matching(NSPredicate(format: "label CONTAINS 'Machine : '")).firstMatch
+        driver.waitFor(results)
+        let row = results.frame
+        for _ in 0..<8 where !printerOption.exists || !printerOption.isHittable {
+            driver.drag(from: CGPoint(x: row.midX, y: row.minY + 170), to: CGPoint(x: row.midX, y: row.minY + 20))
+        }
         driver.waitFor(printerOption)
         driver.snapshot("54-04-printer-results")
         printerOption.tap()
@@ -734,7 +748,7 @@ final class SettingsScenarios: XCTestCase {
         driver.openSidebar()
         driver.sidebarToTop()
         driver.tapButton("Delete this preset")
-        driver.answer(containing: "Are you sure you want to Delete the selected preset?", "Yes")
+        driver.answer(containing: "the selected preset?", "Yes")
         driver.waitFor(driver.button("0.20mm Standard @MyKlipper"))
     }
 
@@ -801,7 +815,7 @@ struct SettingsScenarioDriver {
     func snapshot(_ name: String) {
         // Sheets and the sidebar animate; the screenshot waits for them to settle.
         Thread.sleep(forTimeInterval: 0.6)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         test.add(attachment)
@@ -823,6 +837,14 @@ struct SettingsScenarioDriver {
     func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         waitFor(element, file: file, line: line)
         tap(at: CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
+    /// A row of a sheet's list below the window's edge, brought up into it.
+    func raise(_ row: XCUIElement) {
+        let height = window.frame.height
+        for _ in 0..<8 where row.frame.maxY > height - 40 {
+            drag(from: CGPoint(x: row.frame.midX, y: height * 0.85), to: CGPoint(x: row.frame.midX, y: height * 0.6))
+        }
     }
 
     func tap(at point: CGPoint) {
@@ -975,7 +997,11 @@ struct SettingsScenarioDriver {
     /// yet, down while it is above. Where the list ends, in view is enough.
     func reveal(_ element: XCUIElement, above limit: CGFloat? = nil, file: StaticString = #filePath, line: UInt = #line) {
         let height = window.frame.height
-        let top: CGFloat = 100
+        // Clear of a page's bar and the tabs under it.
+        let bar = app.navigationBars.firstMatch
+        let barFrame = bar.exists ? bar.frame : .zero
+        let page = barFrame.width >= window.frame.width - 1 && barFrame.minY < 65
+        let top: CGFloat = page ? barFrame.maxY + 44 : 100
         let bottom = limit ?? height - 40
         var downwards = false
         var last: CGRect?
@@ -1049,6 +1075,9 @@ struct SettingsScenarioDriver {
         let edit = app.buttons.matching(NSPredicate(format: "label == 'Click to edit preset'")).element(boundBy: index)
         reveal(edit)
         tap(edit)
+        // With several filaments, which an earlier scenario may leave, the button opens a menu.
+        let item = app.collectionViews.buttons["Edit"].firstMatch
+        if !app.navigationBars[title].waitForExistence(timeout: 3), item.exists { item.tap() }
         waitFor(app.navigationBars[title])
         Thread.sleep(forTimeInterval: 0.5)
     }
@@ -1212,6 +1241,16 @@ struct SettingsScenarioDriver {
         return control(of: label, .textField)?.value
     }
 
+    /// The row's field shows `value`, once the engine has answered.
+    func expectValue(of setting: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        var shown = self.value(of: setting, file: file, line: line)
+        for _ in 0..<20 where shown != value {
+            Thread.sleep(forTimeInterval: 0.5)
+            shown = self.value(of: setting, file: file, line: line)
+        }
+        XCTAssertEqual(shown, value, "“\(setting)”", file: file, line: line)
+    }
+
     /// Taps the end of the field and types `text` in place of what it holds.
     func replaceText(of field: XCUIElement, with text: String) {
         replaceText(at: field.frame, holding: (field.value as? String) ?? "", with: text)
@@ -1221,6 +1260,8 @@ struct SettingsScenarioDriver {
     func replaceText(at frame: CGRect, holding old: String, with text: String) {
         tap(at: CGPoint(x: frame.maxX - 3, y: frame.midY))
         let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true")).firstMatch
+        // A list that has not come to rest takes the first touch to stop.
+        if !focused.waitForExistence(timeout: 3) { tap(at: CGPoint(x: frame.maxX - 3, y: frame.midY)) }
         XCTAssertTrue(focused.waitForExistence(timeout: 5), "The field has no keyboard focus")
         // The keyboard comes up first.
         Thread.sleep(forTimeInterval: 0.8)
@@ -1232,13 +1273,21 @@ struct SettingsScenarioDriver {
 
     /// Closes the system's file picker with its Cancel, once it has come up.
     func closePicker(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let cancel = app.buttons["Cancel"]
+        // The picker of a folder tells its Cancel as an element of no kind, the picker of a file as a button.
+        let cancel = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Cancel'")).firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The file picker did not open", file: file, line: line)
         // The picker's view comes from another process and takes a moment to take taps.
         Thread.sleep(forTimeInterval: 2)
         snapshot(name)
+        // On a phone the picker of a folder shows no Cancel at all in iOS 26: pulled down, it goes.
+        let button = app.buttons["Cancel"].firstMatch
         for _ in 0..<3 where cancel.exists {
-            if cancel.isHittable { cancel.tap() } else { tap(at: CGPoint(x: cancel.frame.midX, y: cancel.frame.midY)) }
+            if button.exists {
+                if button.isHittable { button.tap() } else { tap(at: CGPoint(x: button.frame.midX, y: button.frame.midY)) }
+            } else {
+                let middle = window.frame.midX
+                drag(from: CGPoint(x: middle, y: cancel.frame.midY), to: CGPoint(x: middle, y: window.frame.height - 30), velocity: .fast)
+            }
             if cancel.waitForNonExistence(timeout: 5) { break }
         }
         XCTAssertFalse(cancel.exists, "The file picker stays", file: file, line: line)

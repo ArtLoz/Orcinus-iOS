@@ -282,6 +282,10 @@ public final class SidebarViewModel {
     private let objectColumns: ObjectListColumnsUseCase
     private let canvasRequests: CanvasRequestsUseCase
     private let preferences: AppPreferences
+    /// PrimitiveSizeDialog before a shape is added.
+    private let primitiveSize: PrimitiveSizePrompt?
+    /// A ZIP archive picked with the models, which "Import Zip Archive" previews.
+    private let openFiles: OpenFilesUseCase?
 
     private let viewModelScope = AppScope()
 
@@ -371,7 +375,9 @@ public final class SidebarViewModel {
         pickListItem: PickListItemUseCase,
         objectColumns: ObjectListColumnsUseCase,
         canvasRequests: CanvasRequestsUseCase,
-        preferences: AppPreferences
+        preferences: AppPreferences,
+        primitiveSize: PrimitiveSizePrompt? = nil,
+        openFiles: OpenFilesUseCase? = nil
     ) {
         self.selectPreset = selectPreset
         self.plateFilaments = plateFilaments
@@ -452,6 +458,8 @@ public final class SidebarViewModel {
         self.objectColumns = objectColumns
         self.canvasRequests = canvasRequests
         self.preferences = preferences
+        self.primitiveSize = primitiveSize
+        self.openFiles = openFiles
         canvas = preferences.canvas.value
         filamentsPreferredCount = AppConfigKeys.filamentsAreaPreferredCount(value: nil)
         let plate = observePlate()
@@ -580,11 +588,26 @@ public final class SidebarViewModel {
     public func setPlateName(_ index: Int, _ name: String) { renamePlate(index, name) }
 
     /// The menu's Add Primitive, Add Handy models and Add Models.
-    public func addShape(_ shape: String, _ name: String) { addPrimitive(shape, name) }
+    /// ObjectList::load_shape_object(): the shape at the size asked for, none when the dialog is cancelled.
+    public func addShape(_ shape: String, _ name: String) {
+        let primitiveSize = self.primitiveSize
+        let addPrimitive = self.addPrimitive
+        viewModelScope.launch { @MainActor in
+            var size: [Double] = []
+            if let primitiveSize {
+                guard let asked = await primitiveSize.size(shape) else { return }
+                size = asked
+            }
+            if Task.isCancelled { return }
+            addPrimitive(shape, name, size)
+        }
+    }
 
     public func addHandyModel(_ model: HandyModel) { addModelToPlate.handy(model) }
 
-    public func addModels(_ documents: [ExternalDocumentReference]) { addModelToPlate(documents) }
+    public func addModels(_ documents: [ExternalDocumentReference]) {
+        if let openFiles { openFiles.addModels(documents) } else { addModelToPlate(documents) }
+    }
 
     /// Plater::new_project()
     public func newProject() { projectLifecycle.newProject() }
@@ -730,6 +753,7 @@ public final class SidebarViewModel {
             },
             pasteProcessSettings: { pasteSettings.selected() },
             changeType: { changeVolumeType.all(plateState.value.selectedParts(), $0) },
+            setPreciseSeamType: { changeVolumeType.all(plateState.value.selectedParts(), $0, preserveSubtype: false) },
             setFilament: { setExtruder.selected($0) }
         )
     }
@@ -769,6 +793,13 @@ public final class SidebarViewModel {
 
     public func chooseBedType(_ value: String) { selectPreset.selectBedType(value) }
 
+    /// The sidebar's extruder cards: a dual card's diameter, a card's flow, a dual card's AMS.
+    public func chooseExtruderDiameter(_ extruder: Int, _ diameter: String) { selectPreset.selectExtruderDiameter(extruder, diameter) }
+
+    public func chooseNozzleVolumeType(_ extruder: Int, _ volumeType: Int) { selectPreset.selectNozzleVolumeType(extruder, volumeType) }
+
+    public func setAmsCount(_ extruder: Int, _ ams4: Int, _ ams1: Int) { selectPreset.setAmsCount(extruder, ams4, ams1) }
+
     public func chooseSettingsScope(_ scope: SettingsScope) { setSettingsScope(scope) }
 
     /// The filaments of the plate, as OrcaSlicer's sidebar keeps them.
@@ -784,7 +815,35 @@ public final class SidebarViewModel {
 
     public func selectFilament(_ index: Int, _ name: ProfileId) { plateFilaments.select(index, name) }
 
-    public func setFilamentColor(_ index: Int, _ color: String) { plateFilaments.setColor(index, color) }
+    public func setFilamentColor(_ index: Int, _ colors: [String], _ gradient: Bool) { plateFilaments.setColor(index, colors, gradient) }
+
+    /// The mixed filaments of the plate (Sidebar::add_mixed_filament() and the rest).
+    public func addMixedFilament(_ mix: MixedFilament) { plateFilaments.addMixed(mix) }
+
+    public func editMixedFilament(_ slot: Int, _ mix: MixedFilament) { plateFilaments.editMixed(slot, mix) }
+
+    public func removeAllMixedFilaments() { plateFilaments.removeAllMixed() }
+
+    public func previewMixedFilament(_ mix: MixedFilament) async -> MixedFilamentPreview? { await plateFilaments.preview(mix) }
+
+    /// ColorDecomposeDialog of the filament at [slot], for [preferredType].
+    public func colorDecomposition(_ slot: Int, _ preferredType: String) async -> ColorDecomposition? {
+        await plateFilaments.decomposition(slot, preferredType)
+    }
+
+    /// FilamentPickerDialog's official colours of the filament at [index].
+    public func filamentColorCodes(_ index: Int) async -> FilamentColorCodes? { await plateFilaments.colorCodes(index) }
+
+    /// Sidebar::decompose_filament_color() after the dialog's OK.
+    public func decomposeColor(_ result: ColorDecomposeResult) { plateFilaments.decompose(result) }
+
+    /// confirm_create_decompose_missing_components()'s "Don't show again", once ticked.
+    public func decomposeTipOff() -> Bool { preferences[AppConfigKeys.notShowColorDecomposeMissingComponentTip] == "1" }
+
+    public func turnDecomposeTipOff() {
+        let preferences = self.preferences
+        viewModelScope.launch { @MainActor in await preferences.set(AppConfigKeys.notShowColorDecomposeMissingComponentTip, "1") }
+    }
 
     /// WipingDialog: the flushing volumes of the plate and what the sheet writes back.
     public func describeFlushVolumes() async -> FlushVolumesOutcome { await describeFlush() }
@@ -986,6 +1045,9 @@ public final class SidebarViewModel {
     /// "Change type" of a volume.
     public func setVolumeType(_ id: ObjectPartId, _ type: VolumeType) { changeVolumeType(id, type) }
 
+    /// "Precise Seam Type" of a Precise Seam modifier: the subtype as picked.
+    public func setPreciseSeamType(_ id: ObjectPartId, _ type: VolumeType) { changeVolumeType(id, type, preserveSubtype: false) }
+
     /// "Replace all with 3D files" from the folder the user picked.
     public func replaceAllVolumes(_ copy: PlateInstanceId, _ folder: ExternalDocumentReference) { replaceAllVolumesUseCase(copy, folder) }
 
@@ -1053,7 +1115,20 @@ public final class SidebarViewModel {
     /// The object menu's commands that change meshes.
     public func editObject(_ mesh: ScenePath, _ edit: ObjectEdit, _ volume: Int?) { editPlateObject(mesh, edit, volume) }
 
-    public func addPart(_ mesh: ScenePath, _ shape: String, _ type: VolumeType, _ name: String) { addObjectPart(mesh, shape, type, name) }
+    /// ObjectList::load_generic_subobject(): the shape at the size asked for, none when the dialog is cancelled.
+    public func addPart(_ mesh: ScenePath, _ shape: String, _ type: VolumeType, _ name: String) {
+        let primitiveSize = self.primitiveSize
+        let addObjectPart = self.addObjectPart
+        viewModelScope.launch { @MainActor in
+            var size: [Double] = []
+            if let primitiveSize {
+                guard let asked = await primitiveSize.size(shape) else { return }
+                size = asked
+            }
+            if Task.isCancelled { return }
+            addObjectPart(mesh, shape, type, name, size)
+        }
+    }
 
     /// ObjectList::load_subobject() of the documents the file picker gave.
     public func loadPart(_ mesh: ScenePath, _ type: VolumeType, _ documents: [ExternalDocumentReference]) {
@@ -1077,9 +1152,9 @@ public final class SidebarViewModel {
 
     public func deleteObject(_ mesh: ScenePath) { deletePlateObject(mesh) }
 
-    public func resolvePresetChange(_ action: PresetChangeAction) { selectPreset.resolve(action) }
+    public func resolvePresetChange(_ action: PresetChangeAction, _ unticked: [String]) { selectPreset.resolve(action, unticked) }
 
-    public func savePresetChange(_ save: PresetSave) { selectPreset.save(save) }
+    public func savePresetChange(_ save: PresetSave, _ unticked: [String]) { selectPreset.save(save, unticked) }
 
     public func cancelPresetChange() { selectPreset.cancelPresetChange() }
 
@@ -1260,6 +1335,9 @@ public final class SidebarViewModel {
 
     /// BedShapeDialog: the printable area of the edited printer, and the shape it is set to.
     public func bedShape() async -> BedShapeOutcome { await settingsTabs.bedShape() }
+
+    /// Tab::m_extruder_sync's button: what its dialog offers.
+    public func extruderSync(_ kind: PresetKind) async -> ExtruderSyncOutcome { await settingsTabs.extruderSync(kind) }
 
     public func setBedShape(_ shape: BedShape) async { await setBedShapeUseCase(shape) }
 

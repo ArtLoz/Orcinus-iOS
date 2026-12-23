@@ -6,6 +6,17 @@ import Foundation
 import OpenGLES
 import Synchronization
 
+/// The rotation that turns [from] onto [to], as Bed3D::render_gravity_arrow()
+/// builds it (rotation axis = cross(from, to), angle = acos(dot(from, to))).
+private func rotationBetween(_ from: Vec3, _ to: Vec3) -> Quaternion {
+    let target = to.normalized()
+    let dot = from.dot(target)
+    // Nearly opposite -- rotate 180 degrees around X
+    if dot < -0.9999 { return Quaternion.angleAxis(Double.pi, Vec3.unitX) }
+    if dot < 0.9999 { return Quaternion.angleAxis(acos(min(max(dot, -1.0), 1.0)), from.cross(target).normalized()) }
+    return Quaternion(w: 1.0, x: 0.0, y: 0.0, z: 0.0)
+}
+
 /// What one frame shows from where: computed on the main thread from the camera.
 
 /// Marker::init()'s colour alpha and m_model_z_offset.
@@ -47,16 +58,24 @@ final class SceneFrame: @unchecked Sendable {
     let overhangNormalZ: Float?
     /// The canvas's "Outline" (show_outline): the selected volumes are drawn with their silhouettes.
     let outline: Bool
+    /// GLCanvas3D::_is_realistic_view_enabled(): the realistic view, which casts
+    /// the shadows of [shadows] and lights the scene by their light, and in
+    /// which a translucent filament catches a highlight (translucent_gloss).
+    let realistic: Bool
     /// The realistic view with "Phong shading" (opengl_realistic_mode and opengl_realistic_phong): the volumes take the phong shader.
     let phong: Bool
-    /// The realistic view with "Shadows" (opengl_phong_basic_plate_shadows) on the Prepare page: the objects cast shadows on the plate.
-    let shadows: Bool
+    /// "Shadows" (opengl_realistic_shadows, GLCanvas3D::_shadow_mode()), which the realistic view alone applies.
+    let shadows: ShadowMode
     /// The sequential printing's clearances while the plate's validation fails (GLCanvas3D::_render_sequential_clearance()).
     let clearance: SceneClearance?
     /// The height range the object list edits (Selection::render_sidebar_layers_hints()).
     let layerRangeHint: LayerRangeHint?
-    /// The realistic view with "SSAO ambient occlusion" (opengl_phong_ssao): the frame goes through the SSAO pass.
+    /// The realistic view with "SSAO ambient occlusion" (GLCanvas3D::_is_ssao_enabled()): the frame goes through the SSAO pass.
     let ssao: Bool
+    /// opengl_phong_ssao as it is, whatever the view: the objects' shaders' enable_ssao.
+    let ssaoSetting: Bool
+    /// The realistic view with "Glossy toolpaths" (opengl_realistic_gloss): GCodeViewer::set_gloss().
+    let gloss: Bool
     /// The cut gizmo's colour clip plane (GLVolumeCollection::set_color_clip_plane):
     /// -normal and offset; the objects are drawn in the colour of the upper part
     /// above it and of the lower part below it. Null while no cut is open.
@@ -98,6 +117,12 @@ final class SceneFrame: @unchecked Sendable {
     let bedType: String?
     /// _render_platelist()'s render_cali: the 3D view shows the calibration lines, the preview does not.
     let calibrationLogo: Bool
+    /// GLCanvas3D::_is_xray_view_active(): the canvas menu's "X-Ray" draws the
+    /// volumes see-through in one pass instead of shaded, outside the preview
+    /// and while neither a painting tool nor the variable layer height draws them.
+    let xray: Bool
+    /// CenterOfMass::render(): the center of mass markers, in the order they are drawn; none while they hide.
+    let centerOfMass: [SceneMassMarker]
 
     init(
         view: Affine3,
@@ -117,11 +142,14 @@ final class SceneFrame: @unchecked Sendable {
         slopeNormalZ: Float? = nil,
         overhangNormalZ: Float? = nil,
         outline: Bool = false,
+        realistic: Bool = false,
         phong: Bool = false,
-        shadows: Bool = false,
+        shadows: ShadowMode = .off,
         clearance: SceneClearance? = nil,
         layerRangeHint: LayerRangeHint? = nil,
         ssao: Bool = false,
+        ssaoSetting: Bool = false,
+        gloss: Bool = false,
         colorClipPlane: [Float]? = nil,
         colorClipColors: [[Float]] = [[0, 1, 1, 1], [1, 0, 1, 1]],
         clippingPlane: [Float]? = nil,
@@ -138,7 +166,9 @@ final class SceneFrame: @unchecked Sendable {
         selectionBrackets: [SelectionBracket] = [],
         heightLimits: ExtruderClearance? = nil,
         bedType: String? = nil,
-        calibrationLogo: Bool = false
+        calibrationLogo: Bool = false,
+        xray: Bool = false,
+        centerOfMass: [SceneMassMarker] = []
     ) {
         self.view = view
         self.projection = projection
@@ -157,11 +187,14 @@ final class SceneFrame: @unchecked Sendable {
         self.slopeNormalZ = slopeNormalZ
         self.overhangNormalZ = overhangNormalZ
         self.outline = outline
+        self.realistic = realistic
         self.phong = phong
         self.shadows = shadows
         self.clearance = clearance
         self.layerRangeHint = layerRangeHint
         self.ssao = ssao
+        self.ssaoSetting = ssaoSetting
+        self.gloss = gloss
         self.colorClipPlane = colorClipPlane
         self.colorClipColors = colorClipColors
         self.clippingPlane = clippingPlane
@@ -179,6 +212,25 @@ final class SceneFrame: @unchecked Sendable {
         self.heightLimits = heightLimits
         self.bedType = bedType
         self.calibrationLogo = calibrationLogo
+        self.xray = xray
+        self.centerOfMass = centerOfMass
+    }
+}
+
+/// A center of mass marker as CenterOfMass::render() draws it: a sphere at
+/// [center] of [radius] in the world, as large on the screen whatever the
+/// zoom, in the colours of its [kind], [alpha] opaque.
+final class SceneMassMarker: @unchecked Sendable {
+    let center: Vec3
+    let kind: CenterOfMassKind
+    let radius: Double
+    let alpha: Float
+
+    init(center: Vec3, kind: CenterOfMassKind, radius: Double, alpha: Float = 1) {
+        self.center = center
+        self.kind = kind
+        self.radius = radius
+        self.alpha = alpha
     }
 }
 
@@ -232,11 +284,14 @@ final class ScenePlates: @unchecked Sendable {
     let origins: [Vec3]
     let current: Int
     let names: [String]
+    /// The IDEX/IQEX mode every plate prints in (PartPlate::get_effective_imex_mode()), whose zones it shows.
+    let imexModes: [String]
 
-    init(origins: [Vec3], current: Int, names: [String] = []) {
+    init(origins: [Vec3], current: Int, names: [String] = [], imexModes: [String] = []) {
         self.origins = origins
         self.current = current
         self.names = names
+        self.imexModes = imexModes
     }
 
     var currentOrigin: Vec3 {
@@ -288,14 +343,32 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     /// GCodeViewer::SequentialView::Marker: the hotend's mesh, on the GPU, and where it stands.
     private var pendingMarkerMesh: MeshData?
     private var pendingMarkerPosition: Vec3?
+    private var pendingImexMarkers: ImexMarkers?
+    private var pendingMarkerAxis: Vec3?
     private var markerChanged = false
     private var gpuMarker: (MeshData, GlVertexArray)?
     private var markerPosition: Vec3?
+    /// Marker::m_nozzle_axis: the nozzle's direction, tilted in a belt print's designed view; null for straight down.
+    private var markerAxis: Vec3?
+    /// GCodeViewer::m_imex_secondary_markers and the toolhead boxes: the carriages of the current plate's mode.
+    private var imexMarkers: ImexMarkers?
+
+    /// PartPlate::get_imex_ghost_volumes() of the current plate; null for none.
+    // @Volatile
+    private let imexGhosts = Mutex<SceneImexGhosts?>(nil)
+
+    /// The plates' collision volume previews beside their geometry; null for none.
+    // @Volatile
+    private let exclusion = Mutex<PlateExclusion?>(nil)
+    /// PartPlate::m_exclusion_volume_intersection_triangles of every plate on the GPU, with the triangles they were made of.
+    private var intersectionArray: ([Vector3], GlVertexArray)?
     /// Selection::m_box of every bracket drawn in the last frame, by its box and auto drop.
     private var bracketArrays: [BracketKey: GlVertexArray] = [:]
     private var grabberCone: GlVertexArray?
     private var grabberCube: GlVertexArray?
     private var grabberSphere: GlVertexArray?
+    /// CenterOfMass::m_octants: the marker's two sets of alternating octants.
+    private var massOctants: [GlVertexArray]?
     /// The cut gizmo's connector shapes, by mesh file.
     private var gizmoMeshes: [String: (MeshData, GlVertexArray)] = [:]
     /// The build volume of the current plate while the objects are drawn.
@@ -346,6 +419,18 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     private var clearanceArrays: (SceneClearance, [GlVertexArray])?
     /// GLCanvas3D::m_plate_shadow_mask, with the build volume it was made for (m_plate_shadow_mask_key).
     private var shadowMask: (PrintVolume, GlVertexArray)?
+    /// GLCanvas3D::m_shadow_map_texture_id, m_shadow_map_fbo and m_shadow_map_size: the realistic view's depth shadow map.
+    private var shadowMapTexture: GLuint = 0
+    private var shadowMapFramebuffer: GLuint = 0
+    private var shadowMapSize = 0
+    /// m_shadow_map_valid: the map holds this frame's casters.
+    private var shadowMapValid = false
+    /// m_shadow_map_key: the casters and the light's frustum a static light's map was drawn for, 0 for none.
+    private var shadowMapKey: Int64 = 0
+    /// m_shadow_light_vp: the light's projection times its view, column-major.
+    private var shadowLightVp = PlateRenderer.identity
+    /// m_shadow_plate_bounds: the plate area a shadow can reach, min x, min y, max x, max y.
+    private var shadowPlateBounds: [Float] = [0, 0, 0, 0]
     /// LayersEditing::m_layers_texture and m_z_texture_id, with what it was generated from.
     private var layerTexture: LayerHeightTexture?
     private var layerTextureId: GLuint = 0
@@ -354,6 +439,8 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     private var layerBar: ([Float], GlVertexArray)?
     /// GLVolume::m_sinking_contours of the volumes by copy and mesh.
     private var sinkingContours: [VolumeKey: SinkingContour] = [:]
+    /// GLGizmoTextureDisplacement's views of the part it textures, its selected islands and its seams.
+    private let textureViews: TextureViewRenderer
 
     /// iOS: the view has no surface before its first frame, whose size
     /// onSurfaceChanged() takes; GLSurfaceView calls it after every new context.
@@ -392,6 +479,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     /// `assets`: the bundle of the shaders, Android's AssetManager.
     init(assets: Bundle = .module) {
         self.assets = assets
+        textureViews = TextureViewRenderer(assets)
     }
 
     func setBed(_ bed: SceneBed?) {
@@ -422,12 +510,22 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         }
     }
 
-    func setToolMarker(_ mesh: MeshData?, _ position: Vec3?) {
+    func setToolMarker(_ mesh: MeshData?, _ position: Vec3?, _ imex: ImexMarkers? = nil, _ axis: Vec3? = nil) {
         lock.withLock {
             pendingMarkerMesh = mesh
             pendingMarkerPosition = position
+            pendingImexMarkers = imex
+            pendingMarkerAxis = axis
             markerChanged = true
         }
+    }
+
+    func setImexGhosts(_ ghosts: SceneImexGhosts?) {
+        imexGhosts.withLock { $0 = ghosts }
+    }
+
+    func setExclusion(_ exclusion: PlateExclusion?) {
+        self.exclusion.withLock { $0 = exclusion }
     }
 
     /// Frees the layers once the GL thread has ended: the context and its objects went with it.
@@ -440,6 +538,12 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
 
     func setFrame(_ frame: SceneFrame) {
         self.frame.withLock { $0 = frame }
+    }
+
+    /// The texture tool's view of the part it textures, and the view's file as it was read.
+    func setTextureView(_ view: TextureView?, _ loaded: LoadedTextureView?) {
+        textureViews.view = view
+        textureViews.loaded = loaded
     }
 
     func setPlates(_ plates: ScenePlates) {
@@ -466,17 +570,25 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         grabberCone = nil
         grabberCube = nil
         grabberSphere = nil
+        massOctants = nil
         gizmoMeshes.removeAll()
         labelTextures.removeAll()
         offscreen = nil
         outlineDepth = nil
         screenQuadArray = nil
         shadowMask = nil
+        shadowMapTexture = 0
+        shadowMapFramebuffer = 0
+        shadowMapSize = 0
+        shadowMapValid = false
+        shadowMapKey = 0
         clearanceArrays = nil
+        intersectionArray = nil
         layerTextureId = 0
         layerTextureOf = nil
         layerBar = nil
         sinkingContours.removeAll()
+        textureViews.onContextCreated()
         // iOS: the surface's samples are read in onSurfaceChanged(), once its framebuffer is there.
         surfacePending = true
         lock.withLock {
@@ -526,6 +638,10 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         target?.bind()
         if let layerEditing = frame.layerEditing { updateLayerTexture(layerEditing) }
         renderScene(programs, frame)
+        if target == nil {
+            renderTranslucent(programs, frame)
+            renderCenterOfMass(programs.gouraudLight, frame)
+        }
         if let target {
             // GLCanvas3D::render(): the SSAO pass, then the FXAA pass.
             if frame.ssao {
@@ -533,12 +649,59 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                 target.bind()
                 renderSsao(programs, frame, target)
             }
+            renderTranslucent(programs, frame)
+            // After the occlusion pass, which would shade it as the surface behind it.
+            renderCenterOfMass(programs.gouraudLight, frame)
             target.resolve()
             if fxaa { renderFxaa(programs.fxaa, target) } else { renderFrame(programs.flatTexture, target) }
         }
         // GLCanvas3D::_render_overlays(): the variable layer height's bar.
         if let layerEditing = frame.layerEditing { renderLayerBar(programs.variableLayerHeight, layerEditing) }
         measureFps()
+    }
+
+    /// GLCanvas3D::_render_gcode_translucent(), after the SSAO pass: what the
+    /// layer left see-through, then the tool marker, which renderScene() leaves
+    /// for after it, as its depth would hide what is behind it
+    /// (GCodeViewer::render_translucent_toolpaths()), with the shadow map
+    /// bound as for the opaque toolpaths.
+    private func renderTranslucent(_ programs: Programs, _ frame: SceneFrame) {
+        guard let layer, layer.hasTranslucent() else { return }
+        _ = bindShadowMap(true)
+        layer.drawTranslucent(frame.view.toFloatArray(), frame.projection)
+        renderToolMarker(programs.gouraudLight, frame)
+        _ = bindShadowMap(false)
+    }
+
+    /// GLCanvas3D::CenterOfMass::render(): every marker a sphere of alternating
+    /// octants in its kind's two colours, seen through the object it lies in;
+    /// culling keeps the sphere's far half behind its near one.
+    private func renderCenterOfMass(_ light: GlProgram, _ frame: SceneFrame) {
+        if frame.centerOfMass.isEmpty { return }
+        let octants = massOctants ?? CenterOfMass.octants().map(PlateRenderer.meshArray)
+        massOctants = octants
+        glDisable(GLenum(GL_DEPTH_TEST))
+        glEnable(GLenum(GL_CULL_FACE))
+        glCullFace(GLenum(GL_BACK))
+        light.use()
+        light.setMatrix4("projection_matrix", frame.projection)
+        light.setMatrix3("view_normal_matrix", frame.view.linearToFloatArray())
+        light.setFloat("emission_factor", CenterOfMass.emission)
+        // The preview's faded markers of the finished print blend over what is behind them.
+        glEnable(GLenum(GL_BLEND))
+        glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
+        for marker in frame.centerOfMass {
+            let world = Affine3.assemble(marker.center, Vec3.zero, Vec3(x: marker.radius, y: marker.radius, z: marker.radius))
+            light.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
+            for (index, octant) in octants.enumerated() {
+                let color = CenterOfMass.colors[marker.kind.ordinal][index]
+                light.setVec4("uniform_color", color.red, color.green, color.blue, marker.alpha)
+                octant.draw()
+            }
+        }
+        light.setFloat("emission_factor", 0)
+        glDisable(GLenum(GL_BLEND))
+        glDisable(GLenum(GL_CULL_FACE))
     }
 
     /// The frame drawn off screen at the view's size, made again when the view changes size.
@@ -570,33 +733,11 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     }
 
     /// GLCanvas3D::_render_ssao_pass(): the frame's colour and depth as they
-    /// are, the stencil marking the plate where it is seen, and the frame
-    /// drawn again through the ssao shader everywhere else.
+    /// are, and the frame drawn again through the ssao shader, which finds the
+    /// surfaces' normals from the depth.
     private func renderSsao(_ programs: Programs, _ frame: SceneFrame, _ target: GlOffscreenFrame) {
-        glDisable(GLenum(GL_BLEND))
-        // Build stencil mask for bed/plate and apply SSAO only outside this mask.
-        glEnable(GLenum(GL_STENCIL_TEST))
-        glStencilMask(0xFF)
-        glClearStencil(0)
-        glClear(GLbitfield(GL_STENCIL_BUFFER_BIT))
-        glStencilFunc(GLenum(GL_ALWAYS), 1, 0xFF)
-        glStencilOp(GLenum(GL_KEEP), GLenum(GL_KEEP), GLenum(GL_REPLACE))
-        // Mark only visible plate pixels (do not exclude objects in front of plate).
-        glEnable(GLenum(GL_DEPTH_TEST))
-        glDepthMask(GLboolean(GL_FALSE))
-        glDepthFunc(GLenum(GL_LEQUAL))
-        glColorMask(GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE))
-        if let mask = plateMask() {
-            programs.flat.use()
-            programs.flat.setMatrix4("projection_matrix", frame.projection)
-            programs.flat.setMatrix4("view_model_matrix", frame.view.toFloatArray())
-            mask.draw()
-        }
-        glColorMask(GLboolean(GL_TRUE), GLboolean(GL_TRUE), GLboolean(GL_TRUE), GLboolean(GL_TRUE))
         glDisable(GLenum(GL_DEPTH_TEST))
-        glStencilMask(0x00)
-        glStencilFunc(GLenum(GL_NOTEQUAL), 1, 0xFF)
-        glStencilOp(GLenum(GL_KEEP), GLenum(GL_KEEP), GLenum(GL_KEEP))
+        glDisable(GLenum(GL_BLEND))
 
         let program = programs.ssao
         program.use()
@@ -605,8 +746,15 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         program.setInt("color_texture", 0)
         program.setInt("depth_texture", 1)
         program.setVec2("inv_tex_size", 1 / Float(target.width), 1 / Float(target.height))
-        program.setFloat("z_near", frame.nearZ)
         program.setFloat("z_far", frame.farZ)
+        // The shader reconstructs the surface normal from the depth buffer, there being no normal
+        // target to read: it unprojects a pixel back into view space, then measures the result
+        // against world +Z expressed in view space to tell a top surface from a wall.
+        if let inverse = Matrix4.inverse(frame.projection.map { Double($0) }) {
+            program.setMatrix4("inv_projection_matrix", inverse.map { Float($0) })
+        }
+        let upView = Vec3(x: frame.view[0, 2], y: frame.view[1, 2], z: frame.view[2, 2]).normalized()
+        program.setVec3("up_view", Float(upView.x), Float(upView.y), Float(upView.z))
         glActiveTexture(GLenum(GL_TEXTURE0))
         glBindTexture(GLenum(GL_TEXTURE_2D), target.texture)
         glActiveTexture(GLenum(GL_TEXTURE1))
@@ -615,11 +763,6 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
         glActiveTexture(GLenum(GL_TEXTURE0))
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
-
-        glDisable(GLenum(GL_STENCIL_TEST))
-        glStencilMask(0xFF)
-        glDepthMask(GLboolean(GL_TRUE))
-        glDepthFunc(GLenum(GL_LESS))
     }
 
     /// The frame drawn off screen, put on the view as it is when no FXAA pass draws it.
@@ -637,13 +780,10 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         glBindTexture(GLenum(GL_TEXTURE_2D), 0)
     }
 
-    /// The current plate's build volume at z = 0, which the shadows and the
-    /// SSAO pass mark in the stencil (m_plate_shadow_mask, made again for
-    /// another build volume as its key tells).
-
-    /// _render_cast_shadows_on_plate()'s mask of the plate: the build volume's
-    /// rectangle, or its circle as a fan of 64 triangles; no mask, and so no
-    /// shadow, for another shape.
+    /// _render_shadows()' mask of the plate (m_plate_shadow_mask, made again
+    /// for another build volume as m_plate_shadow_mask_key tells): the current
+    /// plate's build volume at z = 0, its rectangle, or its circle as a fan of
+    /// 64 triangles; no mask, and so no shadow on the plate, for another shape.
     private func plateMask() -> GlVertexArray? {
         guard let volume = currentPrintVolume() else { return nil }
         if let shadowMask, shadowMask.0 == volume { return shadowMask.1 }
@@ -723,6 +863,11 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         // GLCanvas3D::_render_background() draws one colour for the 3D view.
         glClearColor(frame.background[0], frame.background[1], frame.background[2], frame.background[3])
         glClear(GLbitfield(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT))
+        // GLCanvas3D::_render_scene(): the shadow map is invalidated each frame; the 3D view and
+        // the preview rebuild it, so the assembly view never samples a stale map.
+        shadowMapValid = false
+        // The toolpaths the shadow pass casts are those the layer then draws.
+        layer?.prepare(frame.view.toFloatArray(), frame.projection)
 
         let bottom = !frame.lookingDownward
         let plates = self.plates.withLock { $0 }
@@ -739,18 +884,26 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                     renderDefaultBed(programs.flat, bed, frame, plates.currentOrigin)
                 }
             }
+            renderGravityArrow(programs.flat, bed, frame)
             // PartPlateList::render()
             for (index, origin) in plates.origins.enumerated() {
-                renderPlate(programs, bed, frame, bottom, origin, index, selected: index == plates.current, name: plates.names.getOrNull(index))
+                renderPlate(
+                    programs, bed, frame, bottom, origin, index,
+                    selected: index == plates.current,
+                    name: plates.names.getOrNull(index),
+                    imexMode: plates.imexModes.getOrNull(index)
+                )
             }
             glDisable(GLenum(GL_DEPTH_TEST))
         }
-        if frame.shadows { renderCastShadows(programs.flat, frame) }
+        // GLCanvas3D::_render_scene(): the shadows after the plates, in the 3D view and the preview alone.
+        if !frame.assembly { renderShadows(programs, frame) }
         // GLCanvas3D::_render() for the preview: the G-code after the bed,
         // GCodeViewer::render() drawing its shells before the toolpaths.
         renderShells(programs.gouraudLight, frame)
-        layer?.draw(frame.view.toFloatArray(), frame.projection)
-        renderToolMarker(programs.gouraudLight, frame)
+        renderGcode(frame)
+        // GCodeViewer::render(): the marker writes depth, which would hide the translucent toolpaths behind it.
+        if layer?.hasTranslucent() != true { renderToolMarker(programs.gouraudLight, frame) }
         // GLCanvas3D::_render_objects(): "phong" in the realistic view with Phong shading, "gouraud" otherwise.
         renderObjects(frame.phong ? programs.phong : programs.gouraud, frame)
         if let section = frame.section {
@@ -762,7 +915,11 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             drawFace(programs.flat, GizmoFace(section, assemblySectionColor))
             glDisable(GLenum(GL_DEPTH_TEST))
         }
+        // GLGizmoTextureDisplacement::render_painter_gizmo(): the shaded view or the checker, the islands
+        // selected in the UV editor, then the wireframe, then the seams.
+        textureViews.renderSurface(frame, objects, programs.flat)
         renderWireframes(programs.flat, frame)
+        textureViews.renderSeams(frame, objects, programs.flat, lineWidth)
         renderSelection(programs.flat, frame)
         if let clearance = frame.clearance { renderClearance(programs.flat, clearance, frame) }
         // _render_selection_sidebar_hints(): before the gizmos, which may clear the depth.
@@ -808,6 +965,8 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         if markerChanged {
             newMarker = pendingMarkerMesh
             markerPosition = pendingMarkerPosition
+            imexMarkers = pendingImexMarkers
+            markerAxis = pendingMarkerAxis
             markerChanged = false
         }
         bed = bedChanged ? pendingBed : nil
@@ -868,19 +1027,22 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         }
     }
 
-    /// GCodeViewer::SequentialView::Marker::render(): the hotend in white at
-    /// half alpha with gouraud_light, blended, turned upside down and lifted by
-    /// its height and m_model_z_offset over the current vertex.
+    /// GCodeViewer::render_markers(): the hotend (SequentialView::Marker::render())
+    /// in white at half alpha with gouraud_light, blended, turned upside down and
+    /// lifted by its height and m_model_z_offset over the current vertex. While
+    /// the current plate prints in a parallel IDEX/IQEX mode the hotend is the
+    /// primary carriage's, a marker of each secondary carriage stands where the
+    /// plan puts it, each in its carriage's colour, and the toolhead boxes
+    /// follow them.
     private func renderToolMarker(_ light: GlProgram, _ frame: SceneFrame) {
         guard let marker = gpuMarker else { return }
         let (mesh, array) = marker
         guard let position = markerPosition else { return }
+        let imex = imexMarkers.flatMap { $0.plan.carriages.isEmpty ? nil : $0 }
+        // The carriage positions: the primary at the current vertex, the secondaries from it.
+        let origin = plates.withLock { $0 }.currentOrigin
+        let carriages = [position] + (imex?.plan.carriages ?? []).map { $0.positionFrom(position, origin) }
         let height = mesh.bounds.max.z - mesh.bounds.min.z
-        let world = Affine3.assemble(
-            Vec3(x: position.x, y: position.y, z: position.z + markerZOffset + height),
-            Vec3(x: Double.pi, y: 0.0, z: 0.0),
-            Vec3(x: 1.0, y: 1.0, z: 1.0)
-        )
         glEnable(GLenum(GL_DEPTH_TEST))
         glEnable(GLenum(GL_CULL_FACE))
         glCullFace(GLenum(GL_BACK))
@@ -889,12 +1051,57 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         light.use()
         light.setFloat("emission_factor", 0)
         light.setMatrix4("projection_matrix", frame.projection)
-        light.setVec4("uniform_color", 1, 1, 1, markerAlpha)
-        light.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
-        light.setMatrix3("view_normal_matrix", normalMatrix(frame.view, world))
-        array.draw()
-        glDisable(GLenum(GL_BLEND))
+        // ORCA Tilt the model around the nozzle tip: the nozzle axis of a belt print's designed view.
+        let tilt = markerAxis.map { axis in rotationBetween(Vec3.unitZ, axis) }
+        for (index, at) in carriages.enumerated() {
+            // Marker::default_color() when no parallel mode is active.
+            let color = imex?.colors.getOrNull(index) ?? ColorRgba(red: 1, green: 1, blue: 1, alpha: markerAlpha)
+            let world: Affine3
+            if let tilt {
+                world = Affine3.fromPositionOrientation(at, tilt) * Affine3.assemble(
+                    Vec3(x: 0.0, y: 0.0, z: markerZOffset + height),
+                    Vec3(x: Double.pi, y: 0.0, z: 0.0),
+                    Vec3(x: 1.0, y: 1.0, z: 1.0)
+                )
+            } else {
+                world = Affine3.assemble(
+                    Vec3(x: at.x, y: at.y, z: at.z + markerZOffset + height),
+                    Vec3(x: Double.pi, y: 0.0, z: 0.0),
+                    Vec3(x: 1.0, y: 1.0, z: 1.0)
+                )
+            }
+            light.setVec4("uniform_color", color.red, color.green, color.blue, color.alpha)
+            light.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
+            light.setMatrix3("view_normal_matrix", normalMatrix(frame.view, world))
+            array.draw()
+        }
         glDisable(GLenum(GL_CULL_FACE))
+        // The toolhead footprint boxes, imex_nozzle_clearance_x by imex_nozzle_clearance_y and as
+        // tall as the larger of the two, from the nozzle tip up, each moved by its box offsets so
+        // the nozzle lands at the edge its carriage could collide from; hidden while "Show IDEX/IQEX
+        // Toolhead" is off.
+        if let imex, imex.toolheadBoxes && imex.plan.boxWidthX > 0.0 && imex.plan.boxWidthY > 0.0 {
+            let plan = imex.plan
+            let boxHeight = max(plan.boxWidthX, plan.boxWidthY)
+            let cube = grabberCube ?? PlateRenderer.meshArray(GrabberMeshes.cube)
+            grabberCube = cube
+            let offsets = [(plan.primaryBoxOffsetX, plan.primaryBoxOffsetY)] + plan.carriages.map { ($0.boxOffsetX, $0.boxOffsetY) }
+            for (index, at) in carriages.enumerated() {
+                let (offsetX, offsetY) = offsets[index]
+                guard let color = imex.colors.getOrNull(index) else { continue }
+                // its_make_cube(wx, wy, h) stands from its origin; the grabber's cube is centred on it.
+                let world = Affine3().translated(Vec3(x: at.x + offsetX, y: at.y + offsetY, z: at.z)) * Affine3.assemble(
+                    Vec3(x: plan.boxWidthX / 2.0, y: plan.boxWidthY / 2.0, z: boxHeight / 2.0),
+                    Vec3.zero,
+                    Vec3(x: plan.boxWidthX, y: plan.boxWidthY, z: boxHeight)
+                )
+                light.setVec4("uniform_color", color.red, color.green, color.blue, color.alpha)
+                light.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
+                light.setMatrix3("view_normal_matrix", normalMatrix(frame.view, world))
+                cube.draw()
+            }
+        }
+        glDisable(GLenum(GL_BLEND))
         glDisable(GLenum(GL_DEPTH_TEST))
     }
 
@@ -968,7 +1175,15 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     /// background of a plate other than the current one, the excluded area, the
     /// grid, the current plate's texture, and the plate's number.
     private func renderPlate(
-        _ programs: Programs, _ bed: GpuBed, _ frame: SceneFrame, _ bottom: Bool, _ origin: Vec3, _ index: Int, selected: Bool, name: String?
+        _ programs: Programs,
+        _ bed: GpuBed,
+        _ frame: SceneFrame,
+        _ bottom: Bool,
+        _ origin: Vec3,
+        _ index: Int,
+        selected: Bool,
+        name: String?,
+        imexMode: String? = nil
     ) {
         let view = (frame.view * Affine3().translated(origin)).toFloatArray()
         let flat = programs.flat
@@ -989,6 +1204,8 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             let exclude = selected ? PlateRenderer.excludeAreaColor : PlateRenderer.excludeAreaUnselectedColor
             flat.setVec4("uniform_color", exclude[0], exclude[1], exclude[2], exclude[3])
             bed.excludeTriangles.draw()
+            if let imexMode { renderImexZones(flat, bed, imexMode) }
+            renderExclusionVolumePreviews(flat, bed, index, selected)
             glDepthMask(GLboolean(GL_TRUE))
         }
 
@@ -1136,76 +1353,405 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         }
     }
 
-    /// GLCanvas3D::_render_cast_shadows_on_plate(): the stencil marks the
-    /// current plate's build volume, then every printable model part flattened
-    /// onto it along a light that turns with the view, and the marked pixels
-    /// are darkened over the whole view.
-    private func renderCastShadows(_ program: GlProgram, _ frame: SceneFrame) {
-        let volumes = objects.filter { $0.printable && !$0.modifier && !$0.overlay && $0.index != wipeTowerIndex }
-        if volumes.isEmpty { return }
-
-        // Fixed light direction (pointing downward at an angle), defined in eye space and turned to world space
-        // with the inverse view rotation.
-        let light = PlateRenderer.lightDirEye
-        let toLight = (frame.view.linearRow(0) * light.x + frame.view.linearRow(1) * light.y + frame.view.linearRow(2) * light.z).normalized()
-        let ray = -toLight
-        if abs(ray.z) < 1e-6 { return }
-        // Shadow projection matrix - flattens geometry onto Z=0 plane along light direction, with a bias against acne.
-        let shadowProjection = Affine3.fromRows(
-            [1.0, 0.0, -ray.x / ray.z, 0.0],
-            [0.0, 1.0, -ray.y / ray.z, 0.0],
-            [0.0, 0.0, 0.0, 0.01]
-        )
-
-        // PASS 0: the stencil mask of the build plate (value = 1).
-        glEnable(GLenum(GL_STENCIL_TEST))
-        glStencilMask(0xFF)
-        glClearStencil(0)
-        glClear(GLbitfield(GL_STENCIL_BUFFER_BIT))
-        glStencilFunc(GLenum(GL_ALWAYS), 1, 0xFF)
-        glStencilOp(GLenum(GL_KEEP), GLenum(GL_KEEP), GLenum(GL_REPLACE))
-        glColorMask(GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE))
-        glDisable(GLenum(GL_DEPTH_TEST))
+    /// Bed3D::render_gravity_arrow(): on a plate the printer tilts, a plain yellow
+    /// line from the axes' origin along the tilted "up" — the way the layers lean,
+    /// i.e. the gantry — drawn like the bed axes and shorter than them.
+    private func renderGravityArrow(_ program: GlProgram, _ bed: GpuBed, _ frame: SceneFrame) {
+        guard let up = bed.scene.gravityUp else { return }
+        guard let arrow = bed.gravityArrow else { return }
+        // The cylinder model points along +Z: the rotation that aligns it with up.
+        let rotation = rotationBetween(Vec3.unitZ, up)
+        let world = Affine3.fromPositionOrientation(Vec3(x: 0.0, y: 0.0, z: Double(groundZ)), rotation)
+        glEnable(GLenum(GL_DEPTH_TEST))
         program.use()
         program.setMatrix4("projection_matrix", frame.projection)
-        program.setMatrix4("view_model_matrix", frame.view.toFloatArray())
-        plateMask()?.draw()
+        program.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
+        let color = PlateRenderer.gravityArrowColor
+        program.setVec4("uniform_color", color[0], color[1], color[2], color[3])
+        arrow.draw()
+    }
 
-        // PASS 1: the objects' shadows projected onto the plate (stencil 1 becomes 2).
-        glStencilFunc(GLenum(GL_EQUAL), 1, 0xFF)
-        glStencilOp(GLenum(GL_KEEP), GLenum(GL_KEEP), GLenum(GL_INCR))
-        glDepthMask(GLboolean(GL_FALSE))
-        glEnable(GLenum(GL_DEPTH_TEST))
-        glDepthFunc(GLenum(GL_ALWAYS))
-        glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
-        glPolygonOffset(-2, -2)
-        glDisable(GLenum(GL_CULL_FACE))
-        for volume in volumes {
-            guard let mesh = gpuObjects[volume.key]?.1 else { continue }
-            program.setMatrix4("view_model_matrix", (frame.view * shadowProjection * volume.world).toFloatArray())
-            mesh.draw()
+    /// GLCanvas3D::_render_shadows(): in the realistic view with shadows, the
+    /// depth of the shadow casters as the light sees them, into a map fitted
+    /// to them and to their shadow on the plate, which the objects and the
+    /// toolpaths sample for their own shadows; then the current plate drawn as
+    /// a receiver of the same map, darkened where the light is occluded. The
+    /// casters are the printable model parts but the wipe tower or, on the
+    /// Preview page once sliced, the toolpaths. A static light keeps the map
+    /// until its frustum or the casters change.
+    private func renderShadows(_ programs: Programs, _ frame: SceneFrame) {
+        if !frame.realistic { return }
+        let mode = frame.shadows
+        if mode == .off { return }
+
+        // The preview canvas holds no volumes of its own for FFF. Once slicing has run its printed
+        // geometry is the G-code toolpaths, which both cast into the map here and sample it back in
+        // _render_gcode; before slicing there are only shells, and nothing casts at all. View3D
+        // uses the volumes. The shells are deliberately never casters: they are a translucent ghost
+        // of the whole object, so they would drop the solid shadow of a print that has not been
+        // sliced, and at any layer below the last, one that is not there yet.
+        let toolpaths = layer?.shadowCasters()
+        if toolpaths == nil && objects.isEmpty { return }
+        let casters = toolpaths == nil ? objects.filter(castsShadow) : []
+
+        // Orbit: the light used for shading, fixed to the camera. Static: a world light, also used for shading.
+        let dirToLight: Vec3
+        if mode == .static {
+            dirToLight = PlateRenderer.staticLightDir
+        } else {
+            let light = PlateRenderer.lightDirEye
+            dirToLight = (frame.view.linearRow(0) * light.x + frame.view.linearRow(1) * light.y + frame.view.linearRow(2) * light.z).normalized()
         }
 
-        // PASS 2: the shadow colour where the stencil is 2.
-        glColorMask(GLboolean(GL_TRUE), GLboolean(GL_TRUE), GLboolean(GL_TRUE), GLboolean(GL_TRUE))
-        glStencilFunc(GLenum(GL_EQUAL), 2, 0xFF)
-        glStencilOp(GLenum(GL_KEEP), GLenum(GL_KEEP), GLenum(GL_KEEP))
-        glStencilMask(0x00)
+        // Bounding box of the printable objects (the shadow casters).
+        var objBox: Box3?
+        if let toolpaths {
+            // Merged corner by corner: BoundingBoxf3(min, max) marks itself undefined at zero
+            // Z extent, which a single layer print gives, and the check below would then drop
+            // every shadow in the frame.
+            let paths = toolpaths.pathsBounds
+            if paths.min.x <= paths.max.x && paths.min.y <= paths.max.y && paths.min.z <= paths.max.z {
+                objBox = Box3(min: Vec3(x: paths.min.x, y: paths.min.y, z: paths.min.z), max: Vec3(x: paths.max.x, y: paths.max.y, z: paths.max.z))
+            }
+            // Only the enabled layers are drawn, so fitting the map to the whole print wastes
+            // its depth range and makes contact shadows shift as the slider moves. The z = 0
+            // shadow is enclosed separately below, so the plate shadow is unaffected. A belt
+            // print's layers are tilted and its layer Zs are print Zs, which bound none of its
+            // toolpaths in either view, so it keeps the whole print.
+            let layerZs = toolpaths.layerZs
+            if !layerZs.isEmpty && !toolpaths.beltView, let fitted = objBox {
+                let top = min(toolpaths.layersRange.getOrNull(1) ?? layerZs.count - 1, layerZs.count - 1)
+                let bottom = min(toolpaths.layersRange.getOrNull(0) ?? 0, top)
+                // Layer Z drops back down for each object in a by object print, so take the highest enabled layer.
+                let maxZ = Double(layerZs[bottom...top].max() ?? 0)
+                objBox = Box3(
+                    min: fitted.min,
+                    max: Vec3(x: fitted.max.x, y: fitted.max.y, z: max(fitted.min.z, min(fitted.max.z, maxZ)))
+                )
+            }
+        } else {
+            for volume in casters { objBox = objBox?.merge(volume.bounds) ?? volume.bounds }
+        }
+        guard let box = objBox else { return } // no objects to cast shadows
+
+        // Orthographic light-space basis (z points toward the light).
+        let up = abs(dirToLight.z) > 0.99 ? Vec3.unitY : Vec3.unitZ
+        let zAxis = dirToLight
+        let xAxis = up.cross(zAxis).normalized()
+        let yAxis = zAxis.cross(xAxis).normalized()
+
+        // Fit the frustum to the object AABB *and* the object's shadow projected onto the plate
+        // (clamped to the plate footprint). This keeps the map tight/high-res for short shadows
+        // while still covering long shadows at grazing light angles, which previously fell outside
+        // the map and were clipped.
+        let rayDir = -dirToLight // direction the shadow travels
+        let plateBox = currentPlateBox() ?? box
+
+        let largest = Double.greatestFiniteMagnitude
+        var lmin = Vec3(x: largest, y: largest, z: largest)
+        var lmax = Vec3(x: -largest, y: -largest, z: -largest)
+        func enclose(_ p: Vec3) {
+            let lp = Vec3(x: xAxis.dot(p), y: yAxis.dot(p), z: zAxis.dot(p))
+            lmin = Vec3(x: min(lmin.x, lp.x), y: min(lmin.y, lp.y), z: min(lmin.z, lp.z))
+            lmax = Vec3(x: max(lmax.x, lp.x), y: max(lmax.y, lp.y), z: max(lmax.z, lp.z))
+        }
+        // The plate area a shadow can reach: the casters' footprint and where their corners land on z = 0.
+        var reachMinX = largest
+        var reachMinY = largest
+        var reachMaxX = -largest
+        var reachMaxY = -largest
+        func reach(_ p: Vec3) {
+            reachMinX = min(reachMinX, p.x)
+            reachMinY = min(reachMinY, p.y)
+            reachMaxX = max(reachMaxX, p.x)
+            reachMaxY = max(reachMaxY, p.y)
+        }
+        for i in 0..<8 {
+            let corner = Vec3(
+                x: i & 1 != 0 ? box.max.x : box.min.x,
+                y: i & 2 != 0 ? box.max.y : box.min.y,
+                z: i & 4 != 0 ? box.max.z : box.min.z
+            )
+            enclose(corner)
+            reach(corner)
+            // Where this corner's shadow lands on z = 0, clamped to the plate so a grazing angle
+            // (t -> infinity) stays bounded.
+            if rayDir.z < -1e-6 {
+                let t = -corner.z / rayDir.z
+                let s = corner + rayDir * t
+                let landed = Vec3(
+                    x: min(max(s.x, plateBox.min.x), plateBox.max.x),
+                    y: min(max(s.y, plateBox.min.y), plateBox.max.y),
+                    z: 0.0
+                )
+                enclose(landed)
+                reach(landed)
+            }
+        }
+
+        // Light "camera" placed just past the nearest enclosed point, looking toward the scene.
+        let range = lmax.z - lmin.z
+        let margin = max(1.0, 0.05 * range)
+        let cx = 0.5 * (lmin.x + lmax.x)
+        let cy = 0.5 * (lmin.y + lmax.y)
+        let eye = xAxis * cx + yAxis * cy + zAxis * (lmax.z + margin)
+
+        let lightView = Affine3.fromRows(
+            [xAxis.x, xAxis.y, xAxis.z, -xAxis.dot(eye)],
+            [yAxis.x, yAxis.y, yAxis.z, -yAxis.dot(eye)],
+            [zAxis.x, zAxis.y, zAxis.z, -zAxis.dot(eye)]
+        )
+
+        // Ortho fit to the light-space extent (symmetric in X/Y around cx,cy; +2% edge padding).
+        let halfX = max(0.5 * (lmax.x - lmin.x), 1.0) * 1.02
+        let halfY = max(0.5 * (lmax.y - lmin.y), 1.0) * 1.02
+        let nearZ = margin * 0.5
+        let farZ = range + margin * 1.5
+        let lightProjection = Affine3.fromRows(
+            [1.0 / halfX, 0.0, 0.0, 0.0],
+            [0.0, 1.0 / halfY, 0.0, 0.0],
+            [0.0, 0.0, -2.0 / (farZ - nearZ), -(farZ + nearZ) / (farZ - nearZ)]
+        )
+
+        let lightVp = lightProjection * lightView
+        shadowLightVp = lightVp.toFloatArray()
+
+        // Create / resize the depth texture and FBO
+        let size = PlateRenderer.shadowMapTexels
+
+        // Padded by the filter's 2 texel reach, stretched where the light grazes the plate.
+        let reachMargin = 3.0 * 2.0 * max(halfX, halfY) / Double(size) / max(0.1, abs(dirToLight.z))
+        shadowPlateBounds[0] = Float(reachMinX - reachMargin)
+        shadowPlateBounds[1] = Float(reachMinY - reachMargin)
+        shadowPlateBounds[2] = Float(reachMaxX + reachMargin)
+        shadowPlateBounds[3] = Float(reachMaxY + reachMargin)
+        if shadowMapTexture == 0 {
+            glGenTextures(1, &shadowMapTexture)
+            glBindTexture(GLenum(GL_TEXTURE_2D), shadowMapTexture)
+            glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MIN_FILTER), GL_NEAREST)
+            glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_MAG_FILTER), GL_NEAREST)
+            // OpenGL ES 3.0 has no GL_CLAMP_TO_BORDER with its border of 1: the map's edge, which
+            // the padding above keeps clear of the casters, stays at the cleared far depth instead.
+            glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_WRAP_S), GL_CLAMP_TO_EDGE)
+            glTexParameteri(GLenum(GL_TEXTURE_2D), GLenum(GL_TEXTURE_WRAP_T), GL_CLAMP_TO_EDGE)
+            shadowMapSize = 0
+        }
+        if shadowMapSize != size {
+            // Compared in the shaders, which read it through a sampler2D: no compare mode.
+            glBindTexture(GLenum(GL_TEXTURE_2D), shadowMapTexture)
+            glTexImage2D(
+                GLenum(GL_TEXTURE_2D), 0, GL_DEPTH_COMPONENT24, GLsizei(size), GLsizei(size), 0, GLenum(GL_DEPTH_COMPONENT), GLenum(GL_UNSIGNED_INT), nil
+            )
+            shadowMapSize = size
+        }
+        glBindTexture(GLenum(GL_TEXTURE_2D), 0)
+        if shadowMapFramebuffer == 0 { glGenFramebuffers(1, &shadowMapFramebuffer) }
+
+        // A static light keeps the map until its frustum or the casters change.
+        var cacheKey: Int64 = 0
+        if mode == .static {
+            cacheKey = toolpaths?.signature ?? shadowCastersSignature(casters, frame)
+            for value in lightVp.elements() { cacheKey = PlateRenderer.hashCombine(cacheKey, value) }
+        }
+        if cacheKey != 0 && cacheKey == shadowMapKey {
+            shadowMapValid = true
+        } else {
+            shadowMapKey = 0
+            // Save OpenGL state that we will modify: the frame may be drawn off screen (GlOffscreenFrame),
+            // and iOS's surface is a framebuffer of its own.
+            var previousViewport: [GLint] = [0, 0, 0, 0]
+            glGetIntegerv(GLenum(GL_VIEWPORT), &previousViewport)
+            var previousFramebuffer: GLint = 0
+            glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &previousFramebuffer)
+            var previousColorMask: [GLboolean] = [0, 0, 0, 0]
+            glGetBooleanv(GLenum(GL_COLOR_WRITEMASK), &previousColorMask)
+            let previousCull = glIsEnabled(GLenum(GL_CULL_FACE)) != 0
+            var previousDepthFunc: GLint = 0
+            glGetIntegerv(GLenum(GL_DEPTH_FUNC), &previousDepthFunc)
+            var previousDepthMask: GLboolean = 0
+            glGetBooleanv(GLenum(GL_DEPTH_WRITEMASK), &previousDepthMask)
+            // OrcaSlicer's frame keeps the depth test on; this renderer's passes leave it off.
+            let previousDepthTest = glIsEnabled(GLenum(GL_DEPTH_TEST)) != 0
+            glBindFramebuffer(GLenum(GL_FRAMEBUFFER), shadowMapFramebuffer)
+            glFramebufferTexture2D(GLenum(GL_FRAMEBUFFER), GLenum(GL_DEPTH_ATTACHMENT), GLenum(GL_TEXTURE_2D), shadowMapTexture, 0)
+            // glDrawBuffer(GL_NONE), which OpenGL ES sets with glDrawBuffers().
+            var noBuffer = GLenum(GL_NONE)
+            glDrawBuffers(1, &noBuffer)
+            glReadBuffer(GLenum(GL_NONE))
+
+            if glCheckFramebufferStatus(GLenum(GL_FRAMEBUFFER)) != GLenum(GL_FRAMEBUFFER_COMPLETE) {
+                glBindFramebuffer(GLenum(GL_FRAMEBUFFER), GLuint(previousFramebuffer))
+                shadowMapValid = false
+            } else {
+                glViewport(0, 0, GLsizei(size), GLsizei(size))
+                glColorMask(GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE), GLboolean(GL_FALSE))
+                glEnable(GLenum(GL_DEPTH_TEST))
+                glDepthMask(GLboolean(GL_TRUE))
+                glDepthFunc(GLenum(GL_LESS))
+                glClear(GLbitfield(GL_DEPTH_BUFFER_BIT))
+                glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
+                glPolygonOffset(4, 4)
+                glDisable(GLenum(GL_CULL_FACE))
+
+                if toolpaths != nil {
+                    layer?.drawShadowCasters(lightView.toFloatArray(), lightProjection.toFloatArray(), [Float(eye.x), Float(eye.y), Float(eye.z)])
+                } else {
+                    // Only this branch draws through "flat_clip"; the toolpaths bring their own program.
+                    let program = programs.flatClip
+                    program.use()
+                    program.setMatrix4("projection_matrix", lightProjection.toFloatArray())
+                    // Clipped as _render_objects() clips them, so a cut away part casts no shadow.
+                    program.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+                    for volume in casters {
+                        guard let mesh = gpuObjects[volume.key]?.1 else { continue }
+                        let plane = clippingPlaneOf(frame, volume)
+                        program.setVec4("clipping_plane", plane[0], plane[1], plane[2], plane[3])
+                        program.setMatrix4("volume_world_matrix", volume.world.toFloatArray())
+                        program.setMatrix4("view_model_matrix", (lightView * volume.world).toFloatArray())
+                        mesh.draw()
+                    }
+                }
+
+                // Restore state
+                glDisable(GLenum(GL_POLYGON_OFFSET_FILL))
+                glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3])
+                if previousCull { glEnable(GLenum(GL_CULL_FACE)) } else { glDisable(GLenum(GL_CULL_FACE)) }
+                glDepthFunc(GLenum(previousDepthFunc))
+                glDepthMask(previousDepthMask)
+                if !previousDepthTest { glDisable(GLenum(GL_DEPTH_TEST)) }
+                glBindFramebuffer(GLenum(GL_FRAMEBUFFER), GLuint(previousFramebuffer))
+                glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3])
+
+                shadowMapValid = true
+            }
+            if shadowMapValid { shadowMapKey = cacheKey }
+        }
+
+        // Unified plate shadow: draw the build-plate footprint and darken it wherever the same
+        // depth shadow map (built above) says the light is occluded. This replaces the old planar
+        // stencil projection so plate, object and self shadows all come from one technique.
+        if !shadowMapValid { return }
+        guard let mask = plateMask() else { return }
+
+        // Blend the shadow over the already-drawn plate. Depth test keeps it behind anything
+        // already in front; depth writes are off, and a small negative polygon offset lifts it
+        // just above the bed to avoid z-fighting.
+        var previousDepthMask: GLboolean = 0
+        glGetBooleanv(GLenum(GL_DEPTH_WRITEMASK), &previousDepthMask)
+        var previousDepthFunc: GLint = 0
+        glGetIntegerv(GLenum(GL_DEPTH_FUNC), &previousDepthFunc)
+        let previousDepthTest = glIsEnabled(GLenum(GL_DEPTH_TEST)) != 0
+
+        glEnable(GLenum(GL_DEPTH_TEST))
+        glDepthMask(GLboolean(GL_FALSE))
+        glDepthFunc(GLenum(GL_LEQUAL))
         glEnable(GLenum(GL_BLEND))
         glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
-        program.setMatrix4("view_model_matrix", PlateRenderer.identity)
-        program.setMatrix4("projection_matrix", PlateRenderer.identity)
-        program.setVec4("uniform_color", 0, 0, 0, PlateRenderer.shadowAlpha)
-        screenQuad().draw()
+        glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
+        glPolygonOffset(-1, -1)
 
-        // The state as it was.
-        glDepthMask(GLboolean(GL_TRUE))
-        glDepthFunc(GLenum(GL_LESS))
-        glDisable(GLenum(GL_DEPTH_TEST))
+        glActiveTexture(GLenum(GL_TEXTURE0 + PlateRenderer.shadowMapUnit))
+        glBindTexture(GLenum(GL_TEXTURE_2D), shadowMapTexture)
+        glActiveTexture(GLenum(GL_TEXTURE0))
+
+        let program = programs.printbedShadow
+        program.use()
+        program.setMatrix4("view_model_matrix", frame.view.toFloatArray())
+        program.setMatrix4("projection_matrix", frame.projection)
+        program.setInt("shadow_map", Int(PlateRenderer.shadowMapUnit))
+        program.setMatrix4("shadow_light_vp", shadowLightVp)
+        program.setFloat("shadow_intensity", PlateRenderer.shadowIntensity)
+        program.setFloat("shadow_map_texel", 1 / Float(shadowMapSize))
+        program.setVec4("shadow_bounds", shadowPlateBounds[0], shadowPlateBounds[1], shadowPlateBounds[2], shadowPlateBounds[3])
+        mask.draw()
+
+        glActiveTexture(GLenum(GL_TEXTURE0 + PlateRenderer.shadowMapUnit))
+        glBindTexture(GLenum(GL_TEXTURE_2D), 0)
+        glActiveTexture(GLenum(GL_TEXTURE0))
+
         glDisable(GLenum(GL_POLYGON_OFFSET_FILL))
         glDisable(GLenum(GL_BLEND))
-        glDisable(GLenum(GL_STENCIL_TEST))
-        glStencilMask(0xFF)
+        glDepthFunc(GLenum(previousDepthFunc))
+        glDepthMask(previousDepthMask)
+        if !previousDepthTest { glDisable(GLenum(GL_DEPTH_TEST)) }
+    }
+
+    /// A shadow caster of _render_shadows(): a printable model part, not a modifier nor the wipe tower.
+    private func castsShadow(_ volume: SceneObject) -> Bool {
+        volume.printable && !volume.modifier && !volume.overlay && volume.index != wipeTowerIndex
+    }
+
+    /// The plane renderObjects() clips [volume] with: the frame's, which a
+    /// painting tool's section gives its copy alone (drawVolume()), or
+    /// ClippingPlane::ClipsNothing().
+    private func clippingPlaneOf(_ frame: SceneFrame, _ volume: SceneObject) -> [Float] {
+        frame.clippingPlane.flatMap { frame.clippedIndex == nil || frame.clippedIndex == volume.index ? $0 : nil } ?? PlateRenderer.clipsNothing
+    }
+
+    /// GLCanvas3D::_shadow_casters_signature() of the model parts: the planes
+    /// they are clipped with and the Z range they are drawn in, and each
+    /// caster's mesh, its box and its world matrix.
+    private func shadowCastersSignature(_ casters: [SceneObject], _ frame: SceneFrame) -> Int64 {
+        var hash: Int64 = 1
+        let plane = frame.clippingPlane ?? PlateRenderer.clipsNothing
+        for value in plane { hash = PlateRenderer.hashCombine(hash, Double(value)) }
+        hash = PlateRenderer.hashCombine(hash, frame.clippedIndex.map { Int64($0) } ?? -1)
+        // volumes_z_range(): the volumes are drawn in no Z range.
+        for value in [-Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude] { hash = PlateRenderer.hashCombine(hash, Double(value)) }
+        for volume in casters {
+            // System.identityHashCode()
+            hash = PlateRenderer.hashCombine(hash, Int64(Int(bitPattern: ObjectIdentifier(volume.mesh))))
+            hash = PlateRenderer.hashCombine(hash, Int64(volume.mesh.cornerCount))
+            let box = volume.mesh.bounds
+            for value in [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z] { hash = PlateRenderer.hashCombine(hash, value) }
+            for value in volume.world.elements() { hash = PlateRenderer.hashCombine(hash, value) }
+        }
+        return hash
+    }
+
+    /// The current plate's build volume, bounding_volume() of the bed's BuildVolume; null without a bed.
+    private func currentPlateBox() -> Box3? {
+        guard let scene = gpuBed?.scene else { return nil }
+        let origin = plates.withLock { $0 }.currentOrigin
+        return Box3(min: scene.buildVolume.min + origin, max: scene.buildVolume.max + origin)
+    }
+
+    /// GLCanvas3D::_render_gcode(): the toolpaths receive the same depth map
+    /// they were rendered into by _render_shadows, which is what gives them
+    /// object-on-object and self shadows, with the tone, the light and the gloss
+    /// of the view.
+    private func renderGcode(_ frame: SceneFrame) {
+        guard let layer else { return }
+        // Intensity 0 short-circuits the lookup in the shader, so this is inert whenever the map is missing.
+        if bindShadowMap(true) {
+            layer.setShadowMap(Int(PlateRenderer.shadowMapUnit), shadowLightVp, PlateRenderer.shadowIntensity, 1 / Float(shadowMapSize))
+        } else {
+            layer.setShadowMap(Int(PlateRenderer.shadowMapUnit), PlateRenderer.identity, 0, 0)
+        }
+        // The lighting term leaves the print dimmer and duller than the legend colours. Saturation
+        // pays back the duller half in both modes; brightness only where something takes light off
+        // again - realistic view with at least one lossy pass on - else the lift would just clip.
+        let lossyPasses = frame.realistic && (frame.shadows != .off || frame.ssaoSetting)
+        layer.setTone(lossyPasses ? 1.1 : 1, 1.15)
+        layer.setLightTopDir(staticLightDirEye(frame).map { [Float($0.x), Float($0.y), Float($0.z)] } ?? PlateRenderer.lightTopDir)
+        layer.setGloss(frame.gloss)
+        layer.draw(frame.view.toFloatArray(), frame.projection)
+        _ = bindShadowMap(false)
+    }
+
+    /// GLCanvas3D::_bind_gcode_shadow_map(): the shadow map bound to its unit, or unbound; false while there is none.
+    private func bindShadowMap(_ bind: Bool) -> Bool {
+        if !shadowMapValid || shadowMapTexture == 0 || shadowMapSize == 0 { return false }
+        glActiveTexture(GLenum(GL_TEXTURE0 + PlateRenderer.shadowMapUnit))
+        glBindTexture(GLenum(GL_TEXTURE_2D), bind ? shadowMapTexture : 0)
+        glActiveTexture(GLenum(GL_TEXTURE0))
+        return true
+    }
+
+    /// GLCanvas3D::_static_light_dir_eye(): with static shadows in the realistic
+    /// view, the scene is lit from their light, STATIC_LIGHT_DIR in eye space.
+    private func staticLightDirEye(_ frame: SceneFrame) -> Vec3? {
+        !frame.realistic || frame.shadows != .static ? nil : frame.view.transformVector(PlateRenderer.staticLightDir).normalized()
     }
 
     /// SequentialPrintClearance::render(): with its fill as a failing validation shows it, greyed without it while a drag shows it.
@@ -1252,16 +1798,51 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         // GLVolumeCollection::render(): the sinking contours of the volumes not moved, in the scene's depth;
         // those of the moved ones over everything once the volumes are drawn.
         let layerEditing = frame.layerEditing
-        let shown = layerEditing.map { editing in objects.filter { !editing.draws($0) } } ?? objects
+        // The texture tool's shaded view stands in for its part, and its views hide the paint on it.
+        let shown = (layerEditing.map { editing in objects.filter { !editing.draws($0) } } ?? objects).filter { !textureViews.hides($0) }
         var forcedContours: [SceneObject] = []
         var contours: [SceneObject] = []
         for volume in shown where frame.sinkingContours && drawsSinkingContour(volume) {
             if frame.forceSinkingContours && frame.selects(volume) { forcedContours.append(volume) } else { contours.append(volume) }
         }
         if let programs { renderSinkingContours(programs.flat, frame, contours, over: false) }
+        // Orca: X-Ray replaces both shaded passes with a single one; the collision volumes'
+        // intersections still follow it, and the IDEX/IQEX ghosts go through its shader.
+        if frame.xray {
+            if let programs {
+                renderXrayVolumes(programs.xray, frame, shown)
+                if !frame.assembly && !frame.platesHidden { renderExclusionVolumeIntersections(programs.flat, frame) }
+                if !frame.assembly { renderImexGhostsXray(programs.xray, frame) }
+                renderSinkingContours(programs.flat, frame, forcedContours, over: true)
+            }
+            glDisable(GLenum(GL_CULL_FACE))
+            glDisable(GLenum(GL_DEPTH_TEST))
+            return
+        }
         program.use()
-        // opengl_phong_ssao, which the phong shader leaves to the SSAO pass.
-        if frame.phong { program.setBoolean("enable_ssao", frame.ssao) }
+        // GLCanvas3D::_render_objects(): opengl_phong_ssao as it is, which the phong shader leaves to the SSAO pass.
+        program.setBoolean("enable_ssao", frame.ssaoSetting)
+        // Set on every use: the program is shared, so a canvas that leaves it unset would inherit
+        // the last canvas's choice (the Design tab's studio lighting is 1).
+        program.setInt("lighting_model", 0)
+        program.setBoolean("translucent_gloss", frame.realistic)
+        // Object-on-object and self shadows: sample the depth map built in _render_shadows().
+        // shadow_intensity == 0 disables the effect entirely (unchanged behavior when off / unsupported).
+        let shadowed = shadowMapValid && shadowMapTexture != 0
+        if shadowed {
+            glActiveTexture(GLenum(GL_TEXTURE0 + PlateRenderer.shadowMapUnit))
+            glBindTexture(GLenum(GL_TEXTURE_2D), shadowMapTexture)
+            glActiveTexture(GLenum(GL_TEXTURE0))
+            program.setInt("shadow_map", Int(PlateRenderer.shadowMapUnit))
+            program.setMatrix4("shadow_light_vp", shadowLightVp)
+            program.setFloat("shadow_map_texel", 1 / Float(shadowMapSize))
+            program.setFloat("shadow_intensity", PlateRenderer.shadowIntensity)
+        } else {
+            program.setFloat("shadow_intensity", 0)
+        }
+        let staticLight = staticLightDirEye(frame)
+        program.setBoolean("use_static_light", staticLight != nil)
+        if let staticLight { program.setVec3("static_light_dir", Float(staticLight.x), Float(staticLight.y), Float(staticLight.z)) }
         program.setFloat("z_far", frame.farZ)
         program.setFloat("z_near", frame.nearZ)
         program.setMatrix4("projection_matrix", frame.projection)
@@ -1288,8 +1869,10 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         // GLCanvas3D::_render_objects() with the variable layer height on:
         // the model parts of its object are drawn by render_volumes().
         // GLVolumeCollection::render(): the opaque volumes first, then the
-        // transparent ones blended over them, with the depth buffer kept.
-        for sceneObject in shown.filter({ !$0.transparent }).filter({ !$0.overlay }) {
+        // transparent ones blended over them, with the depth buffer kept. A
+        // part of a translucent filament is transparent by its render colour.
+        func drawnTransparent(_ sceneObject: SceneObject) -> Bool { sceneObject.transparent || VolumeColors.translucentFilament(sceneObject) }
+        for sceneObject in shown.filter({ !drawnTransparent($0) }).filter({ !$0.overlay }) {
             drawVolume(program, frame, sceneObject)
         }
         if let layerEditing {
@@ -1298,7 +1881,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         }
         // The painted triangles lie on the object's own surface, so they are
         // drawn with a bias that keeps them in front of it.
-        let painted = shown.filter { $0.overlay && !$0.transparent }
+        let painted = shown.filter { $0.overlay && !drawnTransparent($0) }
         if !painted.isEmpty {
             glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
             glPolygonOffset(-1, -1)
@@ -1307,7 +1890,14 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             }
             glDisable(GLenum(GL_POLYGON_OFFSET_FILL))
         }
-        let transparent = shown.filter(\.transparent)
+        // GLCanvas3D::_render(): the collision volumes' intersections after the opaque volumes, as the
+        // bed shows (not under a painting tool), in the 3D view alone.
+        if !frame.assembly && !frame.platesHidden {
+            if let programs { renderExclusionVolumeIntersections(programs.flat, frame) }
+            program.use()
+        }
+        // The farthest first: sorted by the nearest depth of their boxes in the view.
+        let transparent = shown.filter(drawnTransparent).stableSorted(by: { $0.bounds.transformed(frame.view).max.z })
         if !transparent.isEmpty {
             glEnable(GLenum(GL_BLEND))
             glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
@@ -1318,15 +1908,110 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                     glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
                     glPolygonOffset(-1, -1)
                 }
+                let translucentFilament = VolumeColors.translucentFilament(sceneObject)
+                program.setBoolean("translucent_filament", translucentFilament)
+                glBlendFunc(GLenum(translucentFilament ? GL_ONE : GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
                 drawVolume(program, frame, sceneObject)
                 if sceneObject.overlay { glDisable(GLenum(GL_POLYGON_OFFSET_FILL)) }
             }
+            // The program is shared, so it is left as the other users expect.
+            program.setBoolean("translucent_filament", false)
+            glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
             glDepthMask(GLboolean(GL_TRUE))
             glDisable(GLenum(GL_BLEND))
         }
+        // The IDEX/IQEX ghosts are transparent and share the same shader and camera state: they
+        // follow the main transparent pass while the shader is still bound. The assembly view's
+        // canvas shows the volumes where they stand in the assembly, so none there.
+        if !frame.assembly { renderImexGhosts(program, frame) }
+        if shadowed {
+            glActiveTexture(GLenum(GL_TEXTURE0 + PlateRenderer.shadowMapUnit))
+            glBindTexture(GLenum(GL_TEXTURE_2D), 0)
+            glActiveTexture(GLenum(GL_TEXTURE0))
+        }
+        program.setBoolean("use_static_light", false)
         if let programs { renderSinkingContours(programs.flat, frame, forcedContours, over: true) }
         glDisable(GLenum(GL_CULL_FACE))
         glDisable(GLenum(GL_DEPTH_TEST))
+    }
+
+    /// GLCanvas3D::_render_xray_volumes(): every volume through the "xray"
+    /// shader, with the depth writes off so every surface along a view ray
+    /// composites, not just the nearest one, and the back faces kept for the
+    /// far wall of a hollow part. The low, near-uniform coverage the shader
+    /// emits saturates towards the volume colour whatever the order, so the
+    /// volumes are not sorted. The assembly view leaves out its modifiers and
+    /// the wipe tower; no outline, which only the object shaders draw.
+    private func renderXrayVolumes(_ xray: GlProgram, _ frame: SceneFrame, _ volumes: [SceneObject]) {
+        glDepthMask(GLboolean(GL_FALSE))
+        glEnable(GLenum(GL_BLEND))
+        glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
+        glDisable(GLenum(GL_CULL_FACE))
+        xray.use()
+        xray.setMatrix4("projection_matrix", frame.projection)
+        xray.setVec2("z_range", -Float.greatestFiniteMagnitude, Float.greatestFiniteMagnitude)
+        if let clippingPlane = frame.clippingPlane {
+            xray.setVec4("clipping_plane", clippingPlane[0], clippingPlane[1], clippingPlane[2], clippingPlane[3])
+        } else {
+            xray.setVec4("clipping_plane", 0, 0, 1, Float.greatestFiniteMagnitude)
+        }
+        for volume in volumes {
+            if frame.assembly && (volume.modifier || volume.index == wipeTowerIndex) { continue }
+            drawVolume(xray, frame, volume, outline: false)
+        }
+        glEnable(GLenum(GL_CULL_FACE))
+        glDisable(GLenum(GL_BLEND))
+        glDepthMask(GLboolean(GL_TRUE))
+    }
+
+    /// GLCanvas3D::_render_imex_ghosts_xray(): the ghosts are no volumes of the
+    /// scene, so the X-Ray pass does not reach them on its own; they go through
+    /// its shader with its blend and depth state and two-sided, which makes a
+    /// ghost read as one more see-through body.
+    private func renderImexGhostsXray(_ xray: GlProgram, _ frame: SceneFrame) {
+        xray.use()
+        glDisable(GLenum(GL_CULL_FACE))
+        renderImexGhosts(xray, frame, xrayPass: true)
+        glEnable(GLenum(GL_CULL_FACE))
+    }
+
+    /// GLCanvas3D::_render_imex_ghosts(): the ghosts of the current plate alone,
+    /// every model part of a copy on it through each secondary head's
+    /// transformation, the copy's live one followed during a drag
+    /// (update_imex_ghost_transforms()), in the colour update_imex_ghost_colors()
+    /// stamps, blended without writing the depth; outside the build volume's
+    /// check and without the slope.
+    private func renderImexGhosts(_ program: GlProgram, _ frame: SceneFrame, xrayPass: Bool = false) {
+        guard let ghosts = imexGhosts.withLock({ $0 }) else { return }
+        if ghosts.heads.isEmpty { return }
+        let volumes = objects.filter(ghosts.ghosts)
+        if volumes.isEmpty { return }
+        let origin = plates.withLock { $0 }.currentOrigin
+        glEnable(GLenum(GL_BLEND))
+        glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
+        glDepthMask(GLboolean(GL_FALSE))
+        program.setInt("print_volume.type", -1)
+        program.setBoolean("slope.actived", false)
+        for volume in volumes {
+            guard let mesh = gpuObjects[volume.key]?.1 else { continue }
+            for head in ghosts.heads {
+                let world = head.world(origin, volume.world)
+                // X-Ray derives its own coverage from the view angle and multiplies the colour's alpha into it,
+                // so a ghost carrying its translucency as well would composite fainter than the body it mirrors.
+                program.setVec4("uniform_color", head.color.red, head.color.green, head.color.blue, xrayPass ? 1 : head.color.alpha)
+                program.setMatrix4("volume_world_matrix", world.toFloatArray())
+                program.setMatrix4("view_model_matrix", (frame.view * world).toFloatArray())
+                program.setMatrix3("view_normal_matrix", normalMatrix(frame.view, world))
+                program.setMatrix3("slope.volume_world_normal_matrix", normalMatrix(Affine3(), world))
+                // GLVolume::render(): a mirror head's ghost is a mirror image, whose faces turn.
+                let leftHanded = world.isLeftHanded
+                if leftHanded { glFrontFace(GLenum(GL_CW)) }
+                mesh.draw()
+                if leftHanded { glFrontFace(GLenum(GL_CCW)) }
+            }
+        }
+        glDepthMask(GLboolean(GL_TRUE))
+        glDisable(GLenum(GL_BLEND))
     }
 
     /// A model part that may be sinking (SinkingContours::update() of a volume of the model).
@@ -1519,8 +2204,8 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         glDisable(GLenum(GL_DEPTH_TEST))
     }
 
-    /// GLVolume::render(): one volume with the shader's uniforms for it.
-    private func drawVolume(_ program: GlProgram, _ frame: SceneFrame, _ sceneObject: SceneObject) {
+    /// GLVolume::render(): one volume with the shader's uniforms for it, outlined by a shader that can ([outline]).
+    private func drawVolume(_ program: GlProgram, _ frame: SceneFrame, _ sceneObject: SceneObject, outline: Bool = true) {
         guard let mesh = gpuObjects[sceneObject.key]?.1 else { return }
         // GLGizmoPainterBase::render_triangles(): the plane clips the painted copy alone.
         if let index = frame.clippedIndex {
@@ -1562,7 +2247,14 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                 !sceneObject.modifier && sceneObject.index != wipeTowerIndex ? frame.overhangNormalZ : nil
             }
         program.setBoolean("slope.actived", slope != nil)
-        if let slope { program.setFloat("slope.normal_z", slope) }
+        if let slope {
+            program.setFloat("slope.normal_z", slope)
+            // iOS: Orca sets the way up here as well (build_plate_tilt_up_direction()), which
+            // the shaders of 2.5.3 measure the slope along; Android does not, and nothing is
+            // tinted there (docs/android-bugs.md, 39).
+            let up = gpuBed?.scene.gravityUp ?? Vec3.unitZ
+            program.setVec3("slope.up_direction", Float(up.x), Float(up.y), Float(up.z))
+        }
         program.setVec4("uniform_color", color.red, color.green, color.blue, color.alpha)
         program.setMatrix4("volume_world_matrix", sceneObject.world.toFloatArray())
         program.setMatrix4("view_model_matrix", (frame.view * sceneObject.world).toFloatArray())
@@ -1572,7 +2264,7 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         let leftHanded = sceneObject.world.isLeftHanded
         if leftHanded { glFrontFace(GLenum(GL_CW)) }
         // GLVolumeCollection::render(): a selected volume with "Outline" on.
-        let depth = frame.outline && frame.selects(sceneObject) && !sceneObject.paintedByTool ? depthTarget() : nil
+        let depth = outline && frame.outline && frame.selects(sceneObject) && !sceneObject.paintedByTool ? depthTarget() : nil
         if let depth { renderWithOutline(program, mesh, depth) } else { mesh.draw() }
         if leftHanded { glFrontFace(GLenum(GL_CCW)) }
     }
@@ -1581,6 +2273,10 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     /// alone, then drawn as usual with that texture, where the gouraud shader
     /// darkens or lightens its silhouette.
     private func renderWithOutline(_ program: GlProgram, _ mesh: GlVertexArray, _ depth: GlDepthTarget) {
+        // iOS: the volume itself first, as GLVolume::render_with_outline() of 2.5.3 draws it: its
+        // shaders draw the silhouette alone in the last pass. Android draws as 2.4.2 did, where that
+        // pass drew the volume too, and the selected object is gone (docs/android-bugs.md, 23).
+        mesh.draw()
         // The frame is drawn on the surface, or off screen for FXAA.
         var target: GLint = 0
         glGetIntegerv(GLenum(GL_FRAMEBUFFER_BINDING), &target)
@@ -1846,8 +2542,82 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         min(max(width, max(lineWidthRange[0], 1)), max(lineWidthRange[1], 1))
     }
 
+    /// PartPlate::render_exclusion_volume_previews() of the plate at [index]:
+    /// the floors of the collision volumes from the bed, lighter on the
+    /// current plate, the ribbons of those above it, every owned volume's
+    /// border in its extruder's colour, and the prisms up to the height of the
+    /// copies they meet, or of every volume whole with "Show all collision
+    /// volumes"; blended without writing the depth.
+    private func renderExclusionVolumePreviews(_ flat: GlProgram, _ bed: GpuBed, _ index: Int, _ selected: Bool) {
+        guard let previews = bed.exclusion else { return }
+        let exclusion = self.exclusion.withLock { $0 }
+        let floor = selected ? PlateRenderer.exclusionFloorColor : PlateRenderer.exclusionFloorUnselectedColor
+        flat.setVec4("uniform_color", floor[0], floor[1], floor[2], floor[3])
+        previews.floor.draw()
+        let ribbon = PlateRenderer.exclusionRibbonColor
+        flat.setVec4("uniform_color", ribbon[0], ribbon[1], ribbon[2], ribbon[3])
+        previews.ribbons.draw()
+        for (extruder, border) in previews.owners {
+            let color = exclusion?.colors.getOrNull(extruder) ?? PlateRenderer.exclusionFallbackColors[extruder % PlateRenderer.exclusionFallbackColors.count]
+            flat.setVec4("uniform_color", color.red, color.green, color.blue, color.alpha)
+            border.draw()
+        }
+        // Automatic previews stay limited to nearby objects. The View toggle lets
+        // profile authors inspect the complete configured height on an empty bed.
+        let showAll = exclusion?.showAll == true
+        let height = exclusion?.heights.getOrNull(index) ?? 0.0
+        if !showAll && height <= PlateRenderer.exclusionEpsilon { return }
+        guard let prisms = bed.exclusionPrisms(showAll ? nil : height) else { return }
+        let prism = PlateRenderer.exclusionPrismColor
+        flat.setVec4("uniform_color", prism[0], prism[1], prism[2], prism[3])
+        prisms.draw()
+    }
+
+    /// PartPlateList::render_exclusion_volume_intersections(): the parts of the
+    /// copies inside the collision volumes in red, blended over the scene's
+    /// depth without writing it, pulled in front of the surfaces they lie on.
+    private func renderExclusionVolumeIntersections(_ flat: GlProgram, _ frame: SceneFrame) {
+        guard let triangles = exclusion.withLock({ $0?.intersections }), !triangles.isEmpty else { return }
+        let array: GlVertexArray
+        if let made = intersectionArray, made.0 == triangles {
+            array = made.1
+            // iOS: Kotlin tells the list by its identity; Swift compares two arrays in no time while they share
+            // their storage, which the array made keeps being the frame's.
+            intersectionArray = (triangles, array)
+        } else {
+            intersectionArray?.1.release()
+            var values = [Float](repeating: 0, count: triangles.count * 3)
+            for (at, corner) in triangles.enumerated() {
+                values[at * 3] = Float(corner.x)
+                values[at * 3 + 1] = Float(corner.y)
+                values[at * 3 + 2] = Float(corner.z)
+            }
+            array = GlVertexArray(data: GlVertexArray.floatBuffer(values), layout: [(GlProgram.position, 3)], mode: GLenum(GL_TRIANGLES))
+            intersectionArray = (triangles, array)
+        }
+        flat.use()
+        flat.setMatrix4("view_model_matrix", frame.view.toFloatArray())
+        flat.setMatrix4("projection_matrix", frame.projection)
+        let culling = glIsEnabled(GLenum(GL_CULL_FACE)) != 0
+        glDisable(GLenum(GL_CULL_FACE))
+        glEnable(GLenum(GL_DEPTH_TEST))
+        glEnable(GLenum(GL_BLEND))
+        glBlendFunc(GLenum(GL_SRC_ALPHA), GLenum(GL_ONE_MINUS_SRC_ALPHA))
+        glDepthMask(GLboolean(GL_FALSE))
+        glEnable(GLenum(GL_POLYGON_OFFSET_FILL))
+        glPolygonOffset(-1, -1)
+        let color = PlateRenderer.exclusionIntersectionColor
+        flat.setVec4("uniform_color", color[0], color[1], color[2], color[3])
+        array.draw()
+        glDisable(GLenum(GL_POLYGON_OFFSET_FILL))
+        glDepthMask(GLboolean(GL_TRUE))
+        glDisable(GLenum(GL_BLEND))
+        if culling { glEnable(GLenum(GL_CULL_FACE)) }
+    }
+
     private final class Programs {
         let flat: GlProgram
+        let flatClip: GlProgram
         let flatTexture: GlProgram
         let fxaa: GlProgram
         let gouraud: GlProgram
@@ -1856,10 +2626,13 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         let phong: GlProgram
         let ssao: GlProgram
         let printbed: GlProgram
+        let printbedShadow: GlProgram
         let variableLayerHeight: GlProgram
+        let xray: GlProgram
 
         init(_ assets: Bundle) throws {
             flat = try GlProgram(assets, "flat")
+            flatClip = try GlProgram(assets, "flat_clip")
             flatTexture = try GlProgram(assets, "flat_texture")
             fxaa = try GlProgram(assets, "fxaa")
             gouraud = try GlProgram(assets, "gouraud")
@@ -1868,7 +2641,49 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
             phong = try GlProgram(assets, "phong")
             ssao = try GlProgram(assets, "ssao")
             printbed = try GlProgram(assets, "printbed")
+            printbedShadow = try GlProgram(assets, "printbed_shadow")
             variableLayerHeight = try GlProgram(assets, "variable_layer_height")
+            xray = try GlProgram(assets, "xray")
+        }
+    }
+
+    /// PartPlate::render_imex_zones() of a plate in [mode]: the copy and mirror
+    /// zones, then the carriage collision strips and their margin bands, each
+    /// in its theme's colour (imex_viz_theme), blended without writing the depth.
+    private func renderImexZones(_ flat: GlProgram, _ bed: GpuBed, _ mode: String) {
+        let zones = bed.imexZones.filter { $0.mode == mode }
+        if zones.isEmpty { return }
+        let theme = PlateRenderer.imexTheme(bed.scene.imexTheme)
+        for (index, kind) in ImexZoneKind.allCases.enumerated() {
+            let color = theme[index]
+            flat.setVec4("uniform_color", color[0], color[1], color[2], color[3])
+            for zone in zones where zone.kind == kind { zone.triangles.draw() }
+        }
+    }
+
+    /// A zone of an IDEX/IQEX mode on the GPU.
+    private final class GpuImexZone {
+        let mode: String
+        let kind: ImexZoneKind
+        let triangles: GlVertexArray
+
+        init(_ mode: String, _ kind: ImexZoneKind, _ triangles: GlVertexArray) {
+            self.mode = mode
+            self.kind = kind
+            self.triangles = triangles
+        }
+    }
+
+    /// The collision volume previews of a plate on the GPU (SceneExclusionVolumes).
+    private final class GpuExclusion {
+        let floor: GlVertexArray
+        let ribbons: GlVertexArray
+        let owners: [(Int, GlVertexArray)]
+
+        init(_ floor: GlVertexArray, _ ribbons: GlVertexArray, _ owners: [(Int, GlVertexArray)]) {
+            self.floor = floor
+            self.ribbons = ribbons
+            self.owners = owners
         }
     }
 
@@ -1900,9 +2715,18 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         /// Bed3D::Axes::m_arrow: smooth_cylinder(16, stem length / 75, stem length).
         let axis: GlVertexArray
 
+        /// Bed3D::m_gravity_arrow: smooth_cylinder(16, length / 75, length), 0.6 of the axes' length.
+        let gravityArrow: GlVertexArray?
+
         /// The pictures of a Bambu Lab plate, each its texture, which plate types may share, and rectangle.
         private let logoTextures: [ObjectIdentifier: GlTexture]
         let logos: [GpuLogo]
+
+        /// PartPlate's m_imex_copy_zones, m_imex_mirror_zones, m_imex_collision_overlay and m_imex_margin_overlay of every mode.
+        let imexZones: [GpuImexZone]
+
+        /// PartPlate's collision volume floors, ribbons and nozzle borders.
+        let exclusion: GpuExclusion?
 
         init(_ scene: SceneBed) {
             self.scene = scene
@@ -1924,6 +2748,14 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                 layout: [(GlProgram.position, 3)],
                 mode: GLenum(GL_TRIANGLES)
             )
+            gravityArrow = scene.gravityUp.map { _ in
+                let length = Float(0.6 * scene.axisLength)
+                return GlVertexArray(
+                    data: GlVertexArray.floatBuffer(smoothCylinder(PlateRenderer.axisResolution, length / 75, length)),
+                    layout: [(GlProgram.position, 3)],
+                    mode: GLenum(GL_TRIANGLES)
+                )
+            }
             // distinct(): the same picture, as the same object, once.
             var logoTextures: [ObjectIdentifier: GlTexture] = [:]
             for image in scene.logos.map(\.image) where logoTextures[ObjectIdentifier(image)] == nil {
@@ -1938,6 +2770,29 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
                     GlVertexArray(data: logo.triangles, layout: [(GlProgram.position, 3), (GlProgram.texCoord, 2)], mode: GLenum(GL_TRIANGLES))
                 )
             }
+            imexZones = scene.imexZones.map { zone in
+                GpuImexZone(zone.mode, zone.kind, GlVertexArray(data: zone.triangles, layout: [(GlProgram.position, 3)], mode: GLenum(GL_TRIANGLES)))
+            }
+            exclusion = scene.exclusionVolumes.map { volumes in
+                let array = { (triangles: [Float]) in GlVertexArray(data: triangles, layout: [(GlProgram.position, 3)], mode: GLenum(GL_TRIANGLES)) }
+                return GpuExclusion(array(volumes.floor), array(volumes.ribbons), volumes.owners.map { ($0.first, array($0.second)) })
+            }
+        }
+
+        /// PartPlate::m_active_exclusion_volume_prisms, by the height they rise to (null for their full height), the oldest first.
+        private var prismArrays: [(height: Double?, prisms: GlVertexArray?)] = []
+
+        func exclusionPrisms(_ height: Double?) -> GlVertexArray? {
+            guard let volumes = scene.exclusionVolumes?.volumes else { return nil }
+            if let made = prismArrays.first(where: { $0.height == height }) { return made.prisms }
+            // A few plates' heights at a time: the oldest go first.
+            while prismArrays.count >= PlateRenderer.maxPrismArrays { prismArrays.removeFirst().prisms?.release() }
+            let triangles = ExclusionPrisms.triangles(volumes, height)
+            let prisms = triangles.isEmpty
+                ? nil
+                : GlVertexArray(data: GlVertexArray.floatBuffer(triangles), layout: [(GlProgram.position, 3)], mode: GLenum(GL_TRIANGLES))
+            prismArrays.append((height, prisms))
+            return prisms
         }
 
         /// PartPlate's m_height_limit_common and m_height_limit_bottom together, and m_height_limit_top, for the heights they were made at.
@@ -1976,8 +2831,17 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
         func release() {
             model?.release()
             texture?.release()
+            gravityArrow?.release()
             logoTextures.values.forEach { $0.release() }
             logos.forEach { logo in logo.triangles.release() }
+            imexZones.forEach { zone in zone.triangles.release() }
+            if let exclusion {
+                exclusion.floor.release()
+                exclusion.ribbons.release()
+                exclusion.owners.forEach { _, border in border.release() }
+            }
+            prismArrays.forEach { $0.prisms?.release() }
+            prismArrays.removeAll()
             if let made = heightLimitArrays {
                 made.1.release()
                 made.2.release()
@@ -2008,15 +2872,37 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     // PartPlate::render_logo(): the plate type's picture, then the calibration lines, then the extruders' own areas.
     private static let logoOrder: [BedLogoKind] = [.bedType, .calibration, .extruderArea]
 
-    // GLCanvas3D::_render_cast_shadows_on_plate(): the light, normalized (-0.6, 0.6, 1) in eye space, and the shadows' alpha.
+    // GLCanvas3D::_render_shadows(): the orbiting light, normalized (-0.6, 0.6, 1) in eye space.
     private static let lightDirEye = Vec3(x: -0.4574957, y: 0.4574957, z: 0.7624929).normalized()
-    private static let shadowAlpha: Float = 0.4
+    // _render_gcode(): the shaders' LIGHT_TOP_DIR, set_light_top_dir()'s value but in static shadows.
+    private static let lightTopDir: [Float] = [-0.4574957, 0.4574957, 0.7624929]
+    // STATIC_LIGHT_DIR: above the front left of the plate.
+    private static let staticLightDir = Vec3(x: -0.4, y: -0.6, z: 1.0).normalized()
+    // _render_shadows(): the shadow map's size and texture unit, and how much light a shadow takes off.
+    // Kotlin's SHADOW_MAP_SIZE, whose name Swift leaves to the size the map has.
+    private static let shadowMapTexels = 2048
+    private static let shadowMapUnit: Int32 = 4
+    private static let shadowIntensity: Float = 0.35
+    // ClippingPlane::ClipsNothing(), as the shaders take it.
+    private static let clipsNothing: [Float] = [0, 0, 1, Float.greatestFiniteMagnitude]
+
+    /// boost::hash_combine(), which the shadow casters' signature folds its values with.
+    private static func hashCombine(_ seed: Int64, _ value: Int64) -> Int64 {
+        // Kotlin's Long arithmetic, which wraps; ushr of the bits.
+        seed ^ (value &+ 0x9e37_79b9 &+ (seed &<< 6) &+ Int64(bitPattern: UInt64(bitPattern: seed) >> 2))
+    }
+
+    /// [hashCombine] of Double.toBits().
+    private static func hashCombine(_ seed: Int64, _ value: Double) -> Int64 { hashCombine(seed, Int64(bitPattern: value.bitPattern)) }
 
     // ColorRGB::X(), Y() and Z(), the colours of Bed3D's axes.
     private static let axisXColor: [Float] = [255 / 255, 60 / 255, 91 / 255, 1]
     private static let axisYColor: [Float] = [100 / 255, 200 / 255, 24 / 255, 1]
     private static let axisZColor: [Float] = [47 / 255, 136 / 255, 233 / 255, 1]
     private static let axisResolution = 16
+
+    /// Bed3D::render_gravity_arrow(): yellow.
+    private static let gravityArrowColor: [Float] = [1, 0.85, 0, 1]
 
     // Transform3d::Identity(), column-major.
     private static let identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -2029,6 +2915,63 @@ final class PlateRenderer: GLRenderer, @unchecked Sendable {
     // Bed3D::DEFAULT_MODEL_COLOR and DEFAULT_MODEL_COLOR_DARK
     private static let bedModelColor: [Float] = [0.3255, 0.337, 0.337, 1]
     private static let bedModelColorDark: [Float] = [0.255, 0.255, 0.283, 1]
+
+    // PartPlate::render_imex_zones()'s IMEXTheme of each ImexVizTheme: the copy, mirror,
+    // danger and margin fills, in the order of ImexZoneKind. Kotlin's IMEX_THEMES map.
+    private static func imexTheme(_ theme: ImexVizTheme) -> [[Float]] {
+        switch theme {
+        // Standard (Okabe-Ito orange + sky blue)
+        case .standard:
+            [
+                [0.337, 0.706, 0.914, 0.22],
+                [0.902, 0.624, 0.000, 0.22],
+                [0.850, 0.100, 0.100, 0.40],
+                [0.300, 0.900, 0.200, 0.20],
+            ]
+        // Deuteranopia / Protanopia: avoids red-green confusion.
+        case .deuteranopia:
+            [
+                [0.000, 0.447, 0.698, 0.50],
+                [0.941, 0.894, 0.259, 0.50],
+                [0.200, 0.100, 0.800, 0.65],
+                [0.800, 0.475, 0.655, 0.45],
+            ]
+        // Tritanopia: avoids blue-yellow confusion.
+        case .tritanopia:
+            [
+                [0.835, 0.369, 0.000, 0.50],
+                [0.800, 0.475, 0.655, 0.50],
+                [0.850, 0.100, 0.100, 0.55],
+                [0.000, 0.700, 0.600, 0.45],
+            ]
+        // High contrast: saturated, higher alpha for low-vision users.
+        case .highContrast:
+            [
+                [0.000, 0.600, 1.000, 0.65],
+                [1.000, 0.600, 0.000, 0.65],
+                [1.000, 0.000, 0.000, 0.75],
+                [0.000, 1.000, 0.200, 0.60],
+            ]
+        }
+    }
+
+    // PartPlate::render_exclusion_volume_previews(): the floor of the selected plate and the
+    // others', the ribbon and the prisms; render_exclusion_volume_intersections()'s red.
+    private static let exclusionFloorColor: [Float] = [0.86, 0.86, 0.86, 0.70]
+    private static let exclusionFloorUnselectedColor: [Float] = [0.60, 0.60, 0.60, 0.30]
+    private static let exclusionRibbonColor: [Float] = [0.60, 0.60, 0.60, 0.70]
+    private static let exclusionPrismColor: [Float] = [0.52, 0.52, 0.52, 0.38]
+    private static let exclusionIntersectionColor: [Float] = [0.68, 0.02, 0.02, 0.58]
+    // update_exclusion_volume_preview_models()'s fallback_colors of the nozzles' borders.
+    private static let exclusionFallbackColors: [ColorRgba] = [
+        ColorRgba(red: 0.18, green: 0.52, blue: 0.95, alpha: 0.92), ColorRgba(red: 0.95, green: 0.35, blue: 0.22, alpha: 0.92),
+        ColorRgba(red: 0.25, green: 0.72, blue: 0.38, alpha: 0.92), ColorRgba(red: 0.72, green: 0.34, blue: 0.88, alpha: 0.92),
+        ColorRgba(red: 0.95, green: 0.68, blue: 0.16, alpha: 0.92), ColorRgba(red: 0.18, green: 0.76, blue: 0.78, alpha: 0.92),
+    ]
+    // libslic3r.h EPSILON, above which a plate's prisms have height.
+    private static let exclusionEpsilon = 1e-4
+    // The prisms of so many heights stay on the GPU.
+    private static let maxPrismArrays = 8
     // PartPlate::render_exclude_area() for the selected plate and the others
     private static let excludeAreaColor: [Float] = [0.9, 0.86, 0.82, 0.7]
     private static let excludeAreaUnselectedColor: [Float] = [0.6, 0.6, 0.6, 0.3]
@@ -2156,7 +3099,7 @@ struct PrintVolume: Hashable, Sendable {
         self.zData = zData
     }
 
-    /// The plate's mask of _render_cast_shadows_on_plate(), GL_TRIANGLES corners; null for no mask.
+    /// The plate's mask of _render_shadows() (m_plate_shadow_mask), GL_TRIANGLES corners; null for no mask.
     func maskTriangles() -> [Float]? {
         switch type {
         case 0:

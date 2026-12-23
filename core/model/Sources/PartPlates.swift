@@ -44,27 +44,31 @@ public struct PartPlate: Hashable, Sendable {
 /// What the G-code of a plate is sliced from besides the plate itself: the
 /// objects as the engine loads them (whatever plate judged their fit), the
 /// presets and their values, the filaments' colours, which the G-code export
-/// writes (Print's steps_gcode), and the project's flushing volumes, which the
-/// wipe tower takes.
+/// writes (Print's steps_gcode), the project's flushing volumes, which the
+/// wipe tower takes, and the nozzles of the sidebar's extruder cards
+/// (nozzle_volume_type, extruder_ams_count), which the filament grouping reads.
 public struct SliceBasis: Hashable, Sendable {
     public var objects: [PlacedModel]
     public var profiles: SlicingProfileSelection?
     public var presetValues: [[String]?]
     public var filamentColors: [String]
     public var flushVolumes: [String?]
+    public var extruderCards: [ExtruderCard]
 
     public init(
         objects: [PlacedModel],
         profiles: SlicingProfileSelection?,
         presetValues: [[String]?],
         filamentColors: [String] = [],
-        flushVolumes: [String?] = []
+        flushVolumes: [String?] = [],
+        extruderCards: [ExtruderCard] = []
     ) {
         self.objects = objects
         self.profiles = profiles
         self.presetValues = presetValues
         self.filamentColors = filamentColors
         self.flushVolumes = flushVolumes
+        self.extruderCards = extruderCards
     }
 }
 
@@ -83,8 +87,11 @@ public struct EnginePlate: Hashable, Sendable {
 /// plate is as wide and deep as the area in whole millimetres (reset_size), with
 /// a fifth of that between plates (LOGICAL_PART_PLATE_GAP). The first plate
 /// stands at the origin, the next ones to its right, row after row towards the
-/// front, in rows of [columns] plates (compute_colum_count).
+/// front, in rows of [columns] plates (compute_colum_count). A belt printer
+/// with an infinite Y axis opens its plates along Y for the containment tests
+/// ([openY], PartPlate::belt_open_y()).
 public final class PlateGrid: @unchecked Sendable {
+    private let openY: Bool
     private let minX: Double
     private let minY: Double
     private let maxX: Double
@@ -98,7 +105,8 @@ public final class PlateGrid: @unchecked Sendable {
     public let strideX: Double
     public let strideY: Double
 
-    public init(printableArea: [Point2]) {
+    public init(printableArea: [Point2], openY: Bool = false) {
+        self.openY = openY
         minX = printableArea.map { $0.x }.min() ?? 0.0
         minY = printableArea.map { $0.y }.min() ?? 0.0
         maxX = printableArea.map { $0.x }.max() ?? 0.0
@@ -153,22 +161,27 @@ public final class PlateGrid: @unchecked Sendable {
     /// Whether the copy lies inside the plate at [origin] whole
     /// (PartPlate::check_outside()): of a copy sinking below the plate only the
     /// part above it counts, as ModelInstance::calc_print_volume_state() takes
-    /// it against the rectangular plate.
+    /// it against the rectangular plate. A plate open along Y (open_belt_y())
+    /// takes any Y but in the build volume's own test of a sinking copy.
     public func contains(_ inspection: ModelInspection, _ origin: Point2, _ height: Double) -> Bool {
-        let (plateMin, max) = box(origin, height)
+        let (volumeMin, max) = box(origin, height)
+        let (plateMin, plateMax) = openY
+            ? (Vector3(x: volumeMin.x, y: -Self.openY, z: volumeMin.z), Vector3(x: max.x, y: Self.openY, z: max.z))
+            : (volumeMin, max)
         let center = inspection.boxCenter
         let half = inspection.dimensions
         let min = Vector3(x: center.x - half.widthMillimeters / 2, y: center.y - half.depthMillimeters / 2, z: center.z - half.heightMillimeters / 2)
         let top = Vector3(x: center.x + half.widthMillimeters / 2, y: center.y + half.depthMillimeters / 2, z: center.z + half.heightMillimeters / 2)
         // Not considering outside if sinking.
         let bottom = top.z > plateMin.z ? plateMin.z + min.z : plateMin.z
-        let insideXy = min.x >= plateMin.x && top.x <= max.x && min.y >= plateMin.y && top.y <= max.y
         if min.z < -Self.sinkingZThreshold {
-            let crosses = plateMin.x < top.x && max.x > min.x && plateMin.y < top.y && max.y > min.y && bottom < top.z && max.z > min.z
+            let crosses = plateMin.x < top.x && plateMax.x > min.x && plateMin.y < top.y && plateMax.y > min.y && bottom < top.z && plateMax.z > min.z
             // BuildVolume::object_state() without the plate's bottom.
-            return crosses && insideXy && top.z <= max.z
+            let insideVolume = min.x >= volumeMin.x && top.x <= max.x && min.y >= volumeMin.y && top.y <= max.y
+            return crosses && insideVolume && top.z <= max.z
         }
-        return insideXy && min.z >= bottom && top.z <= max.z
+        let insideXy = min.x >= plateMin.x && top.x <= plateMax.x && min.y >= plateMin.y && top.y <= plateMax.y
+        return insideXy && min.z >= bottom && top.z <= plateMax.z
     }
 
     /// PartPlateList::MAX_PLATES_COUNT
@@ -176,6 +189,9 @@ public final class PlateGrid: @unchecked Sendable {
 
     private static let logicalPartPlateGap = 1.0 / 5.0
     private static let sceneEpsilon = 1e-4
+
+    /// open_belt_y(): how far an open plate reaches along Y either way.
+    private static let openY = 1e5
 
     /// SINKING_Z_THRESHOLD of libslic3r, as a distance below the plate.
     private static let sinkingZThreshold = 0.001
@@ -191,7 +207,7 @@ public final class PlateGrid: @unchecked Sendable {
 
 extension PlateState {
     /// The layout of the plates for the printer the plate was described for; null until then.
-    public var plateGrid: PlateGrid? { plate.map { PlateGrid(printableArea: $0.geometry.printableArea) } }
+    public var plateGrid: PlateGrid? { plate.map { PlateGrid(printableArea: $0.geometry.printableArea, openY: $0.geometry.beltOpenY) } }
 
     /// Where every plate stands, in their order; the first alone at the origin until the plate is described.
     public func plateOrigins() -> [Point2] {

@@ -3,6 +3,7 @@
 // PlateGraphics and PlateSurfaceView. The file's PlateViewController is in
 // PlateViewController.swift, its models in PlateViewModels.swift.
 
+import CoreConcurrency
 import CoreDesignSystem
 import CoreModel
 import Foundation
@@ -46,6 +47,10 @@ public struct PlateView: View {
     fileprivate let onMoveWipeTower: (_ x: Double, _ y: Double) -> Void
     fileprivate let painting: PaintingView?
     fileprivate let onPaint: (_ rays: [PaintRay], _ starts: Bool) -> Void
+    fileprivate let onPaintEnd: () -> Void
+    fileprivate let textureAdjust: TextureAdjustView?
+    fileprivate let onTextureAdjust: (TextureAdjustTouch) -> Void
+    fileprivate let textureView: TextureView?
     fileprivate let cut: CutView?
     fileprivate let onCutPlane: (_ plane: Transform3, _ finished: Bool) -> Void
     fileprivate let onFlipCutPlane: () -> Void
@@ -77,6 +82,7 @@ public struct PlateView: View {
     fileprivate let onSelectPlate: ((Int) -> Void)?
     fileprivate let followCurrentPlate: Bool
     fileprivate let plateNames: [String]
+    fileprivate let plateImexModes: [String]
     fileprivate let orbitSpeed: Double
     fileprivate let freeCamera: Bool
     fileprivate let zoomToFingers: Bool
@@ -100,6 +106,14 @@ public struct PlateView: View {
     fileprivate let gizmoRunning: Bool
     fileprivate let shells: PlateShells?
     fileprivate let toolMarker: Vector3?
+    fileprivate let toolMarkerAxis: Vector3?
+    fileprivate let imexMarkers: ImexMarkers?
+    fileprivate let imexGhosts: ImexGhosts?
+    fileprivate let exclusion: PlateExclusion?
+    fileprivate let onImexGhostTap: (_ head: Int) -> Void
+    fileprivate let centerOfMass: CenterOfMassView?
+    fileprivate let gcodeCenterOfMass: GcodeCenterOfMass?
+    fileprivate let centerOfMassDetails: (_ details: CenterOfMassDetails, _ onClose: @escaping () -> Void) -> AnyView
     fileprivate let layerEditing: LayerEditingView?
     fileprivate let textDrag: TextDragView?
     fileprivate let onTextDragged: (Transform3) -> Void
@@ -116,6 +130,8 @@ public struct PlateView: View {
     fileprivate let onAssemblySelection: (Vector3?) -> Void
     fileprivate let onPlaceInAssembly: (_ index: Int, _ assemble: Transform3, _ manipulation: Manipulation) -> Void
     fileprivate let onAssemblySection: (_ normal: Vector3, _ offset: Double) -> Void
+    fileprivate let canvasSection: CanvasSectionView?
+    fileprivate let onSectionAim: (_ normal: Vector3) -> Void
     fileprivate let selectedVolume: String?
     fileprivate let highlightedVolumes: Set<String>
     fileprivate let selectedVolumeSphere: BoundingSphere?
@@ -145,6 +161,19 @@ public struct PlateView: View {
         /// ends with (get_projected_mouse_positions()); [starts] is true for the
         /// first touch of a stroke.
         onPaint: @escaping (_ rays: [PaintRay], _ starts: Bool) -> Void = { _, _ in },
+        /// The finger that painted let go: the stroke ended.
+        onPaintEnd: @escaping () -> Void = {},
+        /// The texture displacement tool's "Adjust placement" while it is on: its
+        /// handle is drawn on the model, a finger on it moves the texture and two
+        /// fingers on it scale and turn it; elsewhere the finger turns the camera
+        /// and paints nothing. Null while it is off.
+        textureAdjust: TextureAdjustView? = nil,
+        /// The placement the handle left the texture in.
+        onTextureAdjust: @escaping (TextureAdjustTouch) -> Void = { _ in },
+        /// The texture displacement tool's views of the part it textures ("Fast",
+        /// "Checker", "Distortion"), the islands selected in its UV editor and the
+        /// seams marked on its layer; null while the tool is closed.
+        textureView: TextureView? = nil,
         /// The cut gizmo open on a copy: the view shows that copy alone, cut by the plane with its grabbers.
         cut: CutView? = nil,
         /// The plane a grabber moved or turned it to; [finished] once the finger let go.
@@ -207,6 +236,8 @@ public struct PlateView: View {
         followCurrentPlate: Bool = false,
         /// What the view writes over every plate (PartPlate::generate_plate_name_texture).
         plateNames: [String] = [],
+        /// The IDEX/IQEX mode every plate prints in, whose zones it shows (PartPlate::render_imex_zones()).
+        plateImexModes: [String] = [],
         /// The Preferences' orbit speed multiplier (camera_orbit_mult).
         orbitSpeed: Double = 1.0,
         /// The Preferences' "Use free camera" (use_free_camera): the finger turns the view freely, not about the vertical.
@@ -227,7 +258,7 @@ public struct PlateView: View {
         overhangNormalZ: Float? = nil,
         /// The canvas's "Labels": what each labelled copy's label reads, by the copy's index; none while they are hidden.
         labels: LinkedHashMap<Int, PlateLabel> = [:],
-        /// The realistic view with "Smooth normals" (opengl_phong_smooth_normals): the meshes are read with smooth normals.
+        /// "Smooth normals" (opengl_phong_smooth_normals): the meshes are read with smooth normals.
         smoothNormals: Bool = false,
         /// The sequential printing's clearances while the plate's validation fails; null for none.
         clearance: PlateClearance? = nil,
@@ -257,6 +288,36 @@ public struct PlateView: View {
         shells: PlateShells? = nil,
         /// GCodeViewer's tool marker, the plate's hotend model standing at this point; null while it hides.
         toolMarker: Vector3? = nil,
+        /// Marker::set_nozzle_axis(): the nozzle's axis, tilted in a belt print's designed view; null for straight down.
+        toolMarkerAxis: Vector3? = nil,
+        /// GCodeViewer::render_markers()' IDEX/IQEX carriages: the markers of the
+        /// secondary carriages beside [toolMarker] and the toolhead boxes, while the
+        /// current plate prints in a parallel mode; null for none.
+        imexMarkers: ImexMarkers? = nil,
+        /// The ghosts of the current plate's secondary IDEX/IQEX heads
+        /// (PartPlate::get_imex_ghost_volumes()), drawn after the transparent
+        /// volumes; null for none.
+        imexGhosts: ImexGhosts? = nil,
+        /// The printer's toolhead collision volumes on the plates beside their
+        /// geometry (PartPlate::render_exclusion_volume_previews()): the prisms'
+        /// heights, the borders' colours and the copies' intersections, which a
+        /// drag of the copies hides until new ones come; null for none.
+        exclusion: PlateExclusion? = nil,
+        /// A tap on a ghost (Plater::on_imex_ghost_click()): the physical head it is of.
+        onImexGhostTap: @escaping (_ head: Int) -> Void = { _ in },
+        /// The canvas's center of mass markers (GLCanvas3D::CenterOfMass) while
+        /// "Center of mass" shows them; null while they hide. A tap on a marker
+        /// shows its details, a tap elsewhere hides them.
+        centerOfMass: CenterOfMassView? = nil,
+        /// The preview's center of mass markers, of the G-code's masses: of the
+        /// finished print and of what is printed up to the top layer shown; null
+        /// while they hide.
+        gcodeCenterOfMass: GcodeCenterOfMass? = nil,
+        /// CenterOfMass::render_details(): the window of the picked marker's details, which [onClose] closes.
+        ///
+        /// iOS: it stands over the page's controls where the page's root has
+        /// [SwiftUI.View.centerOfMassDetailsHost]; without it, over the view alone.
+        centerOfMassDetails: @escaping (_ details: CenterOfMassDetails, _ onClose: @escaping () -> Void) -> AnyView = { _, _ in AnyView(EmptyView()) },
         /// The variable layer height while it is on: the object it edits is drawn
         /// in the colours of its layers, and the bar the page placed with
         /// [LayerHeightBar] shows them too.
@@ -300,8 +361,12 @@ public struct PlateView: View {
         onAssemblySelection: @escaping (Vector3?) -> Void = { _ in },
         /// A gizmo of the assembly view placed the copy at [index]: its new assemble transformation.
         onPlaceInAssembly: @escaping (_ index: Int, _ assemble: Transform3, _ manipulation: Manipulation) -> Void = { _, _, _ in },
-        /// The plane of the assembly view's "Section View", its normal and offset, as it changes; null while it clips nothing.
+        /// The plane of the assembly view's section view, its normal and offset, as it changes while it clips.
         onAssemblySection: @escaping (_ normal: Vector3, _ offset: Double) -> Void = { _, _ in },
+        /// The canvas section view (GLCanvas3D::SectionView) of the 3D view or of the assembly view; null for none.
+        canvasSection: CanvasSectionView? = nil,
+        /// align_section_view_to_camera(): the direction the view aims the section along, -get_dir_forward().
+        onSectionAim: @escaping (_ normal: Vector3) -> Void = { _ in },
         /// Selection::Volume: the mesh of the selected copy's volume the object
         /// list selected alone, which is drawn selected and which the move gizmo
         /// and a finger move alone; null while copies are selected.
@@ -341,6 +406,10 @@ public struct PlateView: View {
         self.onMoveWipeTower = onMoveWipeTower
         self.painting = painting
         self.onPaint = onPaint
+        self.onPaintEnd = onPaintEnd
+        self.textureAdjust = textureAdjust
+        self.onTextureAdjust = onTextureAdjust
+        self.textureView = textureView
         self.cut = cut
         self.onCutPlane = onCutPlane
         self.onFlipCutPlane = onFlipCutPlane
@@ -372,6 +441,7 @@ public struct PlateView: View {
         self.onSelectPlate = onSelectPlate
         self.followCurrentPlate = followCurrentPlate
         self.plateNames = plateNames
+        self.plateImexModes = plateImexModes
         self.orbitSpeed = orbitSpeed
         self.freeCamera = freeCamera
         self.zoomToFingers = zoomToFingers
@@ -395,6 +465,14 @@ public struct PlateView: View {
         self.gizmoRunning = gizmoRunning
         self.shells = shells
         self.toolMarker = toolMarker
+        self.toolMarkerAxis = toolMarkerAxis
+        self.imexMarkers = imexMarkers
+        self.imexGhosts = imexGhosts
+        self.exclusion = exclusion
+        self.onImexGhostTap = onImexGhostTap
+        self.centerOfMass = centerOfMass
+        self.gcodeCenterOfMass = gcodeCenterOfMass
+        self.centerOfMassDetails = centerOfMassDetails
         self.layerEditing = layerEditing
         self.textDrag = textDrag
         self.onTextDragged = onTextDragged
@@ -411,6 +489,8 @@ public struct PlateView: View {
         self.onAssemblySelection = onAssemblySelection
         self.onPlaceInAssembly = onPlaceInAssembly
         self.onAssemblySection = onAssemblySection
+        self.canvasSection = canvasSection
+        self.onSectionAim = onSectionAim
         self.selectedVolume = selectedVolume
         self.highlightedVolumes = highlightedVolumes
         self.selectedVolumeSphere = selectedVolumeSphere
@@ -478,10 +558,34 @@ private struct PlateViewContent: View {
     private var towerOrigin: Point2 { view.plateOrigins.getOrNull(view.currentPlate) ?? Point2(x: 0.0, y: 0.0) }
 
     private var paintedByTool: ScenePath? { view.painting.flatMap { $0.kind != .color ? $0.mesh : nil } }
+
+    // GLCanvas3D::toggle_model_objects_visibility() under GLGizmoTextureDisplacement: the object
+    // shows its model parts alone, its modifiers and other volumes hidden.
+    private var modelPartsOnly: ScenePath? { view.painting.flatMap { $0.kind == .textureDisplacement ? $0.mesh : nil } }
     private var hiddenCopies: Set<PlateInstanceId> { view.assembly?.hidden ?? [] }
+
+    private var sceneInput: SceneInput {
+        SceneInput(
+            objects: view.objects,
+            color: color,
+            filamentColors: view.filamentColors,
+            wireframes: view.wireframes,
+            paintedByTool: paintedByTool,
+            modelPartsOnly: modelPartsOnly,
+            smoothNormals: view.smoothNormals,
+            inAssembly: inAssembly,
+            hiddenCopies: hiddenCopies
+        )
+    }
+
+    // GLGizmoTextureDisplacement's view of its part: the file the engine wrote for it, with its images.
+    private var textureViewPath: ScenePath? { view.textureView?.view }
 
     // ModelObjectsClipper::render_cut(): the cut the engine made of the assembly view's section.
     private var sectionPath: ScenePath? { view.assembly?.section }
+
+    // _render_section_view_caps(): the cut faces the engine made of the plate's objects.
+    private var canvasCutPath: ScenePath? { view.canvasSection?.cut }
 
     // ObjectClipper::render_cut() of the painting tool's section, or of the brim ears tool's.
     private var paintCutPath: ScenePath? { (view.painting?.section ?? view.brimEars?.section)?.cut }
@@ -612,6 +716,7 @@ private struct PlateViewContent: View {
             if !shownLabels.isEmpty {
                 ObjectLabels(placements: labelPlacements, labels: shownLabels)
             }
+            CenterOfMassDetailsWindow(controller, view.centerOfMassDetails)
             GizmoHintLabel(controller)
             if let dimensions = measureDimensions {
                 MeasureDimensionsOverlay(
@@ -693,10 +798,10 @@ private struct PlateViewContent: View {
     private func plateLoads(_ content: some View, _ controller: PlateViewController) -> some View {
         let bedKeys = effectKeys(view.plate, view.smoothNormals)
         let bedIdentity: ObjectIdentifier? = bed.map { ObjectIdentifier($0) }
-        let platesKeys = effectKeys(view.plateOrigins, view.currentPlate, view.plateNames)
+        let platesKeys = effectKeys(view.plateOrigins, view.currentPlate, view.plateNames, view.plateImexModes)
         let layerIdentity: ObjectIdentifier? = view.layer.map { ObjectIdentifier($0) }
         let hotendPath = view.plate?.hotendModel
-        let markerKeys = effectKeys(hotend.map { ObjectIdentifier($0) }, view.toolMarker)
+        let markerKeys = effectKeys(hotend.map { ObjectIdentifier($0) }, view.toolMarker, view.imexMarkers, view.toolMarkerAxis)
         return content
             // produceState(null, plate, smoothNormals) { … }
             .launchedTask(bedKeys) {
@@ -706,7 +811,7 @@ private struct PlateViewContent: View {
             }
             .launchedEffect(bedIdentity) { controller.setBed(bed) }
             .launchedEffect(platesKeys) {
-                controller.setPlates(view.plateOrigins, view.currentPlate, view.followCurrentPlate, view.plateNames)
+                controller.setPlates(view.plateOrigins, view.currentPlate, view.followCurrentPlate, view.plateNames, view.plateImexModes)
             }
             .launchedEffect(layerIdentity) { controller.setLayer(view.layer) }
             // Marker::init(): the hotend of the printer, read once for the plate.
@@ -716,19 +821,23 @@ private struct PlateViewContent: View {
                 hotend = loaded
             }
             .launchedEffect(markerKeys) {
-                controller.setToolMarker(hotend, view.toolMarker.map { Vec3(x: $0.x, y: $0.y, z: $0.z) })
+                controller.setToolMarker(
+                    hotend,
+                    view.toolMarker.map { Vec3(x: $0.x, y: $0.y, z: $0.z) },
+                    view.imexMarkers,
+                    view.toolMarkerAxis.map { Vec3(x: $0.x, y: $0.y, z: $0.z) }
+                )
             }
     }
 
     /// The scene's volumes, read off the main thread.
     private func sceneLoads(_ content: some View, _ controller: PlateViewController) -> some View {
-        let meshes = remembered.meshes
         let shellMeshes = remembered.shellMeshes
         let color = self.color
         let inAssembly = self.inAssembly
         let shellKeys = effectKeys(view.shells, color, view.filamentColors, view.smoothNormals)
         let towerKeys = effectKeys(view.wipeTower, view.filamentColors, view.builtWipeTower, towerOrigin, view.smoothNormals, inAssembly)
-        let objectKeys = effectKeys(view.objects, color, view.filamentColors, view.wireframes, paintedByTool, view.smoothNormals, inAssembly, hiddenCopies)
+        let sceneInput = self.sceneInput
         return content
             .launchedTask(shellKeys) {
                 let loaded = await loadShells(view.shells, view.filamentColors, color, view.smoothNormals, shellMeshes)
@@ -741,14 +850,40 @@ private struct PlateViewContent: View {
                 if Task.isCancelled { return }
                 controller.setWipeTower(tower)
             }
-            .launchedTask(objectKeys) {
-                let objects = view.objects
-                let loaded = await loadObjects(objects, color, view.filamentColors, view.wireframes, paintedByTool, view.smoothNormals, inAssembly, hiddenCopies, meshes)
+            // GLCanvas3D::reload_scene() for every change of what the scene shows. A reload under way is let
+            // finish rather than dropped for a newer one, as a painting tool's stroke changes the painted
+            // meshes at every touch: the newest change waiting loads next, the ones between are skipped.
+            .launchedEffect(sceneInput) { remembered.sceneInput.update { $0 = sceneInput } }
+            .task { await reloadScene(controller) }
+    }
+
+    /// LaunchedEffect(controller) { snapshotFlow { sceneInput.value }.conflate().collect { … } }: a
+    /// StateFlow hands a slow observer its newest value alone.
+    ///
+    /// iOS: the view may disappear, which ends the task, and appear again with
+    /// the scene the controller has, which is not loaded anew.
+    private func reloadScene(_ controller: PlateViewController) async {
+        let remembered = self.remembered
+        var trees: Task<Void, Never>?
+        defer { trees?.cancel() }
+        var appeared = true
+        for await value in remembered.sceneInput.values() {
+            guard let input = value else { continue }
+            let loaded: [SceneObject]
+            if appeared, let scene = remembered.scene, scene.input == input {
+                loaded = scene.objects
+            } else {
+                loaded = await loadSceneObjects(input, remembered.meshes)
                 if Task.isCancelled { return }
-                controller.setObjects(loaded, inAssembly, source: objects)
-                // The trees a tap finds large meshes' triangles with are built now, not on the tap.
-                await buildTrees(loaded)
+                controller.setObjects(loaded, input.inAssembly, source: input.objects)
+                remembered.scene = (input: input, objects: loaded)
             }
+            appeared = false
+            // The trees a tap finds large meshes' triangles with are built now, not on the tap;
+            // a newer scene's take their place.
+            trees?.cancel()
+            trees = Task { await buildTrees(loaded) }
+        }
     }
 
     /// The cut's meshes and the sections' cuts, read off the main thread.
@@ -757,6 +892,8 @@ private struct PlateViewContent: View {
         let sectionOfCut = view.cut?.section
         let cutKeys = effectKeys(contourPath, sectionOfCut)
         let sectionPath = self.sectionPath
+        let textureViewPath = self.textureViewPath
+        let canvasCutPath = self.canvasCutPath
         let paintCutPath = self.paintCutPath
         let dovetailPaths = self.dovetailPaths
         let dovetailKeys = effectKeys(dovetailPaths, view.smoothNormals)
@@ -764,6 +901,11 @@ private struct PlateViewContent: View {
         let connectorKeys = effectKeys(connectorMeshPaths, view.smoothNormals)
         let smoothNormals = view.smoothNormals
         return content
+            .launchedTask(textureViewPath) {
+                let loaded = await loadTextureView(textureViewPath)
+                if Task.isCancelled { return }
+                controller.setTextureViewFile(loaded)
+            }
             // GLGizmoCut3D: the outline and the section of the plane, which the
             // engine writes for every position of it.
             .launchedTask(cutKeys) {
@@ -776,6 +918,11 @@ private struct PlateViewContent: View {
                 let loaded = await loadCorners(sectionPath)
                 if Task.isCancelled { return }
                 controller.setAssemblySection(loaded)
+            }
+            .launchedTask(canvasCutPath) {
+                let loaded = await loadCorners(canvasCutPath)
+                if Task.isCancelled { return }
+                controller.setCanvasSectionCut(loaded)
             }
             .launchedTask(paintCutPath) {
                 let loaded = await loadCorners(paintCutPath)
@@ -819,6 +966,10 @@ private struct PlateViewContent: View {
             guard let surface else { return }
             UIImpactFeedbackGenerator(style: .medium, view: surface).impactOccurred()
         }
+        controller.setCenterOfMass(remembered.sceneMasses(view.centerOfMass, view.objects), view.gcodeCenterOfMass)
+        controller.setImexGhosts(remembered.sceneGhosts(view.imexGhosts, view.objects))
+        controller.setExclusion(view.exclusion)
+        controller.onImexGhostTap = view.onImexGhostTap
         controller.onSelectObject = view.onSelectObject
         controller.onSelectVolume = view.onSelectVolume
         controller.onDoubleTapVolume = view.onDoubleTapVolume
@@ -840,6 +991,10 @@ private struct PlateViewContent: View {
                 starts
             )
         }
+        controller.onPaintEnd = view.onPaintEnd
+        controller.onTextureAdjust = view.onTextureAdjust
+        controller.setTextureAdjust(view.textureAdjust)
+        controller.setTextureView(view.textureView)
         let onCutPlane = view.onCutPlane
         controller.onCutPlane = { plane, finished in onCutPlane(Transform3(columns: plane.elements()), finished) }
         controller.onFlipCutPlane = view.onFlipCutPlane
@@ -890,7 +1045,9 @@ private struct PlateViewContent: View {
         controller.onPlaceInAssembly = view.onPlaceInAssembly
         controller.onPlaceVolume = view.onPlaceVolume
         controller.onAssemblySection = view.onAssemblySection
+        controller.onSectionAim = view.onSectionAim
         controller.setAssembly(view.assembly)
+        controller.setCanvasSection(view.canvasSection)
         controller.setSelection(view.selectedObject)
         controller.setSelected(view.selectedObjects)
         controller.setGizmo(view.gizmo)
@@ -939,6 +1096,96 @@ private final class Remembered {
 
     /// remember(controller) { NavigatorInput(controller) }
     private(set) lazy var navigatorInput = NavigatorInput(controller: controller)
+
+    /// rememberUpdatedState(SceneInput(…)): what the scene shows, null until the view appears.
+    let sceneInput = StateFlow<SceneInput?>(nil)
+    /// The scene the controller has, and what it was loaded from.
+    var scene: (input: SceneInput, objects: [SceneObject])?
+
+    private var ghostsOf: (ghosts: ImexGhosts, objects: [PlateObject])?
+    private var ghostsMade: SceneImexGhosts?
+
+    /// The copies of the current plate the ghosts are of, numbered as the scene numbers the copies.
+    ///
+    /// iOS: remember(imexGhosts, objects) { … }, as sceneMasses is remember(centerOfMass, objects) { … }.
+    func sceneGhosts(_ imexGhosts: ImexGhosts?, _ objects: [PlateObject]) -> SceneImexGhosts? {
+        guard let ghosts = imexGhosts else {
+            ghostsOf = nil
+            ghostsMade = nil
+            return nil
+        }
+        if let of = ghostsOf, of.ghosts == ghosts, of.objects == objects { return ghostsMade }
+        var index = 0
+        var copies = Set<Int>()
+        for plateObject in objects {
+            for instance in plateObject.instances.indices {
+                if ghosts.copies.contains(PlateInstanceId(mesh: plateObject.mesh, instance: instance)) { copies.insert(index) }
+                index += 1
+            }
+        }
+        ghostsOf = (ghosts: ghosts, objects: objects)
+        ghostsMade = SceneImexGhosts(
+            heads: ghosts.heads.map { head in
+                SceneImexGhostHead(
+                    head: head.head,
+                    transform: Affine3(head.transform.columns),
+                    color: ghosts.colors[head.head] ?? ColorRgba(red: 0, green: 0, blue: 0, alpha: 0.55)
+                )
+            },
+            copies: copies
+        )
+        return ghostsMade
+    }
+
+    private var massesOf: (view: CenterOfMassView, objects: [PlateObject])?
+    private var massesMade: [SceneCopyMass]?
+
+    /// The copies the center of mass markers weigh, numbered as the scene numbers the copies:
+    /// the object's own mesh, which stands at the copy's transformation, and its model parts.
+    func sceneMasses(_ centerOfMass: CenterOfMassView?, _ objects: [PlateObject]) -> [SceneCopyMass]? {
+        guard let view = centerOfMass else {
+            massesOf = nil
+            massesMade = nil
+            return nil
+        }
+        if let of = massesOf, of.view == view, of.objects == objects { return massesMade }
+        var index = 0
+        var masses: [SceneCopyMass] = []
+        for plateObject in objects {
+            let parts = plateObject.parts.filter { $0.type == .part }.map { $0.mesh.value }
+            for (instanceIndex, instance) in plateObject.instances.enumerated() {
+                let copyIndex = index
+                index += 1
+                guard let mass = view.objects[plateObject.mesh] else { continue }
+                let own = instance.inspection.mesh.value
+                masses.append(
+                    SceneCopyMass(
+                        index: copyIndex,
+                        objectKey: own,
+                        partKeys: Set([own] + parts),
+                        mass: mass,
+                        plate: view.plates[PlateInstanceId(mesh: plateObject.mesh, instance: instanceIndex)]
+                    )
+                )
+            }
+        }
+        massesOf = (view: view, objects: objects)
+        massesMade = masses
+        return masses
+    }
+}
+
+/// What the scene's reload takes; equal inputs load the same scene.
+private struct SceneInput: Equatable, Sendable {
+    let objects: [PlateObject]
+    let color: ColorRgba
+    let filamentColors: [ColorRgba]
+    let wireframes: Set<ScenePath>
+    let paintedByTool: ScenePath?
+    let modelPartsOnly: ScenePath?
+    let smoothNormals: Bool
+    let inAssembly: Bool
+    let hiddenCopies: Set<PlateInstanceId>
 }
 
 /// AndroidView(factory = { surface }), with the composable's effects that run
@@ -1158,18 +1405,18 @@ private func loadWipeTower(_ wipeTower: WipeTower?, _ filamentColors: [ColorRgba
     wipeTower.map { try! SceneLoader.loadWipeTower($0, filamentColors, builtWipeTower, towerOrigin, smoothNormals) } ?? []
 }
 
+/// GLCanvas3D::reload_scene(): the volumes of every copy of the plate's objects, with their parts and paint.
 @concurrent
-private func loadObjects(
-    _ objects: [PlateObject],
-    _ color: ColorRgba,
-    _ filamentColors: [ColorRgba],
-    _ wireframes: Set<ScenePath>,
-    _ paintedByTool: ScenePath?,
-    _ smoothNormals: Bool,
-    _ inAssembly: Bool,
-    _ hiddenCopies: Set<PlateInstanceId>,
-    _ meshes: MeshCache
-) async -> [SceneObject] {
+private func loadSceneObjects(_ input: SceneInput, _ meshes: MeshCache) async -> [SceneObject] {
+    let objects = input.objects
+    let color = input.color
+    let filamentColors = input.filamentColors
+    let wireframes = input.wireframes
+    let paintedByTool = input.paintedByTool
+    let modelPartsOnly = input.modelPartsOnly
+    let smoothNormals = input.smoothNormals
+    let inAssembly = input.inAssembly
+    let hiddenCopies = input.hiddenCopies
     meshes.smoothNormals = smoothNormals
     meshes.retain(
         Set(
@@ -1197,13 +1444,18 @@ private func loadObjects(
             // colour draws the model parts of its object itself, the
             // facets it has not painted in the neutral colour.
             let byTool = plateObject.mesh == paintedByTool
+            // GLCanvas3D::reload_scene(): the volumes of the belt purge prism are translucent.
+            let prism = plateObject.settings.beltPurgeTowerObject
             let copy = (try? SceneLoader.loadObject(copyIndex, plateObject, instance, objectColor, meshes))
+                .map { prism ? $0.asBeltPurgeTower() : $0 }
                 .map { $0.withWireframe(wireframes.contains(instance.inspection.mesh)) }
                 .map { byTool ? $0.paintedByTool(GizmoColors.neutral) : $0 }
-            let parts: [(first: ObjectPart, second: SceneObject)] = plateObject.parts.compactMap { part in
+            let shownParts = plateObject.mesh == modelPartsOnly ? plateObject.parts.filter { $0.type == .part } : plateObject.parts
+            let parts: [(first: ObjectPart, second: SceneObject)] = shownParts.compactMap { part in
                 let extruder = part.settings.extruderNumber > 0 ? part.settings.extruderNumber : plateObject.extruderNumber
                 let partColor = filamentColors.getOrNull(extruder - 1) ?? color
                 return (try? SceneLoader.loadPart(copyIndex, part, instance, partColor, meshes))
+                    .map { prism ? $0.asBeltPurgeTower() : $0 }
                     .map { $0.withWireframe(wireframes.contains(part.mesh)) }
                     .map { byTool && part.type == .part ? $0.paintedByTool(GizmoColors.neutral) : $0 }
                     .map { (first: part, second: $0) }
@@ -1212,7 +1464,9 @@ private func loadObjects(
             // the paint of the open painting tool of another kind.
             let painted: [(first: ObjectPart?, second: SceneObject)] = plateObject.paintedMeshes.compactMap { mesh in
                 let paint = switch mesh.kind {
-                case .color: filamentColors.getOrNull(mesh.state - 1) ?? color
+                // A colour of its own: the texture tool's preview of a mix no slot has yet.
+                case .color: mesh.color.flatMap(parseFilamentColor) ?? filamentColors.getOrNull(mesh.state - 1) ?? color
+                case .textureDisplacement: GizmoColors.textureDisplacement
                 default: mesh.state == PaintState.blocker ? GizmoColors.blockers : GizmoColors.enforcers
                 }
                 // The paint of a part lies on the part, where it stands in the object.
@@ -1238,10 +1492,18 @@ private func loadObjects(
     }
 }
 
-/// withContext(Dispatchers.Default) { loaded.forEach { it.mesh.tree } }
+/// launch(Dispatchers.Default) { loaded.forEach { ensureActive(); it.mesh.tree } }
 @concurrent
 private func buildTrees(_ objects: [SceneObject]) async {
-    for object in objects { _ = object.mesh.tree }
+    for object in objects {
+        if Task.isCancelled { return }
+        _ = object.mesh.tree
+    }
+}
+
+@concurrent
+private func loadTextureView(_ path: ScenePath?) async -> LoadedTextureView? {
+    path.flatMap { LoadedTextureView.load($0) }
 }
 
 /// MeshFiles.read(…).cornerPositions() of a file, null where it cannot be read.
@@ -1294,6 +1556,128 @@ private struct SelectionRectangle: View {
 
 private let selectionDash: CGFloat = 6
 private let selectionLine: CGFloat = 1.5
+
+/// CenterOfMass::render_details(): the picked marker's details in a window
+/// beside it, its left edge two marker radii right of the marker and centred
+/// on it, kept on the view. ImGui draws it over everything the canvas shows,
+/// so it stands over the screen's controls (the layer slider and the buttons
+/// the screen lays over the view). That window takes no touch: a finger on it
+/// reaches the view, which turns as over empty space, as a drag on the
+/// desktop's window moves the view, and a tap on it closes it.
+///
+/// iOS: Kotlin's Popup is a window of its own, which would stay on the screen
+/// here while the workspace shows another page, whose pages stay alive; the
+/// page's centerOfMassDetailsHost() shows it over the page instead. A page
+/// without one shows it over the view, under its controls. Internal for its test.
+struct CenterOfMassDetailsWindow: View {
+    private let controller: PlateViewController
+    private let content: (CenterOfMassDetails, @escaping () -> Void) -> AnyView
+    // collectAsState()
+    @State private var shown: CenterOfMassShown?
+    @Environment(\.hasCenterOfMassDetailsHost) private var hosted
+    /// LocalDensity: the window's place is in pixels.
+    @Environment(\.displayScale) private var density
+
+    init(_ controller: PlateViewController, _ content: @escaping (CenterOfMassDetails, @escaping () -> Void) -> AnyView) {
+        self.controller = controller
+        self.content = content
+        _shown = State(initialValue: controller.centerOfMassShown.value)
+    }
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let details = shown, !hosted { window(details) }
+            }
+            .anchorPreference(key: CenterOfMassDetailsKey.self, value: .bounds) { bounds in
+                hosted ? shown.map { HostedCenterOfMassDetails(bounds: bounds, window: AnyView(window($0))) } : nil
+            }
+            .allowsHitTesting(false)
+            .task(id: ObjectIdentifier(controller)) {
+                for await value in controller.centerOfMassShown.values() { shown = value }
+            }
+    }
+
+    /// The window in a frame of the view's bounds, which it keeps to.
+    private func window(_ details: CenterOfMassShown) -> some View {
+        let controller = self.controller
+        let density = self.density
+        return CenterOfMassDetailsPlacement(x: details.x, y: details.y, density: density) {
+            content(details.details) { controller.hideCenterOfMass() }
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(centerOfMassDetailsSpace))
+                } action: { frame in
+                    controller.centerOfMassDetailsBounds = scaled(frame, density)
+                }
+        }
+        .coordinateSpace(.named(centerOfMassDetailsSpace))
+    }
+}
+
+/// The PopupPositionProvider of CenterOfMassDetailsWindow(), in pixels as Kotlin's.
+private struct CenterOfMassDetailsPlacement: Layout {
+    let x: Float
+    let y: Float
+    let density: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let popup = subviews.first else { return }
+        let free = ProposedViewSize(width: bounds.width, height: bounds.height)
+        let size = popup.sizeThatFits(free)
+        let popupWidth = Int((size.width * density).rounded(.up))
+        let popupHeight = Int((size.height * density).rounded(.up))
+        let width = Int((bounds.width * density).rounded())
+        let height = Int((bounds.height * density).rounded())
+        let left = min(max(Double(x).roundToInt(), 0), max(width - popupWidth, 0))
+        let top = min(max((Double(y) - Double(popupHeight) / 2).roundToInt(), 0), max(height - popupHeight, 0))
+        popup.place(at: CGPoint(x: bounds.minX + CGFloat(left) / density, y: bounds.minY + CGFloat(top) / density), anchor: .topLeading, proposal: free)
+    }
+}
+
+private let centerOfMassDetailsSpace = "centerOfMassDetails"
+
+/// The details' window a view hands to its page's host, and the view's bounds, which it keeps to.
+private struct HostedCenterOfMassDetails {
+    let bounds: Anchor<CGRect>
+    let window: AnyView
+}
+
+private struct CenterOfMassDetailsKey: PreferenceKey {
+    static var defaultValue: HostedCenterOfMassDetails? { nil }
+
+    static func reduce(value: inout HostedCenterOfMassDetails?, nextValue: () -> HostedCenterOfMassDetails?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension EnvironmentValues {
+    /// An ancestor shows the center of mass details' window (centerOfMassDetailsHost()).
+    @Entry fileprivate var hasCenterOfMassDetailsHost = false
+}
+
+extension View {
+    /// Shows the center of mass details of the [PlateView] in this view over
+    /// everything in it. The page gives it to the view that holds its
+    /// PlateView and the controls laid over it.
+    public func centerOfMassDetailsHost() -> some View {
+        environment(\.hasCenterOfMassDetailsHost, true)
+            .overlayPreferenceValue(CenterOfMassDetailsKey.self) { hosted in
+                if let hosted {
+                    GeometryReader { proxy in
+                        let bounds = proxy[hosted.bounds]
+                        hosted.window
+                            .frame(width: bounds.width, height: bounds.height)
+                            .offset(x: bounds.minX, y: bounds.minY)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+    }
+}
 
 /// GLCanvas3D::_render_tooltip() of a grabber being dragged
 /// (GLGizmosManager::get_tooltip()): the gizmo's value in a small label above
@@ -1423,6 +1807,11 @@ public final class PlateViewCamera {
         controller?.zoomToFit()
     }
 
+    /// GLCanvas3D::zoom_to_bed(), the Speed Dial's "Fit Bed to View": the plate framed, the view kept.
+    public func zoomToBed() {
+        controller?.zoomToBed()
+    }
+
     /// GLCanvas3D::zoom_to_selection(): the camera frames the selection as it looks; nothing without one.
     public func zoomToSelection() {
         controller?.zoomToSelection()
@@ -1465,6 +1854,13 @@ public final class PlateViewCamera {
     /// Where the camera stands, where it looks and whether in perspective (Camera::get_position(), get_dir_forward()).
     public func eye() -> CameraEye? {
         controller?.eye()
+    }
+
+    /// Camera::get_view_matrix(), get_projection_matrix() and get_viewport() as
+    /// the view drew its last frame, the matrices column-major; the viewport's
+    /// pixels are the view's own, from its top left.
+    public func matrices() -> TextureCamera? {
+        controller?.matrices()
     }
 
     /// GLCanvas3D::_update_camera_zoom(1.0) of 'I', or (-1.0) of 'O'.
@@ -1646,6 +2042,8 @@ private final class PlateGestures {
     /// The block's locals after the down.
     private final class Gesture {
         let down: PointerChange
+        let onMassDetails: Bool
+        let massMarker: CenterOfMassPick?
         let pressedObject: Bool
         var positions: [(id: ObjectIdentifier, position: CGPoint)]
         var dragging = false
@@ -1657,8 +2055,10 @@ private final class PlateGestures {
         var twisted = 0.0
         var twisting = false
 
-        init(down: PointerChange, pressedObject: Bool) {
+        init(down: PointerChange, onMassDetails: Bool, massMarker: CenterOfMassPick?, pressedObject: Bool) {
             self.down = down
+            self.onMassDetails = onMassDetails
+            self.massMarker = massMarker
             self.pressedObject = pressedObject
             positions = [(id: down.id, position: down.position)]
         }
@@ -1731,8 +2131,16 @@ private final class PlateGestures {
             return
         }
         // down.consume()
-        let pressedObject = controller.press(Float(down.position.x), Float(down.position.y), touchSlop * grabberTouchSlops)
-        let gesture = Gesture(down: down, pressedObject: pressedObject)
+        // CenterOfMass::on_left_down() after the gizmos: a press on a marker shows its details instead of
+        // selecting, and one on their window is no press on the canvas (details_contain()); either lets the
+        // finger turn the view, as the 2.5.1 window lets a drag on it.
+        let x = Float(down.position.x)
+        let y = Float(down.position.y)
+        let onMassDetails = controller.inCenterOfMassDetails(x, y)
+        let picked = onMassDetails ? nil : controller.centerOfMassAt(x, y, touchSlop)
+        let massMarker = picked != nil && controller.gizmoAt(x, y, touchSlop * grabberTouchSlops) ? nil : picked
+        let pressedObject = !onMassDetails && massMarker == nil && controller.press(x, y, touchSlop * grabberTouchSlops)
+        let gesture = Gesture(down: down, onMassDetails: onMassDetails, massMarker: massMarker, pressedObject: pressedObject)
         phase = .gesture(gesture)
         awaitEvent(gesture)
     }
@@ -1740,7 +2148,8 @@ private final class PlateGestures {
     /// The top of the loop, where it awaits the next event.
     private func awaitEvent(_ gesture: Gesture) {
         // A finger held still on an object, or on empty space, asks for a menu.
-        let holding = (controller.holdsObject || !gesture.pressedObject) && !gesture.dragging && !gesture.multiTouch && !gesture.longPressed
+        let holding = (controller.holdsObject || !gesture.pressedObject) && !gesture.dragging && !gesture.multiTouch && !gesture.longPressed &&
+            !gesture.onMassDetails
         if !holding { return }
         let remaining = gesture.down.uptimeMillis + longPressTimeoutMillis - uptimeMillis()
         // withTimeoutOrNull() with no time left gives null at once.
@@ -1760,11 +2169,14 @@ private final class PlateGestures {
         longPressTimeout = nil
         guard case .gesture(let current) = phase, current === gesture else { return }
         gesture.longPressed = true
+        // A right click off the details hides them (CenterOfMass::hide_details()).
+        controller.hideCenterOfMass()
         // GLCanvas3D::on_mouse() for a right click: the object's context
         // menu, and the finger no longer moves it; over empty space the
-        // canvas's own menu.
+        // canvas's own menu. Over a marker, the object under it is pressed first.
         let down = gesture.down.position
-        gesture.menuOpened = if gesture.pressedObject {
+        gesture.menuOpened = if gesture.pressedObject ||
+            (gesture.massMarker != nil && controller.press(Float(down.x), Float(down.y), touchSlop * grabberTouchSlops)) {
             controller.openObjectMenu(Float(down.x), Float(down.y))
         } else {
             controller.openPlateMenu(Float(down.x), Float(down.y))
@@ -1782,7 +2194,8 @@ private final class PlateGestures {
         let common = current.map(\.id).filter { id in gesture.positions.contains { $0.id == id } }
         if pressed.count >= 2 && !gesture.multiTouch {
             gesture.multiTouch = true
-            controller.endMove(cancelled: true)
+            // The texture's handle keeps its drag: two fingers scale and turn it.
+            if !controller.adjustsTexture { controller.endMove(cancelled: true) }
             if gesture.rectangle {
                 gesture.rectangle = false
                 controller.cancelRectangle()
@@ -1821,6 +2234,16 @@ private final class PlateGestures {
             let centroidAfter = (after[0] + after[1]) / 2
             let spanBefore = Float((before[0] - before[1]).getDistance())
             let spanAfter = Float((after[0] - after[1]).getDistance())
+            if controller.adjustsTexture {
+                if spanBefore > 0 && spanAfter > 0 {
+                    controller.pinchTexture(Double(spanAfter) / Double(spanBefore), twistAngle(before[1] - before[0], after[1] - after[0]))
+                }
+                gesture.dragging = true
+                // event.changes.forEach(PointerInputChange::consume)
+                gesture.positions = current
+                if pressed.isEmpty { return end(gesture) }
+                return awaitEvent(gesture)
+            }
             controller.pan(Float(centroidAfter.x - centroidBefore.x), Float(centroidAfter.y - centroidBefore.y))
             if spanBefore > 0 && spanAfter > 0 { controller.zoom(spanAfter / spanBefore, Float(centroidAfter.x), Float(centroidAfter.y)) }
             let turn = twistAngle(before[1] - before[0], after[1] - after[0])
@@ -1845,13 +2268,28 @@ private final class PlateGestures {
         if gesture.rectangle { controller.finishRectangle() }
 
         let down = gesture.down
+        // CenterOfMass::on_left_down(): a tap on a marker shows its details; a tap elsewhere hides
+        // them before it does what it does there. The window takes no touch of its own (it stands
+        // over the screen's controls), so a tap on it is its close button's.
+        if !gesture.dragging && !gesture.multiTouch && !gesture.menuOpened {
+            if gesture.onMassDetails || gesture.massMarker != nil {
+                if gesture.onMassDetails { controller.hideCenterOfMass() }
+                if let massMarker = gesture.massMarker { controller.showCenterOfMass(massMarker) }
+                lastTapUptime = 0
+                lastObjectTapUptime = 0
+                return
+            }
+            controller.hideCenterOfMass()
+        }
         if !gesture.dragging && !gesture.multiTouch && !gesture.pressedObject && !gesture.menuOpened {
             // The connectors' window: a touch on the section places a connector, elsewhere unselects them.
             if controller.isCutting { controller.tapCut(Float(down.position.x), Float(down.position.y)) }
             // A painting tool and the cut gizmo keep their object while the finger turns the camera around it,
             // and the variable layer height its selection (GLCanvas3D::on_mouse() for a left up).
             // With Shift held, as the selection mode holds it, a click there keeps the selection.
-            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars {
+            // A tap on an IDEX/IQEX ghost is the ghost's click, which takes the place of both.
+            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars &&
+                !controller.tapImexGhost(Float(down.position.x), Float(down.position.y)) {
                 if !controller.selectionMode { controller.clearSelection() }
                 // A tap on another plate selects it.
                 controller.selectPlateAt(Float(down.position.x), Float(down.position.y))
@@ -1866,6 +2304,11 @@ private final class PlateGestures {
             }
             lastObjectTapUptime = 0
         } else if !gesture.dragging && !gesture.multiTouch && gesture.pressedObject && !gesture.menuOpened && !gesture.longPressed {
+            // _picking_pass_imex_ghosts() runs after the volumes' picking: a ghost in front of the
+            // object the finger pressed still takes the click.
+            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars {
+                _ = controller.tapImexGhost(Float(down.position.x), Float(down.position.y))
+            }
             // GLCanvas3D::on_mouse()'s double click on an object: a text or an SVG opens its tool.
             let now = down.uptimeMillis
             if now - lastObjectTapUptime <= doubleTapTimeoutMillis {
@@ -1917,6 +2360,14 @@ private final class PlateTouchView: UIView, UIGestureRecognizerDelegate {
     /// How far a trackpad's pinch and twist had gone at their last change.
     private var pinchScale: CGFloat = 1
     private var twistRotation: CGFloat = 0
+
+    /// Tells the UI scenarios when the canvas shows what it was asked for: the
+    /// simulator draws OpenGL ES on the CPU, where a frame can take seconds.
+    /// No one hears it: VoiceOver reads the label.
+    override var accessibilityIdentifier: String? {
+        get { surface.isDrawing ? "canvas.drawing" : "canvas" }
+        set {}
+    }
 
     init(_ gestures: PlateGestures, _ mouse: MouseObserver, _ surface: PlateSurfaceView) {
         self.gestures = gestures
@@ -2225,13 +2676,15 @@ extension PlateGestures {
     fileprivate final class MousePan {
         let down: PointerChange
         let right: Bool
+        let onMassDetails: Bool
         var last: CGPoint
         var travelled: Float = 0
         var panned = false
 
-        init(down: PointerChange, right: Bool) {
+        init(down: PointerChange, right: Bool, onMassDetails: Bool) {
             self.down = down
             self.right = right
+            self.onMassDetails = onMassDetails
             last = down.position
         }
     }
@@ -2240,6 +2693,8 @@ extension PlateGestures {
     fileprivate final class MouseLeft {
         let down: PointerChange
         let ctrl: Bool
+        let onMassDetails: Bool
+        let massMarker: CenterOfMassPick?
         let rectangleOnly: Bool
         let pressedObject: Bool
         var last: CGPoint
@@ -2247,9 +2702,11 @@ extension PlateGestures {
         var dragging = false
         var rectangle = false
 
-        init(down: PointerChange, ctrl: Bool, rectangleOnly: Bool, pressedObject: Bool) {
+        init(down: PointerChange, ctrl: Bool, onMassDetails: Bool, massMarker: CenterOfMassPick?, rectangleOnly: Bool, pressedObject: Bool) {
             self.down = down
             self.ctrl = ctrl
+            self.onMassDetails = onMassDetails
+            self.massMarker = massMarker
             self.rectangleOnly = rectangleOnly
             self.pressedObject = pressedObject
             last = down.position
@@ -2260,10 +2717,16 @@ extension PlateGestures {
     fileprivate func mouseGesture(_ down: PointerChange, _ event: PointerEvent) {
         let buttons = event.buttons
         let modifiers = event.keyboardModifiers
+        let x = Float(down.position.x)
+        let y = Float(down.position.y)
         if !buttons.contains(.primary) {
             // The middle and right buttons pan the view (is_camera_pan()); the right one, let go unmoved, asks for the menu.
             // down.consume()
-            phase = .mousePan(MousePan(down: down, right: buttons.contains(.secondary)))
+            let right = buttons.contains(.secondary)
+            // A right click off the center of mass details hides them; on them it is the window's.
+            let onMassDetails = controller.inCenterOfMassDetails(x, y)
+            if right && !onMassDetails { controller.hideCenterOfMass() }
+            phase = .mousePan(MousePan(down: down, right: right, onMassDetails: onMassDetails))
             return
         }
         if navigator.handle(down.position) {
@@ -2272,10 +2735,30 @@ extension PlateGestures {
         }
         // down.consume()
         let ctrl = modifiers.contains(ctrlKey)
+        // CenterOfMass::on_left_down() after the gizmos: a click on a marker shows its details instead of
+        // selecting, one elsewhere hides them; one on their window is the window's (details_contain()).
+        // Either leaves a drag to turn the view.
+        let onMassDetails = controller.inCenterOfMassDetails(x, y)
+        let picked = onMassDetails ? nil : controller.centerOfMassAt(x, y, 0)
+        let massMarker = picked != nil && controller.gizmoAt(x, y, touchSlop) ? nil : picked
+        if let massMarker {
+            controller.showCenterOfMass(massMarker)
+        } else if !onMassDetails {
+            controller.hideCenterOfMass()
+        }
         // GLSelectionRectangle::start_dragging() of a left press with Shift, over an object too.
-        let rectangleOnly = modifiers.contains(.shift) && controller.drawsRectangle(shift: true)
-        let pressedObject = !rectangleOnly && controller.pressWithKeys(Float(down.position.x), Float(down.position.y), touchSlop, additive: ctrl)
-        phase = .mouseLeft(MouseLeft(down: down, ctrl: ctrl, rectangleOnly: rectangleOnly, pressedObject: pressedObject))
+        let rectangleOnly = !onMassDetails && massMarker == nil && modifiers.contains(.shift) && controller.drawsRectangle(shift: true)
+        let pressedObject = !onMassDetails && massMarker == nil && !rectangleOnly && controller.pressWithKeys(x, y, touchSlop, additive: ctrl)
+        phase = .mouseLeft(
+            MouseLeft(
+                down: down,
+                ctrl: ctrl,
+                onMassDetails: onMassDetails,
+                massMarker: massMarker,
+                rectangleOnly: rectangleOnly,
+                pressedObject: pressedObject
+            )
+        )
     }
 
     /// An iteration of the middle or the right button's loop, with the event awaited.
@@ -2295,7 +2778,7 @@ extension PlateGestures {
         awaitAllPointersUp(event)
         controller.setPanning(false)
         // m_mouse.ignore_right_up after a pan.
-        if pan.right && !pan.panned { controller.contextClick(Float(pan.down.position.x), Float(pan.down.position.y), touchSlop) }
+        if pan.right && !pan.panned && !pan.onMassDetails { controller.contextClick(Float(pan.down.position.x), Float(pan.down.position.y), touchSlop) }
     }
 
     /// An iteration of the left button's loop, with the event awaited.
@@ -2325,13 +2808,18 @@ extension PlateGestures {
         controller.endMove()
         // _update_selection_from_hover(): the rectangle with Shift alone takes the place of the selection.
         if left.rectangle { controller.finishRectangle(replace: !left.ctrl) }
-        if left.dragging || left.rectangleOnly { return }
+        // A click on the details window, which takes no click of its own, is its close button's.
+        if left.onMassDetails && !left.dragging { controller.hideCenterOfMass() }
+        // m_mouse.ignore_left_up of a click on a marker.
+        if left.dragging || left.rectangleOnly || left.onMassDetails || left.massMarker != nil { return }
         let down = left.down
         let now = down.uptimeMillis
         if !left.pressedObject {
             if controller.isCutting { controller.tapCut(Float(down.position.x), Float(down.position.y)) }
-            // A left up over empty space deselects all, but with Ctrl or a tool holding its object.
-            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars {
+            // A left up over empty space deselects all, but with Ctrl or a tool holding its object;
+            // over an IDEX/IQEX ghost it is the ghost's click instead.
+            if !controller.isPainting && !controller.isCutting && !controller.isEditingLayers && !controller.isMeasuring && !controller.isBrimEars &&
+                !controller.tapImexGhost(Float(down.position.x), Float(down.position.y)) {
                 if !left.ctrl { controller.clearSelection() }
                 controller.selectPlateAt(Float(down.position.x), Float(down.position.y))
             }
@@ -2460,6 +2948,11 @@ internal final class PlateSurfaceView: OrcaGLView {
     private let renderer: PlateRenderer
     /// Made with the surface, as Kotlin's val controller = PlateViewController(this, renderer).
     private(set) var controller: PlateViewController!
+
+    /// A frame was asked for that does not show yet, one that waits for the FPS cap included.
+    override var isDrawing: Bool {
+        frameScheduled.load(ordering: .sequentiallyConsistent) || super.isDrawing
+    }
 
     /// opengl_fps_cap: frames at most this often; 0 for no limit.
     // @Volatile

@@ -40,7 +40,26 @@ extension NativeSlicerEngine: PlateInspector {
                                 height: plate.logoRects[index * 4 + 3]
                             )
                         }
-                    }
+                    },
+                    imexZones: imexZones(plate),
+                    imexTheme: ImexVizTheme.allCases.getOrNull(Int(plate.imexVizTheme)) ?? .standard,
+                    imexMarkerPlans: imexMarkerPlans(plate),
+                    imexGhostHeads: plate.imexGhostHeads.indices.map { index in
+                        ImexGhostHead(
+                            mode: plate.imexGhostModes[index],
+                            head: Int(plate.imexGhostHeads[index]),
+                            transform: Transform3(columns: Array(plate.imexGhostTransforms[(index * 16)..<(index * 16 + 16)]))
+                        )
+                    },
+                    exclusionVolumes: exclusionVolumesOf(
+                        plate.exclusionVolumeExtruders.map { Int($0) },
+                        plate.exclusionVolumeRanges,
+                        plate.exclusionVolumeCounts.map { Int($0) },
+                        points(plate.exclusionVolumePoints.map(Double.init))
+                    ),
+                    exclusionColors: colorsOf(plate.exclusionExtruderColors),
+                    beltOpenY: plate.beltOpenY,
+                    gravityUp: plate.gravityUp.count == 3 ? vector3(plate.gravityUp) : nil
                 ),
                 filamentColor: Self.decodeColor(plate.filamentColour),
                 hotendModel: plate.hotendModelMesh.isBlank ? nil : ScenePath(plate.hotendModelMesh)
@@ -74,7 +93,7 @@ extension NativeSlicerEngine: PlateInspector {
         chosen: Bool,
         stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
         askMulti: Bool,
-        objColors: LinkedHashMap<Int, ObjColorChoice>,
+        textures: LinkedHashMap<Int, TextureImportChoice>,
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
     ) async -> ModelLoadOutcome {
         let engineStatus = await status()
@@ -82,7 +101,7 @@ extension NativeSlicerEngine: PlateInspector {
             return .failure(.init(message: engineStatus.message ?? "OrcaSlicer engine is not ready"))
         }
         let stepMesh = sources.indices.map { stepMeshes[$0] }
-        let objColor = sources.indices.map { objColors[$0] }
+        let texture = sources.indices.map { textures[$0] }
         loadCancelled.reset()
         // The dialog changes only when what it shows does.
         let shown = ShownProgress()
@@ -98,7 +117,7 @@ extension NativeSlicerEngine: PlateInspector {
                 chosen: chosen,
                 stepMeshes: stepMesh.map(nativeStepMesh),
                 askMulti: askMulti,
-                objColors: objColor.map(nativeObjColor),
+                textures: texture.map(nativeTextureChoice),
                 progress: { percent, file in
                     if shown.changes(to: Int(percent), file) {
                         progress(Int(percent), file)
@@ -518,8 +537,7 @@ extension NativeSlicerEngine: PlateInspector {
         volumes: [Int],
         source: ModelPath,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath,
-        objColor: ObjColorChoice?
+        prefix: ScenePath
     ) async -> ModelLoadOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.reloadVolumes(
@@ -528,8 +546,7 @@ extension NativeSlicerEngine: PlateInspector {
                 volumeIndices: volumes.map { Int32($0) },
                 sourcePath: source.value,
                 profiles: nativeProfiles(profiles),
-                outputPrefix: prefix.value,
-                objColor: nativeObjColor(objColor)
+                outputPrefix: prefix.value
             ).toOutcome()
         }
     }
@@ -573,20 +590,48 @@ extension NativeSlicerEngine: PlateInspector {
         await thread.perform { _ = try? NativeBindings.releaseStepFile() }
     }
 
-    public func objColorClusters(source: ModelPath, count: Int) async -> [String] {
-        await thread.perform {
-            (try? NativeBindings.objColorClusters(path: source.value, clusterNumber: Int32(count))) ?? []
+    public func texturePainting(
+        source: ModelPath,
+        request: TexturePaintingRequest,
+        prefix: ScenePath,
+        progress: @escaping @Sendable (_ percent: Int) -> Void
+    ) async -> TexturePaintingOutcome {
+        let shown = ShownProgress()
+        return await onEngineThread({ _ in .failed }) { () throws(NativeEngineError) in
+            var native = NativeTexturePaintingRequest()
+            native.colorCount = Int32(request.colorCount)
+            native.smooth = Int32(request.smooth)
+            native.repair = NativeTextureMeshRepair(rawValue: Int64(request.repair.ordinal)) ?? .ask
+            let painting = try NativeBindings.texturePainting(
+                path: source.value,
+                request: native,
+                outputPrefix: prefix.value,
+                progress: { shown.tell(Int($0), progress) }
+            )
+            if painting.cancelled {
+                return .cancelled
+            }
+            if painting.repairRequired {
+                return .repairRequired
+            }
+            if !painting.ok {
+                return .failed
+            }
+            return .painted(.init(
+                clusterColors: painting.clusterColors,
+                mesh: ScenePath(painting.paintedMesh),
+                colors: ScenePath(painting.paintedColors)
+            ))
         }
     }
 
-    public func releaseObjColors() async {
-        await thread.perform { _ = try? NativeBindings.releaseObjColors() }
+    // Not on the engine thread's queue behind the computation it stops.
+    public nonisolated func cancelTexturePainting() {
+        _ = try? NativeBindings.cancelTexturePainting()
     }
 
-    public func objColorPreview(source: ModelPath, choice: ObjColorChoice, prefix: ScenePath) async -> ModelLoadOutcome {
-        await onEngineThread({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.objColorPreview(path: source.value, choice: nativeObjColor(choice), outputPrefix: prefix.value).toOutcome()
-        }
+    public func releaseTextures() async {
+        await thread.perform { _ = try? NativeBindings.releaseTextures() }
     }
 
     public func addPrimitive(
@@ -594,7 +639,8 @@ extension NativeSlicerEngine: PlateInspector {
         shape: String,
         name: String,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath
+        prefix: ScenePath,
+        size: [Double]
     ) async -> ModelLoadOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.addPrimitive(
@@ -602,7 +648,8 @@ extension NativeSlicerEngine: PlateInspector {
                 shape: shape,
                 name: name,
                 profiles: nativeProfiles(profiles),
-                outputPrefix: prefix.value
+                outputPrefix: prefix.value,
+                size: size
             ).toOutcome()
         }
     }
@@ -630,7 +677,12 @@ extension NativeSlicerEngine: PlateInspector {
             return .success(.init(printer: CalibrationPrinter(
                 gcodeFlavor: printer.gcodeFlavor,
                 junctionDeviation: printer.junctionDeviation,
-                shaperTypes: printer.shaperTypes
+                shaperTypes: printer.shaperTypes,
+                beltPrinter: printer.beltPrinter,
+                beltTilted: printer.beltTilted,
+                beltTempTowers: stride(from: 0, to: printer.beltTempTowers.count - 1, by: 2).map { index in
+                    BeltTempTower(start: Int(printer.beltTempTowers[index]), end: Int(printer.beltTempTowers[index + 1]))
+                }
             )))
         }
     }
@@ -793,6 +845,31 @@ extension NativeSlicerEngine: PlateInspector {
         }
     }
 
+    public func ensureBeltPurgeTower(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: ModelSettings,
+        signatures: [Int64],
+        prefix: ScenePath
+    ) async -> BeltPurgeTowerOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            let towers = try NativeBindings.ensureBeltPurgeTower(
+                plate: nativePlate(plate),
+                profiles: nativeProfiles(profiles),
+                plateSettings: nativeSettings(plateSettings),
+                signatures: signatures,
+                outputPrefix: prefix.value
+            )
+            if towers.status != .success {
+                return .failure(.init(message: towers.message))
+            }
+            guard case .success(let added) = towers.added.toOutcome() else {
+                return .failure(.init(message: towers.message))
+            }
+            return .success(.init(removed: towers.removed.map { Int($0) }, added: added.objects, signatures: towers.signatures))
+        }
+    }
+
     public func describeFlushVolumes(
         plate: [PlacedModel],
         profiles: SlicingProfileSelection,
@@ -835,6 +912,22 @@ extension NativeSlicerEngine: PlateInspector {
         }
     }
 
+    public func shiftPaintedFilaments(
+        plateObject: PlacedModel,
+        firstFilament: Int,
+        profiles: SlicingProfileSelection,
+        outputPrefix: ScenePath
+    ) async -> PaintingOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            Self.painting(try NativeBindings.shiftPaintedFilaments(
+                object: nativeObject(plateObject),
+                firstFilament: Int32(firstFilament),
+                profiles: nativeProfiles(profiles),
+                outputPrefix: outputPrefix.value
+            ))
+        }
+    }
+
     public func renumberPaintedFilaments(
         plateObject: PlacedModel,
         filamentCount: Int,
@@ -867,6 +960,7 @@ extension NativeSlicerEngine: PlateInspector {
             paintPlacement.instance = Int32(placement.instance)
             paintPlacement.assemblyView = placement.assemblyView
             paintPlacement.explosionRatio = placement.explosionRatio
+            paintPlacement.textureSlot = Int32(placement.textureSlot)
             return Self.painting(try NativeBindings.beginPainting(
                 object: nativeObject(plateObject),
                 kind: NativePaintKind(rawValue: Int64(kind.ordinal)) ?? .supports,
@@ -934,6 +1028,23 @@ extension NativeSlicerEngine: PlateInspector {
                 object: nativeObject(plateObject),
                 profiles: nativeProfiles(profiles),
                 placement: placement.columns,
+                plane: Optional(plane).values(),
+                meshPath: meshPath.value
+            )
+            return section.mesh.isEmpty ? nil : ScenePath(section.mesh)
+        }
+    }
+
+    public func sectionViewCut(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plane: ClippingPlane,
+        meshPath: ScenePath
+    ) async -> ScenePath? {
+        await whenReady({ _ in nil }) { () throws(NativeEngineError) in
+            let section = try NativeBindings.sectionViewCut(
+                plate: nativePlate(plate),
+                profiles: nativeProfiles(profiles),
                 plane: Optional(plane).values(),
                 meshPath: meshPath.value
             )
@@ -1082,7 +1193,8 @@ extension NativeSlicerEngine: PlateInspector {
         shape: String,
         type: VolumeType,
         profiles: SlicingProfileSelection,
-        mesh: ScenePath
+        mesh: ScenePath,
+        size: [Double]
     ) async -> ModelInspectionOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.addObjectPart(
@@ -1090,7 +1202,8 @@ extension NativeSlicerEngine: PlateInspector {
                 shape: shape,
                 type: NativeVolumeType(rawValue: Int64(type.ordinal)) ?? .part,
                 profiles: nativeProfiles(profiles),
-                meshPath: mesh.value
+                meshPath: mesh.value,
+                shapeSize: size
             ).toOutcome(mesh)
         }
     }
@@ -1187,7 +1300,39 @@ extension NativeSlicerEngine: PlateInspector {
                 },
                 copyClearances: Self.outlines(result.copyHullCounts, result.copyHulls).enumerated().map { index, outline in
                     CopyClearance(outline: outline, top: result.copyTops.getOrNull(index) ?? 0.0)
-                }
+                },
+                imexConflict: result.imexConflict,
+                exclusionHeights: result.exclusionHeights,
+                exclusionIntersections: (0..<(result.exclusionIntersections.count / 3)).map { point in
+                    Vector3(
+                        x: Double(result.exclusionIntersections[point * 3]),
+                        y: Double(result.exclusionIntersections[point * 3 + 1]),
+                        z: Double(result.exclusionIntersections[point * 3 + 2])
+                    )
+                },
+                exclusionColliding: result.exclusionCollidingObjects.indices.map { index in
+                    CopyIndex(
+                        objectIndex: Int(result.exclusionCollidingObjects[index]),
+                        instanceIndex: Int(result.exclusionCollidingInstances[index])
+                    )
+                },
+                exclusionColors: colorsOf(result.exclusionExtruderColors)
+            )
+        }
+    }
+
+    public func imexPreSliceWarnings(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: [ModelSettings],
+        plates: [Int]
+    ) async -> [[String]] {
+        await whenReady({ _ in plates.map { _ in [] } }) { () throws(NativeEngineError) in
+            try NativeBindings.imexPreSliceWarnings(
+                objects: nativePlate(plate),
+                profiles: nativeProfiles(profiles),
+                plateSettings: nativeSettings(plateSettings),
+                plates: plates.map { Int32($0) }
             )
         }
     }
@@ -1196,6 +1341,39 @@ extension NativeSlicerEngine: PlateInspector {
         await whenReady({ _ in nil }) { () throws(NativeEngineError) in
             let normalZ = try NativeBindings.overhangNormalZ(profiles: nativeProfiles(profiles))
             return normalZ.isNaN ? nil : Float(normalZ)
+        }
+    }
+
+    public func objectMasses(plate: [PlacedModel], profiles: SlicingProfileSelection) async -> [ObjectMass]? {
+        await whenReady({ _ in nil }) { () throws(NativeEngineError) in
+            let result = try NativeBindings.describeObjectMasses(objects: nativePlate(plate), profiles: nativeProfiles(profiles))
+            if !result.read {
+                return nil
+            }
+            var solid = 0
+            var hullPoint = 0
+            return result.solidCounts.enumerated().map { index, count in
+                ObjectMass(
+                    assembly: result.assembly[index] != 0,
+                    solids: (0..<Int(count)).map { _ in
+                        let at = solid * objectMassValues
+                        let hull = (0..<Int(result.hullCounts[solid])).map { point in
+                            Point2(x: result.hulls[(hullPoint + point) * 2], y: result.hulls[(hullPoint + point) * 2 + 1])
+                        }
+                        hullPoint += hull.count
+                        defer { solid += 1 }
+                        return SolidMass(
+                            mass: result.solids[at],
+                            volume: result.solids[at + 1],
+                            center: Vector3(x: result.solids[at + 2], y: result.solids[at + 3], z: result.solids[at + 4]),
+                            spread: Array(result.solids[(at + 5)..<(at + 14)]),
+                            hull: hull,
+                            zMin: result.zRanges[solid * 2],
+                            zMax: result.zRanges[solid * 2 + 1]
+                        )
+                    }
+                )
+            }
         }
     }
 
@@ -1216,8 +1394,60 @@ extension NativeSlicerEngine: PlateInspector {
     }
 }
 
-/// What load()'s progress dialog shows, which it is told again only when it changes.
-private final class ShownProgress: @unchecked Sendable {
+/// The values describe_object_masses() gives each solid: mass, volume, center and spread.
+private let objectMassValues = 14
+
+/// GCodeViewer::resolve_imex_marker_plan() of the plate's modes, each its carriages from the carriages one after another.
+private func imexMarkerPlans(_ plate: NativePlateDescription) -> [ImexMarkerPlan] {
+    var at = 0
+    return plate.imexMarkerModes.indices.map { index in
+        let count = Int(plate.imexMarkerCounts[index])
+        let carriages = (0..<count).map { carriage in
+            let values = plate.imexMarkerCarriages
+            let base = (at + carriage) * 6
+            return ImexCarriage(
+                head: Int(plate.imexMarkerHeads[at + carriage]),
+                mirrorX: values[base] != 0,
+                mirrorY: values[base + 1] != 0,
+                xTerm: Double(values[base + 2]),
+                yTerm: Double(values[base + 3]),
+                boxOffsetX: Double(values[base + 4]),
+                boxOffsetY: Double(values[base + 5])
+            )
+        }
+        at += count
+        return ImexMarkerPlan(
+            mode: plate.imexMarkerModes[index],
+            primaryHead: Int(plate.imexMarkerPrimaryHeads[index]),
+            primaryBoxOffsetX: Double(plate.imexMarkerBoxes[index * 4]),
+            primaryBoxOffsetY: Double(plate.imexMarkerBoxes[index * 4 + 1]),
+            boxWidthX: Double(plate.imexMarkerBoxes[index * 4 + 2]),
+            boxWidthY: Double(plate.imexMarkerBoxes[index * 4 + 3]),
+            carriages: carriages
+        )
+    }
+}
+
+/// The IDEX/IQEX zones of the plate's modes, each its corners from the triangles one after another.
+private func imexZones(_ plate: NativePlateDescription) -> [ImexZone] {
+    var at = 0
+    return plate.imexZoneCounts.indices.compactMap { index in
+        let count = Int(plate.imexZoneCounts[index])
+        let corners = (0..<count).map { corner in
+            Point2(
+                x: Double(plate.imexZoneTriangles[(at + corner) * 2]),
+                y: Double(plate.imexZoneTriangles[(at + corner) * 2 + 1])
+            )
+        }
+        at += count
+        return ImexZoneKind.allCases.getOrNull(Int(plate.imexZoneKinds[index])).map { kind in
+            ImexZone(mode: plate.imexZoneModes[index], kind: kind, triangles: corners)
+        }
+    }
+}
+
+/// What a progress dialog shows, which it is told again only when it changes.
+final class ShownProgress: @unchecked Sendable {
     private let lock = NSLock()
     private var shown: (percent: Int, file: String)?
 
@@ -1229,6 +1459,13 @@ private final class ShownProgress: @unchecked Sendable {
             }
             shown = (percent, file)
             return true
+        }
+    }
+
+    /// Tells `progress` the `percent` done when it changes, as native_bridge.cpp's texture computations do.
+    func tell(_ percent: Int, _ progress: @Sendable (Int) -> Void) {
+        if changes(to: percent, "") {
+            progress(percent)
         }
     }
 }

@@ -587,9 +587,7 @@ if (is_marlin_flavor)
         optgroup->append_single_option_line("machine_unload_filament_time", "printer_multimaterial_advanced#filament-unload-time");
         optgroup->append_single_option_line("machine_tool_change_time", "printer_multimaterial_advanced#tool-change-time");
 
-        // IDEX/IQEX (IMEX) parallel printing configuration. The desktop app's "Pre-slice warnings"
-        // switch (an app setting, not of the profile) and its table of modes (IMEXModesCtrl) are
-        // widgets of their own, which the app does not have yet.
+        // IDEX/IQEX (IMEX) parallel printing configuration
         optgroup = page->new_optgroup("IDEX/IQEX Configuration", "param_advanced");
         optgroup->append_single_option_line("is_imex", "printer_multimaterial_idex_iqex#idexiqex-printer");
         optgroup->append_single_option_line("imex_firmware_managed_zones", "printer_multimaterial_idex_iqex#firmware-managed-zones");
@@ -599,7 +597,32 @@ if (is_marlin_flavor)
         optgroup->append_single_option_line("imex_nozzle_clearance_x", "printer_multimaterial_idex_iqex#nozzle-clearance-x");
         optgroup->append_single_option_line("imex_nozzle_clearance_y", "printer_multimaterial_idex_iqex#nozzle-clearance-y");
         optgroup->append_single_option_line("imex_carriage_margin", "printer_multimaterial_idex_iqex#safety-margin");
+        {
+            // Toggle for pre-slice IMEX safety warnings (stored in app_config, not printer profile):
+            // a line of no option whose widget is the check box, which the app draws.
+            Line line = Line{ "Pre-slice warnings",
+                              "Show a warning dialog before slicing if IDEX/IQEX parallel mode "
+                              "concerns are detected (bed temperature conflicts, filament type "
+                              "mismatches, multi-material conflicts). Can be suppressed from the "
+                              "dialog itself. Re-enable here if suppressed accidentally." };
+            line.label_path = "printer_multimaterial_idex_iqex#pre-slice-warnings";
+            line.widget = SettingWidget::imex_pre_slice_warnings;
+            optgroup->append_line(line);
+        }
         optgroup->append_single_option_line("imex_viz_theme", "printer_multimaterial_idex_iqex#visualization-theme");
+        {
+            // In the configuration group rather than a group of its own: a full-width widget line
+            // records no mode, so a group holding only this line would show in every mode.
+            // The widget is IMEXModesCtrl, which the app draws from the line's options: the
+            // three vectors it loads from the config (load_from_config()) and writes back
+            // (on_change, set_imex_modes()).
+            Line line = Line{ "Modes", "" };
+            line.full_width = 1;
+            line.widget = SettingWidget::imex_modes;
+            for (const char* key : {"imex_mode_names", "imex_mode_active_tools", "imex_mode_gcodes"})
+                line.append_option(optgroup->get_option(key));
+            optgroup->append_line(line);
+        }
 
         m_pages.insert(m_pages.end() - n_after_single_extruder_MM, page);
     }
@@ -968,6 +991,8 @@ void TabPrinter::toggle_options()
         toggle_option("imex_tool_layout", is_imex, -1, imex_reason);
         toggle_option("imex_viz_theme",   is_imex, -1, imex_reason);
         toggle_option("imex_firmware_managed_zones", is_imex, -1, imex_reason);
+        // m_imex_modes_ctrl->set_applicable(is_imex): the modes table hides on another printer.
+        toggle_line("imex_mode_names", is_imex, -1, imex_reason);
 
         // IDEX/IQEX: the tool_layout dropdown carries 4 corner values
         // (front-left / front-right / rear-left / rear-right) in storage, but front/rear
@@ -1259,6 +1284,38 @@ bool TabPrinter::apply_extruder_cnt_from_cache()
         return true;
     }
     return false;
+}
+
+void TabPrinter::set_extruder_volume_type(int extruder_id, NozzleVolumeType type)
+{
+    // -1 means single extruder, so we should default use extruder id 0
+    if (extruder_id == -1)
+        extruder_id = 0;
+    auto nozzle_volumes = m_preset_bundle->project_config.option<ConfigOptionEnumsGeneric>("nozzle_volume_type");
+    if (nozzle_volumes == nullptr || nozzle_volumes->values.size() <= std::size_t(extruder_id))
+        return;
+    nozzle_volumes->values[extruder_id] = type;
+
+    // onNozzleVolumeTypeSwitch() and updateNozzleCountDisplay() carry the
+    // extruder's nozzle count over to the new flow type and refresh the
+    // sidebar's nozzle-count badge. The extruder_nozzle_stats they edit
+    // (MultiNozzleSync.cpp, seeded in on_preset_loaded()) and the badge are not
+    // in the app yet.
+
+    on_value_change("nozzle_volume_type#" + std::to_string(extruder_id), int(type));
+
+    //save to app config
+    if (!m_state.base_preset_name.empty()) {
+        // do not save hybrid flow status to config: it depends on the nozzles currently installed
+        // on the connected printer, so it must not be restored in a later session
+        ConfigOptionEnumsGeneric nozzle_volume_type_option = *m_preset_bundle->project_config.option<ConfigOptionEnumsGeneric>("nozzle_volume_type");
+        for (size_t i = 0; i < nozzle_volume_type_option.values.size(); i++) {
+            if (nozzle_volume_type_option.values[i] == (int) nvtHybrid)
+                nozzle_volume_type_option.values[i] = (int) nvtStandard;
+        }
+        std::string nozzle_volume_type_str = nozzle_volume_type_option.serialize();
+        m_app_config.save_nozzle_volume_types_to_config(m_state.base_preset_name, nozzle_volume_type_str);
+    }
 }
 
 Page* TabPrinter::extruder_page() const

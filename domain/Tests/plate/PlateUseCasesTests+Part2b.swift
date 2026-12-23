@@ -229,6 +229,23 @@ extension PlateUseCasesTests {
         #expect(!state.importing)
     }
 
+    @Test func aPrimitiveAndAPartTakeTheSizeChosenForThemWhichThePartKeeps() async throws {
+        let repository = FakeRepository(readyState(Self.cube))
+        let inspector = FakeInspector()
+        inspector.addedPart = .success(ModelInspectionOutcome.Success(inspection: Self.inspection))
+
+        AddPrimitiveUseCase(inspector: inspector, sceneFiles: FakeSceneFiles(), repository: repository, applicationScope: scope)(
+            "Cube", "Cube", [10.0, 20.0, 30.0]
+        )
+        AddObjectPartUseCase(inspector: inspector, sceneFiles: FakeSceneFiles(), repository: repository, applicationScope: scope)(
+            Self.inspection.mesh, "Torus", .modifier, "", [15.0, 5.0]
+        )
+
+        #expect(inspector.primitiveSizes == [[10.0, 20.0, 30.0]])
+        #expect(inspector.partSizes == [[15.0, 5.0]])
+        #expect(try single(#require(repository.state.value.objects.first).parts).shapeSize == [15.0, 5.0])
+    }
+
     @Test func theCalibrationCubeIsLoadedByTheEngine() async throws {
         let repository = FakeRepository(readyState())
         let inspector = FakeInspector()
@@ -366,9 +383,9 @@ extension PlateUseCasesTests {
         let repository = FakeRepository(readyState(Self.cube))
         // Kotlin's `object : PresetManager by FakePresetManager()`, which keeps what it was asked with.
         final class Asking: PresetManagerBy, @unchecked Sendable {
-            var asked: [[PresetChangeAction]] = []
+            var asked: [[PresetChangeAnswer]] = []
 
-            override func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome {
+            override func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome {
                 asked.append(answers)
                 // Tab::select_preset(): the process left behind, then the filament that depends on it.
                 return switch answers.count {
@@ -412,24 +429,26 @@ extension PlateUseCasesTests {
 
         select(.process(PresetChoice.Process(preset: ProfileId("other process"))))
         #expect(repository.state.value.presetChange?.kind == .print)
-        select.resolve(.transfer)
+        // UnsavedChangesDialog's Transfer with a change left unticked: only the ticked ones move.
+        select.resolve(.transfer, ["initial_layer_print_height"])
+        let transfer = PresetChangeAnswer(action: .transfer, unticked: ["initial_layer_print_height"])
         let dependent = repository.state.value.presetChange
         #expect(dependent?.kind == .filament)
-        #expect(dependent?.answers == [.transfer])
+        #expect(dependent?.answers == [transfer])
         #expect(dependent?.presetName == "filament")
         select.cancelPresetChange()
 
         #expect(repository.state.value.presetChange == nil)
-        #expect(presets.asked == [[], [.transfer], [.transfer, .cancel]])
+        #expect(presets.asked == [[], [transfer], [transfer, PresetChangeAnswer(action: .cancel)]])
     }
 
     @Test func cancelOfThePresetThatIsLeftBehindSelectsNothing() async {
         let repository = FakeRepository(readyState(Self.cube))
         // Kotlin's `object : PresetManager by FakePresetManager()`, which keeps what it was asked with.
         final class Asking: PresetManagerBy, @unchecked Sendable {
-            var asked: [[PresetChangeAction]] = []
+            var asked: [[PresetChangeAnswer]] = []
 
-            override func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome {
+            override func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome {
                 asked.append(answers)
                 return .unsavedChanges(
                     PresetsOutcome.UnsavedChanges(

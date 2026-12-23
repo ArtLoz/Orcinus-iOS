@@ -454,8 +454,7 @@ private struct DesignerPage: View {
         .frame(maxWidth: .infinity, minHeight: 160 - 2 * 10, alignment: .topLeading)
         .padding(10)
         .overlay(theme.shapes.control.strokeBorder(colors.border, lineWidth: 1))
-        .contentShape(Rectangle())
-        .onTapGesture { descriptionFocused = true }
+        .editsFieldOnTap($descriptionFocused)
     }
 }
 

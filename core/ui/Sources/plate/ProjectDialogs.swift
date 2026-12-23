@@ -46,7 +46,7 @@ private struct ProjectSaveChangesContent: View {
             dismiss: DialogButton(catalog.translate("Cancel")) { onAnswer(nil, false) },
             confirm: DialogButton(catalog.translate("Yes")) { onAnswer(true, remember) }
         ) {
-            Text(catalog.translate("The current project has unsaved changes, save it before continue?"))
+            Text(catalog.translate("The current project has unsaved changes. Would you like to save before continuing?"))
                 .font(theme.typography.body14)
             RememberChoice(checked: remember) { remember = $0 }
             OrcaButton(catalog.translate("No"), onClick: { onAnswer(false, remember) }, style: .regular)
@@ -76,7 +76,7 @@ public struct ProjectRestoreDialog: ViewModifier {
             Button(catalog.translate("Yes")) { onAnswer(true) }
             Button(catalog.translate("No"), role: .cancel) { onAnswer(false) }
         } message: {
-            Text(catalog.translate("Previous unsaved project detected, do you want to restore it?"))
+            Text(catalog.translate("Previously unsaved items have been detected. Do you want to restore them?"))
         }
     }
 }
@@ -88,12 +88,15 @@ extension View {
     }
 }
 
-/// UnsavedChangesDialog for a project (no dependent presets): every preset with
-/// unsaved changes and its changes; Transfer keeps them for a new project,
-/// Save saves them (SavePresetDialog asks the names of the presets that cannot
-/// be overwritten, one after another on a phone), Discard lets them go. A
-/// project asks it with REMEMBER_CHOISE: "Remember my choice." keeps the action;
-/// the configuration updates ask it without.
+/// UnsavedChangesDialog for a project (no dependent presets), titled "caption:
+/// unsaved changes": the changes of every preset with unsaved changes, each
+/// with a box (m_option_checks) under the boxes of its type, page and group.
+/// Transfer keeps the ticked changes for what comes next, Save saves the
+/// presets but for the unticked changes (SavePresetDialog asks the names of the
+/// presets that cannot be overwritten, one after another on a phone), Discard
+/// lets them go. A project asks it with REMEMBER_CHOISE: "Remember my choice."
+/// keeps the action; the Setup Wizard and the configuration updates ask it
+/// without.
 ///
 /// A sheet, shown while `prompt` is set, that a swipe does not close, as the
 /// Android dialog takes no tap outside it: Cancel at the start of its bar,
@@ -140,22 +143,31 @@ private struct ProjectPresetChangesContent: View {
     @State private var names = LinkedHashMap<PresetKind, String>()
     @State private var toProject = LinkedHashMap<PresetKind, Bool>()
     @State private var remember = false
+    /// The boxes left unticked, as "kind:id"; every box starts ticked (check->SetValue(true)).
+    @State private var unticked: [String] = []
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
+    /// get_unselected_options(type) of every type.
+    private func untickedByKind() -> LinkedHashMap<PresetKind, [String]> {
+        var byKind = LinkedHashMap<PresetKind, [String]>()
+        for preset in prompt.presets {
+            let ids = preset.changes.map(\.id).filter { unticked.contains(boxId(preset.kind, $0)) }
+            if !ids.isEmpty { byKind[preset.kind] = ids }
+        }
+        return byKind
+    }
+
     var body: some View {
-        let colors = theme.colors
         // SavePresetDialog for the presets that need a name, in their order.
         let naming = prompt.presets.filter { !$0.canOverwrite }
         let next = naming.first { names[$0.kind] == nil }
         let copy = catalog.translate("Copy", context: "PresetName")
         DialogSheet(
-            catalog.format(prompt.caption),
+            catalog.format(prompt.caption) + ": " + catalog.translate("unsaved changes"),
             dismiss: DialogButton(catalog.translate("Cancel")) { onAnswer(nil, false) },
             confirm: DialogButton(catalog.translate("Discard")) { onAnswer(.discard, remember) }
         ) {
-            Text(prompt.header.map { catalog.format($0) }.joined())
-                .font(theme.typography.body14)
             Text(
                 catalog.translate("You have previously modified your settings.") + catalog.translate(
                     prompt.transfer
@@ -163,32 +175,32 @@ private struct ProjectPresetChangesContent: View {
                         : "\nYou can save or discard the preset values you have modified."
                 )
             )
-            .foregroundStyle(colors.textSide)
-            .font(theme.typography.body13)
-            .padding(.top, 4)
+            .font(theme.typography.body14)
             .padding(.bottom, 8)
             ScrollingColumn(maxHeight: 320) {
-                ForEach(prompt.presets, id: \.kind) { preset in
-                    Text(verbatim: "\(catalog.translate(kindLabel(preset.kind))): \(preset.name)")
-                        .font(theme.typography.head14)
-                        .padding(.top, 8)
-                    ForEach(preset.changes.indices, id: \.self) { index in
-                        PresetChangeRow(change: preset.changes[index])
-                    }
-                }
+                presetChangeItems(
+                    prompt.presets.map { ($0.kind, $0.changes) },
+                    unticked: unticked,
+                    onUntick: { unticked = $0 },
+                    box: { kind, change in boxId(kind, change.id) }
+                )
             }
             if prompt.remember {
                 RememberChoice(checked: remember) { remember = $0 }
             }
             VStack(alignment: .trailing, spacing: 8) {
                 if prompt.transfer {
-                    OrcaButton(catalog.translate("Transfer"), onClick: { onAnswer(.transfer, remember) }, style: .regular)
+                    OrcaButton(catalog.translate("Transfer"), onClick: { onAnswer(.transfer(PresetChangesAnswer.Transfer(unticked: untickedByKind())), remember) }, style: .regular)
                 }
                 if prompt.save {
                     OrcaButton(
                         catalog.translate("Save"),
                         onClick: {
-                            if naming.isEmpty { onAnswer(.save(PresetChangesAnswer.Save(names: [:])), remember) } else { saving = true }
+                            if naming.isEmpty {
+                                onAnswer(.save(PresetChangesAnswer.Save(names: [:], unticked: untickedByKind())), remember)
+                            } else {
+                                saving = true
+                            }
                         },
                         style: .regular
                     )
@@ -198,6 +210,7 @@ private struct ProjectPresetChangesContent: View {
             .padding(.top, 8)
         }
         .interactiveDismissDisabled()
+        .onChange(of: prompt.presets) { unticked = [] }
         .savePresetDialog(
             isPresented: saving && next != nil,
             kind: next?.kind ?? .print,
@@ -214,7 +227,7 @@ private struct ProjectPresetChangesContent: View {
                 if naming.allSatisfy({ chosen[$0.kind] != nil }) {
                     saving = false
                     let saves = chosen.elements.map { ($0.key, PresetSave(name: $0.value, toProject: inProject[$0.key] == true)) }
-                    onAnswer(.save(PresetChangesAnswer.Save(names: LinkedHashMap(saves))), remember)
+                    onAnswer(.save(PresetChangesAnswer.Save(names: LinkedHashMap(saves), unticked: untickedByKind())), remember)
                 }
             },
             onDismiss: {
@@ -249,11 +262,7 @@ private struct RememberChoice: View {
     }
 }
 
-/// The tab a preset of `kind` belongs to, as OrcaSlicer names it.
-private func kindLabel(_ kind: PresetKind) -> String {
-    switch kind {
-    case .filament: "Filament"
-    case .printer: "Printer"
-    default: "Process"
-    }
+/// The box of the change `id` of the preset of `kind`: options_by_selection() tells the presets' changes apart by their type.
+private func boxId(_ kind: PresetKind, _ id: String) -> String {
+    "\(kind):\(id)"
 }

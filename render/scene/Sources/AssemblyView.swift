@@ -10,15 +10,11 @@ import Foundation
 /// labels or clearance, and a camera of its own. [hidden] are the copies its
 /// menu's "Hide" made faint (GLCanvas3D::set_selected_visible()).
 ///
-/// "Section View" (ModelObjectsClipper) clips the volumes at [sectionPosition],
-/// 0 for none to 1, across their box along the plane's normal, which the
-/// camera gave and [sectionResets] takes from it anew ("Reset direction");
-/// [section] is the engine's mesh of the cut, drawn dark grey.
+/// Its canvas keeps a section view of its own (CanvasSectionView with
+/// assembly); [section] is the engine's mesh of its cut, drawn dark grey.
 public struct AssemblyView: Hashable, Sendable {
     public var explosionRatio: Double
     public var hidden: Set<PlateInstanceId>
-    public var sectionPosition: Double
-    public var sectionResets: Int
     public var section: ScenePath?
     /// "Selection Mode: Part": a tap picks a volume, not its copy.
     public var partSelection: Bool
@@ -26,15 +22,11 @@ public struct AssemblyView: Hashable, Sendable {
     public init(
         explosionRatio: Double = 1.0,
         hidden: Set<PlateInstanceId> = [],
-        sectionPosition: Double = 0.0,
-        sectionResets: Int = 0,
         section: ScenePath? = nil,
         partSelection: Bool = false
     ) {
         self.explosionRatio = explosionRatio
         self.hidden = hidden
-        self.sectionPosition = sectionPosition
-        self.sectionResets = sectionResets
         self.section = section
         self.partSelection = partSelection
     }

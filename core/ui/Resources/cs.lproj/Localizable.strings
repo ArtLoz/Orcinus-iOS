@@ -81,3 +81,6 @@
 "plate_locked" = "Deska zamčena";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimalizovat";
+"obj_folder_title" = "Soubory materiálů a textur";
+"obj_folder_message" = "%1$@ používá soubory, které leží vedle něj: %2$@. iOS aplikaci zpřístupnil jen vybraný soubor. Vyberte složku, ve které je, aby se načetly i ony.";
+"obj_folder_choose" = "Vybrat složku";

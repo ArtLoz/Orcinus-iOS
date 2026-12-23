@@ -119,7 +119,17 @@ final class PreferencesScenarios: XCTestCase {
         let printers = driver.app.navigationBars["Compatible printers"]
         driver.waitFor(printers)
         driver.tap(driver.app.switches["All"])
-        driver.tap(driver.app.switches["MyMarlin 0.4 nozzle"])
+        let marlinPrinter = driver.app.switches["MyMarlin 0.4 nozzle"]
+        driver.waitFor(marlinPrinter)
+        driver.raise(marlinPrinter)
+        // The dialog's list scrolls within 320 points; the printers of every vendor that an earlier
+        // test installed stand before the user's.
+        let all = driver.app.switches["All"].frame
+        for _ in 0..<40 where marlinPrinter.frame.maxY > all.maxY + 320 {
+            driver.drag(from: CGPoint(x: all.midX, y: all.maxY + 300), to: CGPoint(x: all.midX, y: all.maxY + 20))
+        }
+        driver.tap(marlinPrinter)
+        driver.waitUntil(marlinPrinter, "value == '1'", 5)
         driver.tap(printers.buttons["OK"])
         driver.waitFor(driver.button(startingWith: "* Generic PLA"))
         driver.tapButton("Save current Filament")
@@ -155,6 +165,8 @@ final class PreferencesScenarios: XCTestCase {
         driver.scrollList(below: driver.button("Generic PETG"), until: group)
         driver.waitFor(group)
         let marlin = driver.button(marlinFilament)
+        // After those of the vendors whose printers an earlier test installed.
+        if !marlin.waitForExistence(timeout: 3) { driver.scrollList(below: driver.button("Generic PETG"), until: marlin) }
         driver.waitFor(marlin)
         XCTAssertFalse(marlin.isEnabled, "An unsupported preset cannot be picked")
         driver.snapshot("73-02-unsupported-presets")
@@ -365,7 +377,7 @@ final class PreferencesScenarios: XCTestCase {
 
         // English again, from the Russian Preferences, which ⌘P opens. The
         // simulator attaches its hardware keyboard with the first key typed.
-        driver.app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        driver.app.typeKey(UITestRun.idleKey, modifierFlags: [])
         driver.app.typeKey("p", modifierFlags: .command)
         driver.waitFor(driver.button("Русский"))
         driver.chooseLanguage(from: "Русский", to: "English")
@@ -431,8 +443,10 @@ extension SettingsScenarioDriver {
             // A popover goes with a tap beside it, on the canvas.
             tap(at: CGPoint(x: window.frame.width * 0.95, y: window.frame.height * 0.6))
         } else {
-            // A sheet goes down with its handle.
-            drag(from: CGPoint(x: window.frame.midX, y: window.frame.height * 0.37), to: CGPoint(x: window.frame.midX, y: window.frame.height * 0.95), velocity: .fast)
+            // A sheet goes down with its handle; the list under it, scrolled, would take the drag to itself.
+            let grabber = app.buttons["Sheet Grabber"].firstMatch
+            let top = grabber.exists ? grabber.frame.midY : window.frame.height * 0.37
+            drag(from: CGPoint(x: window.frame.midX, y: top), to: CGPoint(x: window.frame.midX, y: window.frame.height * 0.95))
         }
         Thread.sleep(forTimeInterval: 1)
     }

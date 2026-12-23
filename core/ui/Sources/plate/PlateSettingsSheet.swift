@@ -14,7 +14,9 @@ import SwiftUI
 /// enabled (`spiralOn` is the plate's mode now), as PartPlate::set_spiral_vase_mode()
 /// does; the name is kept however the sheet closes, as the dialog keeps it.
 /// `onlyLayerSequence` shows the filament sequences alone, as the dialog the
-/// plate tab's "Customize" opens ("only_layer_sequence").
+/// plate tab's "Customize" opens ("only_layer_sequence"). For an IDEX/IQEX
+/// printer the sheet also picks the plate's mode among `imexModes`, which the
+/// desktop app picks from its plate's mode icon (its right-click menu).
 ///
 /// Shown while `isPresented`: on a phone a bottom sheet at the whole screen, on
 /// a larger window a dialog 650 points wide in its middle, as tall as its
@@ -31,6 +33,9 @@ public struct PlateSettingsSheet: ViewModifier {
     let spiralOn: Bool
     let i3: Bool
     let onlyLayerSequence: Bool
+    let imexModes: [ImexModeChoice]
+    let imexMode: String
+    let onImexMode: (String) -> Void
     let onDismiss: (_ name: String) -> Void
     let onConfirm: (_ name: String, _ choice: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void
     /// The name the sheet holds, which its dismissal keeps.
@@ -48,6 +53,12 @@ public struct PlateSettingsSheet: ViewModifier {
         /// printer_structure is I3: the question adds that such printers make no timelapse.
         i3: Bool,
         onlyLayerSequence: Bool = false,
+        /// The modes an IDEX/IQEX printer's plate can be set to, Primary first; empty for another printer.
+        imexModes: [ImexModeChoice] = [],
+        /// The mode the plate stores (PartPlate::get_imex_mode()).
+        imexMode: String = Imex.primary,
+        /// OK with another mode chosen (PartPlate::set_imex_mode()), before `onConfirm`.
+        onImexMode: @escaping (String) -> Void = { _ in },
         onDismiss: @escaping (_ name: String) -> Void,
         onConfirm: @escaping (_ name: String, _ choice: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void
     ) {
@@ -60,6 +71,9 @@ public struct PlateSettingsSheet: ViewModifier {
         self.spiralOn = spiralOn
         self.i3 = i3
         self.onlyLayerSequence = onlyLayerSequence
+        self.imexModes = imexModes
+        self.imexMode = imexMode
+        self.onImexMode = onImexMode
         self.onDismiss = onDismiss
         self.onConfirm = onConfirm
     }
@@ -80,6 +94,9 @@ public struct PlateSettingsSheet: ViewModifier {
                 spiralOn: spiralOn,
                 i3: i3,
                 onlyLayerSequence: onlyLayerSequence,
+                imexModes: imexModes,
+                imexMode: imexMode,
+                onImexMode: onImexMode,
                 onDismiss: onDismiss,
                 onConfirm: onConfirm,
                 typed: typed
@@ -100,6 +117,9 @@ extension View {
         spiralOn: Bool,
         i3: Bool,
         onlyLayerSequence: Bool = false,
+        imexModes: [ImexModeChoice] = [],
+        imexMode: String = Imex.primary,
+        onImexMode: @escaping (String) -> Void = { _ in },
         onDismiss: @escaping (_ name: String) -> Void,
         onConfirm: @escaping (_ name: String, _ choice: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void
     ) -> some View {
@@ -114,6 +134,9 @@ extension View {
                 spiralOn: spiralOn,
                 i3: i3,
                 onlyLayerSequence: onlyLayerSequence,
+                imexModes: imexModes,
+                imexMode: imexMode,
+                onImexMode: onImexMode,
                 onDismiss: onDismiss,
                 onConfirm: onConfirm
             )
@@ -133,6 +156,9 @@ private struct PlateSettingsContent: View {
     let spiralOn: Bool
     let i3: Bool
     let onlyLayerSequence: Bool
+    let imexModes: [ImexModeChoice]
+    let imexMode: String
+    let onImexMode: (String) -> Void
     let onDismiss: (_ name: String) -> Void
     let onConfirm: (_ name: String, _ choice: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void
     let typed: TypedName
@@ -144,6 +170,7 @@ private struct PlateSettingsContent: View {
     @State private var otherLayers: [LayerSequence]?
     @State private var invalidLayer = false
     @State private var askingSpiral: PlateSettingsChoice?
+    @State private var chosenImexMode: String
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -156,6 +183,9 @@ private struct PlateSettingsContent: View {
         spiralOn: Bool,
         i3: Bool,
         onlyLayerSequence: Bool,
+        imexModes: [ImexModeChoice],
+        imexMode: String,
+        onImexMode: @escaping (String) -> Void,
         onDismiss: @escaping (_ name: String) -> Void,
         onConfirm: @escaping (_ name: String, _ choice: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void,
         typed: TypedName
@@ -166,6 +196,9 @@ private struct PlateSettingsContent: View {
         self.spiralOn = spiralOn
         self.i3 = i3
         self.onlyLayerSequence = onlyLayerSequence
+        self.imexModes = imexModes
+        self.imexMode = imexMode
+        self.onImexMode = onImexMode
         self.onDismiss = onDismiss
         self.onConfirm = onConfirm
         self.typed = typed
@@ -175,6 +208,12 @@ private struct PlateSettingsContent: View {
         _spiral = State(initialValue: choice.spiralMode)
         _firstLayer = State(initialValue: choice.firstLayerSequence)
         _otherLayers = State(initialValue: choice.otherLayersSequence)
+        _chosenImexMode = State(initialValue: imexMode)
+    }
+
+    private func finish(_ chosen: PlateSettingsChoice, _ vaseSettingsAgreed: Bool) {
+        if chosenImexMode != imexMode { onImexMode(chosenImexMode) }
+        onConfirm(plateName, chosen, vaseSettingsAgreed)
     }
 
     private func confirm() {
@@ -191,7 +230,7 @@ private struct PlateSettingsContent: View {
             firstLayerSequence: firstLayer,
             otherLayersSequence: ranges?.stableSorted { layerOrder($0, $1) < 0 }
         )
-        if spiral == true && !spiralOn { askingSpiral = chosen } else { onConfirm(plateName, chosen, false) }
+        if spiral == true && !spiralOn { askingSpiral = chosen } else { finish(chosen, false) }
     }
 
     var body: some View {
@@ -229,6 +268,17 @@ private struct PlateSettingsContent: View {
                             selected: spiral == nil ? 0 : spiral == true ? 1 : 2,
                             onSelect: { spiral = [nil, true, false][$0] }
                         )
+                    }
+                    // The plate's IDEX/IQEX mode (imex_parallel_mode), whose menu checks the mode
+                    // the plate stores, while the printer is an IDEX/IQEX one.
+                    if !imexModes.isEmpty {
+                        SettingRow(catalog.translate("IDEX/IQEX Print Mode")) {
+                            ChoiceField(
+                                options: imexModes.map { imexModeLabel($0.name, catalog) },
+                                selected: imexModes.firstIndex { $0.name == chosenImexMode } ?? 0,
+                                onSelect: { chosenImexMode = imexModes[$0].name }
+                            )
+                        }
                     }
                 }
                 SettingRow(catalog.translate("First layer filament sequence")) {
@@ -289,11 +339,11 @@ private struct PlateSettingsContent: View {
         .dialogAlert("", value: askingSpiral) { chosen in
             Button(catalog.translate("Yes")) {
                 askingSpiral = nil
-                onConfirm(plateName, chosen, true)
+                finish(chosen, true)
             }
             Button(catalog.translate("No"), role: .cancel) {
                 askingSpiral = nil
-                onConfirm(plateName, chosen, false)
+                finish(chosen, false)
             }
         } message: { _ in
             // ConfigManipulation::show_spiral_mode_settings_dialog() for the plate.
@@ -305,7 +355,7 @@ private struct PlateSettingsContent: View {
         var text = catalog.translate("Spiral mode only works when wall loops is 1, support is disabled, clumping detection by probing is disabled, top shell layers is 0, sparse infill density is 0 and timelapse type is traditional.")
         if i3 { text += catalog.translate(" But machines with I3 structure will not generate timelapse videos.") }
         text += "\n\n"
-        text += catalog.translate("Change these settings automatically?\nYes - Change these settings and enable spiral mode automatically\nNo  - Give up using spiral mode this time")
+        text += catalog.translate("Change these settings automatically?\nYes - Change these settings and enable spiral/vase mode automatically\nNo  - Cancel enabling spiral mode")
         return text
     }
 }

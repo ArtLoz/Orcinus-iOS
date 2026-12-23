@@ -430,15 +430,18 @@ public struct ColorRgba: Hashable, Sendable {
     }
 }
 
-/// A filament colour as OrcaSlicer's presets hold it ("#RRGGBB"); nil when the text is none.
+/// A filament colour as OrcaSlicer's presets hold it, "#RRGGBB" or with its
+/// opacity "#RRGGBBAA" (decode_color()); nil when the text is none.
 public func parseFilamentColor(_ value: String) -> ColorRgba? {
     let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
     if hex.utf16.count < 6 { return nil }
     guard let rgb = String(hex.utf16.prefix(6)).flatMap({ Int64($0, radix: 16) }) else { return nil }
+    let alpha = hex.utf16.count >= 8 ? String(hex.utf16.dropFirst(6).prefix(2)).flatMap { Int($0, radix: 16) } ?? 0xFF : 0xFF
     return ColorRgba(
         red: Float((rgb >> 16) & 0xFF) / 255,
         green: Float((rgb >> 8) & 0xFF) / 255,
-        blue: Float(rgb & 0xFF) / 255
+        blue: Float(rgb & 0xFF) / 255,
+        alpha: Float(alpha) / 255
     )
 }
 
@@ -482,6 +485,31 @@ public struct PlateGeometry: Hashable, Sendable {
     /// plate shows the `bedLogos` of its plate type rather than `bedTexture`.
     public var bedTypeLogo: Bool
     public var bedLogos: [BedLogo]
+    /// PartPlate::calc_imex_zones() of an IDEX/IQEX printer: the zones of every
+    /// mode a plate can print in but Primary, from the plate's origin; a plate
+    /// draws the ones of its effective mode, in `imexTheme`'s colours.
+    public var imexZones: [ImexZone]
+    public var imexTheme: ImexVizTheme
+    /// GCodeViewer::resolve_imex_marker_plan() of every mode a plate can print
+    /// in whose plan has carriages: the preview's secondary carriage markers.
+    public var imexMarkerPlans: [ImexMarkerPlan]
+    /// PartPlate::calc_imex_ghosts()' secondary heads of every mode, which the copies of a plate in it are ghosted for.
+    public var imexGhostHeads: [ImexGhostHead]
+    /// PartPlate::update_exclusion_volume_preview_models() of the printer's
+    /// toolhead collision volumes on a plate: every extruder's, but the first's
+    /// alone in the Shared mode; none for a printer without them.
+    public var exclusionVolumes: [ExclusionVolume]
+    /// The colour of every extruder's `ExclusionVolume.ownerBorder`
+    /// (preview_colors) with the project's filament map; empty while the
+    /// nozzles do not own their volumes.
+    public var exclusionColors: [ColorRgba]
+    /// PartPlate::belt_open_y(): a belt printer with an infinite Y axis
+    /// (belt_printer_infinite_y), whose plates are open along Y for the
+    /// containment tests; the drawn plate keeps its shape.
+    public var beltOpenY: Bool
+    /// Bed3D::render_gravity_arrow(): the way the layers lean on a plate the
+    /// printer tilts (build_plate_tilt_up_direction()); nil for a level plate.
+    public var gravityUp: Vector3?
 
     public init(
         printableArea: [Point2],
@@ -496,7 +524,15 @@ public struct PlateGeometry: Hashable, Sendable {
         circle: PlateCircle? = nil,
         defaultBed: Bool = false,
         bedTypeLogo: Bool = false,
-        bedLogos: [BedLogo] = []
+        bedLogos: [BedLogo] = [],
+        imexZones: [ImexZone] = [],
+        imexTheme: ImexVizTheme = .standard,
+        imexMarkerPlans: [ImexMarkerPlan] = [],
+        imexGhostHeads: [ImexGhostHead] = [],
+        exclusionVolumes: [ExclusionVolume] = [],
+        exclusionColors: [ColorRgba] = [],
+        beltOpenY: Bool = false,
+        gravityUp: Vector3? = nil
     ) {
         self.printableArea = printableArea
         self.printableHeight = printableHeight
@@ -511,6 +547,14 @@ public struct PlateGeometry: Hashable, Sendable {
         self.defaultBed = defaultBed
         self.bedTypeLogo = bedTypeLogo
         self.bedLogos = bedLogos
+        self.imexZones = imexZones
+        self.imexTheme = imexTheme
+        self.imexMarkerPlans = imexMarkerPlans
+        self.imexGhostHeads = imexGhostHeads
+        self.exclusionVolumes = exclusionVolumes
+        self.exclusionColors = exclusionColors
+        self.beltOpenY = beltOpenY
+        self.gravityUp = gravityUp
     }
 }
 
@@ -785,6 +829,9 @@ public enum PaintKind: Hashable, Sendable, CaseIterable {
 
     /// GLGizmoFuzzySkin: where the walls get fuzzy skin.
     case fuzzySkin
+
+    /// GLGizmoTextureDisplacement: where a texture layer displaces the surface (`PaintPlacement.textureSlot`'s mask).
+    case textureDisplacement
 }
 
 /// The tools the painting gizmos paint with (GLGizmoPainterBase's ToolType and CursorType).
@@ -942,11 +989,14 @@ public struct PaintPlacement: Hashable, Sendable {
     public var instance: Int
     public var assemblyView: Bool
     public var explosionRatio: Double
+    /// The texture layer whose mask PaintKind.textureDisplacement paints (TextureLayerSettings.slot).
+    public var textureSlot: Int
 
-    public init(instance: Int = 0, assemblyView: Bool = false, explosionRatio: Double = 1.0) {
+    public init(instance: Int = 0, assemblyView: Bool = false, explosionRatio: Double = 1.0, textureSlot: Int = 0) {
         self.instance = instance
         self.assemblyView = assemblyView
         self.explosionRatio = explosionRatio
+        self.textureSlot = textureSlot
     }
 }
 
@@ -1030,6 +1080,44 @@ public enum WipeTowerOutcome: Hashable, Sendable {
     }
 }
 
+/// GUI::ensure_belt_purge_tower(): what keeping the auto-generated belt purge
+/// prisms in sync changed. The prisms at `removed` (indices of the plate's
+/// objects, highest first) leave the plate and the `added` ones join the end of
+/// its list after them; `signatures` are the inputs each plate's prism was made
+/// from (BeltPurgeSignature), which the next call takes.
+public enum BeltPurgeTowerOutcome: Hashable, Sendable {
+    case success(Success)
+    case failure(Failure)
+
+    public struct Success: Hashable, Sendable {
+        public var removed: [Int]
+        public var added: [LoadedObject]
+        public var signatures: [Int64]
+
+        public init(removed: [Int], added: [LoadedObject], signatures: [Int64]) {
+            self.removed = removed
+            self.added = added
+            self.signatures = signatures
+        }
+
+        /// The model was mutated (ensure_belt_purge_tower()'s true).
+        public var changed: Bool { !removed.isEmpty || !added.isEmpty }
+    }
+
+    public struct Failure: Hashable, Sendable {
+        public var message: String
+
+        public init(message: String) {
+            self.message = message
+        }
+    }
+}
+
+extension ModelSettings {
+    /// belt_purge_tower_object: the object is the auto-generated belt purge prism.
+    public var beltPurgeTowerObject: Bool { values["belt_purge_tower_object"] == "1" }
+}
+
 public enum PlateDescriptionOutcome: Hashable, Sendable {
     case success(Success)
     case failure(Failure)
@@ -1110,6 +1198,25 @@ public struct PlateValidation: Hashable, Sendable {
     /// prints by object, one for every copy validated, object by object; empty
     /// while it prints by layer.
     public var copyClearances: [CopyClearance]
+    /// PartPlate::has_imex_multimaterial_conflict(): the plate prints in a
+    /// parallel IDEX/IQEX mode with filaments the slicer refuses there, which
+    /// the warning badge on its mode icon shows.
+    public var imexConflict: Bool
+    /// PartPlate::max_broad_phase_intersecting_object_height() of every plate,
+    /// by its index: the top of the tallest printable copy whose outline meets
+    /// a footprint of the bed's excluded regions, up to which the prisms of its
+    /// collision volumes rise (0 for none).
+    public var exclusionHeights: [Double]
+    /// The parts of the copies inside an excluded region that applies to them
+    /// (PartPlate::m_exclusion_volume_intersection_triangles of every plate),
+    /// as triangles in the scene's coordinates, which the 3D view draws red.
+    public var exclusionIntersections: [Vector3]
+    /// GLVolumeCollection::check_outside_state() on a printer with one
+    /// extruder: the copies of the current plate a collision volume turns
+    /// Colliding, as a copy across the plate's boundary is.
+    public var exclusionColliding: [CopyIndex]
+    /// `PlateGeometry.exclusionColors` with the current plate's own filament map.
+    public var exclusionColors: [ColorRgba]
 
     public init(
         error: PlateValidationMessage? = nil,
@@ -1120,7 +1227,12 @@ public struct PlateValidation: Hashable, Sendable {
         heightLimitFill: [Vector3] = [],
         sequence: [Int] = [],
         printObjects: [PrintedObject] = [],
-        copyClearances: [CopyClearance] = []
+        copyClearances: [CopyClearance] = [],
+        imexConflict: Bool = false,
+        exclusionHeights: [Double] = [],
+        exclusionIntersections: [Vector3] = [],
+        exclusionColliding: [CopyIndex] = [],
+        exclusionColors: [ColorRgba] = []
     ) {
         self.error = error
         self.warnings = warnings
@@ -1131,6 +1243,11 @@ public struct PlateValidation: Hashable, Sendable {
         self.sequence = sequence
         self.printObjects = printObjects
         self.copyClearances = copyClearances
+        self.imexConflict = imexConflict
+        self.exclusionHeights = exclusionHeights
+        self.exclusionIntersections = exclusionIntersections
+        self.exclusionColliding = exclusionColliding
+        self.exclusionColors = exclusionColors
     }
 }
 

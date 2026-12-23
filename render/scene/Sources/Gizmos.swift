@@ -186,6 +186,14 @@ enum GizmoColors {
     // painting gizmos of supports, the seam and fuzzy skin paint with.
     static let enforcers = ColorRgba(red: 0.5, green: 1, blue: 0.5)
     static let blockers = ColorRgba(red: 1, green: 0.5, blue: 0.5)
+
+    // GLGizmoTextureDisplacement::m_paint_overlay_glmodel's green, over the
+    // object's neutral grey as the overlay's 0.38 alpha blends it.
+    static let textureDisplacement = ColorRgba(
+        red: 0.16 * 0.38 + 0.5 * 0.62,
+        green: 0.79 * 0.38 + 0.5 * 0.62,
+        blue: 0.35 * 0.38 + 0.5 * 0.62
+    )
 }
 
 // GizmoColors' own extension.

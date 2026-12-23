@@ -36,6 +36,8 @@ public struct DocumentLaunch {
     public let contract: DocumentContract
     /// CreateDocument's suggested name.
     public let name: String
+    /// OpenDocumentTree's initial location (EXTRA_INITIAL_URI): the folder the picker opens at; null for the one it showed last.
+    public let folder: ExternalDocumentReference?
     /// The documents picked or the one created; none for a pick the user cancelled.
     public let onResult: ([ExternalDocumentReference]) -> Void
 }
@@ -56,8 +58,9 @@ public struct DocumentLauncher {
 
     /// ActivityResultLauncher.launch(): `name` is CreateDocument's suggested
     /// name; the other contracts take every type, or a folder, and no name.
-    public func launch(_ name: String = "") {
-        launches.wrappedValue = DocumentLaunch(contract: contract, name: name, onResult: onResult)
+    /// `folder` is where OpenDocumentTree's picker opens.
+    public func launch(_ name: String = "", folder: ExternalDocumentReference? = nil) {
+        launches.wrappedValue = DocumentLaunch(contract: contract, name: name, folder: folder, onResult: onResult)
     }
 }
 
@@ -89,6 +92,7 @@ private struct DocumentLaunches: ViewModifier {
                 onCompletion: { result in finish((try? result.get()) ?? []) },
                 onCancellation: { finish([]) }
             )
+            .fileDialogDefaultDirectory(launch?.folder.flatMap { URL(string: $0.value) })
             // A view shows one file presenter: the export stands on a view of its own.
             .background {
                 Color.clear.fileExporter(

@@ -81,3 +81,6 @@
 "plate_locked" = "Plate đã khóa";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Thu nhỏ";
+"obj_folder_title" = "Tệp vật liệu và kết cấu";
+"obj_folder_message" = "%1$@ dùng các tệp nằm cạnh nó: %2$@. iOS chỉ cho ứng dụng đọc tệp bạn đã chọn. Hãy chọn thư mục chứa tệp đó để tải cả các tệp này.";
+"obj_folder_choose" = "Chọn thư mục";

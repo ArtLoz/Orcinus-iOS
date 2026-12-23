@@ -80,6 +80,27 @@ import Testing
         #expect(try text(unzipped.appending(path: "part.stl")) == "solid bb")
     }
 
+    @Test func anObjFileIsUnzippedWithTheFilesItNames() async throws {
+        let sandbox = try Sandbox()
+        let archives = AppArchiveFiles(directories: sandbox.directories)
+        let archive = try crafted(sandbox, "Textured.zip", [
+            ZipBuilder.Item("cube/cube.obj", Array("mtllib cube.mtl\nv 0 0 0\n".utf8)),
+            ZipBuilder.Item("cube/Cube.mtl", Array("newmtl a\nmap_Kd wood.png\n".utf8)),
+            ZipBuilder.Item("cube/wood.png", Array("wood".utf8)),
+            ZipBuilder.Item("wood.png", Array("another".utf8)),
+            ZipBuilder.Item("plain/cube.obj", Array("v 0 0 0\n".utf8)),
+        ])
+
+        let extraction = await archives.extract(archive: archive, entries: [ArchiveEntry(path: "cube/cube.obj", size: 24), ArchiveEntry(path: "plain/cube.obj", size: 8)])
+
+        guard case .success(let success) = extraction else { Issue.record("\(extraction)"); return }
+        let unzipped = sandbox.directories.files.appending(path: "unzipped")
+        #expect(success.files.map(\.value) == ["obj-0/cube.obj", "cube.obj"].map { unzipped.appending(path: $0).path(percentEncoded: false) })
+        #expect(names(unzipped) == ["cube.obj", "obj-0"])
+        #expect(names(unzipped.appending(path: "obj-0")) == ["cube.mtl", "cube.obj", "wood.png"])
+        #expect(try text(unzipped.appending(path: "obj-0/wood.png")) == "wood")
+    }
+
     @Test(.enabled(if: zipRuns)) func zip64SizesAndOffsetsAreRead() async throws {
         let sandbox = try Sandbox()
         let archives = AppArchiveFiles(directories: sandbox.directories)

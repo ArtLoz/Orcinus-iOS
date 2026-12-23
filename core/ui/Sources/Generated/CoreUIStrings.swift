@@ -248,6 +248,15 @@ public enum CoreUIStrings {
     /// Minimize
     public static var notificationMinimize: String { text("notification_minimize") }
 
+    /// Material and texture files
+    public static var objFolderTitle: String { text("obj_folder_title") }
+
+    /// %1$s names files kept next to it: %2$s. iOS let the app read only the file you picked. Choose the folder it is in to load them too.
+    public static func objFolderMessage(_ argument1: String, _ argument2: String) -> String { format("obj_folder_message", argument1, argument2) }
+
+    /// Choose folder
+    public static var objFolderChoose: String { text("obj_folder_choose") }
+
     private static func text(_ key: String) -> String {
         Bundle.module.localizedString(forKey: key, value: nil, table: nil)
     }

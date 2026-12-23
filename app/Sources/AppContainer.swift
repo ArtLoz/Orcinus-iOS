@@ -53,6 +53,9 @@ final class AppContainer: AboutViewModelFactory {
     // OrcaSlicer's Preferences, which the engine keeps in its app configuration.
     private let appPreferences: AppPreferences
 
+    /// ColorPickerDialog's favorites and palette sidebar, in the engine's app configuration.
+    let colorPickerPreferences: ColorPickerPreferences
+
     /// The app's access to documents, which the recent projects and the model files' documents keep.
     private let documentAccess: AppDocumentAccess
 
@@ -122,8 +125,12 @@ final class AppContainer: AboutViewModelFactory {
         EnginePlateSync(inspector: engine, repository: plateRepository, placePlateObjects: placePlateObjects, applicationScope: applicationScope).start()
         // The wipe tower follows the plate, as the desktop canvas rebuilds it.
         wipeTowerUpdates.start()
+        // update_background_process()'s ensure_belt_purge_tower(): a belt printer's purge prisms follow the plates.
+        BeltPurgeTowerUpdates(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope).start()
         // The overhangs' angle follows the support settings of the edited presets.
         OverhangUpdates(inspector: engine, repository: plateRepository, applicationScope: applicationScope).start()
+        // The center of mass markers weigh the objects while "Center of mass" is on.
+        CenterOfMassUpdates(inspector: engine, repository: plateRepository, preferences: appPreferences, applicationScope: applicationScope).start()
         // The colours painted on the objects, which the 3D view draws over them.
         PaintedColorUpdates(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope).start()
         // Sidebar::set_flushing_volume_warning(): the flushing button's mark.
@@ -166,15 +173,14 @@ final class AppContainer: AboutViewModelFactory {
     private let thumbnailRenderer = ThumbnailRenderer()
     private let plateThumbnails: PlateThumbnailRenderer
 
-    /// The realistic view with "Smooth normals", whose volumes the thumbnails are drawn with.
-    nonisolated private func thumbnailSmoothNormals() -> Bool {
-        let canvas = appPreferences.canvas.value
-        return canvas.realistic && canvas.smoothNormals
-    }
+    /// "Smooth normals", whose volumes the thumbnails are drawn with (GLModel::init_from()).
+    nonisolated private func thumbnailSmoothNormals() -> Bool { appPreferences.canvas.value.smoothNormals }
 
     private let renderThumbnails: RenderThumbnailsUseCase
     let slicePlate: SlicePlateUseCase
     private let sliceAllPlates: SliceAllPlatesUseCase
+    /// Plater's IDEX/IQEX parallel mode warnings before the slice button slices.
+    let imexSliceWarnings: ImexSliceWarnings
     let sliceAction: SliceActionUseCase
     let setSliceMode: SetSliceModeUseCase
     /// The share sheet for the G-code and the project: the copy whose URL it
@@ -195,7 +201,14 @@ final class AppContainer: AboutViewModelFactory {
 
     // StepMeshDialog, which a load or a replacement of a STEP file waits for.
     let stepMeshPrompt: StepMeshPrompt
-    let objColorPrompt: ObjColorPrompt
+    /// PrimitiveSizeDialog, which the Prepare page and the object list both open.
+    let primitiveSizePrompt: PrimitiveSizePrompt
+
+    // TextureImportDialog, which a load of a file with a texture or colours waits for.
+    let texturePrompt: TextureImportPrompt
+
+    /// The folder of an OBJ file's MTL files and textures, which a load of it asks for when it cannot read them.
+    let objCompanions: ObjCompanionsPrompt
 
     private let editPlateObject: EditPlateObjectUseCase
 
@@ -326,6 +339,15 @@ final class AppContainer: AboutViewModelFactory {
         applicationScope: applicationScope
     )
 
+    /// The canvas section view the Prepare and Preview pages share while the app runs.
+    private lazy var sectionViewStore = SectionViewStore()
+
+    /// The canvas menu's "X-Ray" the Prepare and Preview pages share while the app runs.
+    private lazy var xrayViewStore = XrayViewStore()
+
+    /// The Speed Dial's pins, run history and footer state, in OrcaSlicer.conf's "speed_dial" section.
+    private lazy var speedDialPreferences = SpeedDialPreferences(store: engine)
+
     // GUI_App::troubleshoot(): the Troubleshoot Center of the Help menu.
     private lazy var troubleshoot = TroubleshootUseCase(
         appInfo: appInfo,
@@ -351,6 +373,7 @@ final class AppContainer: AboutViewModelFactory {
             fatalError("The app's directories are unavailable: \(error)")
         }
         appPreferences = AppPreferences(store: engine)
+        colorPickerPreferences = ColorPickerPreferences(store: engine)
         documentAccess = AppDocumentAccess(directories: directories)
         modelSources = AppModelSources(directories: directories, documents: documentAccess)
         modelFiles = AppModelFileImporter(directories: directories, sources: modelSources)
@@ -410,9 +433,13 @@ final class AppContainer: AboutViewModelFactory {
             plateCache: plateCache,
             repository: plateRepository,
             preferences: appPreferences
-        ) { [this, applicationScope, arrangeSettings] in
+        ) { [this, applicationScope, arrangeSettings, appPreferences] in
             this.value?.profileUpdates.syncAtStartup()
             applicationScope.launch { await arrangeSettings.load() }
+            // GUI_App::on_init_inner(): Space opens the Speed Dial by default, which the Preferences then show.
+            applicationScope.launch {
+                if appPreferences[AppConfigKeys.enableSpeedDial].isEmpty { _ = await appPreferences.set(AppConfigKeys.enableSpeedDial, "true") }
+            }
         }
         plateThumbnails = { [thumbnailRenderer, this] objects, plate, origin, colors, sizes, picture, fileFor in
             try await thumbnailRenderer.render(
@@ -441,7 +468,14 @@ final class AppContainer: AboutViewModelFactory {
             projectModelName: { [directories] directory in AppProjectInfoFiles(directories: directories).read(directory: directory).modelName }
         )
         sliceAllPlates = SliceAllPlatesUseCase(slicePlate: slicePlate, repository: plateRepository, applicationScope: applicationScope)
-        sliceAction = SliceActionUseCase(slicePlate: slicePlate, sliceAllPlates: sliceAllPlates, repository: plateRepository)
+        imexSliceWarnings = ImexSliceWarnings(inspector: engine, preferences: appPreferences, repository: plateRepository)
+        sliceAction = SliceActionUseCase(
+            slicePlate: slicePlate,
+            sliceAllPlates: sliceAllPlates,
+            repository: plateRepository,
+            imexWarnings: imexSliceWarnings,
+            applicationScope: applicationScope
+        )
         setSliceMode = SetSliceModeUseCase(repository: plateRepository)
         fileShare = AppFileShare(directories: directories)
         recentProjects = RecentProjectsUseCase(
@@ -482,26 +516,16 @@ final class AppContainer: AboutViewModelFactory {
         )
 
         stepMeshPrompt = StepMeshPrompt(inspector: engine, preferences: appPreferences, repository: plateRepository)
-        objColorPrompt = ObjColorPrompt(
+        primitiveSizePrompt = PrimitiveSizePrompt(preferences: appPreferences, store: engine, repository: plateRepository)
+        texturePrompt = TextureImportPrompt(
             inspector: engine,
-            presetManager: engine,
-            platePresets: platePresets.port,
-            flushVolumes: flushVolumes.update,
+            filaments: { [this] physical, mixed in await this.value?.plateFilaments.addForImport(physical, mixed) ?? false },
             repository: plateRepository,
             applicationScope: applicationScope,
             sceneFiles: sceneFiles,
-            // The port does not throw: what Kotlin's renderer throws leaves the dialog without its picture here.
-            previewRenderer: { [thumbnailRenderer, this] plateObject, colors, view, size, file in
-                try? await thumbnailRenderer.renderObject(
-                    plateObject: plateObject,
-                    filamentColors: colors,
-                    view: view,
-                    size: size,
-                    file: file,
-                    smoothNormals: this.value?.thumbnailSmoothNormals() ?? false
-                )
-            }
+            presets: engine
         )
+        objCompanions = ObjCompanionsPrompt(companions: AppModelCompanions(directories: directories), repository: plateRepository)
 
         editPlateObject = EditPlateObjectUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository, applicationScope: applicationScope)
 
@@ -538,8 +562,9 @@ final class AppContainer: AboutViewModelFactory {
             stepMeshPrompt: stepMeshPrompt,
             editPlateObject: editPlateObject,
             recentProjects: recentProjects.add,
-            objColorPrompt: objColorPrompt,
-            loadGcode: loadGcode
+            texturePrompt: texturePrompt,
+            loadGcode: loadGcode,
+            objCompanions: objCompanions
         )
 
         openFiles = OpenFilesUseCase(
@@ -719,8 +744,7 @@ final class AppContainer: AboutViewModelFactory {
             inspector: engine,
             sceneFiles: sceneFiles,
             repository: plateRepository,
-            applicationScope: applicationScope,
-            objColorPrompt: objColorPrompt
+            applicationScope: applicationScope
         )
         dismissPlateNotice = DismissPlateNoticeUseCase(repository: plateRepository, preferences: appPreferences, applicationScope: applicationScope)
         dismissPlateProblem = DismissPlateProblemUseCase(repository: plateRepository)
@@ -843,7 +867,20 @@ final class AppContainer: AboutViewModelFactory {
                 documents: AppDocumentExport(directories: directories),
                 folders: AppDocumentFolders(directories: directories),
                 repository: plateRepository
-            )
+            ),
+            textureDisplacement: TextureDisplacementUseCase(
+                editor: engine,
+                sceneFiles: sceneFiles,
+                repository: plateRepository,
+                importModel: ImportModelUseCase(importer: modelFiles),
+                filaments: { [plateFilaments] physical, mixed in await plateFilaments.addForImport(physical, mixed) }
+            ),
+            sectionView: sectionViewStore,
+            sectionViewCut: SectionViewCutUseCase(inspector: engine, sceneFiles: sceneFiles, repository: plateRepository),
+            primitiveSize: primitiveSizePrompt,
+            plateImexMode: SetPlateImexModeUseCase(repository: plateRepository),
+            imexHeadFilament: SetImexHeadFilamentUseCase(repository: plateRepository),
+            xrayView: xrayViewStore
         )
     }
 
@@ -867,7 +904,9 @@ final class AppContainer: AboutViewModelFactory {
             dismissPlateProblem: dismissPlateProblem,
             openSimplify: openSimplify,
             findValidationSetting: FindValidationSettingUseCase(settingsTabs: settingsTabs),
-            saveProject: saveProject
+            saveProject: saveProject,
+            sectionView: sectionViewStore,
+            xrayView: xrayViewStore
         )
     }
 
@@ -890,6 +929,18 @@ final class AppContainer: AboutViewModelFactory {
 
     func preferencesViewModel() -> PreferencesViewModel {
         PreferencesViewModel(preferences: appPreferences, setPreference: setPreference, appLanguage: appLanguage.port)
+    }
+
+    func speedDialViewModel() -> SpeedDialViewModel {
+        SpeedDialViewModel(
+            preferences: speedDialPreferences,
+            appPreferences: appPreferences,
+            setPreference: setPreference,
+            settingsTabs: settingsTabs,
+            recentProjects: recentProjects,
+            addModelToPlate: addModelToPlate,
+            observePlate: observePlate
+        )
     }
 
     func sidebarViewModel() -> SidebarViewModel {
@@ -992,7 +1043,9 @@ final class AppContainer: AboutViewModelFactory {
             pickListItem: PickListItemUseCase(repository: plateRepository),
             objectColumns: ObjectListColumnsUseCase(sceneFiles: sceneFiles, repository: plateRepository, placePlateObject: placePlateObject),
             canvasRequests: canvasRequests,
-            preferences: appPreferences
+            preferences: appPreferences,
+            primitiveSize: primitiveSizePrompt,
+            openFiles: openFiles
         )
     }
 
@@ -1019,7 +1072,8 @@ final class AppContainer: AboutViewModelFactory {
             selectPreset: selectPreset,
             settingsTabs: settingsTabs,
             setBedShape: setBedShape,
-            bedShapeFiles: bedShapeFiles
+            bedShapeFiles: bedShapeFiles,
+            preferences: appPreferences
         )
     }
 

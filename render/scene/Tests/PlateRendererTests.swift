@@ -40,9 +40,12 @@ import UniformTypeIdentifiers
             selectedIndexes: realistic ? [0] : [],
             gizmo: nil,
             outline: realistic,
+            realistic: realistic,
             phong: realistic,
-            shadows: realistic,
+            shadows: realistic ? .static : .off,
             ssao: realistic,
+            ssaoSetting: realistic,
+            gloss: realistic,
             selectionBrackets: realistic ? [SelectionBracket(box: scene.volume.bounds, transform: Affine3(), autoDrop: true, yellow: false)] : []
         )
         let plates = realistic ? ScenePlates(origins: [Vec3.zero, Vec3(x: 300, y: 0, z: 0)], current: 0, names: ["First", "Second"]) : nil
@@ -54,16 +57,8 @@ import UniformTypeIdentifiers
         #expect(Fixture.near(middle, Fixture.defaultBed, 4), "the plate's middle is \(middle)")
         // The middle of the cube's top: the filament's orange, lit, brightened when selected.
         let top = try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: scene.camera.project(Vec3(x: 70, y: 180, z: 20)))
-        if realistic {
-            // Android bug 23 (docs/android-bugs.md): the outline is drawn as OrcaSlicer 2.4.2 drew it,
-            // and 2.5.3's shaders draw a volume with is_outline as its silhouette alone, so the
-            // selected cube is missing and its top shows the plate.
-            withKnownIssue("Android bug 23: with the outline on, the selected volume is missing") {
-                #expect(top.r > top.g && top.g > top.b && top.r - top.b > 40, "the cube's top is \(top)")
-            }
-        } else {
-            #expect(top.r > top.g && top.g > top.b && top.r - top.b > 40, "the cube's top is \(top)")
-        }
+        // With the outline on too, in the realistic view (Android bug 23, fixed on iOS).
+        #expect(top.r > top.g && top.g > top.b && top.r - top.b > 40, "the cube's top is \(top)")
         // Nothing in the top left corner, behind the plate: the background. The SSAO pass leaves out
         // the plate alone (_render_ssao_pass()), and its shader takes the colour for the normals
         // nothing gives it, so the realistic view's background comes out lighter, as OrcaSlicer's.
@@ -205,6 +200,177 @@ import UniformTypeIdentifiers
         try Fixture.save(pixels, Fixture.width, Fixture.height, directory.appending(path: "\(name).png"))
     }
 
+    /// The canvas's "Overhangs" and the support painting's highlight: the underside of a cube
+    /// that hangs in the air is tinted red, along the way up of a tilted plate too.
+    /// iOS only: Android gives the shaders no way up (Android bug 39).
+    @Test func tintsTheOverhangs() throws {
+        let directory = try Fixture.directory("overhangs")
+        let scene = try Fixture.Scene(directory)
+        scene.camera.selectView(.bottom)
+        scene.camera.applyProjection(scene.bed.extendedBox.merge(scene.volume.bounds))
+        let cube = try Fixture.cube(in: directory, at: Vec3(x: 180, y: 80, z: 30))
+        let raised = try SceneLoader.loadObject(0, cube, cube.instances[0], Fixture.cubeColor, MeshCache())
+        func underside(_ normalZ: Float?) throws -> (r: Int, g: Int, b: Int, a: Int) {
+            let frame = SceneFrame(
+                view: scene.camera.viewMatrix,
+                projection: scene.camera.projectionMatrix.map { Float($0) },
+                nearZ: Float(scene.camera.nearZ),
+                farZ: Float(scene.camera.farZ),
+                lookingDownward: scene.camera.isLookingDownward(),
+                background: Fixture.background,
+                dark: false,
+                pixelScale: 3,
+                selectedIndex: nil,
+                selectedIndexes: [],
+                gizmo: nil,
+                overhangNormalZ: normalZ,
+                platesHidden: true
+            )
+            let pixels = try Fixture.draw(scene, frame, plates: nil, fxaa: false, samples: 0) { $0.setObjects([raised]) }
+            try Fixture.save(pixels, Fixture.width, Fixture.height, directory.appending(path: "overhangs-\(normalZ != nil).png"))
+            return try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: scene.camera.project(Vec3(x: 180, y: 80, z: 20)))
+        }
+        let plain = try underside(nil)
+        let tinted = try underside(-0.7)
+        // Half the cube's orange, half gouraud.fs's LightRed (0.78, 0, 0): less green, no more of it than a half.
+        #expect(tinted.g < plain.g * 2 / 3 && tinted.r > tinted.g * 2, "\(plain) became \(tinted)")
+    }
+
+    /// _render_shadows(): the cube darkens the plate beside it, under the plate's own light and
+    /// under the camera's, and nothing else; the realistic view alone has shadows.
+    @Test(arguments: [ShadowMode.static, .orbit])
+    func theCubeShadowsThePlate(mode: ShadowMode) throws {
+        let directory = try Fixture.directory("shadows-\(mode.value)")
+        let scene = try Fixture.Scene(directory)
+        let plain = try Fixture.draw(scene, Fixture.frame(scene, realistic: true), plates: nil, fxaa: false, samples: 0)
+        let shadowed = try Fixture.draw(scene, Fixture.frame(scene, realistic: true, shadows: mode), plates: nil, fxaa: false, samples: 0)
+        try Fixture.save(shadowed, Fixture.width, Fixture.height, directory.appending(path: "shadows.png"))
+
+        let changed = Fixture.changes(plain, shadowed, by: 4)
+        #expect(changed.darker > 300, "\(changed)")
+        // The static light stands still in the world, so it lights the cube's own faces otherwise too.
+        if mode == .orbit { #expect(changed.lighter < changed.darker / 20, "\(changed)") }
+        #expect(changed.darker < Fixture.width * Fixture.height / 10, "\(changed)")
+        // The far corner of the plate, which the cube's shadow does not reach.
+        let far = scene.camera.project(Vec3(x: 236, y: 14, z: 0))
+        let before = try Fixture.pixel(plain, Fixture.width, Fixture.height, at: far)
+        let after = try Fixture.pixel(shadowed, Fixture.width, Fixture.height, at: far)
+        #expect(Fixture.near(after, [before.r, before.g, before.b], 3), "\(before) became \(after)")
+
+        let unrealistic = try Fixture.draw(scene, Fixture.frame(scene), plates: nil, fxaa: false, samples: 0)
+        let withMode = try Fixture.draw(scene, Fixture.frame(scene, shadows: mode), plates: nil, fxaa: false, samples: 0)
+        #expect(unrealistic == withMode)
+    }
+
+    /// The X-ray view, a center of mass marker, the ghosts, zones and markers of an IDEX printer's
+    /// plate, its collision volumes and their intersections, and a leaning plate's arrow: each
+    /// changes the picture where it stands, and leaves the rest of the plate as it was.
+    @Test(arguments: Extra.allCases)
+    func drawsTheExtra(extra: Extra) throws {
+        let directory = try Fixture.directory("extra-\(extra)")
+        let scene = try Fixture.Scene(directory)
+        if extra == .gravityArrow {
+            // The plate's corner with the axes, which the arrow is drawn with.
+            let corner = Box3(min: Vec3(x: -60, y: -60, z: 0), max: Vec3(x: 60, y: 60, z: 60))
+            scene.camera.zoomToBox(corner)
+            scene.camera.applyProjection(scene.bed.extendedBox.merge(scene.volume.bounds))
+        }
+        var frame = Fixture.frame(scene, axes: extra == .gravityArrow)
+        let plain = try Fixture.draw(scene, frame, plates: nil, fxaa: false, samples: 0)
+        var plates: ScenePlates?
+        var at = Vec3(x: 70, y: 180, z: 20)
+        var plate = Fixture.plate()
+        var prepare: (PlateRenderer) -> Void = { _ in }
+        switch extra {
+        case .xray:
+            frame = Fixture.frame(scene, xray: true)
+        case .centerOfMass:
+            at = Vec3(x: 70, y: 180, z: 10)
+            frame = Fixture.frame(scene, centerOfMass: [SceneMassMarker(center: at, kind: .object, radius: 6)])
+        case .ghosts:
+            at = Vec3(x: 170, y: 180, z: 20)
+            let ghosts = SceneImexGhosts(
+                heads: [SceneImexGhostHead(head: 1, transform: Affine3().withTranslation(Vec3(x: 100, y: 0, z: 0)), color: ColorRgba(red: 0, green: 0.4, blue: 1, alpha: 0.55))],
+                copies: [0]
+            )
+            prepare = { $0.setImexGhosts(ghosts) }
+        case .zones:
+            at = Vec3(x: 205, y: 65, z: 0)
+            plate.geometry.imexZones = [ImexZone(mode: "copy", kind: .copy, triangles: Fixture.square(180, 40, 230, 90))]
+            plates = ScenePlates(origins: [Vec3.zero], current: 0, imexModes: ["copy"])
+        case .carriages:
+            at = Vec3(x: 190, y: 60, z: 10)
+            let carriage = ImexCarriage(head: 1, mirrorX: false, mirrorY: false, xTerm: 100, yTerm: 0, boxOffsetX: 0, boxOffsetY: 0)
+            let plan = ImexMarkerPlan(
+                mode: "copy", primaryHead: 0, primaryBoxOffsetX: 0, primaryBoxOffsetY: 0, boxWidthX: 30, boxWidthY: 30, carriages: [carriage]
+            )
+            let mesh = scene.volume.mesh
+            prepare = {
+                $0.setToolMarker(
+                    mesh, Vec3(x: 90, y: 60, z: 10), ImexMarkers(plan: plan, colors: [Fixture.cubeColor, ColorRgba(red: 1, green: 1, blue: 0)], toolheadBoxes: true)
+                )
+            }
+        case .exclusion:
+            at = Vec3(x: 200, y: 60, z: 30)
+            let outline = [Point2(x: 180, y: 40), Point2(x: 220, y: 40), Point2(x: 220, y: 80), Point2(x: 180, y: 80)]
+            plate.geometry.exclusionVolumes = [ExclusionVolume(extruder: 0, zMin: 0, zMax: 60, outline: outline, cap: Fixture.square(180, 40, 220, 80))]
+            prepare = { $0.setExclusion(PlateExclusion(heights: [30], colors: [ColorRgba(red: 1, green: 0, blue: 0)])) }
+        case .intersections:
+            let corners = Fixture.square(62, 172, 78, 188).map { Vector3(x: $0.x, y: $0.y, z: 20.5) }
+            prepare = { $0.setExclusion(PlateExclusion(intersections: corners)) }
+        case .gravityArrow:
+            plate.geometry.gravityUp = Vector3(x: 0.6, y: 0, z: 0.8)
+        }
+        let pixels = try Fixture.draw(try scene.on(plate), frame, plates: plates, fxaa: false, samples: 0, prepare: prepare)
+        try Fixture.save(pixels, Fixture.width, Fixture.height, directory.appending(path: "\(extra).png"))
+
+        let changed = Fixture.changes(plain, pixels, by: 4)
+        #expect(changed.lighter + changed.darker > 100, "\(changed)")
+        #expect(changed.lighter + changed.darker < Fixture.width * Fixture.height / 8, "\(changed)")
+        if extra == .gravityArrow { return }
+        let before = try Fixture.pixel(plain, Fixture.width, Fixture.height, at: scene.camera.project(at))
+        let after = try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: scene.camera.project(at))
+        #expect(!Fixture.near(after, [before.r, before.g, before.b], 4), "\(before) stayed \(after)")
+        let middle = try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: scene.camera.project(Vec3(x: 125, y: 125, z: 0)))
+        #expect(Fixture.near(middle, Fixture.defaultBed, 4), "the plate's middle is \(middle)")
+    }
+
+    enum Extra: CaseIterable, Sendable {
+        case xray, centerOfMass, ghosts, zones, carriages, exclusion, intersections, gravityArrow
+    }
+
+    /// The texture tool's views: "Fast" (0) stands in the part's place, so of the cube the file's
+    /// top alone shows; "Checker" (1) lies over the part.
+    @Test(arguments: [0, 1])
+    func drawsTheTextureView(view: Int) throws {
+        let directory = try Fixture.directory("texture-view-\(view)")
+        let scene = try Fixture.Scene(directory)
+        let plain = try Fixture.draw(scene, Fixture.frame(scene), plates: nil, fxaa: false, samples: 0)
+        let identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+        // The cube's top, a little over it: position, the normal's channels and the uv of each corner.
+        let top = Fixture.square(-10, -10, 10, 10).flatMap { corner -> [Float] in
+            [Float(corner.x), Float(corner.y), 10.05, 0, 0, 1, Float(corner.x) / 5, Float(corner.y) / 5]
+        }
+        let file = TextureViewFile(
+            inObject: identity, view: view, useVertexUv: true, projectionMode: 0, center: [0, 0, 0], axis: [0, 0, 1], aspect: 1,
+            paletteRgb: [], paletteLab: [], paletteA: [], paletteB: [], pureOnly: false, preferPureDe: 0,
+            heightImage: "", colorImage: "", vertices: top, faceCharts: [-1, -1]
+        )
+        let grey = TextureImage(width: 2, height: 2, rgba: [0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 255])
+        let loaded = LoadedTextureView(path: "view", file: file, height: grey, color: nil)
+        let shown = TextureView(volumeKeys: [scene.volume.key], view: ScenePath("view"))
+        let pixels = try Fixture.draw(scene, Fixture.frame(scene), plates: nil, fxaa: false, samples: 0) { $0.setTextureView(shown, loaded) }
+        try Fixture.save(pixels, Fixture.width, Fixture.height, directory.appending(path: "texture-view.png"))
+
+        let changed = Fixture.changes(plain, pixels, by: 4)
+        #expect(changed.lighter + changed.darker > 300, "\(changed)")
+        // The cube's front, which faces the camera: the plate behind it with "Fast", the cube with "Checker".
+        let front = scene.camera.project(Vec3(x: 70, y: 170, z: 6))
+        let before = try Fixture.pixel(plain, Fixture.width, Fixture.height, at: front)
+        let after = try Fixture.pixel(pixels, Fixture.width, Fixture.height, at: front)
+        #expect(Fixture.near(after, [before.r, before.g, before.b], 4) == (view == 1), "\(before) became \(after)")
+    }
+
     /// The G-code's thumbnail of 512 x 512: the cube from the isometric view,
     /// zoomed to it, on a transparent background.
     @Test func drawsTheThumbnailOfTheCube() async throws {
@@ -299,6 +465,37 @@ import UniformTypeIdentifiers
         let unlabelled = try Fixture.pixel(pixels.rgba, pixels.width, pixels.height, at: (700, 100), topRowFirst: true)
         #expect(unlabelled.a == 0)
     }
+
+    /// The center of mass details beside their marker, kept on the view: over the page's
+    /// controls with centerOfMassDetailsHost(), under them without it.
+    @Test(arguments: [false, true]) @MainActor func showsTheCenterOfMassDetailsOverThePage(hosted: Bool) throws {
+        let directory = try Fixture.directory("center-of-mass-details-\(hosted)")
+        let surface = PlateSurfaceView(samples: 0)
+        let details = CenterOfMassDetails(kind: .object, assembly: false, sum: MassSum(mass: 1), boxMin: nil, boxMax: nil)
+        // The marker at the view's right edge: the window, 100 points wide, keeps to the view.
+        surface.controller.centerOfMassShown.update { $0 = CenterOfMassShown(details: details, x: 700, y: 300) }
+        let page = ZStack {
+            CenterOfMassDetailsWindow(surface.controller) { _, _ in AnyView(Color.green.frame(width: 100, height: 40)) }
+            // The page's control, over the lower half of the view.
+            VStack(spacing: 0) {
+                Color.clear
+                Color.blue
+            }
+        }
+        .frame(width: 400, height: 300)
+        .environment(\.displayScale, 2)
+        let pixels = hosted
+            ? try Fixture.snapshot(page.centerOfMassDetailsHost(), directory.appending(path: "details.png"))
+            : try Fixture.snapshot(page, directory.appending(path: "details.png"))
+
+        // Centred on the marker's height: 130 to 170 points, half of it under the control.
+        let above = try Fixture.pixel(pixels.rgba, pixels.width, pixels.height, at: (2 * 390, 2 * 140), topRowFirst: true)
+        #expect(above.g > above.b, "above the control it is \(above)")
+        let covered = try Fixture.pixel(pixels.rgba, pixels.width, pixels.height, at: (2 * 390, 2 * 160), topRowFirst: true)
+        #expect((covered.g > covered.b) == hosted, "at the control it is \(covered)")
+        let left = try Fixture.pixel(pixels.rgba, pixels.width, pixels.height, at: (2 * 290, 2 * 140), topRowFirst: true)
+        #expect(left.a == 0, "left of the window it is \(left)")
+    }
 }
 
 /// What the tests draw and how they look at it.
@@ -319,6 +516,17 @@ private enum Fixture {
         let volume: SceneObject
         let camera: OrcaCamera
 
+        private init(bed: SceneBed, volume: SceneObject, camera: OrcaCamera) {
+            self.bed = bed
+            self.volume = volume
+            self.camera = camera
+        }
+
+        /// The scene on another plate.
+        func on(_ plate: PlateDescription) throws -> Scene {
+            Scene(bed: try SceneLoader.loadBed(plate), volume: volume, camera: camera)
+        }
+
         init(_ directory: URL) throws {
             bed = try SceneLoader.loadBed(Fixture.plate())
             let cube = try Fixture.cube(in: directory, at: Vec3(x: 70, y: 180, z: 10))
@@ -331,6 +539,61 @@ private enum Fixture {
             camera.sceneBox = box
             camera.applyProjection(box)
         }
+    }
+
+    /// A plain frame of `scene`, with what a test adds to it.
+    static func frame(
+        _ scene: Scene,
+        realistic: Bool = false,
+        shadows: ShadowMode = .off,
+        xray: Bool = false,
+        centerOfMass: [SceneMassMarker] = [],
+        axes: Bool = false
+    ) -> SceneFrame {
+        SceneFrame(
+            view: scene.camera.viewMatrix,
+            projection: scene.camera.projectionMatrix.map { Float($0) },
+            nearZ: Float(scene.camera.nearZ),
+            farZ: Float(scene.camera.farZ),
+            lookingDownward: scene.camera.isLookingDownward(),
+            background: background,
+            dark: false,
+            pixelScale: 3,
+            selectedIndex: nil,
+            selectedIndexes: [],
+            showAxes: axes,
+            gizmo: nil,
+            realistic: realistic,
+            phong: realistic,
+            shadows: shadows,
+            xray: xray,
+            centerOfMass: centerOfMass
+        )
+    }
+
+    /// The two triangles of a rectangle, from its lowest corner to its highest.
+    static func square(_ left: Double, _ bottom: Double, _ right: Double, _ top: Double) -> [Point2] {
+        let corners = [Point2(x: left, y: bottom), Point2(x: right, y: bottom), Point2(x: right, y: top), Point2(x: left, y: top)]
+        return [corners[0], corners[1], corners[2], corners[0], corners[2], corners[3]]
+    }
+
+    /// How many pixels are lighter and darker in `after` than in `before`, by more than `tolerance`
+    /// in the sum of their channels; a pixel of another hue counts as either.
+    static func changes(_ before: [UInt8], _ after: [UInt8], by tolerance: Int) -> (lighter: Int, darker: Int) {
+        var lighter = 0
+        var darker = 0
+        for offset in stride(from: 0, to: before.count, by: 4) {
+            var sum = 0
+            var most = 0
+            for channel in 0..<3 {
+                let change = Int(after[offset + channel]) - Int(before[offset + channel])
+                sum += change
+                most = max(most, abs(change))
+            }
+            if most <= tolerance { continue }
+            if sum > 0 { lighter += 1 } else { darker += 1 }
+        }
+        return (lighter, darker)
     }
 
     /// The test's own folder in the temporary one.

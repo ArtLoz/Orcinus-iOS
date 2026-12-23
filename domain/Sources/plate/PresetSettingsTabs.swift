@@ -1,6 +1,7 @@
 import CoreConcurrency
 import CoreModel
 import SlicingAPI
+import Synchronization
 
 /// OrcaSlicer's settings tabs: the engine edits the selected presets, and the
 /// plate state mirrors the tabs. Requests run one after another in the
@@ -86,9 +87,16 @@ public final class PresetSettingsTabs: Sendable {
     }
 
     /// Saves the edited preset as [save] says and waits for it, as the Save
-    /// button of the unsaved-changes dialog does before the preset is selected.
-    public func save(_ kind: PresetKind, _ save: PresetSave) async {
-        await run(kind, .save(SettingsRequest.Save(save: save)), [:])
+    /// button of the unsaved-changes dialog does before the preset is selected;
+    /// the changes left unticked there, [unticked], go back to the saved values first.
+    public func save(_ kind: PresetKind, _ save: PresetSave, _ unticked: [String] = []) async {
+        await run(kind, .save(SettingsRequest.Save(save: save, unticked: unticked)), [:])
+    }
+
+    /// Tab::m_extruder_sync's button: what Tab::sync_excluder()'s dialog offers
+    /// on the page the tab of [kind] shows. Its Yes is [SettingsRequest.SyncExtruders].
+    public func extruderSync(_ kind: PresetKind) async -> ExtruderSyncOutcome {
+        await editor.extruderSync(kind: kind, page: repository.state.value.tab(kind).page)
     }
 
     /// Tab::validate_filament_temperature_pairs(): what the Temperature Safety
@@ -168,8 +176,42 @@ public final class PresetSettingsTabs: Sendable {
             .map { $0.kind }
     }
 
+    /// Runs a request once the ones before it are done. The lock is not
+    /// reentrant, so the requests a running request starts itself run inside its
+    /// turn instead of waiting for it forever: a reset of the printer or a change
+    /// of its bed applies the presets to the plate (PlatePresets), which ends with
+    /// refresh().
     private func run(_ kind: PresetKind, _ request: SettingsRequest, _ answers: LinkedHashMap<String, Bool>, _ target: SettingsItem? = nil) async {
-        await requests.withLock { await self.perform(kind, request, answers, target) }
+        if let running = Self.running, running.tabs === self, running.holdsHere { return await perform(kind, request, answers, target) }
+        await requests.withLock {
+            let running = RunningRequest(tabs: self)
+            defer { running.end() }
+            await Self.$running.withValue(running) { await self.perform(kind, request, answers, target) }
+        }
+    }
+
+    // Kotlin's coroutine context element, as a value of the task.
+    @TaskLocal private static var running: RunningRequest?
+
+    /// Marks the task of the request that holds the lock of [tabs].
+    private final class RunningRequest: Sendable {
+        let tabs: PresetSettingsTabs
+        private let task: Int?
+        private let ended = Mutex(false)
+
+        init(tabs: PresetSettingsTabs) {
+            self.tabs = tabs
+            task = Self.currentTask()
+        }
+
+        /// Whether the code runs inside the request. A task launched from there
+        /// inherits its task-local values, whereas Kotlin's application scope
+        /// starts one without the context element: it waits for its turn.
+        var holdsHere: Bool { !ended.withLock { $0 } && task == Self.currentTask() }
+
+        func end() { ended.withLock { $0 = true } }
+
+        private static func currentTask() -> Int? { withUnsafeCurrentTask { $0?.hashValue } }
     }
 
     /// The request itself, which another request of the same run may follow; on
@@ -221,12 +263,22 @@ public final class PresetSettingsTabs: Sendable {
         case .setMode(let request): await editor.setSettingsMode(kind: kind, mode: request.mode, model: model)
         case .setVariant(let request):
             await editor.setSettingsVariant(kind: kind, page: page, variant: request.variant, answers: answers, model: model)
+        case .syncExtruders(let request):
+            await editor.syncExtruders(kind: kind, page: page, copies: request.copies, answers: answers)
         case .editCustomGcode(let request):
             await editor.editCustomGcode(kind: kind, page: page, key: request.key, value: request.gcode, answers: answers)
         case .setRammingParameters(let request):
             await editor.setRammingParameters(kind: kind, page: page, parameters: request.parameters, answers: answers)
+        case .setImexModes(let request):
+            await editor.setImexModes(kind: kind, page: page, names: request.names, tools: request.tools, gcodes: request.gcodes, answers: answers)
         case .save(let request):
-            await editor.savePreset(kind: kind, name: request.save.name, detach: request.save.detach, saveToProject: request.save.toProject)
+            await editor.savePreset(
+                kind: kind,
+                name: request.save.name,
+                detach: request.save.detach,
+                saveToProject: request.save.toProject,
+                unticked: request.unticked
+            )
         case .saveConnection(let request): await editor.savePrinterConnection(settings: request.settings, name: request.name)
         case .delete: await editor.deletePreset(kind: kind, answers: answers)
         }
@@ -248,6 +300,21 @@ public final class PresetSettingsTabs: Sendable {
                 }
             }
         case .success(let outcome):
+            // Tab::on_value_change(): set_num_filaments() gave the plate as
+            // many filaments as the printer has extruders, and
+            // Sidebar::on_filament_count_change() rebuilds their combo boxes.
+            // Not as the Android version (Android bug 38), which shows the tab's
+            // values first: the watchers of those values (OverhangUpdates) would ask
+            // the engine with the filaments of before, another selection to
+            // select_profiles(), whose load_selections() drops the printer's changes.
+            if case .change(let request) = request, String(request.id.prefix { $0 != "#" }) == Self.extrudersCountKey {
+                let before = repository.state.value.profiles
+                await platePresets()(before, await presetManager.presets())
+                // MainFrame::on_value_changed(): Plater::on_filament_count_change() of the extruders.
+                if let count = repository.state.value.profiles?.allFilaments.count {
+                    await filamentRenumbering?.countChanged(count, before?.allFilaments.count)
+                }
+            }
             await apply(kind, outcome, target)
             if case .saveConnection = request { repository.update { $0.connectionSaves += 1 } }
             // Tab::update_dirty() and on_presets_changed() of a preset's tab end
@@ -267,17 +334,6 @@ public final class PresetSettingsTabs: Sendable {
             if case .setMode = request {
                 for other in openTabs().filter({ $0 != kind }) { await perform(other, .describe, [:]) }
             }
-            // Tab::on_value_change(): set_num_filaments() gave the plate as
-            // many filaments as the printer has extruders, and
-            // Sidebar::on_filament_count_change() rebuilds their combo boxes.
-            if case .change(let request) = request, String(request.id.prefix { $0 != "#" }) == Self.extrudersCountKey {
-                let before = repository.state.value.profiles
-                await platePresets()(before, await presetManager.presets())
-                // MainFrame::on_value_changed(): Plater::on_filament_count_change() of the extruders.
-                if let count = repository.state.value.profiles?.allFilaments.count {
-                    await filamentRenumbering?.countChanged(count, before?.allFilaments.count)
-                }
-            }
             // Plater::on_config_change(): the bed is built anew when a printer
             // setting of its shape changes, and when a reset takes the printer
             // back to its saved preset, which may hold another bed.
@@ -286,7 +342,18 @@ public final class PresetSettingsTabs: Sendable {
             case .change(let request): Self.bedShapeKeys.contains(String(request.id.prefix { $0 != "#" }))
             default: false
             }
+            let imexChanged = switch request {
+            case .change(let request): Self.imexKeys.contains(String(request.id.prefix { $0 != "#" }))
+            case .setImexModes: true
+            default: false
+            }
             if kind == .printer && bedChanged {
+                await platePresets()(nil, await presetManager.presets())
+            } else if kind == .printer && imexChanged {
+                // Plater::on_config_change() of is_imex refreshes the plates' mode icons,
+                // and PartPlate::build_imex_cache_key() lays the zones out again after
+                // the others: the presets and the plate are described anew.
+                if case .setImexModes(let request) = request, !request.removed.isEmpty { resetImexModes(request.removed) }
                 await platePresets()(nil, await presetManager.presets())
             }
             // TabPrintPlate::on_value_change(): "Customize" of a filament sequence,
@@ -338,6 +405,34 @@ public final class PresetSettingsTabs: Sendable {
         if valuesChanged || (previous != nil && previous?.preset != outcome.settings.preset) { onConfigChange() }
     }
 
+    /// TabPrinter::build_fff()'s on_mode_removed: the plates still set to a mode
+    /// the table no longer has ([removed]) go back to Primary in one undo step
+    /// ("reset imex mode"), each losing its G-code (PartPlate::reset_imex_mode()),
+    /// and the project counts as changed (update_project_dirty_from_presets()).
+    private func resetImexModes(_ removed: [String]) {
+        repository.update { state in
+            let plates = state.partPlates()
+            let affected = plates.indices.filter { index in
+                let mode = plates[index].settings.imexMode()
+                return mode != Imex.primary && removed.contains(mode)
+            }
+            if affected.isEmpty { return }
+            var reset = state.recorded()
+            reset.plates = reset.plates.enumerated().map { index, plate in
+                guard affected.contains(index), index != reset.currentPlate else { return plate }
+                var plate = plate
+                plate.settings = plate.settings.withoutImexMode()
+                plate.result = nil
+                return plate
+            }
+            if affected.contains(reset.currentPlate) {
+                reset.plateSettings = reset.plateSettings.withoutImexMode()
+                reset.result = nil
+            }
+            state = reset.withOtherChanges()
+        }
+    }
+
     /// The same preset with other values slices differently.
     private func changesSlicing(_ before: PresetSettings?, _ after: PresetSettings) -> Bool {
         guard let before else { return false }
@@ -362,11 +457,32 @@ public final class PresetSettingsTabs: Sendable {
     /// Plater::on_config_change()'s keys of bed_shape_changed.
     private static let bedShapeKeys: Set<String> = [
         "printable_area",
+        "bed_exclude_volume_mode",
         "bed_exclude_area",
+        "bed_exclude_volumes",
+        "extruder_bed_exclude_volumes",
+        "extruder_offset",
+        // exclusion_preview_changed: the collision volumes' preview is built anew.
+        "master_extruder_id",
         "bed_custom_texture",
         "bed_custom_model",
         "extruder_clearance_height_to_lid",
         "extruder_clearance_height_to_rod",
+    ]
+
+    /// The printer settings of the plates' IDEX/IQEX zones, mode icon and the
+    /// colours of the zones (PartPlate::build_imex_cache_key(), imex_viz_theme).
+    private static let imexKeys: Set<String> = [
+        "is_imex",
+        "imex_tools_per_gantry",
+        "imex_gantry_count",
+        "imex_tool_layout",
+        "imex_nozzle_clearance_x",
+        "imex_nozzle_clearance_y",
+        "imex_carriage_margin",
+        "imex_viz_theme",
+        "imex_mode_names",
+        "imex_mode_active_tools",
     ]
 
     /// The plate's choices of a filament sequence, and their LayerSeq::flsCustomize.
@@ -380,9 +496,18 @@ private extension SettingsRequest {
     /// A request that changes the values or the presets of a tab, rather than what it shows.
     func editsPreset() -> Bool {
         switch self {
-        case .change, .reset, .setOverride, .setCompatible, .setRammingParameters, .editCustomGcode, .save, .delete: true
+        case .change, .reset, .setOverride, .setCompatible, .setRammingParameters, .setImexModes, .editCustomGcode, .save, .syncExtruders, .delete: true
         default: false
         }
+    }
+}
+
+private extension ModelSettings {
+    /// PartPlate::reset_imex_mode()
+    func withoutImexMode() -> ModelSettings {
+        var values = self.values
+        values.removeValue(forKey: Imex.parallelMode)
+        return ModelSettings(values)
     }
 }
 

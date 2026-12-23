@@ -27,6 +27,17 @@ public final class PlateFilamentRenumbering: Sendable {
         await renumberPainting(count, deleted: filament + 1, replace: replace + 1)
     }
 
+    /// Sidebar::add_custom_filament() with mixed filaments: a physical filament
+    /// went in at [insertPos] (from 0), before them, so the objects, their parts
+    /// and the painting on the filaments from it on move up one.
+    public func inserted(_ insertPos: Int) async {
+        let threshold = insertPos + 1
+        repository.update { $0 = $0.withFilamentInserted(threshold) }
+        await repaint { target, profiles, prefix in
+            await inspector.shiftPaintedFilaments(plateObject: target, firstFilament: threshold, profiles: profiles, outputPrefix: prefix)
+        }
+    }
+
     /// on_filament_count_change() of [count] filaments, from [before].
     public func countChanged(_ count: Int, _ before: Int?) async {
         repository.update { $0 = $0.withFilamentCount(count) }
@@ -35,19 +46,26 @@ public final class PlateFilamentRenumbering: Sendable {
     }
 
     private func renumberPainting(_ count: Int, deleted: Int, replace: Int) async {
+        await repaint { target, profiles, prefix in
+            await inspector.renumberPaintedFilaments(
+                plateObject: target,
+                filamentCount: count,
+                deletedFilament: deleted,
+                replaceFilament: replace,
+                profiles: profiles,
+                outputPrefix: prefix
+            )
+        }
+    }
+
+    /// Runs [change] on the painting of every painted object, and keeps what it gives the object.
+    private func repaint(_ change: (PlacedModel, SlicingProfileSelection, ScenePath) async -> PaintingOutcome) async {
         let state = repository.state.value
         guard let profiles = state.profiles else { return }
         for target in state.objects {
             let paintings = target.paintings()
             if paintings.allSatisfy({ $0.isEmpty }) { continue }
-            let outcome = await inspector.renumberPaintedFilaments(
-                plateObject: target.placed(),
-                filamentCount: count,
-                deletedFilament: deleted,
-                replaceFilament: replace,
-                profiles: profiles,
-                outputPrefix: sceneFiles.newPaintedMeshes()
-            )
+            let outcome = await change(target.placed(), profiles, sceneFiles.newPaintedMeshes())
             guard case .success(let success) = outcome else { continue }
             let surface = success.surface
             repository.update { current in
@@ -76,6 +94,28 @@ private extension PlateObject {
 }
 
 extension PlateState {
+    /// Sidebar::add_custom_filament() with mixed filaments: the objects and parts on
+    /// filament [threshold] (from 1) or later move up one, as their mixed slots did.
+    func withFilamentInserted(_ threshold: Int) -> PlateState {
+        func shifted(_ settings: ModelSettings) -> ModelSettings {
+            guard let extruder = settings.int(extruderKey), extruder >= threshold else { return settings }
+            return settings.with(extruderKey, extruder + 1)
+        }
+        var state = self
+        state.objects = objects.map { target in
+            var volume = target.volume
+            volume.settings = shifted(volume.settings)
+            return target.withSettings(shifted(target.settings))
+                .withVolume(volume)
+                .withParts(target.parts.map { part in
+                    var part = part
+                    part.settings = shifted(part.settings)
+                    return part
+                })
+        }
+        return state
+    }
+
     /// Plater::on_filaments_delete() and PartPlateList::on_filament_deleted() of
     /// the plate: filament [filament] (from 0) has left, and [replace] (from 0
     /// among the filaments left, -1 for none) takes its place.

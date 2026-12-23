@@ -27,12 +27,26 @@ public final class NativeToolpathsData: @unchecked Sendable {
     public var statistics: NativeToolpathsStatistics {
         NativeToolpathsStatistics(orcinus.bridge.toolpaths.statistics(handle))
     }
+
+    /// The belt view of data that was read and not yet loaded; nil unless it is belt G-code (GCodeViewer::is_belt_view()).
+    public var belt: NativeToolpathsBelt? {
+        let belt = orcinus.bridge.toolpaths.belt(handle)
+        return belt.belt ? NativeToolpathsBelt(belt) : nil
+    }
+
+    /// The masses of the center of mass markers of data that was read and not yet loaded; nil for a file of none.
+    public var masses: NativeToolpathsMasses? {
+        let masses = NativeToolpathsMasses(orcinus.bridge.toolpaths.masses(handle))
+        return masses.kinds.isEmpty ? nil : masses
+    }
 }
 
 public enum NativeToolpaths {
-    /// Reads a toolpaths file; throws when it cannot be read.
-    public static func read(path: String) throws(NativeEngineError) -> NativeToolpathsData {
-        let result = orcinus.bridge.toolpaths.read(std.string(path))
+    /// Reads a toolpaths file; throws when it cannot be read. A belt G-code
+    /// shows its designed (upright) view when [designed], else its raw
+    /// machine-frame G-code.
+    public static func read(path: String, designed: Bool) throws(NativeEngineError) -> NativeToolpathsData {
+        let result = orcinus.bridge.toolpaths.read(std.string(path), designed)
         guard result.data != 0 else {
             throw NativeEngineError(String(result.error))
         }
@@ -71,7 +85,65 @@ public final class NativeToolpathsViewer {
         orcinus.bridge.toolpaths.render(handle, Self.matrix(view), Self.matrix(projection))
     }
 
+    /// GCodeViewer::render_translucent_toolpaths(): the toolpaths of the translucent filaments [render] left out.
+    public func renderTranslucent(view: [Float], projection: [Float]) {
+        orcinus.bridge.toolpaths.render_translucent(handle, Self.matrix(view), Self.matrix(projection))
+    }
+
+    /// Viewer::has_translucent_toolpaths(): the last [render] left out some toolpaths for [renderTranslucent].
+    public var hasTranslucent: Bool {
+        orcinus.bridge.toolpaths.has_translucent(handle)
+    }
+
     // What the viewer shows. On the GL thread: the changes upload textures.
+
+    /// The preview's preferences: translucent filaments, and the layers below the top one dimmed to [brightness] (0 to 1).
+    public func setDisplay(translucent: Bool, dim: Bool, brightness: Float) {
+        orcinus.bridge.toolpaths.set_display(handle, translucent, dim, brightness)
+    }
+
+    /// GCodeViewer::set_clipping_plane(): the plane a, b, c, d as the shaders take it.
+    public func setClippingPlane(_ plane: [Float]) {
+        orcinus.bridge.toolpaths.set_clipping_plane(handle, Self.plane(plane))
+    }
+
+    /// GCodeViewer::load_as_gcode()'s m_paths_bounding_box: min x, y, z then max x, y, z of the
+    /// extrusions of the editor's roles; the minimum is above the maximum when there are none.
+    public func pathsBoundingBox() -> [Float] {
+        let bounds = orcinus.bridge.toolpaths.paths_bounding_box(handle)
+        return (0..<6).map { bounds[$0] }
+    }
+
+    /// GCodeViewer::shadow_casters_signature(): changes whenever the toolpaths casting shadows do,
+    /// with [pathsBounds], the clipping plane and the budget of [setSegmentBudget].
+    public func shadowCastersSignature(pathsBounds: [Float], clippingPlane: [Float], budget: Int) -> Int64 {
+        orcinus.bridge.toolpaths.shadow_casters_signature(handle, Self.bounds(pathsBounds), Self.plane(clippingPlane), Int32(clamping: budget))
+    }
+
+    /// The depth of the toolpaths seen from the light, column-major matrices, into the bound shadow map.
+    public func renderShadowCasters(view: [Float], projection: [Float], lightPosition: [Float]) {
+        orcinus.bridge.toolpaths.render_shadow_casters(handle, Self.matrix(view), Self.matrix(projection), Self.direction(lightPosition))
+    }
+
+    /// Viewer::set_shadow_map(): the map the toolpaths sample in [textureUnit]; an [intensity] of 0 samples none.
+    public func setShadowMap(textureUnit: Int, lightViewProjection: [Float], intensity: Float, texelSize: Float) {
+        orcinus.bridge.toolpaths.set_shadow_map(handle, Int32(clamping: textureUnit), Self.matrix(lightViewProjection), intensity, texelSize)
+    }
+
+    /// Viewer::set_tone(): 1 and 1 change nothing.
+    public func setTone(exposure: Float, saturation: Float) {
+        orcinus.bridge.toolpaths.set_tone(handle, exposure, saturation)
+    }
+
+    /// Viewer::set_light_top_dir(): the direction to the top light in eye space, x, y, z.
+    public func setLightTopDir(_ direction: [Float]) {
+        orcinus.bridge.toolpaths.set_light_top_dir(handle, Self.direction(direction))
+    }
+
+    /// Viewer::set_gloss(): the untinted highlight of the filaments.
+    public func setGloss(_ gloss: Bool) {
+        orcinus.bridge.toolpaths.set_gloss(handle, gloss)
+    }
 
     /// libvgcode::EViewType.
     public func setViewType(_ type: Int) {
@@ -119,6 +191,30 @@ public final class NativeToolpathsViewer {
     /// What the viewer holds: vertices, layers and the ranges it shows.
     public var description: String {
         String(orcinus.bridge.toolpaths.describe(handle))
+    }
+
+    private static func bounds(_ values: [Float]) -> orcinus.bridge.toolpaths.Bounds {
+        var bounds = orcinus.bridge.toolpaths.Bounds()
+        for index in 0..<min(values.count, 6) {
+            bounds[index] = values[index]
+        }
+        return bounds
+    }
+
+    private static func plane(_ values: [Float]) -> orcinus.bridge.toolpaths.Plane {
+        var plane = orcinus.bridge.toolpaths.Plane()
+        for index in 0..<min(values.count, 4) {
+            plane[index] = values[index]
+        }
+        return plane
+    }
+
+    private static func direction(_ values: [Float]) -> orcinus.bridge.toolpaths.Direction {
+        var direction = orcinus.bridge.toolpaths.Direction()
+        for index in 0..<min(values.count, 3) {
+            direction[index] = values[index]
+        }
+        return direction
     }
 
     private static func matrix(_ values: [Float]) -> orcinus.bridge.toolpaths.Matrix {
@@ -186,10 +282,51 @@ public struct NativeToolpathsStatistics: Sendable {
     }
 }
 
+/// Made by the native bridge; see Belt in toolpaths_file.hpp.
+public struct NativeToolpathsBelt: Sendable {
+    public let angle: Float
+    /// The designed view maps the toolpaths (apply_belt).
+    public let designed: Bool
+    /// The tool marker's axis in the designed view, x, y, z.
+    public let nozzleAxis: [Float]
+    /// m_belt_layer_zs: the print Z of every layer.
+    public let layerZs: [Float]
+
+    fileprivate init(_ cxx: orcinus.bridge.toolpaths.BeltView) {
+        angle = cxx.angle
+        designed = cxx.designed
+        nozzleAxis = Array(cxx.nozzle_axis)
+        layerZs = Array(cxx.layer_zs)
+    }
+}
+
+/// Made by the native bridge; see Mass in toolpaths_file.hpp.
+public struct NativeToolpathsMasses: Sendable {
+    /// CenterOfMass::MarkerKind of every mass: the plate, an object, its supports or a body.
+    public let kinds: [Int32]
+    public let assembly: [Bool]
+    /// Whether it has a box, and the box's min x, y, z then max x, y, z.
+    public let boxDefined: [Bool]
+    public let boxes: [Double]
+    /// The layers of every mass, then of every layer the mass, volume, moment, second and cross sums.
+    public let layerCounts: [Int32]
+    public let sums: [Double]
+
+    fileprivate init(_ cxx: orcinus.bridge.toolpaths.Masses) {
+        kinds = Array(cxx.kinds)
+        assembly = cxx.assembly.map { $0 != 0 }
+        boxDefined = cxx.box_defined.map { $0 != 0 }
+        boxes = Array(cxx.boxes)
+        layerCounts = Array(cxx.layer_counts)
+        sums = Array(cxx.sums)
+    }
+}
+
 /// Made by the native bridge: what the viewer shows after the commands so far.
 public struct NativeToolpathsSnapshot: Sendable {
     public let viewType: Int32
-    public let layersZs: [Float]
+    /// The belt view's print Z of every layer replaces the toolpaths' heights (ToolpathsLayer.snapshot()).
+    public var layersZs: [Float]
     /// Lower and upper visible layer.
     public let layersRange: [Int32]
     public let roles: [Int32]
@@ -212,7 +349,7 @@ public struct NativeToolpathsSnapshot: Sendable {
     public let moves: [Int32]
     /// G-code line id of every move.
     public let moveLines: [Int32]
-    /// RGB per tool.
+    /// ARGB per tool.
     public let toolColors: [Int32]
     public let usedExtruders: [Int32]
     /// G-code line id of the current move (get_current_vertex()), 0 for none.

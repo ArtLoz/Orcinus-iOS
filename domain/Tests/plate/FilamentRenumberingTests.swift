@@ -28,6 +28,18 @@ import Testing
         #expect(state.plates.last?.settings.values["first_layer_print_sequence"] == "2,1")
     }
 
+    @Test func aPhysicalFilamentPutBeforeTheMixedOnesMovesTheObjectsAndPartsFromItOnUpOne() throws {
+        // Sidebar::add_custom_filament(): the new filament went in as the second, before a mixed third.
+        let cube = try #require(single(plate().withFilamentInserted(2).objects))
+
+        #expect(cube.settings.values["extruder"] == "4")
+        // Supports are left as they are, as the desktop app leaves them.
+        #expect(cube.settings.values["support_filament"] == "2")
+        #expect(cube.parts.map(\.settings.values) == [["extruder": "3"], ["extruder": "4"], [:]])
+        // Height ranges are not moved either.
+        #expect(cube.layerRanges.map { $0.settings.values["extruder"] } == ["2", "3"])
+    }
+
     @Test func mergingTheSecondFilamentIntoTheThirdGivesItsObjectsAndChangesTheThirdRenumbered() throws {
         // Sidebar::delete_filament() passes the third filament's index among those left.
         let state = plate().withFilamentDeleted(filament: 1, replace: 1)

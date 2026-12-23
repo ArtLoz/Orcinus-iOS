@@ -81,3 +81,6 @@
 "plate_locked" = "Placa bloquejada";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimitzar";
+"obj_folder_title" = "Fitxers de materials i textures";
+"obj_folder_message" = "%1$@ fa servir fitxers que són al seu costat: %2$@. iOS només ha donat a l'aplicació el fitxer triat. Trieu la carpeta on és per carregar-los també.";
+"obj_folder_choose" = "Tria la carpeta";

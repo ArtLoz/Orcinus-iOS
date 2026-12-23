@@ -42,6 +42,8 @@ public final class PresetSettingsViewModel {
     private let settingsTabs: PresetSettingsTabs
     /// Kotlin's `setBedShape`, which names the function below too.
     private let setBedShapeUseCase: SetBedShapeUseCase
+    /// The app configuration, whose imex_pre_slice_warnings the printer tab's check box shows and sets.
+    private let preferences: AppPreferences?
     @ObservationIgnored private let plate: StateFlow<PlateState>
     @ObservationIgnored private let viewModelScope = AppScope()
 
@@ -55,12 +57,15 @@ public final class PresetSettingsViewModel {
         selectPreset: SelectPresetUseCase,
         settingsTabs: PresetSettingsTabs,
         setBedShape: SetBedShapeUseCase,
-        bedShapeFiles: BedShapeFilesUseCase? = nil
+        bedShapeFiles: BedShapeFilesUseCase? = nil,
+        /// The app configuration, whose imex_pre_slice_warnings the printer tab's check box shows and sets.
+        preferences: AppPreferences? = nil
     ) {
         self.kind = kind
         self.selectPreset = selectPreset
         self.settingsTabs = settingsTabs
         setBedShapeUseCase = setBedShape
+        self.preferences = preferences
         let plate = observePlate()
         self.plate = plate
         state = plate.value.toUiState(kind)
@@ -116,9 +121,9 @@ public final class PresetSettingsViewModel {
         viewModelScope.launch { @MainActor [settingsTabs] in await settingsTabs.suppressFilamentTemperatureWarning(preset) }
     }
 
-    public func resolvePresetChange(_ action: PresetChangeAction) { selectPreset.resolve(action) }
+    public func resolvePresetChange(_ action: PresetChangeAction, _ unticked: [String]) { selectPreset.resolve(action, unticked) }
 
-    public func savePresetChange(_ save: PresetSave) { selectPreset.save(save) }
+    public func savePresetChange(_ save: PresetSave, _ unticked: [String]) { selectPreset.save(save, unticked) }
 
     public func cancelPresetChange() { selectPreset.cancelPresetChange() }
 
@@ -149,7 +154,18 @@ public final class PresetSettingsViewModel {
     /// BedShapeDialog: the printable area of the edited printer, and the shape it is set to.
     public func bedShape() async -> BedShapeOutcome { await settingsTabs.bedShape() }
 
+    /// Tab::m_extruder_sync's button: what its dialog offers.
+    public func extruderSync(_ kind: PresetKind) async -> ExtruderSyncOutcome { await settingsTabs.extruderSync(kind) }
+
     public func setBedShape(_ shape: BedShape) async { await setBedShapeUseCase(shape) }
+
+    /// TabPrinter's "Pre-slice warnings": on unless the app configuration says "false".
+    public func imexPreSliceWarnings() -> Bool { preferences?.values.value[AppConfigKeys.imexPreSliceWarnings] != "false" }
+
+    public func setImexPreSliceWarnings(_ enabled: Bool) {
+        guard let preferences else { return }
+        viewModelScope.launch { await preferences.set(AppConfigKeys.imexPreSliceWarnings, enabled ? "true" : "false") }
+    }
 
     /// BedShapeDialog's files and drawing.
     public let bedFiles: BedShapeFileActions
@@ -219,11 +235,14 @@ public struct PresetSettingsRoute: View {
                 gcodePlaceholders: { await viewModel.gcodePlaceholders($0, $1) },
                 gcodePlaceholder: { await viewModel.gcodePlaceholder($0, $1) },
                 filamentTemperatureWarning: { await viewModel.filamentTemperatureWarning() },
-                suppressFilamentTemperatureWarning: { viewModel.suppressFilamentTemperatureWarning($0) }
+                suppressFilamentTemperatureWarning: { viewModel.suppressFilamentTemperatureWarning($0) },
+                imexPreSliceWarnings: { viewModel.imexPreSliceWarnings() },
+                setImexPreSliceWarnings: { viewModel.setImexPreSliceWarnings($0) },
+                extruderSync: { await viewModel.extruderSync($0) }
             ),
             presetChange: PresetChangeActions(
-                resolve: { viewModel.resolvePresetChange($0) },
-                save: { viewModel.savePresetChange($0) },
+                resolve: { viewModel.resolvePresetChange($0, $1) },
+                save: { viewModel.savePresetChange($0, $1) },
                 cancel: { viewModel.cancelPresetChange() }
             ),
             onOpenTab: onOpenTab,

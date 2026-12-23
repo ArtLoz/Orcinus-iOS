@@ -124,8 +124,19 @@ enum PreferenceItem: Hashable, Sendable {
         var unit: String
         var note: String
         var wiki: String
+        /// The checkbox the input is enabled with, as "Dimmed layer brightness" is with "Dim lower layers"; nil for none.
+        var enabledBy: String?
 
-        init(key: String, title: String, tooltip: String, range: ClosedRange<Int>, unit: String, note: String = "", wiki: String = "") {
+        init(
+            key: String,
+            title: String,
+            tooltip: String,
+            range: ClosedRange<Int>,
+            unit: String,
+            note: String = "",
+            wiki: String = "",
+            enabledBy: String? = nil
+        ) {
             self.key = key
             self.title = title
             self.tooltip = tooltip
@@ -133,6 +144,7 @@ enum PreferenceItem: Hashable, Sendable {
             self.unit = unit
             self.note = note
             self.wiki = wiki
+            self.enabledBy = enabledBy
         }
     }
 
@@ -231,6 +243,27 @@ enum PreferenceItem: Hashable, Sendable {
 
 /// get_string_logging_level() of libslic3r, in its order; declared before the pages, which use it.
 private let logLevels = AppConfigKeys.logSeverityLevels
+
+/// view_type_config_map() of GCodeViewer.cpp: the names the preview's view
+/// types are stored by, with get_view_type_string()'s msgids.
+private let previewViewTypes: [(first: String, second: String)] = [
+    ("summary", "Summary"),
+    ("feature_type", "Line Type"),
+    ("color_print", "Filament"),
+    ("speed", "Speed"),
+    ("actual_speed", "Actual Speed"),
+    ("acceleration", "Acceleration"),
+    ("jerk", "Jerk"),
+    ("height", "Layer Height"),
+    ("width", "Line Width"),
+    ("volumetric_flow_rate", "Flow"),
+    ("actual_volumetric_flow_rate", "Actual Flow"),
+    ("layer_time_linear", "Layer Time"),
+    ("layer_time_logarithmic", "Layer Time (log)"),
+    ("fan_speed", "Fan Speed"),
+    ("temperature", "Temperature"),
+    ("pressure_advance", "Pressure Advance"),
+]
 
 /// A group of items under create_item_title().
 struct PreferenceSection: Hashable, Sendable {
@@ -369,6 +402,27 @@ let preferencePages: [PreferencePage] = [
                     ),
                 ]
             ),
+            PreferenceSection(
+                title: "Features",
+                items: [
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.enableSpeedDial,
+                            title: "Open the Speed Dial from the keyboard",
+                            tooltip: "When enabled, the Speed Dial keyboard shortcut (Space by default) opens the action search from any page."
+                        )
+                    ),
+                    .spin(
+                        PreferenceItem.Spin(
+                            key: AppConfigKeys.speedDialRecentCount,
+                            title: "Recent actions",
+                            tooltip: "How many recently launched actions to show at the top of the Speed Dial. Set to 0 to hide recent actions.",
+                            range: SpeedDialModel.recentCountMin...SpeedDialModel.recentCountMax,
+                            unit: "actions"
+                        )
+                    ),
+                ]
+            ),
         ]
     ),
     PreferencePage(
@@ -387,6 +441,13 @@ let preferencePages: [PreferencePage] = [
                         )
                     ),
                     .check(PreferenceItem.Check(key: AppConfigKeys.autoArrange, title: "Auto arrange plate after cloning")),
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.enablePrimitiveSizeDialog,
+                            title: "Show options when adding a primitive",
+                            tooltip: "If enabled, a dialog asks for the dimensions of a primitive shape before it is added."
+                        )
+                    ),
                 ]
             ),
             PreferenceSection(
@@ -451,23 +512,50 @@ let preferencePages: [PreferencePage] = [
         title: "Graphics",
         sections: [
             PreferenceSection(
-                title: "Realistic View",
+                title: "General",
                 items: [
-                    .check(PreferenceItem.Check(key: AppConfigKeys.openglRealisticPhong, title: "Phong shading", tooltip: "Uses Phong shading inside realistic view.")),
-                    .check(PreferenceItem.Check(key: AppConfigKeys.openglPhongSsao, title: "SSAO ambient occlusion", tooltip: "Applies SSAO in realistic view.")),
-                    .check(
-                        PreferenceItem.Check(
-                            key: AppConfigKeys.openglPhongBasicPlateShadows,
-                            title: "Shadows",
-                            tooltip: "Renders cast shadows on the plate in realistic view."
-                        )
-                    ),
                     .check(
                         PreferenceItem.Check(
                             key: AppConfigKeys.openglPhongSmoothNormals,
                             title: "Smooth normals",
-                            tooltip: "Applies smooth normals to the realistic view.\n\nRequires manual scene reload to take effect " +
+                            tooltip: "Applies smooth normals to the model.\n\nRequires manual scene reload to take effect " +
                                 "(right-click on 3D view → \"Reload All\")."
+                        )
+                    ),
+                ]
+            ),
+            PreferenceSection(
+                title: "Realistic View",
+                items: [
+                    .check(PreferenceItem.Check(key: AppConfigKeys.openglRealisticPhong, title: "Phong shading", tooltip: "Uses Phong shading inside realistic view.")),
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.openglRealisticPreview,
+                            title: "Enable in Preview",
+                            tooltip: "Also applies realistic view to the Preview canvas, not just Prepare.\n" +
+                                "Preview draws the full toolpath geometry, so shadows and SSAO cost considerably" +
+                                " more there than on a plain model."
+                        )
+                    ),
+                    .check(PreferenceItem.Check(key: AppConfigKeys.openglPhongSsao, title: "SSAO ambient occlusion", tooltip: "Applies SSAO in realistic view.")),
+                    .choice(
+                        PreferenceItem.Choice(
+                            key: AppConfigKeys.openglRealisticShadows,
+                            title: "Shadows",
+                            tooltip: "Renders cast shadows on the plate, other objects, and each object onto itself in realistic view.\n" +
+                                "Static: the light stays fixed in the world, so the shadows are only recomputed when the scene changes.\n" +
+                                "Orbit: the light turns with the camera, recomputing the shadows every frame the camera moves.",
+                            // Preferences.cpp's TRN comments: with "Static" the light stays fixed in the scene, with "Orbit" it turns with the camera.
+                            labels: ["Off", "Static", "Orbit"],
+                            values: ShadowMode.allCases.map(\.value)
+                        )
+                    ),
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.openglRealisticGloss,
+                            title: "Glossy toolpaths",
+                            tooltip: "Highlights the toolpaths in Preview as glossy plastic in realistic view.\n" +
+                                "Off, a translucent filament is matte and an opaque one keeps the highlight of the plain view."
                         )
                     ),
                 ]
@@ -518,6 +606,50 @@ let preferencePages: [PreferencePage] = [
                             key: AppConfigKeys.openglShowFpsOverlay,
                             title: "Show FPS overlay",
                             tooltip: "Displays current viewport FPS in the top-right corner."
+                        )
+                    ),
+                ]
+            ),
+            PreferenceSection(
+                title: "G-code Preview",
+                items: [
+                    .choice(
+                        PreferenceItem.Choice(
+                            key: AppConfigKeys.previewDefaultViewType,
+                            title: "Default view type",
+                            tooltip: "The color scheme the sliced preview opens with.\n" +
+                                "Automatic: Filament for multi material prints, Line Type for single material ones.\n" +
+                                "Last used: the view type you selected last.\n" +
+                                "Any other value always opens that view type.\n" +
+                                "You can still switch the view type in the preview afterwards.",
+                            // GCodeViewer::default_view_type_choices(): then the view types of view_type_config_map().
+                            labels: ["Automatic", "Last used"] + previewViewTypes.map(\.second),
+                            values: ["auto", "last"] + previewViewTypes.map(\.first)
+                        )
+                    ),
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.previewDimPreviousLayers,
+                            title: "Dim lower layers",
+                            tooltip: "When scrubbing the layer slider in the sliced preview, render the layers below the current one darkened so that only the layer being viewed is shown at full brightness."
+                        )
+                    ),
+                    .spin(
+                        PreferenceItem.Spin(
+                            key: AppConfigKeys.previewDimPreviousLayersBrightness,
+                            title: "Dimmed layer brightness",
+                            tooltip: "How brightly the dimmed layers are rendered when \"Dim lower layers\" is enabled.\n" +
+                                "99% is barely darkened, 0% renders them black. Capped at 99% because 100% would be the same as disabling the option.",
+                            range: 0...99,
+                            unit: "%",
+                            enabledBy: AppConfigKeys.previewDimPreviousLayers
+                        )
+                    ),
+                    .check(
+                        PreferenceItem.Check(
+                            key: AppConfigKeys.previewTranslucentFilaments,
+                            title: "Translucent filaments",
+                            tooltip: "Draw the toolpaths of filaments whose color is partly transparent as see-through, as the 3D view draws their objects. Turn it off to draw every filament opaque."
                         )
                     ),
                 ]

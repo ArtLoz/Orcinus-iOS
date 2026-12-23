@@ -10,7 +10,7 @@ public struct VolumesMenuState: Hashable, Sendable {
     public var enabled: Bool
     /// append_menu_item_change_type(): a type is checked while a selected volume has it.
     public var types: Set<VolumeType>
-    /// A text or an SVG is selected, which is no support blocker or enforcer.
+    /// A text or an SVG is selected, which is no support blocker or enforcer, nor a Precise Seam modifier.
     public var embossed: Bool
     /// ObjectList::can_paste_settings_into_list(): the process settings copied are a volume's.
     public var canPasteSettings: Bool
@@ -78,8 +78,10 @@ public final class VolumesMenuActions: @unchecked Sendable {
     /// ObjectList::switch_to_object_process(): the settings of the volumes are shown.
     public let editProcessSettings: () -> Void
     public let pasteProcessSettings: () -> Void
-    /// ObjectList::set_volume_type() of the volumes.
+    /// ObjectList::set_volume_type() of the volumes: the Precise Seam modifiers keep their subtypes for "Precise Seam".
     public let changeType: (VolumeType) -> Void
+    /// ObjectList::set_volume_type(type, false) of the "Precise Seam Type" submenu: the subtype as picked, for every volume.
+    public let setPreciseSeamType: (VolumeType) -> Void
     /// ObjectList::set_extruder_for_selected_items(): the filament, 1-based; 0 for "Default".
     public let setFilament: (Int) -> Void
 
@@ -92,6 +94,7 @@ public final class VolumesMenuActions: @unchecked Sendable {
         editProcessSettings: @escaping () -> Void,
         pasteProcessSettings: @escaping () -> Void,
         changeType: @escaping (VolumeType) -> Void,
+        setPreciseSeamType: @escaping (VolumeType) -> Void,
         setFilament: @escaping (Int) -> Void
     ) {
         self.center = center
@@ -102,6 +105,7 @@ public final class VolumesMenuActions: @unchecked Sendable {
         self.editProcessSettings = editProcessSettings
         self.pasteProcessSettings = pasteProcessSettings
         self.changeType = changeType
+        self.setPreciseSeamType = setPreciseSeamType
         self.setFilament = setFilament
     }
 }
@@ -125,7 +129,7 @@ public struct VolumesMenuItems: OrcaMenuComponent {
         OrcaMenuItem(catalog.translate("Center"), onClick: actions.center, enabled: enabled)
         OrcaMenuItem(catalog.translate("Drop"), onClick: actions.drop, enabled: enabled)
         // append_menu_item_fix_through_cgal(): FIX_THROUGH_CGAL_ALWAYS.
-        OrcaMenuItem(catalog.translate("Fix model"), onClick: { actions.edit(.fix) }, enabled: enabled)
+        OrcaMenuItem(catalog.translate("Fix Model"), onClick: { actions.edit(.fix) }, enabled: enabled)
         OrcaMenuItem(CoreUIStrings.objectMenuDelete, onClick: actions.delete, enabled: enabled)
         for conversion in state.conversions {
             OrcaMenuItem(catalog.translate(conversionName(conversion)), onClick: { actions.edit(conversion) }, enabled: enabled)
@@ -133,30 +137,28 @@ public struct VolumesMenuItems: OrcaMenuComponent {
         OrcaMenuItem(catalog.translate("Replace all with 3D files") + dots, onClick: actions.replaceAll, enabled: state.canReplaceAll)
         // can_split(): ObjectList::is_splittable() takes a single item, so both are off.
         OrcaSubmenu(catalog.translate("Split"), enabled: false) {
-            OrcaMenuItem(catalog.translate("To objects"), onClick: {}, enabled: false)
-            OrcaMenuItem(catalog.translate("To parts"), onClick: {}, enabled: false)
+            OrcaMenuItem(catalog.translate("To Objects"), onClick: {}, enabled: false)
+            OrcaMenuItem(catalog.translate("To Parts"), onClick: {}, enabled: false)
         }
         // append_menu_item_per_object_process(): Edit takes is_multiple_volume(), Copy a single item.
         OrcaMenuItem(catalog.translate("Edit Process Settings"), onClick: actions.editProcessSettings, enabled: enabled)
         OrcaMenuItem(catalog.translate("Copy Process Settings"), onClick: {}, enabled: false)
         OrcaMenuItem(catalog.translate("Paste Process Settings"), onClick: actions.pasteProcessSettings, enabled: state.canPasteSettings)
         OrcaMenuSeparator()
-        OrcaSubmenu(catalog.translate("Change type"), enabled: enabled) {
-            for (type, label) in [
-                (VolumeType.part, "Part"),
-                (VolumeType.negative, "Negative Part"),
-                (VolumeType.modifier, "Modifier"),
-                (VolumeType.supportBlocker, "Support Blocker"),
-                (VolumeType.supportEnforcer, "Support Enforcer"),
-            ] {
-                let support = type == .supportBlocker || type == .supportEnforcer
+        OrcaSubmenu(catalog.translate("Change Type"), enabled: enabled) {
+            for (type, label) in volumeTypes {
                 OrcaMenuCheckItem(
                     catalog.translate(label),
-                    checked: state.types.contains(type),
+                    checked: changeTypeChecked(type, state.types),
                     onClick: { actions.changeType(type) },
-                    enabled: enabled && !(support && state.embossed)
+                    enabled: enabled && !(refusedByEmboss(type) && state.embossed)
                 )
             }
+        }
+        // append_menu_item_precise_seam_submenu() right after "Change Type", when
+        // every selected volume is a Precise Seam modifier.
+        if !state.types.isEmpty && state.types.allSatisfy({ $0.isPreciseSeam }) {
+            PreciseSeamTypeSubmenu(types: state.types, enabled: enabled, onPick: { type in actions.setPreciseSeamType(type) }, catalog: catalog)
         }
         // multi_selection_menu() appends "Change Filament" twice; the second call
         // takes away the first one's item, so it stands once, here at the end.

@@ -71,6 +71,7 @@ public final class PlatePresets: Sendable {
         }
         var bedTypeChanged = false
         var colorsChanged = false
+        var nozzlesChanged = false
         repository.update { state in
             var updated = state
             updated.presets = presets
@@ -81,8 +82,11 @@ public final class PlatePresets: Sendable {
             // Plater::on_config_change() of filament_colour: the G-code export
             // writes the colours (Print's steps_gcode).
             colorsChanged = state.presets.map { $0.filamentColors != presets.filamentColors } ?? false
+            // The sidebar's extruder cards changed the printer's nozzle_diameter,
+            // nozzle_volume_type or extruder_ams_count, which the print reads.
+            nozzlesChanged = state.presets.map { $0.extruderCards != presets.extruderCards } ?? false
             var changed = updated
-            changed.result = (state.keepsGcode || updated.profiles == before && !colorsChanged) ? state.result : nil
+            changed.result = (state.keepsGcode || updated.profiles == before && !colorsChanged && !nozzlesChanged) ? state.result : nil
             if bedTypeChanged && !state.keepsGcode { changed = changed.withoutResultsOnProjectBedType() }
             // Sidebar::reset_bed_type_combox_choices() for another printer:
             // PartPlateList::check_all_plate_local_bed_type().
@@ -118,7 +122,7 @@ public final class PlatePresets: Sendable {
             onPrinterChange()
         }
         await settingsTabs.refresh()
-        if before != profiles || bedTypeChanged || colorsChanged { onConfigChange() }
+        if before != profiles || bedTypeChanged || colorsChanged || nozzlesChanged { onConfigChange() }
     }
 
     /// The port.

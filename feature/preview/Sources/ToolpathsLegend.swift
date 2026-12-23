@@ -505,7 +505,8 @@ private struct ColorPrint: View {
         OrcaLegendSection(viewTypeName(.colorPrint)) {
             ForEach(view.usedExtruders.indices, id: \.self) { index in
                 let extruder = view.usedExtruders[index]
-                filamentRow(view.toolColors.getOrNull(extruder).map(rgb) ?? composeGray, String(extruder + 1), usages[index], columns.count, titles)
+                // ARGB, as GCodeViewer::shown_filament_color() gives it.
+                filamentRow(view.toolColors.getOrNull(extruder).map(argb) ?? composeGray, String(extruder + 1), usages[index], columns.count, titles)
             }
             // The sum of all rows, for more than one extruder.
             if view.usedExtruders.count > 1 {
@@ -708,6 +709,17 @@ private struct Estimation: View {
 
 private func rgb(_ color: Int) -> Color {
     Color(.sRGB, red: Double((color >> 16) & 0xFF) / 255, green: Double((color >> 8) & 0xFF) / 255, blue: Double(color & 0xFF) / 255, opacity: 1)
+}
+
+/// Compose's Color(Int) of an ARGB colour.
+private func argb(_ color: Int) -> Color {
+    Color(
+        .sRGB,
+        red: Double((color >> 16) & 0xFF) / 255,
+        green: Double((color >> 8) & 0xFF) / 255,
+        blue: Double(color & 0xFF) / 255,
+        opacity: Double((color >> 24) & 0xFF) / 255
+    )
 }
 
 /// Compose's Color.Gray, 0xFF888888.

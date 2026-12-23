@@ -211,7 +211,7 @@ final class ProjectScenarios: PlateScenarioCase {
         expect(saveChangesQuestion(app), 10, "Orca's question")
         snapshot("162-2-save-question")
         app.buttons["No"].tap()
-        let presets = app.navigationBars["Creating a new project"]
+        let presets = app.navigationBars["Creating a new project: unsaved changes"]
         expect(presets, 10, "The presets' changes are asked about")
         let change = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0.16'")).firstMatch
         XCTAssertTrue(change.exists, "The change of the layer height is listed")
@@ -344,12 +344,30 @@ final class ProjectScenarios: PlateScenarioCase {
         // The Klipper printer again, on a new project (the teardown does it on a failure too).
         fileMenu(app, "New Project")
         if saveChangesQuestion(app).waitForExistence(timeout: 10) { app.buttons["No"].tap() }
-        let presetsAsked = app.navigationBars["Creating a new project"]
+        let presetsAsked = app.navigationBars["Creating a new project: unsaved changes"]
         if presetsAsked.waitForExistence(timeout: 5) { app.buttons["Discard"].tap() }
         selectKlipperPrinter(app)
         snapshot("160-8-klipper-again")
     }
 
+    /// Plater::close_with_confirm()'s question, "The current project has unsaved
+    /// changes, save it before continue?", as Orca's English catalogue words it.
+    @MainActor
+    private func saveChangesQuestion(_ app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The current project has unsaved changes'")).firstMatch
+    }
+
+    /// The field of a process option in the sidebar's Global mode.
+    @MainActor
+    private func processField(_ app: XCUIApplication, _ option: String) -> XCUIElement {
+        let label = processOption(app, tab: "Quality", option: option)
+        let field = app.textFields.allElementsBoundByIndex.first { abs($0.frame.midY - label.frame.midY) < 14 && $0.frame.minX > label.frame.minX }
+        XCTAssertNotNil(field, "The option \(option) has a field")
+        return field ?? app.textFields.firstMatch
+    }
+}
+
+extension PlateScenarioCase {
     /// The Setup Wizard's Klipper printer with its 0.4 mm nozzle, which the
     /// scenarios work with, selected in the sidebar again: after a project with
     /// a printer of its own, or a start that lost it and took the first Klipper variant.
@@ -358,8 +376,14 @@ final class ProjectScenarios: PlateScenarioCase {
         openSidebar(app)
         let klipper = app.buttons["Generic Klipper Printer"]
         if !klipper.exists {
-            let printer = app.buttons.matching(NSPredicate(format: "label ENDSWITH '.3mf)' OR label BEGINSWITH 'Bambu'")).firstMatch
-            if printer.exists {
+            // The printer's combo box under its section's title, whatever printer it shows.
+            let connection = app.buttons["Connection"]
+            expect(connection, 10, "The printer's section")
+            let top = connection.frame.maxY
+            let printer = app.buttons.allElementsBoundByIndex
+                .filter { $0.exists && $0.frame.minY > top && $0.frame.minY < top + 80 && $0.frame.width > 100 && $0.frame.minX < connection.frame.maxX && $0.label != "Click to edit preset" }
+                .min { $0.frame.minY < $1.frame.minY }
+            if let printer {
                 printer.tap()
                 let offered = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Generic Klipper Printer' OR label BEGINSWITH 'MyKlipper 0.4'")).firstMatch
                 expect(offered, 10, "The Klipper printer is offered")
@@ -384,21 +408,5 @@ final class ProjectScenarios: PlateScenarioCase {
         }
         expect(app.buttons["0.20mm Standard @MyKlipper"], 30, "The Klipper printer's 0.4 mm process")
         closeSidebar(app)
-    }
-
-    /// Plater::close_with_confirm()'s question, "The current project has unsaved
-    /// changes, save it before continue?", as Orca's English catalogue words it.
-    @MainActor
-    private func saveChangesQuestion(_ app: XCUIApplication) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The current project has unsaved changes'")).firstMatch
-    }
-
-    /// The field of a process option in the sidebar's Global mode.
-    @MainActor
-    private func processField(_ app: XCUIApplication, _ option: String) -> XCUIElement {
-        let label = processOption(app, tab: "Quality", option: option)
-        let field = app.textFields.allElementsBoundByIndex.first { abs($0.frame.midY - label.frame.midY) < 14 && $0.frame.minX > label.frame.minX }
-        XCTAssertNotNil(field, "The option \(option) has a field")
-        return field ?? app.textFields.firstMatch
     }
 }

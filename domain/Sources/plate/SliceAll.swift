@@ -21,18 +21,36 @@ public final class SliceActionUseCase: Sendable {
     private let slicePlate: SlicePlateUseCase
     private let sliceAllPlates: SliceAllPlatesUseCase
     private let repository: any PlateRepository
+    /// The IDEX/IQEX parallel mode warnings both actions show first; null for none.
+    private let imexWarnings: ImexSliceWarnings?
+    private let applicationScope: AppScope?
 
-    public init(slicePlate: SlicePlateUseCase, sliceAllPlates: SliceAllPlatesUseCase, repository: any PlateRepository) {
+    public init(
+        slicePlate: SlicePlateUseCase,
+        sliceAllPlates: SliceAllPlatesUseCase,
+        repository: any PlateRepository,
+        imexWarnings: ImexSliceWarnings? = nil,
+        applicationScope: AppScope? = nil
+    ) {
         self.slicePlate = slicePlate
         self.sliceAllPlates = sliceAllPlates
         self.repository = repository
+        self.imexWarnings = imexWarnings
+        self.applicationScope = applicationScope
     }
 
     public func callAsFunction() {
-        switch repository.state.value.sliceMode {
-        case .plate: slicePlate()
-        case .all: sliceAllPlates()
+        let all = repository.state.value.sliceMode == .all
+        guard let warnings = imexWarnings, let scope = applicationScope, warnings.concerns(all) else {
+            slice(all)
+            return
         }
+        // A No leaves the plates unsliced.
+        scope.launch { if await warnings.proceed(all) { self.slice(all) } }
+    }
+
+    private func slice(_ all: Bool) {
+        if all { sliceAllPlates() } else { slicePlate() }
     }
 }
 
@@ -74,7 +92,7 @@ public final class SliceAllPlatesUseCase: Sendable {
                 guard let plate = await self.onPlate(index) else { break }
                 let laidOver = plate.copies().contains { $0.inspection.fit == .partlyOutside }
                 let nothingToPrint = !plate.copies().contains { $0.inspection.fit == .inside && $0.printable }
-                if plate.result != nil || (nothingToPrint && !laidOver) {
+                if plate.gcodeApplies || (nothingToPrint && !laidOver) {
                 } else if !plate.plateSliceable {
                     break
                 } else if case .success? = await self.slicePlate.sliceForAll() {
@@ -124,7 +142,7 @@ public final class SelectSlicedPlateUseCase: Sendable {
         if repository.state.value.currentPlate != index { return }
         applicationScope.launch {
             guard let plate = await self.repository.settledOn(index) else { return }
-            if plate.result == nil && plate.canSlice { self.slicePlate() }
+            if !plate.gcodeApplies && plate.canSlice { self.slicePlate() }
         }
     }
 }

@@ -81,3 +81,6 @@
 "plate_locked" = "盘已锁定";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "最小化";
+"obj_folder_title" = "材质和纹理文件";
+"obj_folder_message" = "%1$@ 使用了它旁边的文件：%2$@。iOS 只向应用提供了所选的文件。请选择它所在的文件夹，以便一并加载这些文件。";
+"obj_folder_choose" = "选择文件夹";

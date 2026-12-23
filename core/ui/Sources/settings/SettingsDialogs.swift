@@ -692,91 +692,6 @@ private struct PresetChoiceRow: View {
     }
 }
 
-/// The colour of a setting (ColourPicker): the filament colours OrcaSlicer
-/// offers, and any other colour as "#RRGGBB".
-///
-/// A sheet, shown while `value` is set, with Cancel and OK in its bar; a swipe
-/// down is Cancel.
-public struct SettingColorDialog: ViewModifier {
-    let value: String?
-    let onPick: (String) -> Void
-    let onDismiss: () -> Void
-
-    public init(value: String?, onPick: @escaping (String) -> Void, onDismiss: @escaping () -> Void) {
-        self.value = value
-        self.onPick = onPick
-        self.onDismiss = onDismiss
-    }
-
-    public func body(content: Content) -> some View {
-        content.dialogSheet(value: value, onDismissRequest: onDismiss) { value in
-            SettingColorContent(value: value, onPick: onPick, onDismiss: onDismiss)
-        }
-    }
-}
-
-extension View {
-    /// SettingColorDialog while `value` is set.
-    public func settingColorDialog(value: String?, onPick: @escaping (String) -> Void, onDismiss: @escaping () -> Void) -> some View {
-        modifier(SettingColorDialog(value: value, onPick: onPick, onDismiss: onDismiss))
-    }
-}
-
-private struct SettingColorContent: View {
-    let onPick: (String) -> Void
-    let onDismiss: () -> Void
-    @State private var text: String
-    @Environment(\.orcaCatalog) private var catalog
-    @Environment(\.orcaTheme) private var theme
-
-    init(value: String, onPick: @escaping (String) -> Void, onDismiss: @escaping () -> Void) {
-        self.onPick = onPick
-        self.onDismiss = onDismiss
-        _text = State(initialValue: value)
-    }
-
-    var body: some View {
-        let colors = theme.colors
-        let picked = parseColor(text)
-        DialogSheet(
-            catalog.translate("Color"),
-            dismiss: DialogButton(catalog.translate("Cancel"), action: onDismiss),
-            confirm: DialogButton(catalog.translate("OK"), enabled: picked != nil) { onPick(text) }
-        ) {
-            // FILAMENT_COLORS.chunked(6)
-            let rows = stride(from: 0, to: filamentColors.count, by: 6).map { Array(filamentColors[$0..<min($0 + 6, filamentColors.count)]) }
-            ForEach(rows.indices, id: \.self) { index in
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(rows[index], id: \.self) { color in
-                        let chosen = parseColor(color) == picked
-                        Button { text = color } label: {
-                            theme.shapes.control
-                                .fill(parseColor(color) ?? colors.window)
-                                .overlay(
-                                    theme.shapes.control.strokeBorder(chosen ? colors.accent : colors.border, lineWidth: chosen ? 2 : 1)
-                                )
-                                .frame(width: 36, height: 36)
-                        }
-                        .buttonStyle(.orcaPlain)
-                        .accessibilityLabel(color)
-                        .accessibilityAddTraits(chosen ? .isSelected : [])
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 8)
-            }
-            OrcaTextField(text, onValueChange: { text = $0 })
-                .submitLabel(.done)
-            if picked == nil {
-                Text(verbatim: "#RRGGBB")
-                    .foregroundStyle(colors.error)
-                    .font(theme.typography.body13)
-                    .padding(.top, 4)
-            }
-        }
-    }
-}
-
 extension PresetKind {
     /// Tab::title(): the name the save dialog and the settings page show.
     public var tabTitle: String {
@@ -793,12 +708,5 @@ extension PresetKind {
         }
     }
 }
-
-/// The filament colours of OrcaSlicer's colour picker (PresetComboBox's custom colours).
-private let filamentColors = [
-    "#FFFFFF", "#D3D3D3", "#808080", "#404040", "#000000", "#8B4513",
-    "#FF0000", "#FF6600", "#FFFF00", "#00FF00", "#008000", "#00FFFF",
-    "#0000FF", "#000080", "#800080", "#FF00FF", "#FFC0CB", "#C0C0C0",
-]
 
 private let checkDelayMillis = 150

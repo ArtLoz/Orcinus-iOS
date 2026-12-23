@@ -24,6 +24,8 @@ public final class ResolveShortcutUseCase: Sendable {
         if context.typing { return nil }
         // Help's "Keyboard Shortcuts", whose accelerator is "?".
         if press.key == .questionMark && !press.ctrl && !press.alt { return .showShortcuts }
+        // Shortcut::SpeedDial, a GLOBAL shortcut: Space alone on any page; a text field keeps it (focus_keeps_space()).
+        if press.key == .space && !press.ctrl && !press.alt && !press.shift { return press.repeat == 0 ? .openSpeedDial : nil }
         if context.page == .other { return nil }
         let prepare = context.page == .prepare
         // GLCanvas3D::on_key(): the open gizmo's keys first (GLGizmosManager::on_key()).
@@ -185,6 +187,8 @@ public final class ResolveShortcutUseCase: Sendable {
         case .l: return preview && !press.shift && press.repeat == 0 ? .toggleOneLayer : nil
         // GLCanvas3D::on_key(): Shift+G (Ctrl+G is the char hook's export) asks for a layer to go to.
         case .g: return preview && press.shift && press.repeat == 0 ? .goToLayer : nil
+        // Shortcut::ToggleBeltRawGcode, the preview's B: the raw G-code of a belt print or its designed view.
+        case .b: return preview && !press.shift && press.repeat == 0 ? .toggleBeltRawGcode : nil
         default: return press.key.digit.flatMap { digit in view3D && press.repeat == 0 ? .filamentDigit(ShortcutAction.FilamentDigit(digit: digit)) : nil }
         }
     }

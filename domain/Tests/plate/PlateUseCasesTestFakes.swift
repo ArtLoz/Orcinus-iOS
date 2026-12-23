@@ -338,7 +338,7 @@ extension PlateUseCasesTests {
             chosen: Bool,
             stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
             askMulti: Bool,
-            objColors: LinkedHashMap<Int, ObjColorChoice>,
+            textures: LinkedHashMap<Int, TextureImportChoice>,
             progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
         ) async -> ModelLoadOutcome {
             loads.append(Load(source: sources.first!, prefix: prefix, answers: answers, load: load, chosen: chosen, sources: sources, askMulti: askMulti))
@@ -490,15 +490,18 @@ extension PlateUseCasesTests {
         }
 
         var primitives: [Pair<String, String>] = []
+        var primitiveSizes: [[Double]] = []
 
         func addPrimitive(
             plate: [PlacedModel],
             shape: String,
             name: String,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath
+            prefix: ScenePath,
+            size: [Double]
         ) async -> ModelLoadOutcome {
             primitives.append(Pair(shape, name))
+            primitiveSizes.append(size)
             return .success(ModelLoadOutcome.Success(objects: [PlateUseCasesTests.copy(PlateUseCasesTests.loaded) { $0.name = name }], notices: []))
         }
 
@@ -732,8 +735,7 @@ extension PlateUseCasesTests {
             volumes: [Int],
             source: ModelPath,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath,
-            objColor: ObjColorChoice?
+            prefix: ScenePath
         ) async -> ModelLoadOutcome {
             reloads.append(Reload(index: index, volumes: volumes, source: source))
             return reload
@@ -852,13 +854,21 @@ extension PlateUseCasesTests {
             return .success(PlateInspectionOutcome.Success(inspections: place(plate)))
         }
 
+        /// What adding a part answers, and the sizes the parts were asked for.
+        var addedPart: ModelInspectionOutcome = .failure(ModelInspectionOutcome.Failure(message: "not used"))
+        var partSizes: [[Double]] = []
+
         func addPart(
             plateObject: PlacedModel,
             shape: String,
             type: VolumeType,
             profiles: SlicingProfileSelection,
-            mesh: ScenePath
-        ) async -> ModelInspectionOutcome { .failure(ModelInspectionOutcome.Failure(message: "not used")) }
+            mesh: ScenePath,
+            size: [Double]
+        ) async -> ModelInspectionOutcome {
+            partSizes.append(size)
+            return addedPart
+        }
 
         func flatteningPlanes(
             plateObject: PlacedModel,
@@ -1211,7 +1221,7 @@ extension PlateUseCasesTests {
 
         func checkPresetName(kind: PresetKind, name: String) async -> PresetNameOutcome { .failure(PresetNameOutcome.Failure(message: "not used")) }
 
-        func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool) async -> PresetSettingsOutcome {
+        func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool, unticked: [String]) async -> PresetSettingsOutcome {
             .failure(PresetSettingsOutcome.Failure(message: "not used"))
         }
 
@@ -1285,7 +1295,7 @@ extension PlateUseCasesTests {
             .failure(PresetCreationOutcome.Failure(message: "not used"))
         }
 
-        func addFilament(color: String?) async -> PresetsOutcome {
+        func addFilament(color: String?, preset: String?) async -> PresetsOutcome {
             filamentCalls.append("add")
             return presets
         }
@@ -1300,12 +1310,12 @@ extension PlateUseCasesTests {
             return presets
         }
 
-        func setFilamentColor(index: Int, color: String) async -> PresetsOutcome {
-            filamentCalls.append("color:\(index):\(color)")
+        func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome {
+            filamentCalls.append("color:\(index):\(colors.joined(separator: " ")):\(gradient)")
             return presets
         }
 
-        func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome {
+        func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome {
             choices.append(choice)
             return selected(choice)
         }
@@ -1328,7 +1338,7 @@ extension PlateUseCasesTests {
 
         func setupFilaments(models: [String]) async -> SetupFilamentsOutcome { .failure(SetupFilamentsOutcome.Failure(message: "not used")) }
 
-        func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome {
+        func applySetup(models: [String], filaments: [String], keepChanges: Bool, unticked: LinkedHashMap<PresetKind, [String]>) async -> PresetsOutcome {
             appliedSetup = Pair(models, filaments)
             return setup
         }
@@ -1637,7 +1647,7 @@ extension PlateUseCasesTests {
 
         func presets() async -> PresetsOutcome { await base.presets() }
 
-        func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome {
+        func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome {
             await base.selectPreset(choice: choice, answers: answers)
         }
 
@@ -1647,7 +1657,15 @@ extension PlateUseCasesTests {
 
         func selectBedType(value: String) async -> PresetsOutcome { await base.selectBedType(value: value) }
 
-        func resetProjectPresets() async -> PresetsOutcome { await base.resetProjectPresets() }
+        func selectNozzleVolumeType(extruder: Int, volumeType: Int) async -> PresetsOutcome {
+            await base.selectNozzleVolumeType(extruder: extruder, volumeType: volumeType)
+        }
+
+        func setExtruderAmsCount(extruder: Int, ams4: Int, ams1: Int) async -> PresetsOutcome {
+            await base.setExtruderAmsCount(extruder: extruder, ams4: ams4, ams1: ams1)
+        }
+
+        func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome { await base.resetProjectPresets(kept: kept) }
 
         func updateSavedPresets() async { await base.updateSavedPresets() }
 
@@ -1693,7 +1711,7 @@ extension PlateUseCasesTests {
             await base.addFilamentPreset(filamentId: filamentId, printer: printer, preset: preset, answers: answers)
         }
 
-        func addFilament(color: String?) async -> PresetsOutcome { await base.addFilament(color: color) }
+        func addFilament(color: String?, preset: String?) async -> PresetsOutcome { await base.addFilament(color: color, preset: preset) }
 
         func removeFilament(index: Int) async -> PresetsOutcome { await base.removeFilament(index: index) }
 
@@ -1701,7 +1719,25 @@ extension PlateUseCasesTests {
             await base.selectFilament(index: index, name: name, action: action)
         }
 
-        func setFilamentColor(index: Int, color: String) async -> PresetsOutcome { await base.setFilamentColor(index: index, color: color) }
+        func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome {
+            await base.setFilamentColor(index: index, colors: colors, gradient: gradient)
+        }
+
+        func addMixedFilament(mix: MixedFilament) async -> PresetsOutcome { await base.addMixedFilament(mix: mix) }
+
+        func editMixedFilament(slot: Int, mix: MixedFilament) async -> PresetsOutcome { await base.editMixedFilament(slot: slot, mix: mix) }
+
+        func previewMixedFilament(mix: MixedFilament) async -> MixedFilamentPreview? { await base.previewMixedFilament(mix: mix) }
+
+        func decomposeColor(slot: Int, target: String, preferredType: String) async -> ColorDecomposition? {
+            await base.decomposeColor(slot: slot, target: target, preferredType: preferredType)
+        }
+
+        func filamentColorCodes(index: Int) async -> FilamentColorCodesOutcome { await base.filamentColorCodes(index: index) }
+
+        func standardRecipes(colors: [String], mode: ColorDecomposeMode) async -> [StandardRecipe?]? {
+            await base.standardRecipes(colors: colors, mode: mode)
+        }
 
         func finishFilamentEdit() async { await base.finishFilamentEdit() }
 
@@ -1711,8 +1747,8 @@ extension PlateUseCasesTests {
 
         func setupFilaments(models: [String]) async -> SetupFilamentsOutcome { await base.setupFilaments(models: models) }
 
-        func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome {
-            await base.applySetup(models: models, filaments: filaments, keepChanges: keepChanges)
+        func applySetup(models: [String], filaments: [String], keepChanges: Bool, unticked: LinkedHashMap<PresetKind, [String]>) async -> PresetsOutcome {
+            await base.applySetup(models: models, filaments: filaments, keepChanges: keepChanges, unticked: unticked)
         }
 
         func setupChangesInstallation(models: [String], filaments: [String]) async -> Bool {

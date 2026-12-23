@@ -15,7 +15,7 @@ public protocol BrimEarsEditor: Sendable {
     func hitBrimEars(origin: Vector3, direction: Vector3, clipping: ClippingPlane?) async -> BrimEarHit?
 
     /// auto_generate(): [points] with the ears along the first layer's corners added.
-    func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headDiameter: Double) async -> [BrimPoint]
+    func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headRadius: Double) async -> [BrimPoint]
 
     /// find_single(): the indexes of the ears that touch neither the first layer nor an ear that does.
     func checkBrimEars(points: [BrimPoint]) async -> [Int]

@@ -63,7 +63,7 @@ final class PickerUITests: XCTestCase {
             NSPredicate(format: "identifier == 'DOCPicker.filenameTextField' OR identifier == 'Browse View (Picker)'")
         ).firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "The file picker did not open")
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = "picker-save-as"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -74,7 +74,7 @@ final class PickerUITests: XCTestCase {
     private func dismissPicker(_ app: XCUIApplication, _ name: String) {
         let cancel = app.buttons["Cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The file picker did not open")
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

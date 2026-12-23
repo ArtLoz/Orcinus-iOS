@@ -46,7 +46,7 @@ import Testing
         #expect(state.project.name == nil)
         let notice = try #require(single(state.plateNotices))
         #expect(notice.id == "gcode_invalid")
-        #expect(notice.text.last?.msgid == "does not contain valid G-code.")
+        #expect(notice.text.last?.msgid == "The selected file:\n%1%\ndoes not contain valid G-code.")
     }
 
     @Test func theGCodeFileThePreviewShowsOpensNoSecondTimeAndAFileThatIsNoGcodeFileNotAtAll() async {
@@ -226,7 +226,7 @@ import Testing
             chosen: Bool,
             stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
             askMulti: Bool,
-            objColors: LinkedHashMap<Int, ObjColorChoice>,
+            textures: LinkedHashMap<Int, TextureImportChoice>,
             progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
         ) async -> ModelLoadOutcome { fatalError("unexpected load") }
 
@@ -342,8 +342,7 @@ import Testing
             volumes: [Int],
             source: ModelPath,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath,
-            objColor: ObjColorChoice?
+            prefix: ScenePath
         ) async -> ModelLoadOutcome { fatalError("unexpected reloadVolumes") }
 
         func loadVolume(
@@ -367,22 +366,24 @@ import Testing
 
         func releaseStepFile() async { fatalError("unexpected releaseStepFile") }
 
-        func objColorClusters(source: ModelPath, count: Int) async -> [String] { fatalError("unexpected objColorClusters") }
-
-        func releaseObjColors() async { fatalError("unexpected releaseObjColors") }
-
-        func objColorPreview(
+        func texturePainting(
             source: ModelPath,
-            choice: ObjColorChoice,
-            prefix: ScenePath
-        ) async -> ModelLoadOutcome { fatalError("unexpected objColorPreview") }
+            request: TexturePaintingRequest,
+            prefix: ScenePath,
+            progress: @escaping @Sendable (_ percent: Int) -> Void
+        ) async -> TexturePaintingOutcome { fatalError("unexpected texturePainting") }
+
+        func cancelTexturePainting() { fatalError("unexpected cancelTexturePainting") }
+
+        func releaseTextures() async { fatalError("unexpected releaseTextures") }
 
         func addPrimitive(
             plate: [PlacedModel],
             shape: String,
             name: String,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath
+            prefix: ScenePath,
+            size: [Double]
         ) async -> ModelLoadOutcome { fatalError("unexpected addPrimitive") }
 
         func handyModel(file: String) async -> ModelPath? { fatalError("unexpected handyModel") }
@@ -582,7 +583,8 @@ import Testing
             shape: String,
             type: VolumeType,
             profiles: SlicingProfileSelection,
-            mesh: ScenePath
+            mesh: ScenePath,
+            size: [Double]
         ) async -> ModelInspectionOutcome { fatalError("unexpected addPart") }
 
         func flatteningPlanes(
@@ -603,7 +605,7 @@ import Testing
     private final class UnusedPresetManager: PresetManager, @unchecked Sendable {
         func presets() async -> PresetsOutcome { fatalError("unexpected presets") }
 
-        func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome { fatalError("unexpected selectPreset") }
+        func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome { fatalError("unexpected selectPreset") }
 
         func dirtyPresets() async -> DirtyPresetsOutcome { fatalError("unexpected dirtyPresets") }
 
@@ -611,7 +613,11 @@ import Testing
 
         func selectBedType(value: String) async -> PresetsOutcome { fatalError("unexpected selectBedType") }
 
-        func resetProjectPresets() async -> PresetsOutcome { fatalError("unexpected resetProjectPresets") }
+        func selectNozzleVolumeType(extruder: Int, volumeType: Int) async -> PresetsOutcome { fatalError("unexpected selectNozzleVolumeType") }
+
+        func setExtruderAmsCount(extruder: Int, ams4: Int, ams1: Int) async -> PresetsOutcome { fatalError("unexpected setExtruderAmsCount") }
+
+        func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome { fatalError("unexpected resetProjectPresets") }
 
         func updateSavedPresets() async { fatalError("unexpected updateSavedPresets") }
 
@@ -669,7 +675,7 @@ import Testing
             answers: LinkedHashMap<String, Bool>
         ) async -> PresetCreationOutcome { fatalError("unexpected addFilamentPreset") }
 
-        func addFilament(color: String?) async -> PresetsOutcome { fatalError("unexpected addFilament") }
+        func addFilament(color: String?, preset: String?) async -> PresetsOutcome { fatalError("unexpected addFilament") }
 
         func removeFilament(index: Int) async -> PresetsOutcome { fatalError("unexpected removeFilament") }
 
@@ -679,7 +685,19 @@ import Testing
             action: PresetChangeAction
         ) async -> PresetsOutcome { fatalError("unexpected selectFilament") }
 
-        func setFilamentColor(index: Int, color: String) async -> PresetsOutcome { fatalError("unexpected setFilamentColor") }
+        func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome { fatalError("unexpected setFilamentColor") }
+
+        func addMixedFilament(mix: MixedFilament) async -> PresetsOutcome { fatalError("unexpected addMixedFilament") }
+
+        func editMixedFilament(slot: Int, mix: MixedFilament) async -> PresetsOutcome { fatalError("unexpected editMixedFilament") }
+
+        func previewMixedFilament(mix: MixedFilament) async -> MixedFilamentPreview? { fatalError("unexpected previewMixedFilament") }
+
+        func decomposeColor(slot: Int, target: String, preferredType: String) async -> ColorDecomposition? { fatalError("unexpected decomposeColor") }
+
+        func filamentColorCodes(index: Int) async -> FilamentColorCodesOutcome { fatalError("unexpected filamentColorCodes") }
+
+        func standardRecipes(colors: [String], mode: ColorDecomposeMode) async -> [StandardRecipe?]? { fatalError("unexpected standardRecipes") }
 
         func finishFilamentEdit() async { fatalError("unexpected finishFilamentEdit") }
 
@@ -689,7 +707,7 @@ import Testing
 
         func setupFilaments(models: [String]) async -> SetupFilamentsOutcome { fatalError("unexpected setupFilaments") }
 
-        func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome { fatalError("unexpected applySetup") }
+        func applySetup(models: [String], filaments: [String], keepChanges: Bool, unticked: LinkedHashMap<PresetKind, [String]>) async -> PresetsOutcome { fatalError("unexpected applySetup") }
 
         func setupChangesInstallation(models: [String], filaments: [String]) async -> Bool { fatalError("unexpected setupChangesInstallation") }
 

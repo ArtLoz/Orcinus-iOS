@@ -48,6 +48,26 @@ public final class ShortcutTarget {
     public func handle(_ action: ShortcutAction) -> Bool { handler(action) }
 }
 
+/// AppActionRunResult's message of an action a page took: Info, or Error with [error].
+public struct ShortcutReport: Hashable, Sendable {
+    public var text: OrcaText
+    public var error: Bool
+
+    public init(text: OrcaText, error: Bool = false) {
+        self.text = text
+        self.error = error
+    }
+}
+
+/// An action a page took, with what it reported of it; null [report] when it had nothing to say.
+public struct ShortcutOutcome: Hashable, Sendable {
+    public var report: ShortcutReport?
+
+    public init(report: ShortcutReport?) {
+        self.report = report
+    }
+}
+
 /// The app's keyboard, as OrcaSlicer's main window has it: the activity hands
 /// every key over before the views see it, [resolve] tells what it asks for
 /// where it is pressed, and the pages shown do it. A page adds its
@@ -112,6 +132,25 @@ public final class KeyboardShortcuts {
     /// Does [action] as the pages shown do it, as a menu item does: true when one did.
     @discardableResult
     public func perform(_ action: ShortcutAction) -> Bool { handlers.reversed().contains { $0.handle(action) } }
+
+    /// What the page that took the action last had to say of it, until [performReporting] reads it.
+    private var reported: ShortcutReport?
+
+    /// A page that took an action of the Speed Dial tells why it did nothing
+    /// with it (AppActionRunResult's message: "Select an object first."), as
+    /// the command's result, which the Speed Dial shows as a notification.
+    public func report(_ text: OrcaText, error: Bool = false) {
+        reported = ShortcutReport(text: text, error: error)
+    }
+
+    /// [perform], and what the page that took it reported; null when no page took it.
+    public func performReporting(_ action: ShortcutAction) -> ShortcutOutcome? {
+        reported = nil
+        let done = perform(action)
+        let report = reported
+        reported = nil
+        return done ? ShortcutOutcome(report: report) : nil
+    }
 
     public func add(_ handler: ShortcutTarget) {
         handlers.append(handler)

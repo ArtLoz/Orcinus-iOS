@@ -38,8 +38,7 @@ enum PrinterPage {
 
     /// FilterModelList(): the vendors' models that contain every word of [keyword] in their name or vendor.
     static func vendors(_ sorted: [SetupPrinterModel], _ keyword: String) -> [PrinterVendor] {
-        // Java's \s, which is ASCII only.
-        let words = keyword.lowercased().split(separator: /\s+/.asciiOnlyWhitespace()).map(String.init).filter { !$0.isEmpty }
+        let words = keyword.lowercased().split(separator: /\s+/).map(String.init).filter { !$0.isEmpty }
         let listed = sorted.filter { model in
             let search = "\(model.name) \(model.vendor)".lowercased()
             return words.allSatisfy { search.contains($0) }

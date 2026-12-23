@@ -40,6 +40,16 @@ public struct PreviewUiState: Sendable {
     public var canSelectPlate: Bool
     /// The plates' names, empty for one the user did not name.
     public var plateNames: [String]
+    /// The IDEX/IQEX mode every plate prints in (PartPlate::get_effective_imex_mode()), whose zones it shows.
+    public var plateImexModes: [String]
+    /// An IDEX/IQEX printer (is_imex), whose View menu offers its toolhead.
+    public var imexPrinter: Bool
+    /// GCodeViewer::render_markers()' plan of the current plate's mode: the
+    /// markers of its secondary carriages; nil while it prints with one.
+    public var imexMarkerPlan: ImexMarkerPlan?
+    /// effective_physical_extruder_map() and the current plate's imex_head_filament_map, which a carriage's filament colour is resolved with.
+    public var imexPhysicalExtruderMap: [Int]
+    public var imexHeadFilamentMap: LinkedHashMap<Int, Int>
     /// The all plates stats item of the plate bar; null while there is none.
     public var allPlates: AllPlatesStats?
     /// "Slice all" can start, which the all plates stats item does.
@@ -67,6 +77,10 @@ public struct PreviewUiState: Sendable {
     /// information and the objects' hide.
     public var validationError: PreviewValidationError?
     public var clashedObjects: [PlateObject]
+    /// The plates' collision volume previews (PartPlate::render_exclusion_volume_previews()):
+    /// the height every plate's prisms rise to and the nozzles' border colours.
+    public var exclusionHeights: [Double]
+    public var exclusionColors: [ColorRgba]
     public var plateNotices: [PlateNotice]
     public var problem: PlateProblem?
     /// The objects of [problem] still on the plate, which its "Jump to" names.
@@ -90,6 +104,10 @@ public struct PreviewUiState: Sendable {
     public var printAllSupported: Bool
     /// PartPlateList::is_all_slice_results_ready_for_print(), which "Print all" needs.
     public var allReadyForPrint: Bool
+    /// The canvas section view the Prepare page shares (share_section_view()); nil for none.
+    public var section: SectionView?
+    /// _get_section_view_plane() of the Prepare page's objects; nil while it clips nothing or the plate has none.
+    public var sectionPlane: ClippingPlane?
 
     /// iOS: nil `sliceEnabled` and `plateBar` stand for Kotlin's defaults, `canSlice` and
     /// `plateOrigins.size > 1`, which a Swift default cannot refer to.
@@ -112,6 +130,11 @@ public struct PreviewUiState: Sendable {
         plateBar: Bool? = nil,
         canSelectPlate: Bool = false,
         plateNames: [String] = [""],
+        plateImexModes: [String] = [],
+        imexPrinter: Bool = false,
+        imexMarkerPlan: ImexMarkerPlan? = nil,
+        imexPhysicalExtruderMap: [Int] = [],
+        imexHeadFilamentMap: LinkedHashMap<Int, Int> = [:],
         allPlates: AllPlatesStats? = nil,
         canSliceAll: Bool = false,
         shells: [(first: PlateObject, second: Double)] = [],
@@ -124,6 +147,8 @@ public struct PreviewUiState: Sendable {
         plateSlices: [PlateSlice] = [],
         validationError: PreviewValidationError? = nil,
         clashedObjects: [PlateObject] = [],
+        exclusionHeights: [Double] = [],
+        exclusionColors: [ColorRgba] = [],
         plateNotices: [PlateNotice] = [],
         problem: PlateProblem? = nil,
         problemObjects: [PlateObject] = [],
@@ -133,7 +158,9 @@ public struct PreviewUiState: Sendable {
         exportsSlicedFile: Bool = false,
         bambuVendor: Bool = false,
         printAllSupported: Bool = false,
-        allReadyForPrint: Bool = false
+        allReadyForPrint: Bool = false,
+        section: SectionView? = nil,
+        sectionPlane: ClippingPlane? = nil
     ) {
         self.plate = plate
         self.result = result
@@ -153,6 +180,11 @@ public struct PreviewUiState: Sendable {
         self.plateBar = plateBar ?? (plateOrigins.count > 1)
         self.canSelectPlate = canSelectPlate
         self.plateNames = plateNames
+        self.plateImexModes = plateImexModes
+        self.imexPrinter = imexPrinter
+        self.imexMarkerPlan = imexMarkerPlan
+        self.imexPhysicalExtruderMap = imexPhysicalExtruderMap
+        self.imexHeadFilamentMap = imexHeadFilamentMap
         self.allPlates = allPlates
         self.canSliceAll = canSliceAll
         self.shells = shells
@@ -165,6 +197,8 @@ public struct PreviewUiState: Sendable {
         self.plateSlices = plateSlices
         self.validationError = validationError
         self.clashedObjects = clashedObjects
+        self.exclusionHeights = exclusionHeights
+        self.exclusionColors = exclusionColors
         self.plateNotices = plateNotices
         self.problem = problem
         self.problemObjects = problemObjects
@@ -175,6 +209,8 @@ public struct PreviewUiState: Sendable {
         self.bambuVendor = bambuVendor
         self.printAllSupported = printAllSupported
         self.allReadyForPrint = allReadyForPrint
+        self.section = section
+        self.sectionPlane = sectionPlane
     }
 
     /// The codes changed since the slice: its G-code no longer holds them (PartPlate's invalid slice result).
@@ -206,6 +242,11 @@ extension PreviewUiState: Hashable {
             lhs.plateBar == rhs.plateBar &&
             lhs.canSelectPlate == rhs.canSelectPlate &&
             lhs.plateNames == rhs.plateNames &&
+            lhs.plateImexModes == rhs.plateImexModes &&
+            lhs.imexPrinter == rhs.imexPrinter &&
+            lhs.imexMarkerPlan == rhs.imexMarkerPlan &&
+            lhs.imexPhysicalExtruderMap == rhs.imexPhysicalExtruderMap &&
+            lhs.imexHeadFilamentMap == rhs.imexHeadFilamentMap &&
             lhs.allPlates == rhs.allPlates &&
             lhs.canSliceAll == rhs.canSliceAll &&
             lhs.shells.count == rhs.shells.count &&
@@ -219,6 +260,8 @@ extension PreviewUiState: Hashable {
             lhs.plateSlices == rhs.plateSlices &&
             lhs.validationError == rhs.validationError &&
             lhs.clashedObjects == rhs.clashedObjects &&
+            lhs.exclusionHeights == rhs.exclusionHeights &&
+            lhs.exclusionColors == rhs.exclusionColors &&
             lhs.plateNotices == rhs.plateNotices &&
             lhs.problem == rhs.problem &&
             lhs.problemObjects == rhs.problemObjects &&
@@ -228,7 +271,9 @@ extension PreviewUiState: Hashable {
             lhs.exportsSlicedFile == rhs.exportsSlicedFile &&
             lhs.bambuVendor == rhs.bambuVendor &&
             lhs.printAllSupported == rhs.printAllSupported &&
-            lhs.allReadyForPrint == rhs.allReadyForPrint
+            lhs.allReadyForPrint == rhs.allReadyForPrint &&
+            lhs.section == rhs.section &&
+            lhs.sectionPlane == rhs.sectionPlane
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -250,6 +295,11 @@ extension PreviewUiState: Hashable {
         hasher.combine(plateBar)
         hasher.combine(canSelectPlate)
         hasher.combine(plateNames)
+        hasher.combine(plateImexModes)
+        hasher.combine(imexPrinter)
+        hasher.combine(imexMarkerPlan)
+        hasher.combine(imexPhysicalExtruderMap)
+        hasher.combine(imexHeadFilamentMap)
         hasher.combine(allPlates)
         hasher.combine(canSliceAll)
         hasher.combine(shells.count)
@@ -266,6 +316,8 @@ extension PreviewUiState: Hashable {
         hasher.combine(plateSlices)
         hasher.combine(validationError)
         hasher.combine(clashedObjects)
+        hasher.combine(exclusionHeights)
+        hasher.combine(exclusionColors)
         hasher.combine(plateNotices)
         hasher.combine(problem)
         hasher.combine(problemObjects)
@@ -276,6 +328,8 @@ extension PreviewUiState: Hashable {
         hasher.combine(bambuVendor)
         hasher.combine(printAllSupported)
         hasher.combine(allReadyForPrint)
+        hasher.combine(section)
+        hasher.combine(sectionPlane)
     }
 }
 
@@ -325,6 +379,8 @@ public final class PreviewViewModel {
     private let findValidationSetting: FindValidationSettingUseCase?
     /// "Export plate sliced file" of the print button (Plater::export_gcode_3mf()).
     private let saveProject: SaveProjectUseCase?
+    /// The canvas section view, shared with the Prepare page.
+    private let sectionView: SectionViewStore?
 
     private let viewModelScope = AppScope()
 
@@ -332,6 +388,9 @@ public final class PreviewViewModel {
 
     /// What the Preferences change on the canvas.
     public private(set) var canvas: CanvasPreferences
+
+    /// Plater::is_show_xray(), which the menu shows here disabled.
+    public private(set) var xray: Bool
 
     private let preferencesValues: StateFlow<LinkedHashMap<String, String>>
 
@@ -399,7 +458,11 @@ public final class PreviewViewModel {
         /// The setting a validation error's "Jump to" opens.
         findValidationSetting: FindValidationSettingUseCase? = nil,
         /// "Export plate sliced file" of the print button (Plater::export_gcode_3mf()).
-        saveProject: SaveProjectUseCase? = nil
+        saveProject: SaveProjectUseCase? = nil,
+        /// The canvas section view, shared with the Prepare page.
+        sectionView: SectionViewStore? = nil,
+        /// The canvas menu's "X-Ray", which the Prepare page's views draw with.
+        xrayView: XrayViewStore? = nil
     ) {
         self.sliceAction = sliceAction
         self.setSliceMode = setSliceMode
@@ -418,14 +481,23 @@ public final class PreviewViewModel {
         self.openSimplify = openSimplify
         self.findValidationSetting = findValidationSetting
         self.saveProject = saveProject
+        self.sectionView = sectionView
         let plate = observePlate()
         self.plate = plate
         canvas = preferences.canvas.value
+        xray = xrayView?.shown.value ?? false
         preferencesValues = preferences.values
-        state = plate.value.toPreviewUiState(nil)
+        // Kotlin's flowOf(null) of a page without a section view.
+        let section = SectionFlow(sectionView)
+        state = plate.value.toPreviewUiState(nil, section.value)
         let connection = self.connection
         viewModelScope.launch { @MainActor [weak self] in
             for await next in preferences.canvas.values() { self?.canvas = next }
+        }
+        if let xrayView {
+            viewModelScope.launch { @MainActor [weak self] in
+                for await next in xrayView.shown.values() { self?.xray = next }
+            }
         }
         viewModelScope.launch {
             for await _ in plate.changes(of: { Pair($0.presets, $0.connectionSaves) }) {
@@ -440,9 +512,7 @@ public final class PreviewViewModel {
         // The page's state: the screen's, kept for the view model's life
         // (Kotlin's stateIn(WhileSubscribed(STOP_TIMEOUT_MILLIS))).
         viewModelScope.launch { @MainActor [weak self] in
-            for await next in combine(plate, connection, { $0.toPreviewUiState($1) }) {
-                self?.state = next
-            }
+            for await next in section.combined(plate, connection) { self?.state = next }
         }
     }
 
@@ -460,6 +530,16 @@ public final class PreviewViewModel {
 
     /// The plate bar's all plates stats item: every plate is sliced, then their statistics show.
     public func showAllPlates() { showAllPlatesStats() }
+
+    /// The canvas section view's slider, its button's long press and "Set viewing angle".
+    public func setSectionRatio(_ ratio: Double) { sectionView?.setRatio(ratio) }
+
+    public func toggleSection() { sectionView?.toggle() }
+
+    public func alignSectionToCamera() { sectionView?.alignToCamera() }
+
+    /// align_section_view_to_camera(): the view's camera direction the plane faces (-get_dir_forward()).
+    public func sectionAimed(_ normal: Vector3) { sectionView?.aimed(normal) }
 
     /// The layer slider's menu (IMSlider::add_code_as_tick, add_custom_gcode, delete_tick).
     public func addPause(_ printZ: Double) { editLayerGcodes.add(printZ, .pausePrint) }
@@ -591,8 +671,22 @@ public final class PreviewViewModel {
     // configuration changes; the view model collects for its whole life instead.
 }
 
+/// The section view the page's state is combined with, nil for a page without one.
+private struct SectionFlow: Sendable {
+    let store: SectionViewStore?
+
+    init(_ store: SectionViewStore?) { self.store = store }
+
+    var value: SectionView? { store?.section.value }
+
+    func combined(_ plate: StateFlow<PlateState>, _ connection: StateFlow<PrinterConnection?>) -> AsyncStream<PreviewUiState> {
+        if let store { return combine(plate, connection, store.section) { $0.toPreviewUiState($1, $2) } }
+        return combine(plate, connection) { $0.toPreviewUiState($1, nil) }
+    }
+}
+
 extension PlateState {
-    fileprivate func toPreviewUiState(_ connection: PrinterConnection?) -> PreviewUiState {
+    fileprivate func toPreviewUiState(_ connection: PrinterConnection?, _ section: SectionView?) -> PreviewUiState {
         let plateBar = switch previewOnly?.kind {
         case nil: true
         case .gcode?: false
@@ -622,6 +716,21 @@ extension PlateState {
         } else {
             false
         }
+        // render_markers(): the plan of the mode the current plate prints in (resolve_imex_marker_plan()).
+        let imexMode = plateSettings.effectiveImexMode(presets?.imexProcessMode ?? "")
+        // ... and the copies a collision volume turns Colliding (GLVolumeCollection::check_outside_state()).
+        let colliding = validation?.exclusionColliding ?? []
+        let clashedObjects = objects.enumerated().filter { objectIndex, plateObject in
+            plateObject.instances.enumerated().contains { index, instance in
+                instance.printable &&
+                    (instance.inspection.fit == .partlyOutside || colliding.contains { $0.objectIndex == objectIndex && $0.instanceIndex == index })
+            }
+        }.map(\.element)
+        let validatedColors = validation?.exclusionColors ?? []
+        // The owner's objects, so the preview cuts where the Prepare page does.
+        let sectionPlane = section.flatMap { active in
+            active.active ? sectionViewSphere().flatMap { active.plane($0.first, $0.second) } : nil
+        }
         return PreviewUiState(
             plate: plate,
             result: result,
@@ -641,6 +750,11 @@ extension PlateState {
             plateBar: plateBar,
             canSelectPlate: !busy && !slicingAll,
             plateNames: plates.map(\.name),
+            plateImexModes: partPlates().map { $0.settings.effectiveImexMode(presets?.imexProcessMode ?? "") },
+            imexPrinter: !(presets?.imexModes ?? []).isEmpty,
+            imexMarkerPlan: plate?.geometry.imexMarkerPlans.first { $0.mode == imexMode },
+            imexPhysicalExtruderMap: presets?.imexPhysicalExtruderMap ?? [],
+            imexHeadFilamentMap: plateSettings.imexHeadFilamentMap(),
             allPlates: allPlatesStats(),
             canSliceAll: canSliceAll,
             shells: shells,
@@ -652,7 +766,9 @@ extension PlateState {
             gcodeLoading: importing && result?.toolpaths == nil ? previewOnly?.fileName : nil,
             plateSlices: plateSlices(),
             validationError: validationError,
-            clashedObjects: objects.filter { plateObject in plateObject.instances.contains { $0.printable && $0.inspection.fit == .partlyOutside } },
+            clashedObjects: clashedObjects,
+            exclusionHeights: validation?.exclusionHeights ?? [],
+            exclusionColors: validatedColors.isEmpty ? plate?.geometry.exclusionColors ?? [] : validatedColors,
             plateNotices: validation?.notices ?? [],
             problem: problem.flatMap { $0.kind.shownInPreview ? $0 : nil },
             problemObjects: (problem?.objects ?? []).compactMap { mesh in objects.first { $0.mesh == mesh } },
@@ -662,7 +778,9 @@ extension PlateState {
             exportsSlicedFile: exportsSlicedFile,
             bambuVendor: presets?.plateBedTypeSelectable == true,
             printAllSupported: printAllSupported,
-            allReadyForPrint: allSliceResultsReady()
+            allReadyForPrint: allSliceResultsReady(),
+            section: section,
+            sectionPlane: sectionPlane
         )
     }
 

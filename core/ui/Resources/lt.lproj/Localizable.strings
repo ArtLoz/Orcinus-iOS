@@ -81,3 +81,6 @@
 "plate_locked" = "Plokštė užrakinta";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Sumažinti";
+"obj_folder_title" = "Medžiagų ir tekstūrų failai";
+"obj_folder_message" = "%1$@ naudoja šalia esančius failus: %2$@. iOS programai suteikė tik pasirinktą failą. Pasirinkite aplanką, kuriame jis yra, kad būtų įkelti ir jie.";
+"obj_folder_choose" = "Pasirinkti aplanką";

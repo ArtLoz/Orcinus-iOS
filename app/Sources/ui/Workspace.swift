@@ -9,6 +9,7 @@ import FeaturePrepare
 import FeaturePreview
 import FeatureProject
 import FeatureSidebar
+import RenderScene
 import SwiftUI
 
 /// The workspace's tabs, in the order of MainFrame's notebook.
@@ -60,7 +61,9 @@ struct Workspace: View {
     @State private var shownTab: WorkspaceTab = Self.launchTab ?? .home
     // "Reload from disk"'s file dialog for a file the app can no longer read.
     @State private var reloadPicking = false
-    /// The launch of the reload's picker or of Save Project's, which waits for the picker.
+    // The system's folder picker for an OBJ file's MTL files and textures.
+    @State private var objFolderPicking = false
+    /// The launch of the reload's picker, the OBJ file's folder's or Save Project's, which waits for the picker.
     @State private var documentLaunch: DocumentLaunch?
     // Whether the docked sidebar shows and whether the one over the content is open, each kept
     // across size changes and turns: a tablet turned to portrait does not open the panel over the
@@ -89,11 +92,15 @@ struct Workspace: View {
     /// activity keeps its view model in the ViewModelStore. ProjectShortcuts
     /// shares it, as it shares the activity's.
     @State private var sidebarStore = SidebarStore()
+    /// viewModel { container.speedDialViewModel() }
+    @State private var speedDialStore = SpeedDialStore()
 
     var body: some View {
         let plate = shell.plate
         let docksSidebar = currentOrcaSidebarDocked
         let tabIndex = WorkspaceTab.allCases.firstIndex(of: shownTab) ?? 0
+        // The Speed Dial (GUI_App::open_speed_dial()), with the notebook's pages by their ids for "Go to tab...".
+        let speedDial = speedDialStore.viewModel { container.speedDialViewModel() }
         let shortcutPage: ShortcutPage = switch shownTab {
         case .prepare: .prepare
         case .preview: .preview
@@ -150,17 +157,43 @@ struct Workspace: View {
                     sliceRequested()
                     container.slicePlate()
                 },
-                onOpenPreferences: onOpenPreferences
+                onOpenPreferences: onOpenPreferences,
+                speedDialEnabled: speedDial.keyboardEnabled,
+                onOpenSpeedDial: { speedDial.open() }
             )
         }
         // The File menu's shortcuts, which work with the sidebar collapsed too.
         .background {
             ProjectShortcuts(viewModel: sidebarViewModel)
         }
-        .modifier(PlateDialogs(shell: shell, reloadPicking: reloadPicking, onPickReloadFile: {
-            reloadPicking = true
-            reloadPicker.launch()
-        }))
+        .modifier(SpeedDialHost(
+            viewModel: speedDial,
+            shownTab: shownTab.id,
+            tabs: speedDialTabs,
+            onShowTab: { id in
+                if let index = WorkspaceTab.allCases.firstIndex(where: { $0.id == id }) { selectTab(index) }
+            },
+            onShowSidebar: { showSidebar(true) },
+            onOpenSetting: onOpenSetting,
+            onOpenPreferences: onOpenPreferences,
+            onOpenSetupWizard: { onOpenWizard(.guide) },
+            onOpenTroubleshoot: onOpenTroubleshoot,
+            onOpenNetworkTest: onOpenNetworkTest,
+            onOpenAbout: onOpenAbout
+        ))
+        .modifier(PlateDialogs(
+            shell: shell,
+            reloadPicking: reloadPicking,
+            objFolderPicking: objFolderPicking,
+            onPickReloadFile: {
+                reloadPicking = true
+                reloadPicker.launch()
+            },
+            onPickObjFolder: { folder in
+                objFolderPicking = true
+                objFolderPicker.launch(folder: folder)
+            }
+        ))
         // On a view of their own: a file importer above the tabs would keep
         // the importers of the pages inside from showing.
         .background { Color.clear.documentLaunches($documentLaunch) }
@@ -254,6 +287,19 @@ struct Workspace: View {
         ]
     }
 
+    private var speedDialTabs: [SpeedDialTab] {
+        let deviceTitle = catalog.translate("Device")
+        return [
+            // MainFrame adds the Home page without a label.
+            SpeedDialTab(id: tabHome, title: ""),
+            SpeedDialTab(id: tabPrepare, title: PrepareStrings.prepareTitle),
+            SpeedDialTab(id: tabPreview, title: PreviewStrings.previewTitle),
+            // tab_options()'s English label of the Device page, whose id is no English name.
+            SpeedDialTab(id: tabMonitor, title: deviceTitle, titleEn: SpeedDialAction.alias("Device", deviceTitle)),
+            SpeedDialTab(id: tabProject, title: catalog.translate("Project")),
+        ]
+    }
+
     private var sidebarVisible: Bool { currentOrcaSidebarDocked ? sidebarDocked : sidebarOpened }
 
     private func showSidebar(_ visible: Bool) {
@@ -311,7 +357,11 @@ struct Workspace: View {
                 onOpenNetworkTest()
             },
             createPrinterPending: createPrinterPending,
-            onCreatePrinterTaken: onCreatePrinterTaken
+            onCreatePrinterTaken: onCreatePrinterTaken,
+            onOpenSpeedDial: {
+                sidebarOpened = false
+                speedDialStore.viewModel { container.speedDialViewModel() }.open()
+            }
         )
     }
 
@@ -400,6 +450,13 @@ struct Workspace: View {
         }
     }
 
+    private var objFolderPicker: DocumentLauncher {
+        DocumentLauncher(contract: .openDocumentTree, launches: $documentLaunch) { documents in
+            objFolderPicking = false
+            shell.answerObjFolder(documents.first)
+        }
+    }
+
     private var saveAsPicker: DocumentLauncher {
         DocumentLauncher(contract: .createDocument(mimeType: projectMimeType), launches: $documentLaunch) { documents in
             shell.saveProjectTo(documents.first)
@@ -427,6 +484,33 @@ private final class SidebarStore {
     }
 }
 
+/// viewModel { container.speedDialViewModel() }: made once, the first time the
+/// workspace asks for it, and kept by the workspace's state.
+@MainActor
+private final class SpeedDialStore {
+    private var made: SpeedDialViewModel?
+
+    func viewModel(_ create: () -> SpeedDialViewModel) -> SpeedDialViewModel {
+        if let made { return made }
+        let viewModel = create()
+        made = viewModel
+        return viewModel
+    }
+}
+
+extension WorkspaceTab {
+    /// The notebook's page id (TAB_ID_*) of the tab.
+    fileprivate var id: String {
+        switch self {
+        case .home: tabHome
+        case .prepare: tabPrepare
+        case .preview: tabPreview
+        case .device: tabMonitor
+        case .project: tabProject
+        }
+    }
+}
+
 /// The jobs of the slice running and of the result, which Kotlin's LaunchedEffect keys on together.
 private struct SliceJobs: Equatable {
     let slicing: SliceJobId?
@@ -439,10 +523,7 @@ private func previewOnlyHintDialog(_ previewOnly: PreviewOnly) -> SettingsDialog
         id: "preview_only_hint",
         icon: .warning,
         title: [OrcaText(msgid: "Warning")],
-        text: [
-            OrcaText(msgid: "%s", args: [previewOnly.fileName + " "]),
-            OrcaText(msgid: "will be closed before creating a new model. Do you want to continue?"),
-        ],
+        text: [OrcaText(msgid: "%s will be closed before creating a new model. Do you want to continue?", args: [previewOnly.fileName])],
         question: true,
         yes: OrcaText(msgid: "Yes"),
         no: OrcaText(msgid: "No")
@@ -455,16 +536,22 @@ private func previewOnlyHintDialog(_ previewOnly: PreviewOnly) -> SettingsDialog
 private struct PlateDialogs: ViewModifier {
     let shell: AppShellViewModel
     let reloadPicking: Bool
+    let objFolderPicking: Bool
     /// "Please select a file"'s OK: the picker of the file to reload from.
     let onPickReloadFile: () -> Void
+    /// The picker of an OBJ file's folder, at the folder the file is in.
+    let onPickObjFolder: (ExternalDocumentReference?) -> Void
 
     /// The dialog the plate waits on, the first of Kotlin's `when`.
     private enum Shown: Equatable {
         case loadProgress(LoadProgress)
         case notice(SettingsDialog)
         case question(SettingsDialog)
+        case primitiveSize(PrimitiveSizeQuestion)
+        case imexWarning(ImexSliceWarning)
         case stepMesh(StepMeshQuestion)
-        case objColor(ObjColorDialogState)
+        case objFolder(ObjFolderQuestion)
+        case textureImport(TextureImportDialogState)
         case saveChanges
         case restoreBackup
         case presetChanges(ProjectPrompt.PresetChanges)
@@ -478,7 +565,10 @@ private struct PlateDialogs: ViewModifier {
         var notice: SettingsDialog? { if case .notice(let value) = self { value } else { nil } }
         var question: SettingsDialog? { if case .question(let value) = self { value } else { nil } }
         var stepMesh: StepMeshQuestion? { if case .stepMesh(let value) = self { value } else { nil } }
-        var objColor: ObjColorDialogState? { if case .objColor(let value) = self { value } else { nil } }
+        var primitiveSize: PrimitiveSizeQuestion? { if case .primitiveSize(let value) = self { value } else { nil } }
+        var imexWarning: ImexSliceWarning? { if case .imexWarning(let value) = self { value } else { nil } }
+        var objFolder: ObjFolderQuestion? { if case .objFolder(let value) = self { value } else { nil } }
+        var textureImport: TextureImportDialogState? { if case .textureImport(let value) = self { value } else { nil } }
         var presetChanges: ProjectPrompt.PresetChanges? { if case .presetChanges(let value) = self { value } else { nil } }
         var profileUpdates: [ProfileUpdate]? { if case .profileUpdates(let value) = self { value } else { nil } }
         var projectDrop: String? { if case .projectDrop(let value) = self { value } else { nil } }
@@ -493,7 +583,10 @@ private struct PlateDialogs: ViewModifier {
             case .notice: 1
             case .question: 2
             case .stepMesh: 3
-            case .objColor: 4
+            case .primitiveSize: 13
+            case .imexWarning: 14
+            case .objFolder: 15
+            case .textureImport: 4
             case .saveChanges: 5
             case .restoreBackup: 6
             case .presetChanges: 7
@@ -519,6 +612,8 @@ private struct PlateDialogs: ViewModifier {
     @State private var presented: Shown?
     @State private var presentedAt = Date.distantPast
 
+    @Environment(\.orcaTheme) private var theme
+
     /// How long UIKit takes to present or dismiss a dialog, with a margin.
     private static let transition: TimeInterval = 0.6
 
@@ -527,8 +622,11 @@ private struct PlateDialogs: ViewModifier {
         if let progress = plate.loadProgress { return .loadProgress(progress) }
         if let notice = plate.notice { return .notice(notice) }
         if let question = plate.question { return .question(question) }
+        if let primitiveSize = shell.primitiveSize { return .primitiveSize(primitiveSize) }
+        if let imexWarning = shell.imexWarning { return .imexWarning(imexWarning) }
         if let stepMesh = plate.stepMesh { return .stepMesh(stepMesh) }
-        if let objColor = plate.objColor { return .objColor(objColor) }
+        if let objFolder = plate.objFolder, !objFolderPicking { return .objFolder(objFolder) }
+        if let textureImport = plate.textureImport { return .textureImport(textureImport) }
         switch plate.projectPrompt {
         case .saveChanges: return .saveChanges
         case .restoreBackup: return .restoreBackup
@@ -555,7 +653,7 @@ private struct PlateDialogs: ViewModifier {
                 id: "reload_replace",
                 icon: .question,
                 title: [OrcaText(msgid: "Message")],
-                text: [OrcaText(msgid: "Do you want to replace it"), OrcaText(msgid: "%s", args: [" ?"])],
+                text: [OrcaText(msgid: "Do you want to replace it?")],
                 question: true,
                 yes: nil,
                 no: nil
@@ -585,7 +683,7 @@ private struct PlateDialogs: ViewModifier {
 
     func body(content: Content) -> some View {
         let shown = presented
-        let objColorPrompt = shell.objColorPrompt
+        let texturePrompt = shell.texturePrompt
         content
             .loadProgressDialog(progress: shown?.loadProgress, onCancel: { shell.cancelLoad() })
             .settingsNoticeDialog(
@@ -597,23 +695,60 @@ private struct PlateDialogs: ViewModifier {
                 onAnswerChecked: { shell.answer($0, $1) },
                 onCancel: { shell.cancelQuestion() }
             )
+            .primitiveSizeDialog(
+                question: shown?.primitiveSize,
+                onAnswer: { shell.primitiveSizePrompt.answer($0) },
+                onCancel: { shell.primitiveSizePrompt.cancel() }
+            )
+            .imexWarningDialog(
+                warning: shown?.imexWarning,
+                onAnswer: { shell.imexSliceWarnings?.answer($0, $1) }
+            )
             .stepMeshDialog(
                 question: shown?.stepMesh,
                 countTriangles: { [shell] linear, angle in await shell.stepTriangleCount(linear, angle) },
                 onAnswer: { shell.answerStepMesh($0) }
             )
-            .objColorDialog(
-                dialog: shown?.objColor,
-                actions: ObjColorActions(
-                    setClusterNumber: { objColorPrompt.setClusterNumber($0) },
-                    setView: { objColorPrompt.setView($0) },
-                    select: { objColorPrompt.select($0, $1) },
-                    append: { objColorPrompt.append() },
-                    colorMatch: { objColorPrompt.colorMatch() },
-                    reset: { objColorPrompt.reset() },
-                    answer: { objColorPrompt.answer($0) }
-                )
+            .objFolderDialog(
+                question: shown?.objFolder,
+                onChoose: { onPickObjFolder(shown?.objFolder?.folder) },
+                onSkip: { shell.answerObjFolder(nil) }
             )
+            .textureImportDialog(
+                dialog: shown?.textureImport,
+                actions: TextureImportActions(
+                    setColorCount: { texturePrompt.setColorCount($0) },
+                    setSmooth: { texturePrompt.setSmooth($0) },
+                    apply: { texturePrompt.apply() },
+                    auto: { texturePrompt.auto() },
+                    cancelComputation: { texturePrompt.cancelComputation() },
+                    setAutoMerge: { texturePrompt.setAutoMerge($0) },
+                    setView: { texturePrompt.setView($0) },
+                    select: { texturePrompt.select($0, $1) },
+                    addMaterial: { texturePrompt.addMaterial($0, $1) },
+                    answerRepair: { texturePrompt.answerRepair($0) },
+                    dismissFailure: { texturePrompt.dismissFailure() },
+                    skip: { texturePrompt.skip() },
+                    confirm: { texturePrompt.confirm() },
+                    cancel: { texturePrompt.cancel() },
+                    autoMix: { texturePrompt.autoMix($0) },
+                    resetAutoMix: { texturePrompt.resetAutoMix() },
+                    decomposition: { await texturePrompt.decomposition($0, $1) },
+                    decompose: { texturePrompt.decompose($0, $1, $2) }
+                )
+            ) { dialog, resets in
+                // TexturePreviewCanvas: the original mesh, or the painting in its or the filaments' colours.
+                TexturePreview(
+                    original: dialog.question.originalMesh.flatMap { mesh in
+                        dialog.question.originalColors.map { ColoredMesh(mesh: mesh, colors: $0, texture: dialog.question.originalTexture) }
+                    },
+                    painted: dialog.paintedMesh.flatMap { mesh in dialog.paintedColors.map { ColoredMesh(mesh: mesh, colors: $0) } },
+                    showPainted: dialog.view != .original,
+                    palette: dialog.previewPalette(),
+                    resets: resets,
+                    background: theme.colors.buttonBackground
+                )
+            }
             .projectSaveChangesDialog(isPresented: shown == .saveChanges, onAnswer: { shell.answerSaveChanges($0, $1) })
             .projectRestoreDialog(isPresented: shown == .restoreBackup, onAnswer: { shell.answerRestore($0) })
             .projectPresetChangesDialog(

@@ -80,7 +80,7 @@ private struct ExportConfigsContent: View {
             )
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    Text(catalog.translate("Please select a type you want to export"))
+                    Text(catalog.translate("Please select a preset type you want to export"))
                         .foregroundStyle(colors.text)
                         // Body13 in bold is Head13.
                         .font(theme.typography.head13)

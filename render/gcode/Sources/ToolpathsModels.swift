@@ -23,6 +23,83 @@ public enum ToolpathsViewType: Hashable, Sendable, CaseIterable {
     case tool
 }
 
+extension ToolpathsViewType {
+    /// view_type_config_map() of GCodeViewer.cpp: the locale independent name a
+    /// view type is stored by in OrcaSlicer.conf; nil for Tool, which the legend
+    /// does not offer.
+    public var configName: String? {
+        switch self {
+        case .summary: "summary"
+        case .featureType: "feature_type"
+        case .colorPrint: "color_print"
+        case .speed: "speed"
+        case .actualSpeed: "actual_speed"
+        case .acceleration: "acceleration"
+        case .jerk: "jerk"
+        case .height: "height"
+        case .width: "width"
+        case .volumetricFlowRate: "volumetric_flow_rate"
+        case .actualVolumetricFlowRate: "actual_volumetric_flow_rate"
+        case .layerTimeLinear: "layer_time_linear"
+        case .layerTimeLogarithmic: "layer_time_logarithmic"
+        case .fanSpeed: "fan_speed"
+        case .temperature: "temperature"
+        case .pressureAdvance: "pressure_advance"
+        case .tool: nil
+        }
+    }
+}
+
+/// GCodeViewer::view_type_from_config_name(): the view type stored by [name]; nil for none.
+internal func viewTypeOfConfigName(_ name: String) -> ToolpathsViewType? {
+    ToolpathsViewType.allCases.first { $0.configName == name }
+}
+
+/// The G-code Preview preferences the viewer follows: the view type the
+/// preview opens with (preview_default_view_type, and preview_last_view_type
+/// for "last"), and what GCodeViewer::load() gives libvgcode
+/// (preview_translucent_filaments, preview_dim_previous_layers and its
+/// brightness in percent).
+public struct ToolpathsDisplay: Hashable, Sendable {
+    public var defaultViewType: String
+    public var lastViewType: String
+    public var translucentFilaments: Bool
+    public var dimPreviousLayers: Bool
+    public var dimBrightness: Int
+
+    public init(
+        defaultViewType: String = "auto",
+        lastViewType: String = "",
+        translucentFilaments: Bool = true,
+        dimPreviousLayers: Bool = false,
+        dimBrightness: Int = 40
+    ) {
+        self.defaultViewType = defaultViewType
+        self.lastViewType = lastViewType
+        self.translucentFilaments = translucentFilaments
+        self.dimPreviousLayers = dimPreviousLayers
+        self.dimBrightness = dimBrightness
+    }
+}
+
+/// GCodeViewer's belt view of a belt printer's G-code (is_belt_view()): the
+/// belt's tilt, whether the toolpaths show in the designed (upright) view, the
+/// tool marker's axis there (Marker::set_nozzle_axis()), and the print Z of
+/// every layer (m_belt_layer_zs).
+public struct ToolpathsBelt: Hashable, Sendable {
+    public var angle: Float
+    public var designedShown: Bool
+    public var nozzleAxis: Vector3
+    public var layerZs: [Float]
+
+    public init(angle: Float, designedShown: Bool, nozzleAxis: Vector3, layerZs: [Float]) {
+        self.angle = angle
+        self.designedShown = designedShown
+        self.nozzleAxis = nozzleAxis
+        self.layerZs = layerZs
+    }
+}
+
 /// libvgcode::EGCodeExtrusionRole, in its order.
 public enum ToolpathsRole: Hashable, Sendable, CaseIterable {
     case none
@@ -256,7 +333,7 @@ public struct ToolpathsView: Hashable, Sendable {
     public var moves: [Int]
     /// Index in [moves] of the last visible move.
     public var lastVisibleMove: Int
-    /// Colour (0xRRGGBB) of every tool, and the tools the G-code uses.
+    /// Colour (0xAARRGGBB) of every tool, and the tools the G-code uses.
     public var toolColors: [Int]
     public var usedExtruders: [Int]
     /// The G-code line of the current move (the viewer's current vertex), from 1; 0 for none.

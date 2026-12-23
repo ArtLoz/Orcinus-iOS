@@ -467,7 +467,8 @@ extension PlateState {
             profiles: profiles,
             presetValues: presetValues(),
             filamentColors: presets?.filamentColors ?? [],
-            flushVolumes: plateSettings.flushVolumes()
+            flushVolumes: plateSettings.flushVolumes(),
+            extruderCards: presets?.extruderCards ?? []
         )
     }
 

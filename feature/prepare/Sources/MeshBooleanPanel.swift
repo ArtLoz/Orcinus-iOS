@@ -81,14 +81,14 @@ struct MeshBooleanPanel: View {
             VolumeRow(
                 caption: catalog.translate(difference ? "Subtract from" : "Part 1"),
                 selecting: !mode.selectingTool,
-                name: mode.source.flatMap { plateObject?.volumeName(at: $0) },
+                name: mode.source.flatMap { plateObject?.volumeName(at: $0, catalog: catalog) },
                 onSelect: { actions.selectTool(false) },
                 onClear: { actions.clear(false) }
             )
             VolumeRow(
                 caption: catalog.translate(difference ? "Subtract with" : "Part 2"),
                 selecting: mode.selectingTool,
-                name: mode.tool.flatMap { plateObject?.volumeName(at: $0) },
+                name: mode.tool.flatMap { plateObject?.volumeName(at: $0, catalog: catalog) },
                 onSelect: { actions.selectTool(true) },
                 onClear: { actions.clear(true) }
             )
@@ -134,7 +134,7 @@ private struct VolumeRow: View {
                 .font(theme.typography.body13)
                 .frame(width: captionWidth, alignment: .leading)
             OrcaButton(
-                name != nil ? "1 " + catalog.translate("selected") : catalog.translate("Select"),
+                catalog.translate(name != nil ? "1 selected" : "Select"),
                 onClick: onSelect,
                 style: selecting ? .confirm : .regular,
                 size: .compact

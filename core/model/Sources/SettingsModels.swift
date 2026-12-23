@@ -93,6 +93,10 @@ public struct SearchOption: Hashable, Sendable {
     public var group: [OrcaText]
     public var label: [OrcaText]
     public var mode: SettingsMode
+    /// Search::Option::tooltip: ConfigOptionDef::tooltip, which the Speed Dial's footer shows.
+    public var tooltip: [OrcaText]
+    /// Search::Option::wiki_path: the label_path of the setting's line, "" for none.
+    public var labelPath: String
 
     public init(
         kind: PresetKind,
@@ -101,7 +105,9 @@ public struct SearchOption: Hashable, Sendable {
         page: [OrcaText],
         group: [OrcaText],
         label: [OrcaText],
-        mode: SettingsMode
+        mode: SettingsMode,
+        tooltip: [OrcaText] = [],
+        labelPath: String = ""
     ) {
         self.kind = kind
         self.key = key
@@ -110,7 +116,12 @@ public struct SearchOption: Hashable, Sendable {
         self.group = group
         self.label = label
         self.mode = mode
+        self.tooltip = tooltip
+        self.labelPath = labelPath
     }
+
+    /// OptionsGroup::get_url() of `labelPath`; nil without one.
+    public var wikiUrl: String? { labelPath.isEmpty ? nil : "https://www.orcaslicer.com/wiki/\(labelPath)" }
 }
 
 /// ParamType of OrcaSlicer's EditGCodeDialog: how a placeholder is written into G-code.
@@ -403,6 +414,94 @@ public enum BedShapeOutcome: Hashable, Sendable {
     }
 }
 
+/// A value of the table UnsavedChangesDialog::update_list(SyncExtruderParams)
+/// shows: an option in the column of an extruder (or of a nozzle variant).
+public struct ExtruderSyncCell: Hashable, Sendable {
+    /// The position of the option's value in the column, -1 for a column without one.
+    public var index: Int
+    /// A target whose value differs from the source's: its box, ticked at first, copies the source's value.
+    public var copies: Bool
+    /// The value there; empty for a column without one.
+    public var value: [OrcaText]
+
+    public init(index: Int, copies: Bool, value: [OrcaText]) {
+        self.index = index
+        self.copies = copies
+        self.value = value
+    }
+}
+
+/// A row of that table: an option, where it sits in the tab, and one cell per column.
+public struct ExtruderSyncRow: Hashable, Sendable {
+    public var key: String
+    public var category: [OrcaText]
+    public var group: [OrcaText]
+    public var label: [OrcaText]
+    public var cells: [ExtruderSyncCell]
+
+    public init(key: String, category: [OrcaText], group: [OrcaText], label: [OrcaText], cells: [ExtruderSyncCell]) {
+        self.key = key
+        self.category = category
+        self.group = group
+        self.label = label
+        self.cells = cells
+    }
+}
+
+/// Tab::sync_excluder() up to its dialog: the modified values of the switch's
+/// selection on the page the tab shows, which the other extruders (or a
+/// filament's other nozzle variants) can take.
+public struct ExtruderSync: Hashable, Sendable {
+    /// The source and targets as the switch names them; fewer than two: nothing to copy between.
+    public var columns: [String]
+    /// The source's column.
+    public var source: Int
+    /// The dialog's caption and question.
+    public var title: [OrcaText]
+    public var header: [OrcaText]
+    /// In the order of the tab; none: "No modifications need to be copied."
+    public var rows: [ExtruderSyncRow]
+
+    public init(columns: [String], source: Int, title: [OrcaText], header: [OrcaText], rows: [ExtruderSyncRow]) {
+        self.columns = columns
+        self.source = source
+        self.title = title
+        self.header = header
+        self.rows = rows
+    }
+}
+
+public enum ExtruderSyncOutcome: Hashable, Sendable {
+    case success(Success)
+    public struct Success: Hashable, Sendable {
+        public var sync: ExtruderSync
+
+        public init(sync: ExtruderSync) {
+            self.sync = sync
+        }
+    }
+
+    case failure(Failure)
+    public struct Failure: Hashable, Sendable {
+        public var message: String
+
+        public init(message: String) {
+            self.message = message
+        }
+    }
+}
+
+/// A ticked box of that dialog (get_sync_selection()): the option, and the position of its value in the target's column.
+public struct ExtruderCopy: Hashable, Sendable {
+    public var key: String
+    public var index: Int
+
+    public init(key: String, index: Int) {
+        self.key = key
+        self.index = index
+    }
+}
+
 /// Which settings OrcaSlicer's tabs show (ConfigOptionMode), from the fewest to the most.
 public enum SettingsMode: Hashable, Sendable, CaseIterable {
     case simple
@@ -548,6 +647,14 @@ public enum SettingWidget: Hashable, Sendable, CaseIterable {
 
     /// The ramming parameters of a filament (RammingDialog).
     case ramming
+
+    /// The printer tab's "Pre-slice warnings" check box, the app configuration's imex_pre_slice_warnings.
+    case imexPreSliceWarnings
+
+    /// The printer tab's "Modes" (IMEXModesCtrl): the IDEX/IQEX mode table, whose
+    /// rows the line's options hold (imex_mode_names, imex_mode_active_tools,
+    /// imex_mode_gcodes, their `SettingState.listValues`).
+    case imexModes
 }
 
 /// An option of a line of a settings tab, as the tab lays it out.
@@ -790,8 +897,11 @@ public struct SettingState: Hashable, Sendable {
     public var mixed: Bool
     /// Whether the override can be switched on at all.
     public var overrideEnabled: Bool
-    /// The presets of compatible_printers and compatible_prints; empty for every preset.
+    /// The presets of compatible_printers and compatible_prints, empty for every
+    /// preset; the rows of the IDEX/IQEX modes table's setting.
     public var listValues: [String]
+    /// The rows of the modes table's setting in the selected preset as it was saved, which a row's reset goes back to.
+    public var savedListValues: [String]
     /// Why the field is disabled or its line hidden, which OrcaSlicer's tooltip
     /// tells (OptionStateRegistry); nil when the tab gave no reason.
     public var disabledReason: OrcaText?
@@ -810,6 +920,7 @@ public struct SettingState: Hashable, Sendable {
         mixed: Bool = false,
         overrideEnabled: Bool = true,
         listValues: [String] = [],
+        savedListValues: [String] = [],
         disabledReason: OrcaText? = nil
     ) {
         self.id = id
@@ -825,6 +936,7 @@ public struct SettingState: Hashable, Sendable {
         self.mixed = mixed
         self.overrideEnabled = overrideEnabled
         self.listValues = listValues
+        self.savedListValues = savedListValues
         self.disabledReason = disabledReason
     }
 }
@@ -854,6 +966,9 @@ public struct PresetSettings: Hashable, Sendable {
     /// with more than one variant, so a shorter list means no switch.
     public var variants: [String]
     public var variant: Int
+    /// Tab::m_extruder_sync, the copy button beside the switch, which shows
+    /// with it: whether it is enabled (Tab::extruder_sync_enabled()).
+    public var extruderSync: Bool
     public var settings: [SettingState]
     /// The name the save dialog suggests: `saveName`, followed by " - " and the
     /// translation of "Copy" (context "PresetName") when `saveNameCopySuffix` is set.
@@ -878,6 +993,7 @@ public struct PresetSettings: Hashable, Sendable {
         activePage: String,
         variants: [String] = [],
         variant: Int = 0,
+        extruderSync: Bool = false,
         settings: [SettingState],
         saveName: String,
         saveNameCopySuffix: Bool,
@@ -897,6 +1013,7 @@ public struct PresetSettings: Hashable, Sendable {
         self.activePage = activePage
         self.variants = variants
         self.variant = variant
+        self.extruderSync = extruderSync
         self.settings = settings
         self.saveName = saveName
         self.saveNameCopySuffix = saveNameCopySuffix
@@ -1462,29 +1579,37 @@ public struct FlashforgeMapping: Hashable, Sendable {
 
 /// What FlashforgePrintHostSendDialog adds for the local API: level the bed
 /// first, record a time-lapse, print from the material station (IFS) with the
-/// slot every filament is fed from.
+/// slot every filament is fed from, and calibrate the flow first (a Creator 5
+/// only, `flowCalibrationModels`).
 public struct FlashforgeOptions: Hashable, Sendable {
     public var levelingBeforePrint: Bool
     public var timeLapseVideo: Bool
     public var useMaterialStation: Bool
     public var mappings: [FlashforgeMapping]
+    /// m_flow_calibration: off whenever the dialog opens; OrcaSlicer.conf does not keep it.
+    public var flowCalibration: Bool
 
     public init(
         levelingBeforePrint: Bool = false,
         timeLapseVideo: Bool = false,
         useMaterialStation: Bool = false,
-        mappings: [FlashforgeMapping] = []
+        mappings: [FlashforgeMapping] = [],
+        flowCalibration: Bool = false
     ) {
         self.levelingBeforePrint = levelingBeforePrint
         self.timeLapseVideo = timeLapseVideo
         self.useMaterialStation = useMaterialStation
         self.mappings = mappings
+        self.flowCalibration = flowCalibration
     }
 
     /// FlashforgePrintHostSendDialog's CONFIG_KEY_*: the switches OrcaSlicer.conf keeps in "recent".
     public static let levelingKey = "flashforge_leveling_before_print"
     public static let timelapseKey = "flashforge_timelapse_video"
     public static let ifsKey = "flashforge_use_material_station"
+
+    /// FlashforgePrintHostSendDialog::init(): the printer_model values the "Flow calibration" check box shows for.
+    public static let flowCalibrationModels: LinkedHashSet<String> = ["Flashforge Creator 5", "Flashforge Creator 5 Pro"]
 }
 
 extension ModelSettings {
@@ -2505,6 +2630,20 @@ public enum PresetChangeAction: Hashable, Sendable, CaseIterable {
     case cancel
 }
 
+/// An answer of UnsavedChangesDialog: its button, and the changes whose box was
+/// left unticked (m_option_checks), by the ids of `PresetChange`. A Transfer
+/// moves only the ticked ones (get_selected_options()); none unticked moves
+/// every change.
+public struct PresetChangeAnswer: Hashable, Sendable {
+    public var action: PresetChangeAction
+    public var unticked: [String]
+
+    public init(action: PresetChangeAction, unticked: [String] = []) {
+        self.action = action
+        self.unticked = unticked
+    }
+}
+
 /// The unsaved changes a preset selection stopped at (UnsavedChangesDialog).
 public struct PendingPresetChange: Hashable, Sendable {
     /// The choice the app makes once the changes are dealt with.
@@ -2520,11 +2659,12 @@ public struct PendingPresetChange: Hashable, Sendable {
     /// under its own name, `saveName`, without SavePresetDialog.
     public var saveCanOverwrite: Bool
     /// What the user answered the questions before this one (Tab::select_preset() asks one per changed preset).
-    public var answers: [PresetChangeAction]
+    public var answers: [PresetChangeAnswer]
     /// The preset with the changes ("You have changed some settings of preset ...").
     public var presetName: String
-    /// Transfer warns "Use Modified Value" first: the values of other extruder variants stay behind.
-    public var transferDropsVariants: Bool
+    /// The changes Transfer leaves behind, the values of other extruder
+    /// variants: with one of them ticked it warns "Use Modified Value" first.
+    public var transferDropped: [String]
     /// Cancel goes on with the selection, as the changed preset depends on the selected one and suits the new one.
     public var cancelSelects: Bool
 
@@ -2536,9 +2676,9 @@ public struct PendingPresetChange: Hashable, Sendable {
         saveName: String,
         saveNameCopySuffix: Bool,
         saveCanOverwrite: Bool = false,
-        answers: [PresetChangeAction] = [],
+        answers: [PresetChangeAnswer] = [],
         presetName: String = "",
-        transferDropsVariants: Bool = false,
+        transferDropped: [String] = [],
         cancelSelects: Bool = false
     ) {
         self.choice = choice
@@ -2550,7 +2690,7 @@ public struct PendingPresetChange: Hashable, Sendable {
         self.saveCanOverwrite = saveCanOverwrite
         self.answers = answers
         self.presetName = presetName
-        self.transferDropsVariants = transferDropsVariants
+        self.transferDropped = transferDropped
         self.cancelSelects = cancelSelects
     }
 }
@@ -2566,7 +2706,9 @@ public enum SettingsRequest: Hashable, Sendable {
     case setCompatible(SetCompatible)
     case setMode(SetMode)
     case setVariant(SetVariant)
+    case syncExtruders(SyncExtruders)
     case setRammingParameters(SetRammingParameters)
+    case setImexModes(SetImexModes)
     case editCustomGcode(EditCustomGcode)
     case save(Save)
     case saveConnection(SaveConnection)
@@ -2640,12 +2782,38 @@ public enum SettingsRequest: Hashable, Sendable {
         }
     }
 
+    /// The Yes of the copy button's dialog (Tab::sync_excluder()): the ticked values take the source's.
+    public struct SyncExtruders: Hashable, Sendable {
+        public var copies: [ExtruderCopy]
+
+        public init(copies: [ExtruderCopy]) {
+            self.copies = copies
+        }
+    }
+
     /// RammingDialog's OK: the filament's ramming parameters, as the dialog writes them.
     public struct SetRammingParameters: Hashable, Sendable {
         public var parameters: String
 
         public init(parameters: String) {
             self.parameters = parameters
+        }
+    }
+
+    /// IMEXModesCtrl::on_change: the printer's IDEX/IQEX mode table as the editor
+    /// holds it (`names`, `tools`, `gcodes`, one entry per row); `removed` the
+    /// names of a row it deleted (on_mode_removed), whose plates go back to Primary.
+    public struct SetImexModes: Hashable, Sendable {
+        public var names: [String]
+        public var tools: [String]
+        public var gcodes: [String]
+        public var removed: [String]
+
+        public init(names: [String], tools: [String], gcodes: [String], removed: [String] = []) {
+            self.names = names
+            self.tools = tools
+            self.gcodes = gcodes
+            self.removed = removed
         }
     }
 
@@ -2660,12 +2828,15 @@ public enum SettingsRequest: Hashable, Sendable {
         }
     }
 
-    /// SavePresetDialog's OK.
+    /// SavePresetDialog's OK. The Save of UnsavedChangesDialog first reverts
+    /// the changes left unticked there, `unticked` (get_unselected_options()).
     public struct Save: Hashable, Sendable {
         public var save: PresetSave
+        public var unticked: [String]
 
-        public init(save: PresetSave) {
+        public init(save: PresetSave, unticked: [String] = []) {
             self.save = save
+            self.unticked = unticked
         }
     }
 

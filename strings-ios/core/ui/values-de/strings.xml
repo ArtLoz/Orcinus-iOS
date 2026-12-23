@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s verweist auf Dateien, die daneben liegen: %2$s. iOS hat der App nur die gewählte Datei freigegeben. Wählen Sie den Ordner, in dem sie liegt, um auch diese zu laden.</string>
+</resources>

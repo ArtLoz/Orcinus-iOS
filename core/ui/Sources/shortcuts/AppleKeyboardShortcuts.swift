@@ -93,6 +93,7 @@ private let namedKeys: LinkedHashMap<UIKeyboardHIDUsage, ShortcutKey> = [
     .keyboardEnd: .end,
     .keyboardPageUp: .pageUp,
     .keyboardPageDown: .pageDown,
+    .keyboardSpacebar: .space,
     .keypadPlus: .plus,
     .keypadHyphen: .minus,
 ]
@@ -150,6 +151,7 @@ private func keyInput(of key: ShortcutKey) -> String? {
     case .plus: return "+"
     case .minus: return "-"
     case .questionMark: return "?"
+    case .space: return " "
     default: return nil
     }
 }
@@ -265,6 +267,7 @@ private let namedKeyEquivalents: LinkedHashMap<Character, ShortcutKey> = [
     KeyEquivalent.end.character: .end,
     KeyEquivalent.pageUp.character: .pageUp,
     KeyEquivalent.pageDown.character: .pageDown,
+    KeyEquivalent.space.character: .space,
 ]
 
 /// The key a typed character is: '?', '+', '-', a digit or a Latin letter.

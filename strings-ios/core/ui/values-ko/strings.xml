@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s은(는) 옆에 있는 파일을 사용합니다: %2$s. iOS는 선택한 파일만 앱에 제공했습니다. 이 파일들도 불러오려면 해당 파일이 있는 폴더를 선택하세요.</string>
+</resources>

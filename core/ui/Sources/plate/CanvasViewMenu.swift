@@ -20,7 +20,17 @@ public struct CanvasViewButtons: View {
     private let onZoom: () -> Void
     private let preview: Bool
     private let assembly: Bool
+    private let section: SectionView?
+    private let sectionActions: SectionViewActions
+    private let imex: Bool
+    private let beltRawGcode: Bool?
+    private let onToggleBeltRawGcode: () -> Void
+    private let xray: Bool
+    private let onToggleXray: () -> Void
     @State private var open = false
+    /// SectionView::panel_open, which its button opens and closes; no Back
+    /// gesture closes it, as no other panel of the canvas.
+    @State private var sectionOpen = false
     @State private var anchor = rememberOrcaPickerAnchor()
     @Environment(\.orcaCatalog) private var catalog
 
@@ -32,7 +42,22 @@ public struct CanvasViewButtons: View {
         /// The preview's canvas, on which the items of the Prepare page's alone are disabled.
         preview: Bool = false,
         /// The assembly view's canvas, on which the items that do not work on assembly are disabled.
-        assembly: Bool = false
+        assembly: Bool = false,
+        /// The canvas section view, with its button on top; nil for none.
+        section: SectionView? = nil,
+        sectionActions: SectionViewActions = .none,
+        /// The printer is an IDEX/IQEX one (is_imex), whose toolhead the preview's menu shows or hides.
+        imex: Bool = false,
+        /// The preview shows belt G-code (GCodeViewer::is_belt_view()): whether it
+        /// shows the raw machine-frame G-code rather than the designed view; nil
+        /// for any other G-code.
+        beltRawGcode: Bool? = nil,
+        /// GCodeViewer::toggle_belt_show_designed() and Preview::refresh_belt_view().
+        onToggleBeltRawGcode: @escaping () -> Void = {},
+        /// Plater::is_show_xray(): the canvas menu's "X-Ray", which the Prepare page's views draw with.
+        xray: Bool = false,
+        /// Plater::toggle_show_xray().
+        onToggleXray: @escaping () -> Void = {}
     ) {
         self.canvas = canvas
         self.onView = onView
@@ -40,10 +65,43 @@ public struct CanvasViewButtons: View {
         self.onZoom = onZoom
         self.preview = preview
         self.assembly = assembly
+        self.section = section
+        self.sectionActions = sectionActions
+        self.imex = imex
+        self.beltRawGcode = beltRawGcode
+        self.onToggleBeltRawGcode = onToggleBeltRawGcode
+        self.xray = xray
+        self.onToggleXray = onToggleXray
     }
 
     public var body: some View {
         VStack(alignment: .center, spacing: 0) {
+            if let section {
+                // On top, so its window opens beside it clear of the other buttons. A long press
+                // is the icon's right click (toggle_section_view()).
+                OrcaCanvasRoundButton(
+                    section.active ? .canvasSectionActive : .canvasSection,
+                    contentDescription: catalog.translate("Section view"),
+                    onClick: { sectionOpen.toggle() },
+                    onLongClick: sectionActions.toggle
+                )
+                // Over the canvas and not a presentation: the canvas under it keeps turning, as the
+                // desktop's panel lets it.
+                .overlay(alignment: .topTrailing) {
+                    if sectionOpen {
+                        SectionViewPanel(section: section, actions: sectionActions)
+                            // iOS: a Popup is moved into the window, over its own button in the preview,
+                            // whose buttons stand at the left; Back closes it there. Without a Back
+                            // gesture the button stays in reach: the panel stands at its other side.
+                            .visualEffect { panel, proxy in
+                                panel.offset(x: proxy.frame(in: .global).minX < 0 ? sectionPanelWidth + sectionButton + 4 : 0)
+                            }
+                            .offset(x: -(sectionButton + 8))
+                            .accessibilityAction(.escape) { sectionOpen = false }
+                    }
+                }
+                .zIndex(1)
+            }
             OrcaCanvasRoundButton(.canvasMenu, contentDescription: catalog.translate("View"), onClick: { open = true })
                 .orcaPickerAnchor(anchor)
             if canvas.zoomButton {
@@ -56,6 +114,11 @@ public struct CanvasViewButtons: View {
                 canvas: canvas,
                 preview: preview,
                 assembly: assembly,
+                imex: imex,
+                beltRawGcode: beltRawGcode,
+                onToggleBeltRawGcode: onToggleBeltRawGcode,
+                xray: xray,
+                onToggleXray: onToggleXray,
                 onView: { view in
                     open = false
                     onView(view)
@@ -65,6 +128,68 @@ public struct CanvasViewButtons: View {
         }
     }
 }
+
+/// What the canvas section view's button and window do.
+public final class SectionViewActions: @unchecked Sendable {
+    /// set_section_view_ratio().
+    public let setRatio: (Double) -> Void
+    /// toggle_section_view().
+    public let toggle: () -> Void
+    /// align_section_view_to_camera().
+    public let alignToCamera: () -> Void
+
+    public init(setRatio: @escaping (Double) -> Void, toggle: @escaping () -> Void, alignToCamera: @escaping () -> Void) {
+        self.setRatio = setRatio
+        self.toggle = toggle
+        self.alignToCamera = alignToCamera
+    }
+
+    public static let none = SectionViewActions(setRatio: { _ in }, toggle: {}, alignToCamera: {})
+}
+
+/// GLCanvas3D::_render_section_view_panel(): "Section view" with its slider
+/// and value, "Set viewing angle", and the reset to off. The desktop's tips of
+/// the mouse wheel and the icon's clicks have no touch counterpart but the long
+/// press, which the button's description carries.
+private struct SectionViewPanel: View {
+    let section: SectionView
+    let actions: SectionViewActions
+    @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
+    @Environment(\.textLocale) private var locale
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 0) {
+                Text(catalog.translate("Section view"))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(localizedFixed(section.ratio, 2, locale))
+                OrcaIconButton(
+                    .revertBtn,
+                    contentDescription: catalog.translate("Reset"),
+                    onClick: { actions.setRatio(0) },
+                    enabled: section.active,
+                    tint: nil
+                )
+            }
+            .foregroundStyle(colors.onCanvasPanel)
+            .font(theme.typography.body14)
+            Slider(value: Binding(get: { section.ratio }, set: { actions.setRatio($0) }), in: 0...1)
+                .tint(colors.accent)
+                .accessibilityLabel(catalog.translate("Section view"))
+            OrcaButton(catalog.translate("Set viewing angle"), onClick: actions.alignToCamera, style: .regular, size: .compact)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(width: sectionPanelWidth, alignment: .leading)
+        .orcaSurface(colors.canvasPanel, in: theme.shapes.canvasPanel, elevation: 2)
+        .contentShape(Rectangle())
+    }
+}
+
+private let sectionButton: CGFloat = 36
+private let sectionPanelWidth: CGFloat = 260
 
 /// ImGuizmo's FaceLabels as GLCanvas3D::_render_3d_navigator() names them, in
 /// ImGuizmo::FACES order: back, top, right, front, bottom and left.
@@ -88,6 +213,11 @@ private struct CanvasViewSheet: View {
     let canvas: CanvasPreferences
     let preview: Bool
     let assembly: Bool
+    let imex: Bool
+    let beltRawGcode: Bool?
+    let onToggleBeltRawGcode: () -> Void
+    let xray: Bool
+    let onToggleXray: () -> Void
     let onView: (CameraView?) -> Void
     let onSet: (_ key: String, _ value: String) -> Void
     @Environment(\.orcaCatalog) private var catalog
@@ -143,6 +273,9 @@ private struct CanvasViewSheet: View {
                 SwitchRow(catalog.translate("Outline"), detail: nil, checked: canvas.outline, enabled: !preview) {
                     onSet(AppConfigKeys.showOutline, String($0))
                 }
+                // TRN View toggle that draws models see-through, so hidden parts show. Not on the preview;
+                // the Plater keeps it while the app runs (Plater::toggle_show_xray()).
+                SwitchRow(catalog.translate("X-Ray"), detail: nil, checked: xray, enabled: !preview) { _ in onToggleXray() }
                 SwitchRow(catalog.translate("Realistic View"), detail: nil, checked: canvas.realistic) {
                     onSet(AppConfigKeys.openglRealisticMode, String($0))
                 }
@@ -153,10 +286,38 @@ private struct CanvasViewSheet: View {
                 SwitchRow(catalog.translate("Gridlines"), detail: nil, checked: canvas.gridlines, enabled: !assembly) {
                     onSet(AppConfigKeys.showPlateGridlines, String($0))
                 }
+                // MainFrame's View menu: the IDEX/IQEX toolhead around each active nozzle, which
+                // only the preview of an IDEX/IQEX printer shows, so it is offered there alone.
+                if imex {
+                    SwitchRow(
+                        catalog.translate("Show IDEX/IQEX Toolhead"),
+                        detail: catalog.translate("Show the IDEX/IQEX toolhead representation around each active nozzle in the G-code preview."),
+                        checked: canvas.imexToolheadBoxes,
+                        enabled: preview
+                    ) { onSet(AppConfigKeys.showImexToolheadBoxes, String($0)) }
+                }
                 Separator()
                 // Plater::priv::are_view3D_labels_shown(): off while the preview or the assembly view is shown.
                 SwitchRow(catalog.translate("Labels"), detail: nil, checked: canvas.labels && !preview && !assembly, enabled: !preview && !assembly) {
                     onSet(AppConfigKeys.showLabels, String($0))
+                }
+                // GUI_App::toggle_show_center_of_mass(): the markers of the Prepare page's 3D view and of the
+                // preview, there of the G-code's masses; not in the assembly view.
+                SwitchRow(catalog.translate("Center of mass"), detail: nil, checked: canvas.centerOfMass, enabled: !assembly) {
+                    onSet(AppConfigKeys.showCenterOfMass, String($0))
+                }
+                // MainFrame's View menu: Plater::show_collision_volumes(), while the 3D view is shown.
+                SwitchRow(
+                    catalog.translate("Show all collision volumes"),
+                    detail: catalog.translate("Show the full height of every configured collision volume, including on an empty bed."),
+                    checked: canvas.collisionVolumes,
+                    enabled: !preview && !assembly
+                ) { onSet(AppConfigKeys.showCollisionVolumes, String($0)) }
+                // Belt printers, G-code preview only: show the raw machine-frame G-code instead of
+                // the designed (upright) view; lit for the raw G-code.
+                if preview, let beltRawGcode {
+                    Separator()
+                    SwitchRow(catalog.translate("Show raw G-code (belt only)"), detail: nil, checked: beltRawGcode) { _ in onToggleBeltRawGcode() }
                 }
                 Color.clear.frame(height: 8)
             }

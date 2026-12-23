@@ -89,7 +89,7 @@ struct TroubleshootRoute<Logo: View>: View {
             case .saveChanges:
                 TroubleshootMessageContent(
                     title: catalog.translate("Save"),
-                    text: catalog.translate("The current project has unsaved changes, save it before continue?") + "\n\n" +
+                    text: catalog.translate("The current project has unsaved changes. Would you like to save before continuing?") + "\n\n" +
                         AboutStrings.troubleshootReviewProject,
                     buttons: [
                         (catalog.translate("Yes"), { viewModel.answerSaveChanges(true) }),

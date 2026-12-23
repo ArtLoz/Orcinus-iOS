@@ -353,7 +353,7 @@ private func positionProperties(_ vertex: ToolpathsVertex, _ catalog: OrcaCatalo
         (catalog.translate("Jerk"), format(1, vertex.jerk) + mmPerSecond),
         (catalog.translate("Flow rate"), vertex.extrusion ? format(3, vertex.volumetricRate) + catalog.translate("mm³/s") : na),
         (catalog.translate("Fan speed"), format(0, vertex.fanSpeed, " %")),
-        (catalog.translate("Temperature"), format(0, vertex.temperature) + catalog.translate("°C")),
+        (catalog.translate("Temperature"), format(0, vertex.temperature) + catalog.translate("℃")),
         (catalog.translate("Pressure Advance"), formatFixed(Double(vertex.pressureAdvance), 4)),
         (catalog.translate("Time"), "\(LegendFormat.dhms(vertex.estimatedTime)) (\(formatFixed(Double(vertex.time), 3))s)"),
     ]

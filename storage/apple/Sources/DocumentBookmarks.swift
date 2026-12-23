@@ -142,7 +142,7 @@ final class DocumentBookmarks: @unchecked Sendable {
         if let resolved = resolve(document.value) {
             return DocumentScope(url: resolved, scoped: resolved, owner: self)
         }
-        if let folder = folderHolding(url), let resolved = resolve(folder.key) {
+        if let folder = foldersHolding(url).first, let resolved = resolve(folder.folder.value) {
             return DocumentScope(url: resolved.appending(path: folder.relative), scoped: resolved, owner: self)
         }
         return DocumentScope(url: url, scoped: url, owner: self)
@@ -243,18 +243,25 @@ final class DocumentBookmarks: @unchecked Sendable {
         }
     }
 
-    /// The deepest folder with a bookmark that [url] lies in, and the path from it.
-    private func folderHolding(_ url: URL) -> (key: String, relative: String)? {
+    /// The folders with a bookmark that [url] lies in, the deepest first, and the path of [url] from each.
+    func foldersHolding(_ url: URL) -> [(folder: ExternalDocumentReference, relative: String)] {
+        let keys = lock.withLock { Set(session.keys).union(loaded().compactMap { $0.value.bookmark == nil ? nil : $0.key }) }
+        // The deeper the folder, the shorter the path from it.
+        return keys
+            .compactMap { key in
+                let folder = ExternalDocumentReference(key)
+                return path(of: url, from: folder).map { (folder, $0) }
+            }
+            .sorted { $0.relative.utf8.count < $1.relative.utf8.count }
+    }
+
+    /// The path of [url] from [folder]; nil when it does not lie in it.
+    func path(of url: URL, from folder: ExternalDocumentReference) -> String? {
+        guard let folder = URL(string: folder.value), folder.isFileURL else { return nil }
         let path = Array(Self.comparablePath(url).utf8)
-        let keys = lock.withLock { Array(session.keys) + loaded().compactMap { $0.value.bookmark == nil ? nil : $0.key } }
-        var found: (key: String, relative: String, depth: Int)?
-        for key in keys {
-            guard let folder = URL(string: key), folder.isFileURL else { continue }
-            let prefix = Array((Self.comparablePath(folder) + "/").utf8)
-            guard path.count > prefix.count, path.starts(with: prefix), prefix.count > found?.depth ?? 0 else { continue }
-            found = (key, String(decoding: path[prefix.count...], as: UTF8.self), prefix.count)
-        }
-        return found.map { ($0.key, $0.relative) }
+        let prefix = Array((Self.comparablePath(folder) + "/").utf8)
+        guard path.count > prefix.count, path.starts(with: prefix) else { return nil }
+        return String(decoding: path[prefix.count...], as: UTF8.self)
     }
 
     private static func comparablePath(_ url: URL) -> String {

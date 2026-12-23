@@ -27,8 +27,15 @@ RULES = [
     ("profiles_template", True, ["*.json"]),
     # MenuFactory::append_submenu_add_handy_model()
     ("handy_models", False, ["*.drc", "*.3mf"]),
-    # The models of the Calibration menu (Plater::calib_*).
+    # The models of the Calibration menu (Plater::calib_*), with the belt temperature
+    # towers' provini of every range (belt_temp_tower_asset()).
     ("calib", True, ["*.drc", "*.3mf"]),
+    ("calib/temperature_tower", False, ["belt_temp_tower_*.stl"]),
+    # ColorDecomposeRecipe's standard_color_recipes.json: the recipes of Decompose Color
+    # and the one-click auto-mix, and FilamentMixer's measured blends.
+    ("filament_mixing", True, ["*"]),
+    # TextureLibrary's shipped height maps (GLGizmoTextureDisplacement).
+    ("textures/displacement", True, ["*.png"]),
     # The pictures PartPlate::render_logo() lays on a Bambu Lab plate.
     ("images", False, ["bbl_bed_*.svg", "orca_bed_pct_left.svg", "*_extruder_only_area*.svg", "bbl_cali_lines.svg"]),
     # The page the Device tab shows until the printer has a host, with what it

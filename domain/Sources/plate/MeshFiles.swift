@@ -385,17 +385,17 @@ public final class ReplaceAllVolumesUseCase: Sendable {
             let document = await folders.find(folder: folder, name: fileName)
             if Task.isCancelled { return }
             guard let document else {
-                status.append(OrcaText(msgid: "✖ Skipped %1%: file does not exist.\n", args: [name]))
+                status.append(OrcaText(msgid: "✖ Skipped %s: file does not exist.\n", args: [name]))
                 continue
             }
             let replaced = await replace(mesh, index, document, selection)
             if Task.isCancelled { return }
             guard let replaced else {
-                status.append(OrcaText(msgid: "✖ Skipped %1%: failed to replace.\n", args: [name]))
+                status.append(OrcaText(msgid: "✖ Skipped %s: failed to replace.\n", args: [name]))
                 continue
             }
             mesh = replaced
-            status.append(OrcaText(msgid: "✔ Replaced %1%.\n", args: [name]))
+            status.append(OrcaText(msgid: "✔ Replaced %s.\n", args: [name]))
         }
     }
 

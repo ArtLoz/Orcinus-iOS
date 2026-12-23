@@ -267,6 +267,8 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         let items = menuItems()
         XCTAssertEqual(items.filter { shapes.contains($0) }, shapes, "The shapes in Orca's order: \(items)")
         chooseMenuItem("Sphere")
+        snapshot("155-1b-size")
+        app.acceptPrimitiveSize()
         waitFor(20, "The sphere is added") { self.infoLines().first == "Object name: Sphere" }
         settle()
         snapshot("155-2-sphere")
@@ -563,9 +565,9 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         selectAll()
         openSelectionMenu()
         chooseMenuItem("Fix Model")
-        // One message for both (CgalFinished's plural), which OK closes.
-        let repaired = app.alerts.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The following model objects have been repaired'")).firstMatch
-        XCTAssertTrue(repaired.waitForExistence(timeout: 30), "One message tells of both repairs")
+        // One message for both (its plural), which OK closes: the cubes have nothing to repair.
+        let repaired = app.alerts.staticTexts["2 model objects needed no repair."].firstMatch
+        XCTAssertTrue(repaired.waitForExistence(timeout: 30), "One message tells of both cubes")
         settle(1)
         snapshot("133-3-fixed")
         print("Fix model of two: \(repaired.label)")
@@ -672,6 +674,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openEmptySpaceMenu()
         chooseMenuItem("Add Primitive")
         chooseMenuItem("Sphere")
+        app.acceptPrimitiveSize()
         XCTAssertTrue(canvasLabel("Sphere").waitForExistence(timeout: 20), "A sphere")
         // A primitive added stands where the cube is: the plate is arranged.
         arrangePlate()
@@ -734,6 +737,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openEmptySpaceMenu()
         chooseMenuItem("Add Primitive")
         chooseMenuItem("Sphere")
+        app.acceptPrimitiveSize()
         XCTAssertTrue(canvasLabel("Sphere").waitForExistence(timeout: 20), "A sphere")
         waitFor(10, "The sphere is described") { self.infoLines().first == "Object name: Sphere" }
         let triangles = number(in: infoLines().last)
@@ -756,7 +760,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         addTestCube()
         arrangePlate()
         openCanvasMenu("Test cube 20 mm")
-        chooseMenuItem("Subdivision mesh(Lost color)")
+        chooseMenuItem("Subdivision mesh (Lost color)")
         waitFor(30, "The cube is subdivided") { self.infoLines().contains("Triangles: 48") }
         snapshot("158-3-subdivided")
 
@@ -779,7 +783,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         addPart(to: "Sphere", "Add part", "Cube")
         XCTAssertTrue(listRow("Generic-Cube").waitForExistence(timeout: 15), "The part is listed")
         openListMenu("Generic-Cube")
-        chooseMenuItem("Change type")
+        chooseMenuItem("Change Type")
         chooseMenuItem("Modifier")
         settle(2)
         snapshot("158-5-modifier")
@@ -834,6 +838,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         chooseFromListMenu("Test cube 20 mm", "Replace 3D file...")
         openInPicker("Test cube 20 mm.stl")
         settle(3)
+        closeSidebar()
         // The object whose volume was replaced stays selected (replace_with_stl): its
         // size is the file's, where the cube of 20 mm had been.
         waitFor(30, "The cube's mesh is replaced") {
@@ -843,55 +848,51 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         print("Replaced: \(infoLines())")
     }
 
-    /// Row 134, OK. ObjColorDialog for an OBJ with the colours of its vertices
-    /// (a cube red at the bottom, blue at the top): its preview and views,
-    /// Reset leaves a colour without a filament and disables OK, Append gives
-    /// each colour a filament of its own, and OK adds the filaments and paints
-    /// the cube with them.
+    /// Row 134, Confirm. The "Import Model" dialog for an OBJ with the colours of
+    /// its vertices (a cube red at the bottom, blue at the top), which took the
+    /// place of ObjColorDialog in Orca 2.5.3: each colour has a filament at
+    /// first, "Original" shows the model as it came while it is held, another
+    /// number of colours waits for Apply, and Confirm adds the filaments and
+    /// paints the cube with them.
     @MainActor
-    func testObjColorsDialogPaintsTheCube() throws {
+    func testTheImportDialogPaintsTheCube() throws {
+        // On a plate of 250 mm the tower's default place is refused (Android bug 33): the K2 Plus has 350.
+        launch(on: .k2Plus)
+        app.terminate()
         openColoredCube()
         snapshot("134-1-dialog")
-        let ok = app.buttons["OK"].firstMatch
-        XCTAssertTrue(ok.isEnabled, "Orca's strategy gives every colour a filament at first")
-        app.buttons["Reset"].firstMatch.tap()
-        settle(2)
-        snapshot("134-2-reset")
-        XCTAssertFalse(ok.isEnabled, "After Reset a colour has no filament")
-        app.buttons["Append"].firstMatch.tap()
-        settle(2)
-        snapshot("134-3-append")
-        XCTAssertTrue(ok.isEnabled, "Append gives each colour a filament")
-        // The preview's views (Camera::ViewAngleType).
-        let views = app.buttons.matching(NSPredicate(format: "label == 'Iso' OR label == 'isometric' OR label == 'Isometric'")).firstMatch
-        if views.exists {
-            views.tap()
-            settle(1)
-            snapshot("134-4-views")
-            print("Views of the preview: \(menuItems())")
-            if app.collectionViews.buttons["Top"].exists { app.collectionViews.buttons["Top"].tap() } else { dismissMenu() }
-            settle(2)
-            snapshot("134-5-view-top")
+        let confirm = app.buttons["Confirm"].firstMatch
+        XCTAssertTrue(confirm.isEnabled, "Every colour has a filament at first")
+        for color in ["#0000FF", "#FF0000"] {
+            XCTAssertTrue(app.staticTexts[color].firstMatch.exists, "The mapping has a row of \(color)")
         }
-        ok.tap()
-        XCTAssertTrue(app.staticTexts["OBJ file import color"].waitForNonExistence(timeout: 10), "OK closes the dialog")
+        let reminder = app.staticTexts["Reminder: parameters changed, click Apply to take effect"].firstMatch
+        XCTAssertFalse(reminder.exists, "Nothing to apply yet")
+        app.buttons["4"].firstMatch.tap()
+        XCTAssertTrue(reminder.waitForExistence(timeout: 5), "Another number of colours waits for Apply")
+        snapshot("134-2-changed")
+        app.buttons["Apply"].firstMatch.tap()
+        XCTAssertTrue(reminder.waitForNonExistence(timeout: 30), "Apply takes the parameters")
+        wait(until: "isEnabled == true", confirm, 60)
+        snapshot("134-3-applied")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Import Model"].waitForNonExistence(timeout: 30), "Confirm closes the dialog")
         wait(until: "isEnabled == true", app.buttons["Slice plate"], 60)
         settle(3)
         snapshot("134-6-painted")
         openObjectList()
         settle()
         snapshot("134-7-filaments")
-        let filaments = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Generic PLA'")).count
-        print("Filament presets after OK: \(filaments); \(app.buttons.allElementsBoundByIndex.map(\.label).filter { $0.contains("PLA") })")
+        print("Filament presets after Confirm: \(app.buttons.allElementsBoundByIndex.map(\.label).filter { $0.contains("PLA") })")
         closeSidebar()
     }
 
-    /// Row 134, Cancel: the model loads without its colours, on the first filament.
+    /// Row 134, Skip Matching: the model loads without its colours, on the first filament.
     @MainActor
-    func testObjColorsDialogCancelLoadsWithoutColours() throws {
+    func testTheImportDialogSkippedLoadsWithoutColours() throws {
         openColoredCube()
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["OBJ file import color"].waitForNonExistence(timeout: 10), "Cancel closes the dialog")
+        app.buttons["Skip Matching"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Import Model"].waitForNonExistence(timeout: 30), "Skip Matching closes the dialog")
         wait(until: "isEnabled == true", app.buttons["Slice plate"], 60)
         settle(3)
         snapshot("134-8-without-colours")
@@ -935,12 +936,12 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
 
         // The Move window in object coordinates: its caption whole.
         tapToolbarButton("Move")
-        app.buttons["World coordinates"].firstMatch.tap()
-        let objectCoordinates = app.buttons["Object coordinates"].firstMatch
-        if objectCoordinates.waitForExistence(timeout: 5) { objectCoordinates.tap() } else { app.staticTexts["Object coordinates"].firstMatch.tap() }
+        app.buttons["World"].firstMatch.tap()
+        let objectCoordinates = app.buttons["Object"].firstMatch
+        if objectCoordinates.waitForExistence(timeout: 5) { objectCoordinates.tap() } else { app.staticTexts["Object"].firstMatch.tap() }
         settle()
         snapshot("118-3-move-relative")
-        let caption = app.staticTexts["Translate(Relative)"].firstMatch
+        let caption = app.staticTexts["Relative"].firstMatch
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "The relative caption shows")
         XCTAssertLessThan(caption.frame.height, 24, "The caption stands on one line: \(caption.frame)")
         app.buttons["Done"].firstMatch.tap()
@@ -953,6 +954,7 @@ final class ObjectMenuScenarios: CanvasMenuScenarioCase {
         openEmptySpaceMenu()
         chooseMenuItem("Add Primitive")
         chooseMenuItem("Sphere")
+        app.acceptPrimitiveSize()
         XCTAssertTrue(canvasLabel("Sphere").waitForExistence(timeout: 20), "A sphere")
         arrangePlate()
         openCanvasMenu("Test cube 20 mm")
@@ -1020,15 +1022,16 @@ extension CanvasMenuScenarioCase {
         settle()
     }
 
-    /// The app opening a model with colours, which asks ObjColorDialog before
-    /// the plate shows it.
+    /// The app opening a model with colours, which asks the "Import Model" dialog
+    /// before the plate shows it: ready once the colours are computed.
     @MainActor
     @discardableResult
     func openColoredCube() -> XCUIElement {
         launchApp(["-OrcinusOpen", Fixtures.path("app/UITests/Fixtures/colored-cube.obj")])
-        let title = app.staticTexts["OBJ file import color"].firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 60), "ObjColorDialog asks for the colours")
-        settle(3)
+        let title = app.staticTexts["Import Model"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 60), "The dialog asks for the colours")
+        wait(until: "isEnabled == true", app.buttons["Confirm"].firstMatch, 60)
+        settle(1)
         return title
     }
 
@@ -1066,6 +1069,7 @@ extension CanvasMenuScenarioCase {
             if browse.exists { browse.tap() }
             let place = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if place.waitForExistence(timeout: 10) { place.tap() }
+            if !cell.waitForExistence(timeout: 5) { app.scrollPicker(to: cell) }
         }
         XCTAssertTrue(cell.waitForExistence(timeout: 20), "The picker lists \(name)")
         snapshot("156-open-\(name)")
@@ -1202,6 +1206,7 @@ extension CanvasMenuScenarioCase {
         openListMenu(name)
         chooseMenuItem(kind)
         chooseSheetRow(shape)
+        app.acceptPrimitiveSize()
         let note = app.staticTexts["Switch to per-object setting mode to edit modifier settings."].firstMatch
         if note.waitForExistence(timeout: 4) {
             app.buttons["OK"].firstMatch.tap()
@@ -1412,7 +1417,7 @@ extension CanvasMenuScenarioCase {
     @MainActor
     func selectAll() {
         // The simulator attaches its hardware keyboard with the first key typed, and loses the modifiers held with it.
-        app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        app.typeKey(UITestRun.idleKey, modifierFlags: [])
         app.typeKey("a", modifierFlags: .command)
         settle()
     }
@@ -1457,6 +1462,8 @@ extension CanvasMenuScenarioCase {
         openObjectList()
         openListMenu(name)
         for item in items { chooseMenuItem(item) }
+        // An item that opens the system's picker covers the sidebar, and a touch beside it would pick a file.
+        if items.last?.hasSuffix("...") == true { return }
         settle()
         closeSidebar()
     }

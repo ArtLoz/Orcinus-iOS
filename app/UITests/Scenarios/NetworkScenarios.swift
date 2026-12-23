@@ -224,7 +224,7 @@ final class NetworkScenarios: XCTestCase {
 
     @MainActor
     private func snapshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

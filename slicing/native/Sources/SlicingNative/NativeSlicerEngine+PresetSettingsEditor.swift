@@ -280,6 +280,26 @@ extension NativeSlicerEngine {
         }
     }
 
+    public func setImexModes(
+        kind: PresetKind,
+        page: String,
+        names: [String],
+        tools: [String],
+        gcodes: [String],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.setImexModes(
+                kind: kind.native,
+                page: page,
+                names: names,
+                tools: tools,
+                gcodes: gcodes,
+                answers: answers.nativeAnswers()
+            ).toOutcome()
+        }
+    }
+
     public func bedShape() async -> BedShapeOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
             try NativeBindings.describeBedShape().toOutcome()
@@ -348,6 +368,29 @@ extension NativeSlicerEngine {
         }
     }
 
+    public func extruderSync(kind: PresetKind, page: String) async -> ExtruderSyncOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            try NativeBindings.extruderSync(kind: kind.native, page: page).toOutcome()
+        }
+    }
+
+    public func syncExtruders(
+        kind: PresetKind,
+        page: String,
+        copies: [ExtruderCopy],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome {
+        await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
+            let selection = copies.map { copy in
+                var native = NativeExtruderCopy()
+                native.key = copy.key
+                native.index = Int32(copy.index)
+                return native
+            }
+            return try NativeBindings.syncExtruders(kind: kind.native, page: page, copies: selection, answers: answers.nativeAnswers()).toOutcome()
+        }
+    }
+
     public func settingTooltip(kind: PresetKind, id: String) async -> [OrcaText] {
         await whenReady({ _ in [] }) { () throws(NativeEngineError) in
             try NativeBindings.settingTooltip(kind: kind.native, id: id).map { $0.toText() }
@@ -360,9 +403,21 @@ extension NativeSlicerEngine {
         }
     }
 
-    public func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool) async -> PresetSettingsOutcome {
+    public func savePreset(
+        kind: PresetKind,
+        name: String,
+        detach: Bool,
+        saveToProject: Bool,
+        unticked: [String]
+    ) async -> PresetSettingsOutcome {
         await whenReady({ .failure(.init(message: $0)) }) { () throws(NativeEngineError) in
-            try NativeBindings.savePreset(kind: kind.native, name: name, detach: detach, saveToProject: saveToProject).toOutcome()
+            try NativeBindings.savePreset(
+                kind: kind.native,
+                name: name,
+                detach: detach,
+                saveToProject: saveToProject,
+                unselected: unticked
+            ).toOutcome()
         }
     }
 

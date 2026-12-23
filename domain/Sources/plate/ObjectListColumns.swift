@@ -144,12 +144,12 @@ private let semicolon = UInt16(UInt8(ascii: ";"))
 private let equals = UInt16(UInt8(ascii: "="))
 
 /// KIND_NAMES of painting.cpp: the name each kind's facets go by.
-private let paintKindNames: LinkedHashMap<String, PaintKind> = [
+private let paintKindNames: LinkedHashMap<String, PaintKind> = ([
     "supports": .supports,
     "seam": .seam,
     "color": .color,
     "fuzzy_skin": .fuzzySkin,
-]
+] as LinkedHashMap<String, PaintKind>).merging(LinkedHashMap((0..<8).map { slot in ("texture_\(slot)", PaintKind.textureDisplacement) }))
 
 private let longestName = paintKindNames.keys.map(\.utf16.count).max()!
 

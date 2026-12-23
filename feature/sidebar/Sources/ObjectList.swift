@@ -132,6 +132,8 @@ final class ObjectListActions: @unchecked Sendable {
     let mirrorVolume: (ObjectPartId, CoreModel.Axis) -> Void
     /// ObjectList::set_volume_type(): the volume takes another type.
     let changeVolumeType: (ObjectPartId, VolumeType) -> Void
+    /// ObjectList::set_volume_type(type, false) of the "Precise Seam Type" submenu: the subtype as picked.
+    let setPreciseSeamType: (ObjectPartId, VolumeType) -> Void
     /// A plate item: the plate becomes current and nothing stays selected (ObjectList::selection_changed).
     let selectPlate: (Int) -> Void
     /// The settings row of a plate: the plate becomes current and the panel edits its settings.
@@ -244,6 +246,7 @@ final class ObjectListActions: @unchecked Sendable {
         dropVolume: @escaping (ObjectPartId) -> Void = { _ in },
         mirrorVolume: @escaping (ObjectPartId, CoreModel.Axis) -> Void = { _, _ in },
         changeVolumeType: @escaping (ObjectPartId, VolumeType) -> Void = { _, _ in },
+        setPreciseSeamType: @escaping (ObjectPartId, VolumeType) -> Void = { _, _ in },
         selectPlate: @escaping (Int) -> Void = { _ in },
         selectPlateSettings: @escaping (Int) -> Void = { _ in },
         selectPlateObjects: @escaping () -> Void = {},
@@ -340,6 +343,7 @@ final class ObjectListActions: @unchecked Sendable {
         self.dropVolume = dropVolume
         self.mirrorVolume = mirrorVolume
         self.changeVolumeType = changeVolumeType
+        self.setPreciseSeamType = setPreciseSeamType
         self.selectPlate = selectPlate
         self.selectPlateSettings = selectPlateSettings
         self.selectPlateObjects = selectPlateObjects
@@ -1103,10 +1107,10 @@ extension ObjectListScope {
         let at = partId.index
         listRow(ObjectListKeys.part(partId)) {
             ObjectListRow(
-                name: plateObject.volumeName(at: at),
+                name: plateObject.volumeName(at: at, catalog: catalog),
                 icons: volumeIcons(plateObject, part),
                 selected: state.selectedParts.contains(partId),
-                // ObjectList::add_settings_item(): a negative volume and a support blocker or enforcer take no settings.
+                // ObjectList::add_settings_item(): a negative volume, a support blocker or enforcer and a Precise Seam modifier take no settings.
                 hasSettings: (part.type == .part || part.type == .modifier) && !part.settings.categories(list.partDefinitions).isEmpty,
                 depth: 2,
                 onResetSettings: {
@@ -1280,7 +1284,7 @@ private func partMenuActions(_ list: ObjectListContext, _ plateObject: PlateObje
     let actions = list.actions
     let mesh = partId.mesh
     let at = partId.index
-    let volumeName = plateObject.volumeName(at: at)
+    let volumeName = plateObject.volumeName(at: at, catalog: list.catalog)
     // The list picks the volume over the object's first copy.
     let first = PlateInstanceId(mesh: mesh, instance: 0)
     let item = SettingsItem.volume(SettingsItem.Volume(id: partId))
@@ -1301,6 +1305,7 @@ private func partMenuActions(_ list: ObjectListContext, _ plateObject: PlateObje
         copyProcessSettings: { actions.copyProcessSettings(item) },
         pasteProcessSettings: { actions.pasteProcessSettings(item) },
         changeType: { actions.changeVolumeType(partId, $0) },
+        setPreciseSeamType: { actions.setPreciseSeamType(partId, $0) },
         reloadFromDisk: { actions.reloadFromDisk(mesh, at) },
         replace: { actions.replaceVolume(first, at) },
         setFilament: { actions.setPartExtruder(partId, $0) },
@@ -1359,7 +1364,7 @@ extension ObjectListContext {
         if columns.color {
             cells.append(
                 kinds.contains(.color)
-                    ? RowIcon(.objlistColorPainting, catalog.translate("Click the icon to edit color painting of the object")) {
+                    ? RowIcon(.objlistColorPainting, catalog.translate("Click the icon to edit color painting for the object")) {
                         actions.paint(mesh, .color)
                     }
                     : nil
@@ -1477,6 +1482,13 @@ private func volumeIcons(_ plateObject: PlateObject, _ part: ObjectPart) -> [Orc
         case .modifier: .menuAddModifier
         case .supportBlocker: .menuSupportBlocker
         case .supportEnforcer: .menuSupportEnforcer
+        // Every Precise Seam subtype has its own icon (ADD_VOLUME_MENU_ITEMS).
+        case .preciseSeamCenter: .menuPreciseSeamCenter
+        case .preciseSeamLeft: .menuPreciseSeamLeft
+        case .preciseSeamRight: .menuPreciseSeamRight
+        case .preciseSeamEnforced: .menuPreciseSeamEnforced
+        case .preciseSeamBlocked: .menuPreciseSeamBlocked
+        case .preciseSeamNeutral: .menuPreciseSeamNeutral
         }
     }
     return [lock, type].compactMap { $0 }

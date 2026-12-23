@@ -119,8 +119,10 @@ public final class PartMenuActions: @unchecked Sendable {
     public let editProcessSettings: () -> Void
     public let copyProcessSettings: () -> Void
     public let pasteProcessSettings: () -> Void
-    /// ObjectList::set_volume_type()
+    /// ObjectList::set_volume_type() of "Change type": a Precise Seam modifier keeps its subtype for "Precise Seam".
     public let changeType: (VolumeType) -> Void
+    /// ObjectList::set_volume_type(type, false) of the "Precise Seam Type" submenu: the subtype as picked.
+    public let setPreciseSeamType: (VolumeType) -> Void
     /// Plater::reload_from_disk() of the volume.
     public let reloadFromDisk: () -> Void
     /// Opens the file to replace the volume's mesh with (Plater::replace_with_stl).
@@ -147,6 +149,7 @@ public final class PartMenuActions: @unchecked Sendable {
         copyProcessSettings: @escaping () -> Void,
         pasteProcessSettings: @escaping () -> Void,
         changeType: @escaping (VolumeType) -> Void,
+        setPreciseSeamType: @escaping (VolumeType) -> Void,
         reloadFromDisk: @escaping () -> Void,
         replace: @escaping () -> Void,
         setFilament: @escaping (Int) -> Void,
@@ -168,6 +171,7 @@ public final class PartMenuActions: @unchecked Sendable {
         self.copyProcessSettings = copyProcessSettings
         self.pasteProcessSettings = pasteProcessSettings
         self.changeType = changeType
+        self.setPreciseSeamType = setPreciseSeamType
         self.reloadFromDisk = reloadFromDisk
         self.replace = replace
         self.setFilament = setFilament
@@ -210,7 +214,7 @@ public struct PartMenuItems: OrcaMenuComponent {
         // ObjectList::del_subobject_item(), the object's own mesh too.
         OrcaMenuItem(CoreUIStrings.objectMenuDelete, onClick: actions.delete, enabled: enabled)
         // MenuFactory::create_bbl_part_menu(), with the items the app has.
-        OrcaMenuItem(catalog.translate("Fix model"), onClick: { actions.edit(.fix) }, enabled: enabled)
+        OrcaMenuItem(catalog.translate("Fix Model"), onClick: { actions.edit(.fix) }, enabled: enabled)
         OrcaMenuItem(catalog.translate("Simplify Model"), onClick: actions.simplify, enabled: state.canSimplify)
         // Plater::can_smooth_mesh() goes by the object's meshes.
         if embossed == nil { SmoothMeshItem(enabled: state.canSmooth, onClick: { actions.edit(.smoothMesh) }, catalog: catalog) }
@@ -223,8 +227,8 @@ public struct PartMenuItems: OrcaMenuComponent {
         if embossed == nil {
             OrcaSubmenu(catalog.translate("Split"), enabled: false) {
                 // ObjectList::is_splittable(true) refuses a volume.
-                OrcaMenuItem(catalog.translate("To objects"), onClick: {}, enabled: false)
-                OrcaMenuItem(catalog.translate("To parts"), onClick: { actions.edit(.splitToParts) }, enabled: state.canSplitToParts)
+                OrcaMenuItem(catalog.translate("To Objects"), onClick: {}, enabled: false)
+                OrcaMenuItem(catalog.translate("To Parts"), onClick: { actions.edit(.splitToParts) }, enabled: state.canSplitToParts)
             }
         }
         // MenuFactory::part_menu() appends the conversions of the volume.
@@ -238,17 +242,21 @@ public struct PartMenuItems: OrcaMenuComponent {
             catalog: catalog
         )
         // append_menu_item_change_type(): the kinds of volume, the volume's checked;
-        // a text or an SVG is no support blocker or enforcer.
-        OrcaSubmenu(catalog.translate("Change type"), enabled: enabled) {
+        // a text or an SVG is no support blocker or enforcer, nor a Precise Seam modifier.
+        OrcaSubmenu(catalog.translate("Change Type"), enabled: enabled) {
             for (type, label) in volumeTypes {
-                let support = type == .supportBlocker || type == .supportEnforcer
                 OrcaMenuCheckItem(
                     catalog.translate(label),
-                    checked: state.type == type,
+                    checked: changeTypeChecked(type, [state.type]),
                     onClick: { actions.changeType(type) },
-                    enabled: enabled && !(support && embossed != nil)
+                    enabled: enabled && !(refusedByEmboss(type) && embossed != nil)
                 )
             }
+        }
+        // MenuFactory::part_menu() appends append_menu_item_precise_seam_submenu(),
+        // which stands right after "Change Type" for a Precise Seam modifier.
+        if state.type.isPreciseSeam {
+            PreciseSeamTypeSubmenu(types: [state.type], enabled: enabled, onPick: { type in actions.setPreciseSeamType(type) }, catalog: catalog)
         }
         // append_menu_item_reload_from_disk(): Plater::can_reload_from_disk() of the volume, which
         // text_part_menu() and svg_part_menu() do not offer.
@@ -280,11 +288,54 @@ public struct PartMenuItems: OrcaMenuComponent {
     }
 }
 
-/// The types "Change type" offers, with their texts (MenuFactory::append_menu_item_change_type).
-private let volumeTypes: [(VolumeType, String)] = [
+/// The types "Change type" offers, with their texts (MenuFactory::append_menu_item_change_type);
+/// its single "Precise Seam" entry is a Seam Center, which a Precise Seam modifier
+/// changed to it does not take (set_volume_type()'s preserve_ps_subtype).
+internal let volumeTypes: [(VolumeType, String)] = [
     (.part, "Part"),
     (.negative, "Negative Part"),
     (.modifier, "Modifier"),
     (.supportBlocker, "Support Blocker"),
     (.supportEnforcer, "Support Enforcer"),
+    (.preciseSeamCenter, "Precise Seam"),
 ]
+
+/// append_menu_item_change_type()'s check mark: a type some selected volume has;
+/// "Precise Seam" stands for all six subtypes, so any of them checks it.
+internal func changeTypeChecked(_ type: VolumeType, _ selected: Set<VolumeType>) -> Bool {
+    type == .preciseSeamCenter ? selected.contains { $0.isPreciseSeam } : selected.contains(type)
+}
+
+/// A type no text or SVG takes (append_menu_item_change_type() turns it off): a support blocker or enforcer, or a Precise Seam modifier.
+internal func refusedByEmboss(_ type: VolumeType) -> Bool {
+    type == .supportBlocker || type == .supportEnforcer || type.isPreciseSeam
+}
+
+/// The subtypes of append_menu_item_precise_seam_submenu() (PS_TYPES), in its
+/// order, with their texts, which also name the modes in the slicing warnings.
+internal let preciseSeamTypes: [(VolumeType, String)] = [
+    (.preciseSeamCenter, "Seam Center"),
+    (.preciseSeamLeft, "Seam Left"),
+    (.preciseSeamRight, "Seam Right"),
+    (.preciseSeamEnforced, "Seam Enforced"),
+    (.preciseSeamBlocked, "Seam Blocked"),
+    (.preciseSeamNeutral, "Seam Neutral"),
+]
+
+/// MenuFactory::append_menu_item_precise_seam_submenu(), which a selection of
+/// Precise Seam modifiers alone has: every subtype, each checked while a
+/// selected volume has it, and the one picked goes to all of them.
+internal struct PreciseSeamTypeSubmenu: OrcaMenuComponent {
+    let types: Set<VolumeType>
+    let enabled: Bool
+    let onPick: (VolumeType) -> Void
+    let catalog: OrcaCatalog
+
+    @OrcaMenuBuilder var elements: [OrcaMenuElement] {
+        OrcaSubmenu(catalog.translate("Precise Seam Type"), enabled: enabled) {
+            for (type, label) in preciseSeamTypes {
+                OrcaMenuCheckItem(catalog.translate(label), checked: types.contains(type), onClick: { onPick(type) }, enabled: enabled)
+            }
+        }
+    }
+}

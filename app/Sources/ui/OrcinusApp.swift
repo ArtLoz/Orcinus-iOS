@@ -31,9 +31,15 @@ final class AppShellViewModel {
     private let projectBackup: ProjectBackupUseCase
     private let openFilesUseCase: OpenFilesUseCase
     private let reloadFromDisk: ReloadFromDiskUseCase
-    /// ObjColorDialog's panel and answer.
-    let objColorPrompt: ObjColorPrompt
+    /// TextureImportDialog's controls and answer.
+    let texturePrompt: TextureImportPrompt
+    /// PrimitiveSizeDialog's question and answer.
+    let primitiveSizePrompt: PrimitiveSizePrompt
     private let profileUpdates: ProfileUpdatesUseCase
+    /// The IDEX/IQEX parallel mode warning before the slice button slices, and its answer.
+    let imexSliceWarnings: ImexSliceWarnings?
+    /// The folder of an OBJ file's MTL files and textures, which its load waits for.
+    private let objCompanions: ObjCompanionsPrompt?
     @ObservationIgnored private let viewModelScope = AppScope()
 
     /// The plate, which the shell waits on (the profiles, before the files handed over load).
@@ -49,6 +55,12 @@ final class AppShellViewModel {
 
     /// FileArchiveDialog over an archive whose files wait to be picked; null while none does.
     private(set) var archivePreview: ArchivePreview?
+
+    /// PrimitiveSizeDialog's question; null while none waits.
+    private(set) var primitiveSize: PrimitiveSizeQuestion?
+
+    /// The parallel mode warning a slice waits on; null while none does.
+    private(set) var imexWarning: ImexSliceWarning?
 
     init(
         observePlate: ObservePlateUseCase,
@@ -66,8 +78,11 @@ final class AppShellViewModel {
         defaultPage: AsyncStream<String?>,
         openFiles: OpenFilesUseCase,
         reloadFromDisk: ReloadFromDiskUseCase,
-        objColorPrompt: ObjColorPrompt,
-        profileUpdates: ProfileUpdatesUseCase
+        texturePrompt: TextureImportPrompt,
+        primitiveSizePrompt: PrimitiveSizePrompt,
+        profileUpdates: ProfileUpdatesUseCase,
+        imexSliceWarnings: ImexSliceWarnings? = nil,
+        objCompanions: ObjCompanionsPrompt? = nil
     ) {
         self.sliceAction = sliceAction
         self.setSliceMode = setSliceMode
@@ -81,8 +96,11 @@ final class AppShellViewModel {
         self.projectBackup = projectBackup
         self.openFilesUseCase = openFiles
         self.reloadFromDisk = reloadFromDisk
-        self.objColorPrompt = objColorPrompt
+        self.texturePrompt = texturePrompt
+        self.primitiveSizePrompt = primitiveSizePrompt
         self.profileUpdates = profileUpdates
+        self.imexSliceWarnings = imexSliceWarnings
+        self.objCompanions = objCompanions
         plateFlow = observePlate()
         plate = ShellPlate(plateFlow.value)
         archivePreview = openFiles.preview.value
@@ -93,6 +111,14 @@ final class AppShellViewModel {
         }
         viewModelScope.launch { @MainActor [weak self, preview = openFiles.preview] in
             for await next in preview.values() { self?.archivePreview = next }
+        }
+        viewModelScope.launch { @MainActor [weak self, question = primitiveSizePrompt.question] in
+            for await next in question.values() { self?.primitiveSize = next }
+        }
+        if let question = imexSliceWarnings?.question {
+            viewModelScope.launch { @MainActor [weak self] in
+                for await next in question.values() { self?.imexWarning = next }
+            }
         }
         viewModelScope.launch { @MainActor [weak self] in
             for await next in defaultPage { self?.defaultPage = next }
@@ -139,7 +165,7 @@ final class AppShellViewModel {
 
     func answerPresetChanges(_ answer: PresetChangesAnswer?, _ remember: Bool) { projectLifecycle.answerPresetChanges(answer, remember: remember) }
 
-    /// "Previous unsaved project detected, do you want to restore it?"
+    /// "Previously unsaved items have been detected. Do you want to restore them?"
     func answerRestore(_ yes: Bool) { projectBackup.answerRestore(yes) }
 
     func checkPresetName(_ kind: PresetKind, _ name: String) async -> PresetNameOutcome { await presetNames(kind, name) }
@@ -152,7 +178,10 @@ final class AppShellViewModel {
     /// "Reload from disk": the file the user picked for one the app can no longer read; null for Cancel.
     func reloadPick(_ document: ExternalDocumentReference?) { reloadFromDisk.pick(document) }
 
-    /// "Do you want to replace it ?" of "Reload from disk".
+    /// The folder the user picked for an OBJ file's MTL files and textures; null loads it without them.
+    func answerObjFolder(_ folder: ExternalDocumentReference?) { objCompanions?.answer(folder) }
+
+    /// "Do you want to replace it?" of "Reload from disk".
     func reloadReplace(_ yes: Bool) { reloadFromDisk.replace(yes) }
 
     /// MsgUpdateConfig's OK, which installs the configuration packages, or Cancel.
@@ -175,7 +204,8 @@ struct ShellPlate: Equatable, Sendable {
     var projectPrompt: ProjectPrompt?
     var reloadPrompt: ReloadPrompt?
     var stepMesh: StepMeshQuestion?
-    var objColor: ObjColorDialogState?
+    var textureImport: TextureImportDialogState?
+    var objFolder: ObjFolderQuestion?
     var profileUpdates: ProfileUpdatesNotice?
     var slicingJob: SliceJobId?
     var resultJob: SliceJobId?
@@ -195,7 +225,8 @@ struct ShellPlate: Equatable, Sendable {
         projectPrompt = plate.projectPrompt
         reloadPrompt = plate.reloadPrompt
         stepMesh = plate.stepMesh
-        objColor = plate.objColor
+        textureImport = plate.textureImport
+        objFolder = plate.objFolder
         profileUpdates = plate.profileUpdates
         slicingJob = plate.slicing?.jobId
         resultJob = plate.result?.jobId
@@ -266,8 +297,11 @@ struct OrcinusApp: View {
             defaultPage: container.defaultPage,
             openFiles: container.openFiles,
             reloadFromDisk: container.reloadFromDisk,
-            objColorPrompt: container.objColorPrompt,
-            profileUpdates: container.profileUpdates
+            texturePrompt: container.texturePrompt,
+            primitiveSizePrompt: container.primitiveSizePrompt,
+            profileUpdates: container.profileUpdates,
+            imexSliceWarnings: container.imexSliceWarnings,
+            objCompanions: container.objCompanions
         ))
     }
 

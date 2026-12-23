@@ -63,10 +63,10 @@ final class ShellUITests: XCTestCase {
         app.launch()
         // The sidebar docks in an expanded window, from 840 points: a phone and
         // an 11-inch iPad are that wide on their sides.
+        app.ready()
         if app.windows.firstMatch.frame.width < 840 {
             XCUIDevice.shared.orientation = .landscapeLeft
         }
-        app.ready()
         XCTAssertTrue(app.buttons["Collapse sidebar"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Printer"].waitForExistence(timeout: 10))
         snapshot("shell-wide")
@@ -83,7 +83,7 @@ final class ShellUITests: XCTestCase {
     private func snapshot(_ name: String) {
         // The sidebar and the tabs animate; the screenshot waits for them to settle.
         Thread.sleep(forTimeInterval: 0.5)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

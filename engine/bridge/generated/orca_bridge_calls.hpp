@@ -17,28 +17,41 @@ namespace orcinus::bridge {
 
 // The specialisations Swift names.
 using Array3_double = std::array<double, 3>;
+using Map_PresetKind_Vector_string = std::map<orca::PresetKind, std::vector<std::string>>;
 using Map_string_ConfigOverwriteAnswer = std::map<std::string, orca::ConfigOverwriteAnswer>;
+using Optional_Map_PresetKind_Vector_string = std::optional<std::map<orca::PresetKind, std::vector<std::string>>>;
 using Optional_double = std::optional<double>;
 using Optional_int = std::optional<int>;
 using Pair_int32_int32 = std::pair<std::int32_t, std::int32_t>;
 using Pair_string_bool = std::pair<std::string, bool>;
+using Vector_ColorDecomposeResult = std::vector<orca::ColorDecomposeResult>;
 using Vector_ConfigExportEntry = std::vector<orca::ConfigExportEntry>;
 using Vector_CustomFilament = std::vector<orca::CustomFilament>;
 using Vector_CutConnectorData = std::vector<orca::CutConnectorData>;
 using Vector_CutPlane_PreviewPart = std::vector<orca::CutPlane::PreviewPart>;
+using Vector_DecomposeComponent = std::vector<orca::DecomposeComponent>;
+using Vector_DecomposeMissingComponent = std::vector<orca::DecomposeMissingComponent>;
 using Vector_DirtyPreset = std::vector<orca::DirtyPreset>;
+using Vector_ExtruderCard = std::vector<orca::ExtruderCard>;
+using Vector_ExtruderCopy = std::vector<orca::ExtruderCopy>;
+using Vector_ExtruderSyncCell = std::vector<orca::ExtruderSyncCell>;
+using Vector_ExtruderSyncRow = std::vector<orca::ExtruderSyncRow>;
+using Vector_FilamentColorCode = std::vector<orca::FilamentColorCode>;
 using Vector_FilamentPresetChoice = std::vector<orca::FilamentPresetChoice>;
 using Vector_FilamentUsage = std::vector<orca::FilamentUsage>;
 using Vector_FlatteningPlane = std::vector<orca::FlatteningPlane>;
 using Vector_FontFace = std::vector<orca::FontFace>;
 using Vector_GcodePlaceholder = std::vector<orca::GcodePlaceholder>;
+using Vector_GradientPoint = std::vector<orca::GradientPoint>;
 using Vector_ImportedObject = std::vector<orca::ImportedObject>;
 using Vector_ImportedPart = std::vector<orca::ImportedPart>;
 using Vector_LayerGcode = std::vector<orca::LayerGcode>;
 using Vector_LayerRange = std::vector<orca::LayerRange>;
+using Vector_MixedFilament = std::vector<orca::MixedFilament>;
+using Vector_MixedFilamentRecommendation = std::vector<orca::MixedFilamentRecommendation>;
+using Vector_MixedFilamentSlot = std::vector<orca::MixedFilamentSlot>;
 using Vector_ModelInspection = std::vector<orca::ModelInspection>;
 using Vector_ModelSettings = std::vector<orca::ModelSettings>;
-using Vector_ObjColorChoice = std::vector<orca::ObjColorChoice>;
 using Vector_ObjectPart = std::vector<orca::ObjectPart>;
 using Vector_ObjectPlacement = std::vector<orca::ObjectPlacement>;
 using Vector_Pair_int32_int32 = std::vector<std::pair<std::int32_t, std::int32_t>>;
@@ -48,6 +61,7 @@ using Vector_PlateObjectInspection = std::vector<orca::PlateObjectInspection>;
 using Vector_PresetBundleEntry = std::vector<orca::PresetBundleEntry>;
 using Vector_PresetChange = std::vector<orca::PresetChange>;
 using Vector_PresetChangeAction = std::vector<orca::PresetChangeAction>;
+using Vector_PresetChangeAnswer = std::vector<orca::PresetChangeAnswer>;
 using Vector_PresetItem = std::vector<orca::PresetItem>;
 using Vector_PresetKindComparison = std::vector<orca::PresetKindComparison>;
 using Vector_ProfileUpdate = std::vector<orca::ProfileUpdate>;
@@ -63,26 +77,38 @@ using Vector_SettingsPage = std::vector<orca::SettingsPage>;
 using Vector_SetupFilament = std::vector<orca::SetupFilament>;
 using Vector_SetupPrinterModel = std::vector<orca::SetupPrinterModel>;
 using Vector_SliceNotice = std::vector<orca::SliceNotice>;
+using Vector_StandardRecipe = std::vector<orca::StandardRecipe>;
 using Vector_StepMeshChoice = std::vector<orca::StepMeshChoice>;
 using Vector_SvgWarning = std::vector<orca::SvgWarning>;
 using Vector_TextStyle = std::vector<orca::TextStyle>;
+using Vector_TextureFilamentEntry = std::vector<orca::TextureFilamentEntry>;
+using Vector_TextureImportChoice = std::vector<orca::TextureImportChoice>;
+using Vector_TextureLayerState = std::vector<orca::TextureLayerState>;
+using Vector_TextureLibraryEntry = std::vector<orca::TextureLibraryEntry>;
 using Vector_ThumbnailImage = std::vector<orca::ThumbnailImage>;
 using Vector_UiText = std::vector<orca::UiText>;
 using Vector_ValidationMessage = std::vector<orca::ValidationMessage>;
 using Vector_Vector_double = std::vector<std::vector<double>>;
+using Vector_Vector_int = std::vector<std::vector<int>>;
+using Vector_Vector_string = std::vector<std::vector<std::string>>;
 using Vector_bool = std::vector<bool>;
 using Vector_double = std::vector<double>;
 using Vector_float = std::vector<float>;
 using Vector_int = std::vector<int>;
 using Vector_int32 = std::vector<std::int32_t>;
+using Vector_int64 = std::vector<std::int64_t>;
 using Vector_size = std::vector<std::size_t>;
 using Vector_string = std::vector<std::string>;
 
 // What Swift cannot build or read itself, and the C functions callbacks arrive through.
+using Function_bool_function = bool (*)(void* context);
+using Function_void_int_function = void (*)(void* context, int arg0);
 using LoadProgressFn_function = bool (*)(void* context, int arg0, const char* arg1);
 using PlateJobProgressFn_function = void (*)(void* context, orca::PlateJob arg0, int arg1, const char* arg2);
 using ProgressCallback_function = void (*)(void* context, int arg0, const char* arg1);
+inline void insert_Map_PresetKind_Vector_string(std::map<orca::PresetKind, std::vector<std::string>>& map, orca::PresetKind key, std::vector<std::string> value) { map[key] = value; }
 inline void insert_Map_string_ConfigOverwriteAnswer(std::map<std::string, orca::ConfigOverwriteAnswer>& map, std::string key, orca::ConfigOverwriteAnswer value) { map[key] = value; }
+inline std::optional<std::map<orca::PresetKind, std::vector<std::string>>> make_Optional_Map_PresetKind_Vector_string(std::map<orca::PresetKind, std::vector<std::string>> value) { return value; }
 inline std::optional<double> make_Optional_double(double value) { return value; }
 inline std::optional<int> make_Optional_int(int value) { return value; }
 inline std::pair<std::int32_t, std::int32_t> make_Pair_int32_int32(std::int32_t first, std::int32_t second) { return {first, second}; }
@@ -106,6 +132,11 @@ struct Outcome_BedShapeState {
     bool failed{false};
     std::string error;
 };
+struct Outcome_BeltPurgeTowers {
+    orca::BeltPurgeTowers value{};
+    bool failed{false};
+    std::string error;
+};
 struct Outcome_BrimEarHit {
     orca::BrimEarHit value{};
     bool failed{false};
@@ -118,6 +149,11 @@ struct Outcome_BrimEars {
 };
 struct Outcome_CalibrationPrinter {
     orca::CalibrationPrinter value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_ColorDecomposition {
+    orca::ColorDecomposition value{};
     bool failed{false};
     std::string error;
 };
@@ -173,6 +209,16 @@ struct Outcome_EmbossVolume {
 };
 struct Outcome_EngineInitialization {
     orca::EngineInitialization value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_ExtruderSync {
+    orca::ExtruderSync value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_FilamentColorCodes {
+    orca::FilamentColorCodes value{};
     bool failed{false};
     std::string error;
 };
@@ -241,8 +287,18 @@ struct Outcome_MeshExport {
     bool failed{false};
     std::string error;
 };
+struct Outcome_MixedFilamentPreview {
+    orca::MixedFilamentPreview value{};
+    bool failed{false};
+    std::string error;
+};
 struct Outcome_ModelInspection {
     orca::ModelInspection value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_ObjectMasses {
+    orca::ObjectMasses value{};
     bool failed{false};
     std::string error;
 };
@@ -371,6 +427,26 @@ struct Outcome_TextStyles {
     bool failed{false};
     std::string error;
 };
+struct Outcome_TextureDisplacementPreview {
+    orca::TextureDisplacementPreview value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_TextureDisplacementState {
+    orca::TextureDisplacementState value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_TextureLibraryEntry {
+    orca::TextureLibraryEntry value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_TexturePainting {
+    orca::TexturePainting value{};
+    bool failed{false};
+    std::string error;
+};
 struct Outcome_ThumbnailSizes {
     orca::ThumbnailSizes value{};
     bool failed{false};
@@ -386,8 +462,23 @@ struct Outcome_Vector_ProfileUpdate {
     bool failed{false};
     std::string error;
 };
+struct Outcome_Vector_StandardRecipe {
+    std::vector<orca::StandardRecipe> value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_Vector_TextureLibraryEntry {
+    std::vector<orca::TextureLibraryEntry> value{};
+    bool failed{false};
+    std::string error;
+};
 struct Outcome_Vector_UiText {
     std::vector<orca::UiText> value{};
+    bool failed{false};
+    std::string error;
+};
+struct Outcome_Vector_Vector_string {
+    std::vector<std::vector<std::string>> value{};
     bool failed{false};
     std::string error;
 };
@@ -451,17 +542,19 @@ Outcome_void select_plate(int index, int count);
 Outcome_ThumbnailSizes thumbnail_sizes(const orca::ProfileSelection& profiles);
 Outcome_void set_translations(const std::string& po);
 Outcome_double overhang_normal_z(const orca::ProfileSelection& profiles);
+Outcome_ObjectMasses describe_object_masses(const std::vector<orca::PlateObject>& objects, const orca::ProfileSelection& profiles);
 Outcome_PlateDescription describe_plate(const orca::ProfileSelection& profiles, const std::string& output_dir);
 Outcome_FlatteningPlanes describe_flattening_planes(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::vector<double>& placement);
 Outcome_VolumeDescription describe_volume(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::vector<double>& placement, std::size_t volume_index);
 Outcome_ModelInspection inspect_model(const std::string& model_path, const orca::ProfileSelection& profiles, const std::string& mesh_path, const std::vector<orca::PlateObject>& plate);
 Outcome_ModelInspection place_model(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::vector<double>& previous_placement, const std::vector<double>& placement, bool auto_drop, orca::Manipulation manipulation, const std::array<double, 3>& face_normal);
 Outcome_InstancePlacement place_instance(const orca::PlateObject& object, std::size_t instance, const orca::ProfileSelection& profiles, const std::vector<double>& previous_placement, const std::vector<double>& placement, bool auto_drop, orca::Manipulation manipulation, const std::array<double, 3>& face_normal);
-Outcome_ModelInspection add_object_part(const orca::PlateObject& object, const std::string& shape, orca::VolumeType type, const orca::ProfileSelection& profiles, const std::string& mesh_path);
+Outcome_ModelInspection add_object_part(const orca::PlateObject& object, const std::string& shape, orca::VolumeType type, const orca::ProfileSelection& profiles, const std::string& mesh_path, const std::vector<double>& shape_size);
 Outcome_PlateInspection place_objects(const std::vector<orca::PlateObject>& plate, const std::vector<bool>& selected, const orca::ProfileSelection& profiles, orca::PlateManipulation manipulation, const orca::ArrangeSettings& arrange_settings, int selected_instance, const std::vector<bool>& locked_plates, const std::vector<orca::ModelSettings>& plate_settings, PlateJobProgressFn_function progress, void* progress_context, std::int64_t job);
 Outcome_void cancel_placement(std::int64_t job);
 Outcome_WipeTowerState describe_wipe_tower(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings);
 Outcome_PlateValidation validate_plate(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings);
+Outcome_Vector_Vector_string imex_pre_slice_warnings(const std::vector<orca::PlateObject>& objects, const orca::ProfileSelection& profiles, const std::vector<orca::ModelSettings>& plate_settings, const std::vector<int>& plates);
 Outcome_FlushVolumes describe_flush_volumes(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings);
 Outcome_FlushVolumesUpdate update_flush_volumes(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings, orca::FlushVolumesChange change, std::int64_t index);
 Outcome_PaintingState begin_painting(const orca::PlateObject& object, orca::PaintKind kind, const orca::ProfileSelection& profiles, const std::string& mesh_prefix, const orca::PaintPlacement& placement);
@@ -476,24 +569,34 @@ Outcome_PaintingState fill_gaps(const std::string& mesh_prefix);
 Outcome_PaintingState end_painting();
 Outcome_PaintingState painted_colors(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::string& mesh_prefix);
 Outcome_PaintingState renumber_painted_filaments(const orca::PlateObject& object, int filament_count, int deleted_filament, int replace_filament, const orca::ProfileSelection& profiles, const std::string& output_prefix);
+Outcome_PaintingState shift_painted_filaments(const orca::PlateObject& object, int first_filament, const orca::ProfileSelection& profiles, const std::string& output_prefix);
 Outcome_PresetState describe_presets();
+Outcome_PresetState select_nozzle_volume_type(int extruder, int volume_type);
+Outcome_PresetState set_extruder_ams_count(int extruder, int ams4, int ams1);
 Outcome_PresetState select_bed_type(const std::string& value);
+Outcome_PresetState select_preset(orca::PresetChoice choice, const std::string& value, const std::vector<orca::PresetChangeAnswer>& answers);
 Outcome_PresetState select_preset(orca::PresetChoice choice, const std::string& value, const std::vector<orca::PresetChangeAction>& answers);
 Outcome_PresetState select_preset(orca::PresetChoice choice, const std::string& value, orca::PresetChangeAction action);
 Outcome_DirtyPresets dirty_presets();
 Outcome_PresetState discard_preset_changes();
-Outcome_PresetState reset_project_presets();
+Outcome_PresetState reset_project_presets(const std::optional<std::map<orca::PresetKind, std::vector<std::string>>>& kept);
 Outcome_void update_saved_presets();
-Outcome_PresetState add_filament(const std::string& color);
+Outcome_FilamentColorCodes filament_color_codes(std::int64_t filament_index);
+Outcome_PresetState add_filament(const std::string& color, const std::string& preset_name);
 Outcome_PresetState remove_filament(std::int64_t index);
+Outcome_PresetState add_mixed_filament(const orca::MixedFilament& mix);
+Outcome_PresetState edit_mixed_filament(std::int64_t slot, const orca::MixedFilament& mix);
+Outcome_MixedFilamentPreview preview_mixed_filament(const orca::MixedFilament& mix);
+Outcome_ColorDecomposition decompose_color(std::int64_t slot, const std::string& target, const std::string& preferred_type);
+Outcome_Vector_StandardRecipe standard_recipes(const std::vector<std::string>& colors, orca::ColorDecomposeMode mode);
 Outcome_PresetState select_filament(std::int64_t index, const std::string& name, orca::PresetChangeAction action);
-Outcome_PresetState set_filament_color(std::int64_t index, const std::string& color);
+Outcome_PresetState set_filament_color(std::int64_t index, const std::vector<std::string>& colors, bool gradient);
 Outcome_void finish_filament_edit();
 Outcome_Vector_string filament_temperature_warning();
 Outcome_void suppress_filament_temperature_warning(const std::string& preset);
 Outcome_SetupPrinters describe_setup_printers();
 Outcome_SetupFilaments describe_setup_filaments(const std::vector<std::string>& models);
-Outcome_PresetState apply_setup(const std::vector<std::string>& models, const std::vector<std::string>& filaments, bool keep_changes);
+Outcome_PresetState apply_setup(const std::vector<std::string>& models, const std::vector<std::string>& filaments, bool keep_changes, const std::map<orca::PresetKind, std::vector<std::string>>& unselected);
 Outcome_bool setup_changes_installation(const std::vector<std::string>& models, const std::vector<std::string>& filaments);
 Outcome_PresetState apply_default_setup();
 Outcome_ProfileUpdateRequest profile_update_request(bool startup);
@@ -506,8 +609,17 @@ Outcome_ProfilesOverview profiles_overview();
 Outcome_bool clean_system_profiles();
 Outcome_void remove_cleaned_system_profiles(const std::string& data_dir);
 Outcome_SettingDefinitions describe_setting_definitions(orca::PresetKind kind);
-Outcome_Vector_string obj_color_clusters(const std::string& path, int cluster_number);
-Outcome_void release_obj_colors();
+Outcome_TextureDisplacementState texture_displacement_state(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::string& output_prefix);
+Outcome_TextureDisplacementState edit_texture_displacement(const orca::PlateObject& object, const orca::TextureLayerEdit& edit, const orca::ProfileSelection& profiles, const std::string& output_prefix);
+Outcome_TextureDisplacementPreview preview_texture_displacement(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context, const orca::TextureJob& job);
+Outcome_ImportedModels bake_texture_displacement(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const orca::ProfileSelection& profiles, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context, const orca::TextureJob& job);
+Outcome_void cancel_texture_displacement();
+Outcome_Vector_TextureLibraryEntry texture_library();
+Outcome_TextureLibraryEntry import_texture_to_library(const std::string& source, const std::string& name, std::string& error);
+Outcome_bool remove_user_texture(const std::string& path, std::string& error);
+Outcome_TexturePainting texture_painting(const std::string& path, const orca::TexturePaintingRequest& request, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context);
+Outcome_void cancel_texture_painting();
+Outcome_void release_textures();
 Outcome_int64 step_triangle_count(const std::string& path, double linear_deflection, double angle_deflection);
 Outcome_void stop_step_triangle_count();
 Outcome_void release_step_file();
@@ -520,6 +632,7 @@ Outcome_ImportedModels edit_objects(const std::vector<orca::PlateObject>& plate,
 Outcome_CutObject begin_cut(const orca::PlateObject& object, int instance, const orca::ProfileSelection& profiles);
 Outcome_AssemblySection painting_section(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::vector<double>& placement, const std::vector<double>& plane, const std::string& mesh_path);
 Outcome_AssemblySection assembly_section(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const std::vector<double>& plane, double explosion_ratio, const std::string& mesh_path);
+Outcome_AssemblySection section_view_cut(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const std::vector<double>& plane, const std::string& mesh_path);
 Outcome_CutPlane describe_cut_plane(const std::vector<double>& plane, const std::vector<orca::CutConnectorData>& connectors, double snap_space, double snap_bulge, bool dovetail, const orca::CutGroove& groove, bool preview, const std::string& mesh_prefix, const std::vector<double>& parts_plane, const std::vector<int>& parts);
 Outcome_CutParts select_cut_part(const std::vector<double>& parts_plane, const std::vector<int>& selected, const std::array<double, 3>& origin, const std::array<double, 3>& direction, const std::string& mesh_prefix);
 Outcome_void end_cut();
@@ -539,7 +652,7 @@ Outcome_MeasureEdit assemble_measure(const std::vector<orca::PlateObject>& plate
 Outcome_void end_measure();
 Outcome_BrimEars begin_brim_ears(const std::vector<orca::PlateObject>& plate, int index, int instance, const orca::ProfileSelection& profiles);
 Outcome_BrimEarHit hit_brim_ears(const std::vector<double>& origin, const std::vector<double>& direction, const std::vector<double>& clipping_plane);
-Outcome_Vector_double generate_brim_ears(const std::vector<double>& points, double max_angle, double detection_radius, double head_diameter);
+Outcome_Vector_double generate_brim_ears(const std::vector<double>& points, double max_angle, double detection_radius, double head_radius);
 Outcome_Vector_int check_brim_ears(const std::vector<double>& points);
 Outcome_void end_brim_ears();
 Outcome_Vector_FontFace describe_fonts(const std::vector<std::string>& paths);
@@ -565,12 +678,12 @@ Outcome_ImportedModels load_volume(const std::vector<orca::PlateObject>& plate, 
 Outcome_ImportedModels place_volume(const std::vector<orca::PlateObject>& plate, std::size_t object_index, std::size_t volume_index, const std::vector<double>& matrix, orca::Manipulation manipulation, const orca::ProfileSelection& profiles, const std::string& output_prefix, bool in_assembly);
 Outcome_ImportedModels mesh_boolean(const std::vector<orca::PlateObject>& plate, std::size_t object_index, int source, int tool, orca::MeshBooleanOperation operation, bool delete_input, const orca::ProfileSelection& profiles, const std::string& output_prefix);
 Outcome_ImportedModels move_volume(const std::vector<orca::PlateObject>& plate, std::size_t object_index, int from, int to, const orca::ProfileSelection& profiles, const std::string& output_prefix);
-Outcome_ImportedModels reload_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const std::vector<int>& volume_indices, const std::string& source_path, const orca::ProfileSelection& profiles, const std::string& output_prefix, const orca::ObjColorChoice& obj_color);
-Outcome_ImportedModels add_primitive(const std::vector<orca::PlateObject>& plate, const std::string& shape, const std::string& name, const orca::ProfileSelection& profiles, const std::string& output_prefix);
+Outcome_ImportedModels reload_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const std::vector<int>& volume_indices, const std::string& source_path, const orca::ProfileSelection& profiles, const std::string& output_prefix);
+Outcome_ImportedModels add_primitive(const std::vector<orca::PlateObject>& plate, const std::string& shape, const std::string& name, const orca::ProfileSelection& profiles, const std::string& output_prefix, const std::vector<double>& size);
+Outcome_BeltPurgeTowers ensure_belt_purge_tower(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings, const std::vector<std::int64_t>& signatures, const std::string& output_prefix);
 Outcome_ImportedModels paste_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, std::size_t instance, const orca::PlateObject& source, const std::vector<int>& volumes, bool same_input_file, const orca::ProfileSelection& profiles, const std::string& output_prefix);
-Outcome_ImportedModels import_model(const std::string& source_path, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const orca::StepMeshChoice& step_mesh, const orca::ObjColorChoice& obj_color);
-Outcome_ImportedModels import_models(const std::vector<std::string>& source_paths, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const std::vector<orca::StepMeshChoice>& step_meshes, bool ask_multi, const std::vector<orca::ObjColorChoice>& obj_colors, LoadProgressFn_function progress, void* progress_context);
-Outcome_ImportedModels obj_color_preview(const std::string& path, const orca::ObjColorChoice& choice, const std::string& output_prefix);
+Outcome_ImportedModels import_model(const std::string& source_path, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const orca::StepMeshChoice& step_mesh, const orca::TextureImportChoice& texture);
+Outcome_ImportedModels import_models(const std::vector<std::string>& source_paths, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const std::vector<orca::StepMeshChoice>& step_meshes, bool ask_multi, const std::vector<orca::TextureImportChoice>& textures, LoadProgressFn_function progress, void* progress_context);
 Outcome_PresetSettings describe_settings(orca::PresetKind kind, const std::string& page, const std::vector<std::pair<std::string, bool>>& answers, const orca::ModelSettingsRequest& model);
 Outcome_PresetSettings change_setting(orca::PresetKind kind, const std::string& page, const std::string& id, const std::string& text, const std::vector<std::pair<std::string, bool>>& answers, const orca::ModelSettingsRequest& model);
 Outcome_PastedSettings paste_model_settings(const orca::ModelSettings& clipboard, const orca::ModelSettings& target, bool part, const orca::ModelSettings& object);
@@ -579,6 +692,7 @@ Outcome_PresetSettings reset_settings(orca::PresetKind kind, const std::string& 
 Outcome_PresetSettings set_setting_override(orca::PresetKind kind, const std::string& page, const std::string& id, bool enabled, const std::vector<std::pair<std::string, bool>>& answers);
 Outcome_PresetSettings set_compatible_presets(orca::PresetKind kind, const std::string& page, const std::string& key, const std::vector<std::string>& presets, const std::vector<std::pair<std::string, bool>>& answers);
 Outcome_PresetSettings set_ramming_parameters(orca::PresetKind kind, const std::string& page, const std::string& parameters, const std::vector<std::pair<std::string, bool>>& answers);
+Outcome_PresetSettings set_imex_modes(orca::PresetKind kind, const std::string& page, const std::vector<std::string>& names, const std::vector<std::string>& tools, const std::vector<std::string>& gcodes, const std::vector<std::pair<std::string, bool>>& answers);
 Outcome_PresetNames compatible_preset_choices(orca::PresetKind kind, const std::string& key);
 Outcome_PrinterConnection printer_connection();
 Outcome_PresetSettings save_printer_connection(const orca::ModelSettings& settings, const std::string& name);
@@ -610,9 +724,11 @@ Outcome_BedShapeState load_bed_shape(const std::string& path);
 Outcome_Vector_double bed_preview_grid(const std::vector<double>& points);
 Outcome_PresetSettings set_settings_mode(orca::PresetKind kind, orca::SettingsMode mode, const orca::ModelSettingsRequest& model);
 Outcome_PresetSettings set_settings_variant(orca::PresetKind kind, const std::string& page, int variant, const std::vector<std::pair<std::string, bool>>& answers, const orca::ModelSettingsRequest& model);
+Outcome_ExtruderSync extruder_sync(orca::PresetKind kind, const std::string& page);
+Outcome_PresetSettings sync_extruders(orca::PresetKind kind, const std::string& page, const std::vector<orca::ExtruderCopy>& copies, const std::vector<std::pair<std::string, bool>>& answers);
 Outcome_Vector_UiText setting_tooltip(orca::PresetKind kind, const std::string& id);
 Outcome_PresetNameValidation check_preset_name(orca::PresetKind kind, const std::string& name);
-Outcome_PresetSettings save_preset(orca::PresetKind kind, const std::string& name, bool detach, bool save_to_project);
+Outcome_PresetSettings save_preset(orca::PresetKind kind, const std::string& name, bool detach, bool save_to_project, const std::vector<std::string>& unselected);
 Outcome_PresetSettings delete_preset(orca::PresetKind kind, const std::vector<std::pair<std::string, bool>>& answers);
 Outcome_AppConfigValues app_config_values(const std::vector<std::string>& keys, const std::string& section);
 Outcome_AppConfigValues set_app_config_value(const std::string& key, const std::string& value, const std::string& section);

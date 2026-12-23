@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s usa arquivos que estão ao lado dele: %2$s. O iOS deu ao aplicativo apenas o arquivo escolhido. Escolha a pasta em que ele está para carregá-los também.</string>
+</resources>

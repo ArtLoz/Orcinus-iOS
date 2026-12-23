@@ -110,6 +110,11 @@ public class OrcaGLView: UIView {
     public var contextInfo: String {
         thread.contextInfo
     }
+
+    /// A frame was asked for that is not on the layer yet.
+    var isDrawing: Bool {
+        thread.isDrawing
+    }
 }
 
 /// The GL thread: owns the EAGL context and the framebuffers, and runs the
@@ -130,6 +135,8 @@ private final class GLThread: @unchecked Sendable {
     /// onPause() asked for a pause, and the thread is paused: it finished its frame and called glFinish().
     private var pauseRequested = false
     private var paused = false
+    /// drawFrame() runs.
+    private var drawing = false
     private var info = ""
 
     // The GL thread's own.
@@ -150,6 +157,10 @@ private final class GLThread: @unchecked Sendable {
 
     var contextInfo: String {
         condition.withLock { info }
+    }
+
+    var isDrawing: Bool {
+        condition.withLock { running && !pauseRequested && (renderRequested || resizeRequested || drawing) }
     }
 
     func attach(_ layer: CAEAGLLayer) {
@@ -262,6 +273,7 @@ private final class GLThread: @unchecked Sendable {
             let layer = self.layer
             renderRequested = false
             resizeRequested = false
+            drawing = true
             condition.unlock()
             // GLSurfaceView makes its context once it has something to draw and is not paused.
             if context == nil && !makeContext() {
@@ -271,6 +283,7 @@ private final class GLThread: @unchecked Sendable {
                 makeFramebuffers(layer)
             }
             drawFrame()
+            condition.withLock { drawing = false }
         }
         if context != nil {
             if !endsPaused {
@@ -282,6 +295,7 @@ private final class GLThread: @unchecked Sendable {
         condition.withLock {
             running = false
             paused = false
+            drawing = false
             condition.broadcast()
         }
     }
@@ -316,8 +330,8 @@ private final class GLThread: @unchecked Sendable {
         guard width > 0, height > 0 else { return }
 
         // What the frame is drawn into: multisampled colour with depth and an
-        // 8-bit stencil (cast shadows and the SSAO mask need it), resolved with
-        // glBlitFramebuffer into the layer's renderbuffer.
+        // 8-bit stencil, as OpenGLManager::create_wxglcanvas() asks for one,
+        // resolved with glBlitFramebuffer into the layer's renderbuffer.
         glGenFramebuffers(1, &multisampleFramebuffer)
         glBindFramebuffer(GLenum(GL_FRAMEBUFFER), multisampleFramebuffer)
         glGenRenderbuffers(1, &multisampleColor)

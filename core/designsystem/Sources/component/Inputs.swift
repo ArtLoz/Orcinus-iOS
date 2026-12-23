@@ -22,10 +22,11 @@ public struct OrcaTextField<Trailing: View>: View {
     private let trailing: Trailing?
     private let hint: String?
     @FocusState private var focused: Bool
-    // What the field shows: `value`, and an edit until onValueChange answers it.
-    @State private var shown: String
-    // The edits sent to onValueChange and the caller's answers to them.
+    // What the field shows: `value`, and an edit until onValueChange answers it;
+    // with the edits sent to onValueChange and the caller's answers to them.
     @State private var answers: FieldAnswers
+    // Draws the field again after an edit, and once the caller has turned one down.
+    @State private var redraws = 0
     // Which of the caller's updates made this field (FieldAnswers.made()).
     private let made = FieldAnswers.made()
     @Environment(\.orcaTheme) private var theme
@@ -46,13 +47,20 @@ public struct OrcaTextField<Trailing: View>: View {
         self.textStyle = textStyle
         self.trailing = trailing()
         self.hint = hint
-        _shown = State(initialValue: value)
         _answers = State(initialValue: FieldAnswers(value))
     }
 
     public var body: some View {
         let colors = theme.colors
         let style = textStyle ?? theme.typography.body14
+        let _ = redraws
+        // The caller's update, with its answer: an edit it turned down or changed
+        // goes back to `value`, as does the field whose value the caller changed
+        // itself. It is read here and not from an onChange of `made`: SwiftUI runs
+        // an onChange once in a frame ("action tried to update multiple times per
+        // frame"), and with two updates of the caller in one frame the field kept
+        // the first's value, as the scale window's fields did.
+        let shown = answers.text(value, made: made)
         HStack(spacing: 0) {
             ZStack(alignment: .leading) {
                 if let hint, shown.isEmpty {
@@ -62,28 +70,15 @@ public struct OrcaTextField<Trailing: View>: View {
                         .lineLimit(1)
                         .accessibilityHidden(true)
                 }
-                // The hint above is the placeholder; the label names the field to VoiceOver.
-                TextField(text: $shown, prompt: Text(verbatim: "")) { Text(hint ?? "") }
+                // The hint above is the placeholder, so the field's own prompt is empty,
+                // and an empty prompt takes the label's place for VoiceOver: it is named again.
+                TextField(text: Binding(get: { answers.shown }, set: { edit($0) }), prompt: Text(verbatim: "")) { Text(hint ?? "") }
                     .font(style)
                     .foregroundStyle(enabled ? colors.text : colors.textDisabled)
                     .tint(colors.accent)
                     .focused($focused)
                     .disabled(!enabled)
-                    .onChange(of: shown) {
-                        guard let edit = answers.send(shown) else { return }
-                        onValueChange(shown)
-                        // An edit the caller turns down leaves its value as it was, and makes no update.
-                        Task {
-                            do { try await Task.sleep(for: FieldAnswers.patience) } catch { return }
-                            if let kept = answers.turnedDown(edit), shown != kept { shown = kept }
-                        }
-                    }
-                    // The caller's update, with its answer: an edit it turned
-                    // down or changed goes back to `value`, as does the field
-                    // whose value the caller changed itself.
-                    .onChange(of: made) {
-                        if let answer = answers.answer(value, made: made, shown: shown), shown != answer { shown = answer }
-                    }
+                    .accessibilityLabel(Text(hint ?? ""), isEnabled: hint != nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let unit {
@@ -101,14 +96,21 @@ public struct OrcaTextField<Trailing: View>: View {
         .frame(height: theme.dimensions.parameterControlHeight)
         .background(enabled ? colors.window : colors.controlDisabledBackground, in: theme.shapes.control)
         .overlay(theme.shapes.control.strokeBorder(focused ? colors.accent : colors.border, lineWidth: 1))
-        // A tap anywhere in the box edits it, as the whole box is the field on Android.
-        .contentShape(Rectangle())
-        .onTapGesture {
-            if enabled { focused = true }
-        }
+        .editsFieldOnTap($focused, enabled: enabled)
         #if os(iOS)
         .onAppear { NumberKeyboardTraits.install() }
         #endif
+    }
+
+    private func edit(_ text: String) {
+        guard let edit = answers.send(text) else { return }
+        redraws &+= 1
+        onValueChange(text)
+        // An edit the caller turns down leaves its value as it was, and makes no update.
+        Task {
+            do { try await Task.sleep(for: FieldAnswers.patience) } catch { return }
+            if answers.turnedDown(edit) { redraws &+= 1 }
+        }
     }
 }
 
@@ -128,7 +130,6 @@ extension OrcaTextField where Trailing == EmptyView {
         self.textStyle = textStyle
         self.trailing = nil
         self.hint = hint
-        _shown = State(initialValue: value)
         _answers = State(initialValue: FieldAnswers(value))
     }
 }
@@ -203,10 +204,8 @@ private final class FieldAnswers {
         count.add(1, ordering: .relaxed).newValue
     }
 
-    /// The text the field and its caller last agreed on: the latest edit
-    /// sent, or the caller's value the field took. A text the field shows
-    /// that differs from it is an edit the field has not sent yet.
-    private var agreed: String
+    /// What the field shows: the latest edit sent, or the caller's value the field took.
+    private(set) var shown: String
     /// The caller's value, from the latest field it made after the edits.
     private var value: String
     /// How many edits were sent.
@@ -215,40 +214,38 @@ private final class FieldAnswers {
     private var sentAfter: Int?
 
     init(_ value: String) {
-        agreed = value
+        shown = value
         self.value = value
     }
 
-    /// The field shows `shown`: the number of the edit to hand on to
-    /// onValueChange, nil when the caller holds that text already.
-    func send(_ shown: String) -> Int? {
-        if shown == agreed { return nil }
-        agreed = shown
+    /// `text` was typed: the number of the edit to hand on to onValueChange,
+    /// nil when the field shows that text already.
+    func send(_ text: String) -> Int? {
+        if text == shown { return nil }
+        shown = text
         edits &+= 1
         sentAfter = Self.count.load(ordering: .relaxed)
         return edits
     }
 
     /// The caller made the field number `made` with `value`: the text the
-    /// field shows from now on, or nil while it keeps `shown`, as that field
-    /// was made before the latest edit, or the user typed after that edit.
-    func answer(_ value: String, made: Int, shown: String) -> String? {
-        if let sentAfter, made <= sentAfter { return nil }
+    /// field shows from now on, which stays the latest edit while that field
+    /// was made before it.
+    func text(_ value: String, made: Int) -> String {
+        if let sentAfter, made <= sentAfter { return shown }
         sentAfter = nil
         self.value = value
-        if shown != agreed { return nil }
-        agreed = value
+        shown = value
         return value
     }
 
-    /// No answer has come to the edit number `edit`: the caller's value the
-    /// field goes back to, nil once the edit has its answer or another edit
-    /// was sent.
-    func turnedDown(_ edit: Int) -> String? {
-        guard edit == edits, sentAfter != nil else { return nil }
+    /// Whether the edit number `edit` has had no answer: the field is back at
+    /// the caller's value. Not once the edit has its answer or another edit was sent.
+    func turnedDown(_ edit: Int) -> Bool {
+        guard edit == edits, sentAfter != nil else { return false }
         sentAfter = nil
-        agreed = value
-        return value
+        shown = value
+        return true
     }
 }
 
@@ -454,16 +451,42 @@ private let lightSwatch: Float = 0.45
 public struct OrcaFilamentSlot: View {
     private let number: Int
     private let color: Color?
+    /// The colours of the filament, and whether they fade; nil for the slot of `color`.
+    private let filament: (colors: [Color], gradient: Bool)?
     @Environment(\.orcaTheme) private var theme
     @Environment(\.self) private var environment
 
     public init(_ number: Int, color: Color? = nil) {
         self.number = number
         self.color = color
+        filament = nil
+    }
+
+    /// The numbered swatch of a filament with its `colors`, as OrcaSlicer's
+    /// sidebar draws it (get_extruder_color_icons()): an opaque colour as the
+    /// slot of one colour, a translucent one over a checkerboard; two colours
+    /// halve it, three and four split it into thirds and quarters, and more, or a
+    /// `gradient`, fade from left to right (create_filament_bitmap()). The number
+    /// over several colours is white with a dark outline.
+    public init(_ number: Int, colors: [Color], gradient: Bool) {
+        self.number = number
+        color = nil
+        filament = (colors, gradient)
     }
 
     public var body: some View {
-        let fill = color ?? theme.colors.accent
+        if let filament {
+            if filament.colors.count == 1, filament.colors[0].resolve(in: environment).opacity >= 1 {
+                slot(filament.colors[0])
+            } else {
+                several(filament.colors, gradient: filament.gradient)
+            }
+        } else {
+            slot(color ?? theme.colors.accent)
+        }
+    }
+
+    private func slot(_ fill: Color) -> some View {
         // A pale filament needs dark text over it, as OrcaSlicer's own colour
         // fields pick the ink for the swatch they stand on.
         Text(String(number))
@@ -473,6 +496,30 @@ public struct OrcaFilamentSlot: View {
             .background(fill)
     }
 
+    private func several(_ colors: [Color], gradient: Bool) -> some View {
+        let single = colors.count == 1 ? colors[0].resolve(in: environment) : nil
+        return ZStack {
+            if let single {
+                // get_extruder_color_icon(): the ink suits the colour over the checkerboard's average shade.
+                let composite = { (channel: Float) -> Float in (channel * 255 * single.opacity + 236 * (1 - single.opacity)) / 255 }
+                let luminance = 0.299 * composite(single.red) + 0.587 * composite(single.green) + 0.114 * composite(single.blue)
+                Text(String(number)).foregroundStyle(luminance < 0.51 ? Color.white : Color.black)
+            } else {
+                // A thin dark outline in four directions, then the white number over it.
+                ForEach(numberOutlineDirections, id: \.self) { direction in
+                    Text(String(number))
+                        .foregroundStyle(numberOutline)
+                        .offset(x: direction.x * 0.75, y: direction.y * 0.75)
+                        .accessibilityHidden(true)
+                }
+                Text(String(number)).foregroundStyle(Color.white)
+            }
+        }
+        .font(theme.typography.body13)
+        .frame(width: 22, height: 22)
+        .background { OrcaFilamentSwatch(colors.isEmpty ? [defaultFilamentColor] : colors, gradient: gradient) }
+    }
+
     /// Compose's Color.luminance(): the relative luminance of the linear components.
     private func luminance(of color: Color) -> Float {
         let resolved = color.resolve(in: environment)
@@ -480,6 +527,85 @@ public struct OrcaFilamentSlot: View {
         return min(max(luminance, 0), 1)
     }
 }
+
+/// A filament's colours without a number, as create_filament_bitmap() draws
+/// them for FilamentPickerDialog; no colours leave it empty (wxNullColour).
+/// It fills the frame it is given.
+public struct OrcaFilamentSwatch: View {
+    private let colors: [Color]
+    private let gradient: Bool
+
+    public init(_ colors: [Color], gradient: Bool) {
+        self.colors = colors
+        self.gradient = gradient
+    }
+
+    public var body: some View {
+        Canvas { context, size in
+            if !colors.isEmpty { drawFilamentColors(context, size, colors, gradient) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// create_filament_bitmap(), over BitmapDC's checkerboard where a colour is translucent.
+private func drawFilamentColors(_ context: GraphicsContext, _ size: CGSize, _ colors: [Color], _ gradient: Bool) {
+    let drawRect = { (color: Color, x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) in
+        context.fill(Path(CGRect(x: x, y: y, width: width, height: height)), with: .color(color))
+    }
+    let width = size.width
+    let height = size.height
+    if colors.contains(where: { $0.resolve(in: context.environment).opacity < 1 }) {
+        // checkerboard_brush(): squares of a fifth of the height, white and (217, 217, 217).
+        let square = max(1, height / 5)
+        drawRect(.white, 0, 0, width, height)
+        var y: CGFloat = 0
+        var row = 0
+        while y < height {
+            var x = row % 2 == 0 ? square : 0
+            while x < width {
+                drawRect(checkerGrey, x, y, min(square, width - x), min(square, height - y))
+                x += 2 * square
+            }
+            y += square
+            row += 1
+        }
+    }
+    if colors.count == 1 {
+        drawRect(colors[0], 0, 0, width, height)
+    } else if gradient || colors.count > 4 {
+        context.fill(
+            Path(CGRect(origin: .zero, size: size)),
+            with: .linearGradient(Gradient(colors: colors), startPoint: .zero, endPoint: CGPoint(x: width, y: 0))
+        )
+    } else if colors.count == 2 {
+        let half = (width / 2).rounded(.down)
+        drawRect(colors[0], 0, 0, half, height)
+        drawRect(colors[1], half, 0, width - half, height)
+    } else if colors.count == 3 {
+        let third = (width / 3).rounded(.down)
+        drawRect(colors[0], 0, 0, third, height)
+        drawRect(colors[1], third, 0, third, height)
+        drawRect(colors[2], 2 * third, 0, width - 2 * third, height)
+    } else {
+        let halfWidth = (width / 2).rounded(.up)
+        let halfHeight = (height / 2).rounded(.up)
+        drawRect(colors[0], 0, 0, halfWidth, halfHeight)
+        drawRect(colors[1], halfWidth, 0, width - halfWidth, halfHeight)
+        drawRect(colors[2], 0, halfHeight, halfWidth, height - halfHeight)
+        drawRect(colors[3], halfWidth, halfHeight, width - halfWidth, height - halfHeight)
+    }
+}
+
+/// get_extruder_color_icon()'s colour for a filament without colours.
+private let defaultFilamentColor = Color(0xFF63_6363)
+
+/// The outline of a multi-colour swatch's number, "#262E30".
+private let numberOutline = Color(0xFF26_2E30)
+private let numberOutlineDirections = [CGPoint(x: -1, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: -1), CGPoint(x: 0, y: 1)]
+
+/// BitmapCache's checkerboard grey, (217, 217, 217).
+private let checkerGrey = Color(0xFFD9_D9D9)
 
 /// A leading icon for combo fields, spaced like OrcaSlicer's preset icons.
 public struct OrcaFieldIcon: View {

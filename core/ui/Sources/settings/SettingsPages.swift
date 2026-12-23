@@ -120,7 +120,11 @@ private struct SettingsPageItems: View {
                     onCompatible: ui.chooseCompatible,
                     onBedShape: ui.openBedShape,
                     onEditGcode: ui.editCustomGcode,
-                    onRamming: ui.editRamming
+                    onRamming: ui.editRamming,
+                    imexPreSliceWarnings: ui.actions.imexPreSliceWarnings,
+                    setImexPreSliceWarnings: ui.actions.setImexPreSliceWarnings,
+                    loadPlaceholders: { key in await ui.actions.gcodePlaceholders(ui.state.kind, key) },
+                    describePlaceholder: { key, presets in await ui.actions.gcodePlaceholder(key, presets) }
                 )
                 .background(marked ? theme.colors.accentSelected : Color.clear)
             }
@@ -139,6 +143,10 @@ private struct SettingsLineRow: View {
     let onBedShape: () -> Void
     let onEditGcode: (_ key: String) -> Void
     let onRamming: (_ parameters: String) -> Void
+    let imexPreSliceWarnings: () -> Bool
+    let setImexPreSliceWarnings: (Bool) -> Void
+    let loadPlaceholders: @MainActor (String) async -> GcodePlaceholdersOutcome
+    let describePlaceholder: @MainActor (String, Bool) async -> GcodePlaceholderInfo
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
 
@@ -154,6 +162,18 @@ private struct SettingsLineRow: View {
             // and none of its options, so the printable area is the dialog's
             // button alone (TabPrinter::create_bed_shape_widget).
             WidgetLine(label: line.label.ifEmpty(line.options.first?.label ?? ""), enabled: enabled, onClick: onBedShape)
+        } else if line.widget == .imexPreSliceWarnings {
+            ImexPreSliceWarningsLine(line: line, enabled: enabled, imexPreSliceWarnings: imexPreSliceWarnings, setImexPreSliceWarnings: setImexPreSliceWarnings)
+        } else if line.widget == .imexModes {
+            // TabPrinter's "Modes" (IMEXModesCtrl), which edits the three settings of the line together.
+            ImexModesLine(
+                view: view,
+                line: line,
+                enabled: enabled && !changing,
+                onRequest: onRequest,
+                loadPlaceholders: loadPlaceholders,
+                describePlaceholder: describePlaceholder
+            )
         } else if line.widget == .ramming {
             // TabFilament::build(): the "Set ..." button of RammingDialog, which
             // opens with the first value of filament_ramming_parameters.
@@ -193,6 +213,56 @@ private struct SettingsLineRow: View {
                 }
             }
         }
+    }
+}
+
+/// TabPrinter's "Pre-slice warnings" check box, which reads the app configuration as
+/// the line is built and writes it when toggled; its tooltip shows under the label.
+private struct ImexPreSliceWarningsLine: View {
+    let line: SettingsLine
+    let enabled: Bool
+    let setImexPreSliceWarnings: (Bool) -> Void
+    @State private var checked: Bool
+    @Environment(\.orcaCatalog) private var catalog
+    @Environment(\.orcaTheme) private var theme
+
+    init(line: SettingsLine, enabled: Bool, imexPreSliceWarnings: () -> Bool, setImexPreSliceWarnings: @escaping (Bool) -> Void) {
+        self.line = line
+        self.enabled = enabled
+        self.setImexPreSliceWarnings = setImexPreSliceWarnings
+        _checked = State(initialValue: imexPreSliceWarnings())
+    }
+
+    var body: some View {
+        let colors = theme.colors
+        Toggle(
+            isOn: Binding(
+                get: { checked },
+                set: {
+                    checked = $0
+                    setImexPreSliceWarnings($0)
+                }
+            )
+        ) {
+            HStack(alignment: .center, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(catalog.translate(line.label))
+                        .foregroundStyle(colors.labelDefault)
+                        .font(theme.typography.body14)
+                    Text(catalog.translate(line.tooltip))
+                        .foregroundStyle(colors.textDimmed)
+                        .font(theme.typography.body12)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                OrcaCheckBox(checked: checked, onCheckedChange: nil, enabled: enabled)
+            }
+            .padding(.leading, 24)
+            .padding(.trailing, 12)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .toggleStyle(RowToggleStyle())
+        .disabled(!enabled)
     }
 }
 
@@ -500,7 +570,8 @@ extension View {
 }
 
 /// What a field's text follows: the setting's value while the field is not
-/// edited and no change is on its way.
+/// edited and no change is on its way, and a value the setting takes from
+/// elsewhere while it is.
 private struct FieldSync: Equatable {
     let value: String
     let changing: Bool
@@ -508,8 +579,9 @@ private struct FieldSync: Equatable {
 }
 
 /// A text field that gives its text to the engine when editing ends: the IME
-/// action, or the focus moving away. Until then it keeps what the user typed;
-/// otherwise it shows the setting's value. With `choices`, the arrow at the end
+/// action, or the focus moving away. Until then it keeps what the user typed,
+/// but for a value the setting takes from elsewhere meanwhile; otherwise it
+/// shows the setting's value. With `choices`, the arrow at the end
 /// of the field opens the values of an open combo box.
 private struct CommitTextField: View {
     let value: String
@@ -520,6 +592,8 @@ private struct CommitTextField: View {
     let keyboardType: KeyboardType
     let choices: [SettingChoice]
     @State private var text: String
+    /// The setting's value the field last took.
+    @State private var shown: String
     @FocusState private var focused: Bool
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
@@ -541,6 +615,7 @@ private struct CommitTextField: View {
         self.keyboardType = keyboardType
         self.choices = choices
         _text = State(initialValue: value)
+        _shown = State(initialValue: value)
     }
 
     var body: some View {
@@ -585,11 +660,18 @@ private struct CommitTextField: View {
             focused = false
             return .handled
         }
+        // iOS: SwiftUI may tell in one update that the focus left and that the setting took
+        // another value; the value still replaces the edit then, so nothing is committed.
         .onChange(of: focused) { wasFocused, isFocused in
-            if wasFocused && !isFocused && text != value { onCommit(text) }
+            if wasFocused && !isFocused && value == shown && text != value { onCommit(text) }
         }
         .onChange(of: FieldSync(value: value, changing: changing, focused: focused), initial: true) {
+            // Field::set_value(): a value the setting takes from elsewhere while the field has the focus
+            // (its undo button, the preset's reset) replaces the edit, so the focus leaving the field
+            // does not send the old text back.
+            if focused && value != shown { text = value }
             if !focused && !changing { text = value }
+            shown = value
         }
     }
 }
@@ -603,6 +685,8 @@ private struct MultilineTextField: View {
     let code: Bool
     let lines: Int?
     @State private var text: String
+    /// The setting's value the field last took.
+    @State private var shown: String
     @FocusState private var focused: Bool
     // Body13's size, scaled with the text as the theme's fonts are.
     @ScaledMetric(relativeTo: .body) private var fontSize: CGFloat = 13
@@ -616,6 +700,7 @@ private struct MultilineTextField: View {
         self.code = code
         self.lines = lines
         _text = State(initialValue: value)
+        _shown = State(initialValue: value)
     }
 
     var body: some View {
@@ -634,11 +719,15 @@ private struct MultilineTextField: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(enabled ? colors.window : colors.controlDisabledBackground, in: theme.shapes.control)
             .overlay(theme.shapes.control.strokeBorder(focused ? colors.accent : colors.border, lineWidth: 1))
+            // iOS: the focus that leaves as another value arrives commits nothing, as CommitTextField's.
             .onChange(of: focused) { wasFocused, isFocused in
-                if wasFocused && !isFocused && text != value { onCommit(text) }
+                if wasFocused && !isFocused && value == shown && text != value { onCommit(text) }
             }
             .onChange(of: FieldSync(value: value, changing: changing, focused: focused), initial: true) {
+                // Field::set_value() of a value from elsewhere while the field has the focus, as CommitTextField takes it.
+                if focused && value != shown { text = value }
                 if !focused && !changing { text = value }
+                shown = value
             }
     }
 }
@@ -696,6 +785,11 @@ private struct ColorField: View {
 
     var body: some View {
         let colors = theme.colors
+        // ColourPicker::on_button_click(): the picker opens at the colour, opaque, black for none,
+        // and with neither alpha nor a gradient; get_value() is encode_color()'s "#RRGGBB", empty
+        // for none, and a colour that changes it is committed (apply_user_color()).
+        let current = ColorPickerModel.parseHex(value)
+        let previous = current.map { ColorPickerModel.toHex($0).take(7) } ?? ""
         Button { picking = true } label: {
             theme.shapes.control
                 .fill(parseColor(value) ?? colors.window)
@@ -705,15 +799,23 @@ private struct ColorField: View {
         .buttonStyle(.orcaPlain)
         .disabled(!enabled)
         .accessibilityHint(CoreUIStrings.settingColor)
-        .settingColorDialog(
-            value: picking ? value : nil,
-            onPick: {
+        .colorPickerDialog(
+            initial: picking ? ColorSelection.solid(ColorPickerModel.toHex(opaque(current ?? ColorBytes(red: 0, green: 0, blue: 0)))) : nil,
+            onConfirm: { selection in
                 picking = false
-                if $0 != value { onCommit($0) }
+                let picked = selection.colors[0].take(7)
+                if picked != previous { onCommit(picked) }
             },
             onDismiss: { picking = false }
         )
     }
+}
+
+/// The colour with its alpha full: ColorBytes.copy(alpha = 255).
+private func opaque(_ color: ColorBytes) -> ColorBytes {
+    var color = color
+    color.alpha = 255
+    return color
 }
 
 /// A line the tab shows a widget in (Tab::create_line_with_widget): its label

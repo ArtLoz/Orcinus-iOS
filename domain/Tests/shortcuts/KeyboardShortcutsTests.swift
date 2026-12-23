@@ -105,6 +105,7 @@ import Testing
         #expect(resolve(key(.end), preview) == .movesTo(ShortcutAction.MovesTo(end: true)))
         #expect(resolve(key(.l), preview) == .toggleOneLayer)
         #expect(resolve(key(.g, shift: true), preview) == .goToLayer)
+        #expect(resolve(key(.b), preview) == .toggleBeltRawGcode)
     }
 
     @Test func oneThenADigitMakesTenToSixteen() {

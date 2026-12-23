@@ -25,6 +25,12 @@ public final class SettingsActions: @unchecked Sendable {
     /// The Temperature Safety Check of the edited filament preset, nil for none, and its "Don't warn again for this preset".
     public let filamentTemperatureWarning: @MainActor () async -> FilamentTemperatureWarning?
     public let suppressFilamentTemperatureWarning: (String) -> Void
+    /// TabPrinter's "Pre-slice warnings": whether the app configuration's
+    /// imex_pre_slice_warnings is on as the line is built, and its change.
+    public let imexPreSliceWarnings: () -> Bool
+    public let setImexPreSliceWarnings: (Bool) -> Void
+    /// Tab::m_extruder_sync's button: what Tab::sync_excluder()'s dialog offers on the page the tab of a kind shows.
+    public let extruderSync: @MainActor (PresetKind) async -> ExtruderSyncOutcome
 
     public init(
         request: @escaping (PresetKind, SettingsRequest) -> Void,
@@ -39,7 +45,10 @@ public final class SettingsActions: @unchecked Sendable {
         gcodePlaceholders: @escaping @MainActor (PresetKind, String) async -> GcodePlaceholdersOutcome,
         gcodePlaceholder: @escaping @MainActor (String, Bool) async -> GcodePlaceholderInfo,
         filamentTemperatureWarning: @escaping @MainActor () async -> FilamentTemperatureWarning? = { nil },
-        suppressFilamentTemperatureWarning: @escaping (String) -> Void = { _ in }
+        suppressFilamentTemperatureWarning: @escaping (String) -> Void = { _ in },
+        imexPreSliceWarnings: @escaping () -> Bool = { true },
+        setImexPreSliceWarnings: @escaping (Bool) -> Void = { _ in },
+        extruderSync: @escaping @MainActor (PresetKind) async -> ExtruderSyncOutcome = { _ in .failure(ExtruderSyncOutcome.Failure(message: "")) }
     ) {
         self.request = request
         self.answer = answer
@@ -54,6 +63,9 @@ public final class SettingsActions: @unchecked Sendable {
         self.gcodePlaceholder = gcodePlaceholder
         self.filamentTemperatureWarning = filamentTemperatureWarning
         self.suppressFilamentTemperatureWarning = suppressFilamentTemperatureWarning
+        self.imexPreSliceWarnings = imexPreSliceWarnings
+        self.setImexPreSliceWarnings = setImexPreSliceWarnings
+        self.extruderSync = extruderSync
     }
 }
 
@@ -81,6 +93,8 @@ public final class SettingsTabUi {
     internal var gcodeEdited: String?
     /// The ramming parameters RammingDialog opened with.
     internal var rammingEdited: String?
+    /// What the dialog of the copy button offers (Tab::sync_excluder()), while it is open.
+    internal var extruderSync: ExtruderSync?
 
     /// The setting the search jumped to, which the tab marks (Tab::activate_option).
     /// The mark blinks and goes out by itself (Tab::Highlighter).
@@ -273,14 +287,25 @@ private struct SettingsTabItems: View {
                         .id("settings:tabs")
                 }
                 // Tab::m_variant_combo, which the desktop shows only with more than one
-                // extruder variant (m_variant_combo->Enable(options.size() > 1)).
+                // extruder variant (m_variant_combo->Enable(options.size() > 1)), and
+                // m_extruder_sync beside it, its copy button.
                 if view.settings.variants.count > 1 {
-                    OrcaSegmentedSwitch(
-                        view.settings.variants,
-                        selectedIndex: view.settings.variant,
-                        onSelect: { ui.request(.setVariant(SettingsRequest.SetVariant(variant: $0))) },
-                        enabled: ui.enabled
-                    )
+                    HStack(alignment: .center, spacing: 0) {
+                        // Not as the Android version (Android bug 37): the six variants of
+                        // 2.5.3's Generic PLA do not fit a phone, so the switch keeps its
+                        // labels whole and scrolls sideways.
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            OrcaSegmentedSwitch(
+                                view.settings.variants,
+                                selectedIndex: view.settings.variant,
+                                onSelect: { ui.request(.setVariant(SettingsRequest.SetVariant(variant: $0))) },
+                                enabled: ui.enabled
+                            )
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        ExtruderSyncButton(ui: ui, enabled: ui.enabled && view.settings.extruderSync)
+                    }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 4)
                     .id("settings:variant")
@@ -301,7 +326,7 @@ private struct SettingsTabItems: View {
 ///
 /// Each as its own modifier says: the tooltip, the compatible presets and the
 /// bed shape are sheets, the G-code editor and the ramming are sheets of the
-/// screen's height, a question or a notice is iOS's alert.
+/// screen's height, the copy to the other extruders is a sheet, a question or a notice is iOS's alert.
 public struct SettingsTabDialogs: ViewModifier {
     let ui: SettingsTabUi
 
@@ -353,6 +378,15 @@ public struct SettingsTabDialogs: ViewModifier {
                     ui.request(.setRammingParameters(SettingsRequest.SetRammingParameters(parameters: written)))
                 },
                 onDismiss: { ui.rammingEdited = nil }
+            )
+            .extruderSyncDialog(
+                sync: ui.extruderSync,
+                onCopy: { copies in
+                    ui.extruderSync = nil
+                    // if (!config_to_apply.empty()): nothing ticked copies nothing.
+                    if !copies.isEmpty { ui.request(.syncExtruders(SettingsRequest.SyncExtruders(copies: copies))) }
+                },
+                onDismiss: { ui.extruderSync = nil }
             )
             // An answered alert stays away while its dialog stays the same, where
             // Compose shows it again as long as it is called with it: the next

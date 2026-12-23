@@ -87,16 +87,16 @@ struct MeasurePanel: View {
         let distance = measurement.second.flatMap { _ in distanceOf(measurement) }.map { Vector3(x: $0.x * scale, y: $0.y * scale, z: $0.z * scale) }
         PaintingPanelFrame(title: catalog.translate("Measure"), done: catalog.translate("Done"), onDone: actions.close) {
             // show_selection_ui()
-            let captionWidth = selectionCapLength(catalog.translate("Selection") + " 1", dynamicTypeSize)
+            let captionWidth = selectionCapLength(catalog.translate("Selection 1"), dynamicTypeSize)
             SelectionRow(
-                title: catalog.translate("Selection") + " 1",
+                title: catalog.translate("Selection 1"),
                 text: selectionText(measurement.first, units, scale, catalog: catalog),
                 color: selected1stColor,
                 onReset: measurement.first != nil ? { actions.reset(.first) } : nil,
                 titleWidth: captionWidth
             )
             SelectionRow(
-                title: catalog.translate("Selection") + " 2",
+                title: catalog.translate("Selection 2"),
                 text: selectionText(measurement.second, units, scale, catalog: catalog),
                 color: selected2ndColor,
                 onReset: measurement.first != nil && measurement.second != nil ? { actions.reset(.second) } : nil,
@@ -498,8 +498,8 @@ struct AssemblyPanel: View {
                 Text(
                     catalog.translate(
                         faceToFace
-                            ? "Select 2 faces on objects and \n make objects assemble together."
-                            : "Select 2 points or circles on objects and \n specify distance between them."
+                            ? "Select 2 faces on objects and\nmake objects assemble together."
+                            : "Select 2 points or circles on objects and\nspecify distance between them."
                     )
                 )
                 .foregroundStyle(theme.colors.onCanvasPanel)
@@ -515,17 +515,19 @@ struct AssemblyPanel: View {
 
     @ViewBuilder
     private func selections(_ measurement: CoreModel.Measurement, _ faceToFace: Bool, _ units: String, _ scale: Double) -> some View {
-        let kind = catalog.translate(faceToFace ? "Face" : "Point")
-        let captionWidth = selectionCapLength(catalog.translate("Selection") + " 1" + catalog.translate(" (Moving)"), dynamicTypeSize)
+        let firstCaption = catalog.translate(faceToFace ? "Face 1 (Fixed)" : "Point 1 (Fixed)")
+        let secondCaption = catalog.translate(faceToFace ? "Face 2 (Moving)" : "Point 2 (Moving)")
+        // selection_cap_length of the assembly: the wider of the two captions.
+        let captionWidth = max(selectionCapLength(firstCaption, dynamicTypeSize), selectionCapLength(secondCaption, dynamicTypeSize))
         SelectionRow(
-            title: kind + " 1" + catalog.translate(" (Fixed)"),
+            title: firstCaption,
             text: selectionText(measurement.first, units, scale, catalog: catalog),
             color: selected1stColor,
             onReset: measurement.first != nil ? { actions.reset(.first) } : nil,
             titleWidth: captionWidth
         )
         SelectionRow(
-            title: kind + " 2" + catalog.translate(" (Moving)"),
+            title: secondCaption,
             text: selectionText(measurement.second, units, scale, catalog: catalog),
             color: selected2ndColor,
             onReset: measurement.first != nil && measurement.second != nil ? { actions.reset(.second) } : nil,
@@ -639,7 +641,7 @@ struct AssemblyPanel: View {
             if measurement.hitVolumes == 2 && !measurement.sameObject && !inAssemblyView {
                 warnings.append(
                     catalog.translate("Warning") + ": " +
-                        catalog.translate("It is recommended to assemble objects first,\nbecause they are restricted to the bed \nand only parts can be lifted.")
+                        catalog.translate("It is recommended to assemble objects first,\nbecause they are restricted to the bed\nand only parts can be lifted.")
                 )
             }
             return warnings

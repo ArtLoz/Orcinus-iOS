@@ -7,8 +7,9 @@ import Testing
 /// OpenGL ES 3.0, compile and link with iOS's OpenGL ES.
 @Suite struct OrcaShadersTests {
     @Test(arguments: [
-        "flat", "flat_texture", "fxaa", "gouraud", "gouraud_light", "hotbed", "phong", "printbed", "ssao", "thumbnail",
-        "variable_layer_height",
+        "flat", "flat_clip", "flat_texture", "fxaa", "gouraud", "gouraud_light", "hotbed", "phong", "printbed", "printbed_shadow", "ssao",
+        "texture_displacement_shaded", "texture_displacement_uvcheck", "thumbnail",
+        "variable_layer_height", "xray",
     ])
     func everyShaderCompilesAndLinks(name: String) throws {
         try GLTestLock.withLock { try compileAndLink(name) }

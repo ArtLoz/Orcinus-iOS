@@ -60,6 +60,12 @@ public enum NativeVolumeType: Int64, Sendable, CaseIterable {
     case modifier = 2
     case supportBlocker = 3
     case supportEnforcer = 4
+    case preciseSeamCenter = 5
+    case preciseSeamLeft = 6
+    case preciseSeamRight = 7
+    case preciseSeamEnforced = 8
+    case preciseSeamBlocked = 9
+    case preciseSeamNeutral = 10
 
     init(_ cxx: orcinus.orca.VolumeType) {
         self = NativeVolumeType(rawValue: cxx.rawValue)!
@@ -135,6 +141,21 @@ public enum NativeBedLogoKind: Int32, Sendable, CaseIterable {
 
     var cxx: orcinus.orca.BedLogoKind {
         orcinus.orca.BedLogoKind(rawValue: rawValue)!
+    }
+}
+
+public enum NativeImexZoneKind: Int32, Sendable, CaseIterable {
+    case copy = 0
+    case mirror = 1
+    case collision = 2
+    case margin = 3
+
+    init(_ cxx: orcinus.orca.ImexZoneKind) {
+        self = NativeImexZoneKind(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.ImexZoneKind {
+        orcinus.orca.ImexZoneKind(rawValue: rawValue)!
     }
 }
 
@@ -242,6 +263,7 @@ public enum NativePaintKind: Int64, Sendable, CaseIterable {
     case seam = 1
     case color = 2
     case fuzzySkin = 3
+    case textureDisplacement = 4
 
     init(_ cxx: orcinus.orca.PaintKind) {
         self = NativePaintKind(rawValue: cxx.rawValue)!
@@ -312,6 +334,7 @@ public enum NativePresetChoice: Int64, Sendable, CaseIterable {
     case process = 4
     case slotFilament = 5
     case editFilament = 6
+    case extruderDiameters = 7
 
     init(_ cxx: orcinus.orca.PresetChoice) {
         self = NativePresetChoice(rawValue: cxx.rawValue)!
@@ -337,6 +360,39 @@ public enum NativePresetChangeAction: Int64, Sendable, CaseIterable {
     }
 }
 
+public enum NativeColorDecomposeMode: Int64, Sendable, CaseIterable {
+    case materialList = 0
+    case cmyw = 1
+    case rybw = 2
+
+    init(_ cxx: orcinus.orca.ColorDecomposeMode) {
+        self = NativeColorDecomposeMode(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.ColorDecomposeMode {
+        orcinus.orca.ColorDecomposeMode(rawValue: rawValue)!
+    }
+}
+
+public enum NativeDecomposeBaseColor: Int64, Sendable, CaseIterable {
+    case none = 0
+    case cyan = 1
+    case magenta = 2
+    case yellow = 3
+    case white = 4
+    case red = 5
+    case green = 6
+    case blue = 7
+
+    init(_ cxx: orcinus.orca.DecomposeBaseColor) {
+        self = NativeDecomposeBaseColor(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.DecomposeBaseColor {
+        orcinus.orca.DecomposeBaseColor(rawValue: rawValue)!
+    }
+}
+
 public enum NativeSettingsMode: Int64, Sendable, CaseIterable {
     case simple = 0
     case advanced = 1
@@ -358,6 +414,8 @@ public enum NativeSettingWidget: Int64, Sendable, CaseIterable {
     case compatiblePrinters = 2
     case compatiblePrints = 3
     case ramming = 4
+    case imexPreSliceWarnings = 5
+    case imexModes = 6
 
     init(_ cxx: orcinus.orca.SettingWidget) {
         self = NativeSettingWidget(rawValue: cxx.rawValue)!
@@ -380,6 +438,118 @@ public enum NativeDialogIcon: Int64, Sendable, CaseIterable {
 
     var cxx: orcinus.orca.DialogIcon {
         orcinus.orca.DialogIcon(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureLayerEditKind: Int64, Sendable, CaseIterable {
+    case add = 0
+    case remove = 1
+    case swap = 2
+    case setTexture = 3
+    case setSettings = 4
+    case setQuality = 5
+    case setOptions = 6
+    case selectWholeModel = 7
+    case projectView = 8
+    case adjustImage = 9
+    case move = 10
+    case uv = 11
+
+    init(_ cxx: orcinus.orca.TextureLayerEditKind) {
+        self = NativeTextureLayerEditKind(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureLayerEditKind {
+        orcinus.orca.TextureLayerEditKind(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureUvCommand: Int64, Sendable, CaseIterable {
+    case unwrap = 0
+    case moveIslands = 1
+    case editVertices = 2
+    case averageScale = 3
+    case cut = 4
+    case join = 5
+    case unjoin = 6
+    case seamAngle = 7
+    case connectIslands = 8
+    case clearSeams = 9
+    case clearUvEdits = 10
+    case toggleSeam = 11
+    case seamPath = 12
+
+    init(_ cxx: orcinus.orca.TextureUvCommand) {
+        self = NativeTextureUvCommand(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureUvCommand {
+        orcinus.orca.TextureUvCommand(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureJobKind: Int64, Sendable, CaseIterable {
+    case bake = 0
+    case remesh = 1
+    case subdivide = 2
+    case subdivideAdaptive = 3
+    case smooth = 4
+    case adjustImage = 5
+    case fast = 6
+    case checker = 7
+    case distortion = 8
+    case uvEditor = 9
+
+    init(_ cxx: orcinus.orca.TextureJobKind) {
+        self = NativeTextureJobKind(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureJobKind {
+        orcinus.orca.TextureJobKind(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureFilamentKind: Int64, Sendable, CaseIterable {
+    case existingPhysical = 0
+    case existingMixed = 1
+    case newPhysical = 2
+    case newMixed = 3
+
+    init(_ cxx: orcinus.orca.TextureFilamentKind) {
+        self = NativeTextureFilamentKind(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureFilamentKind {
+        orcinus.orca.TextureFilamentKind(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureMeshRepair: Int64, Sendable, CaseIterable {
+    case ask = 0
+    case importWithoutRepair = 1
+    case repairAndImport = 2
+
+    init(_ cxx: orcinus.orca.TextureMeshRepair) {
+        self = NativeTextureMeshRepair(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureMeshRepair {
+        orcinus.orca.TextureMeshRepair(rawValue: rawValue)!
+    }
+}
+
+public enum NativeTextureImportAnswer: Int64, Sendable, CaseIterable {
+    case none = 0
+    case confirmed = 1
+    case skipped = 2
+    case failed = 3
+
+    init(_ cxx: orcinus.orca.TextureImportAnswer) {
+        self = NativeTextureImportAnswer(rawValue: cxx.rawValue)!
+    }
+
+    var cxx: orcinus.orca.TextureImportAnswer {
+        orcinus.orca.TextureImportAnswer(rawValue: rawValue)!
     }
 }
 
@@ -1114,6 +1284,7 @@ public struct NativeObjectCutId: Sendable {
 
 public struct NativeObjectPart: Sendable {
     public var shape: String
+    public var size: [Double]
     public var modelPath: String
     public var name: String
     public var type: NativeVolumeType
@@ -1134,6 +1305,7 @@ public struct NativeObjectPart: Sendable {
 
     init(_ cxx: orcinus.orca.ObjectPart) {
         shape = String(cxx.shape)
+        size = Array(cxx.size)
         modelPath = String(cxx.model_path)
         name = String(cxx.name)
         type = NativeVolumeType(cxx.type)
@@ -1152,6 +1324,7 @@ public struct NativeObjectPart: Sendable {
     func cxx() -> orcinus.orca.ObjectPart {
         var cxx = orcinus.orca.ObjectPart()
         cxx.shape = std.string(shape)
+        cxx.size = { var value1 = orcinus.bridge.Vector_double(); for value2 in size { value1.push_back(value2) }; return value1 }()
         cxx.model_path = std.string(modelPath)
         cxx.name = std.string(name)
         cxx.type = type.cxx
@@ -1358,6 +1531,42 @@ public struct NativeThumbnailSizes: Sendable {
     }
 }
 
+public struct NativeObjectMasses: Sendable {
+    public var read: Bool
+    public var assembly: [Int32]
+    public var solidCounts: [Int32]
+    public var solids: [Double]
+    public var hullCounts: [Int32]
+    public var hulls: [Double]
+    public var zRanges: [Double]
+
+    public init() {
+        self.init(orcinus.orca.ObjectMasses())
+    }
+
+    init(_ cxx: orcinus.orca.ObjectMasses) {
+        read = cxx.read
+        assembly = Array(cxx.assembly)
+        solidCounts = Array(cxx.solid_counts)
+        solids = Array(cxx.solids)
+        hullCounts = Array(cxx.hull_counts)
+        hulls = Array(cxx.hulls)
+        zRanges = Array(cxx.z_ranges)
+    }
+
+    func cxx() -> orcinus.orca.ObjectMasses {
+        var cxx = orcinus.orca.ObjectMasses()
+        cxx.read = read
+        cxx.assembly = { var value1 = orcinus.bridge.Vector_int32(); for value2 in assembly { value1.push_back(value2) }; return value1 }()
+        cxx.solid_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in solidCounts { value1.push_back(value2) }; return value1 }()
+        cxx.solids = { var value1 = orcinus.bridge.Vector_double(); for value2 in solids { value1.push_back(value2) }; return value1 }()
+        cxx.hull_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in hullCounts { value1.push_back(value2) }; return value1 }()
+        cxx.hulls = { var value1 = orcinus.bridge.Vector_double(); for value2 in hulls { value1.push_back(value2) }; return value1 }()
+        cxx.z_ranges = { var value1 = orcinus.bridge.Vector_double(); for value2 in zRanges { value1.push_back(value2) }; return value1 }()
+        return cxx
+    }
+}
+
 public struct NativePlateDescription: Sendable {
     public var status: NativeSceneStatus
     public var message: String
@@ -1381,6 +1590,27 @@ public struct NativePlateDescription: Sendable {
     public var logoBedTypes: [String]
     public var logoRects: [Double]
     public var logoTextures: [String]
+    public var imexZoneModes: [String]
+    public var imexZoneKinds: [Int32]
+    public var imexZoneCounts: [Int32]
+    public var imexZoneTriangles: [Float]
+    public var imexVizTheme: Int32
+    public var imexMarkerModes: [String]
+    public var imexMarkerPrimaryHeads: [Int32]
+    public var imexMarkerBoxes: [Float]
+    public var imexMarkerCounts: [Int32]
+    public var imexMarkerHeads: [Int32]
+    public var imexMarkerCarriages: [Float]
+    public var imexGhostModes: [String]
+    public var imexGhostHeads: [Int32]
+    public var imexGhostTransforms: [Double]
+    public var exclusionVolumeExtruders: [Int32]
+    public var exclusionVolumeRanges: [Double]
+    public var exclusionVolumeCounts: [Int32]
+    public var exclusionVolumePoints: [Float]
+    public var exclusionExtruderColors: [Float]
+    public var beltOpenY: Bool
+    public var gravityUp: [Double]
 
     public init() {
         self.init(orcinus.orca.PlateDescription())
@@ -1409,6 +1639,27 @@ public struct NativePlateDescription: Sendable {
         logoBedTypes = cxx.logo_bed_types.map { value1 in String(value1) }
         logoRects = Array(cxx.logo_rects)
         logoTextures = cxx.logo_textures.map { value1 in String(value1) }
+        imexZoneModes = cxx.imex_zone_modes.map { value1 in String(value1) }
+        imexZoneKinds = Array(cxx.imex_zone_kinds)
+        imexZoneCounts = Array(cxx.imex_zone_counts)
+        imexZoneTriangles = Array(cxx.imex_zone_triangles)
+        imexVizTheme = cxx.imex_viz_theme
+        imexMarkerModes = cxx.imex_marker_modes.map { value1 in String(value1) }
+        imexMarkerPrimaryHeads = Array(cxx.imex_marker_primary_heads)
+        imexMarkerBoxes = Array(cxx.imex_marker_boxes)
+        imexMarkerCounts = Array(cxx.imex_marker_counts)
+        imexMarkerHeads = Array(cxx.imex_marker_heads)
+        imexMarkerCarriages = Array(cxx.imex_marker_carriages)
+        imexGhostModes = cxx.imex_ghost_modes.map { value1 in String(value1) }
+        imexGhostHeads = Array(cxx.imex_ghost_heads)
+        imexGhostTransforms = Array(cxx.imex_ghost_transforms)
+        exclusionVolumeExtruders = Array(cxx.exclusion_volume_extruders)
+        exclusionVolumeRanges = Array(cxx.exclusion_volume_ranges)
+        exclusionVolumeCounts = Array(cxx.exclusion_volume_counts)
+        exclusionVolumePoints = Array(cxx.exclusion_volume_points)
+        exclusionExtruderColors = Array(cxx.exclusion_extruder_colors)
+        beltOpenY = cxx.belt_open_y
+        gravityUp = Array(cxx.gravity_up)
     }
 
     func cxx() -> orcinus.orca.PlateDescription {
@@ -1435,6 +1686,27 @@ public struct NativePlateDescription: Sendable {
         cxx.logo_bed_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in logoBedTypes { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.logo_rects = { var value1 = orcinus.bridge.Vector_double(); for value2 in logoRects { value1.push_back(value2) }; return value1 }()
         cxx.logo_textures = { var value1 = orcinus.bridge.Vector_string(); for value2 in logoTextures { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.imex_zone_modes = { var value1 = orcinus.bridge.Vector_string(); for value2 in imexZoneModes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.imex_zone_kinds = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexZoneKinds { value1.push_back(value2) }; return value1 }()
+        cxx.imex_zone_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexZoneCounts { value1.push_back(value2) }; return value1 }()
+        cxx.imex_zone_triangles = { var value1 = orcinus.bridge.Vector_float(); for value2 in imexZoneTriangles { value1.push_back(value2) }; return value1 }()
+        cxx.imex_viz_theme = imexVizTheme
+        cxx.imex_marker_modes = { var value1 = orcinus.bridge.Vector_string(); for value2 in imexMarkerModes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.imex_marker_primary_heads = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexMarkerPrimaryHeads { value1.push_back(value2) }; return value1 }()
+        cxx.imex_marker_boxes = { var value1 = orcinus.bridge.Vector_float(); for value2 in imexMarkerBoxes { value1.push_back(value2) }; return value1 }()
+        cxx.imex_marker_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexMarkerCounts { value1.push_back(value2) }; return value1 }()
+        cxx.imex_marker_heads = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexMarkerHeads { value1.push_back(value2) }; return value1 }()
+        cxx.imex_marker_carriages = { var value1 = orcinus.bridge.Vector_float(); for value2 in imexMarkerCarriages { value1.push_back(value2) }; return value1 }()
+        cxx.imex_ghost_modes = { var value1 = orcinus.bridge.Vector_string(); for value2 in imexGhostModes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.imex_ghost_heads = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexGhostHeads { value1.push_back(value2) }; return value1 }()
+        cxx.imex_ghost_transforms = { var value1 = orcinus.bridge.Vector_double(); for value2 in imexGhostTransforms { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_volume_extruders = { var value1 = orcinus.bridge.Vector_int32(); for value2 in exclusionVolumeExtruders { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_volume_ranges = { var value1 = orcinus.bridge.Vector_double(); for value2 in exclusionVolumeRanges { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_volume_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in exclusionVolumeCounts { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_volume_points = { var value1 = orcinus.bridge.Vector_float(); for value2 in exclusionVolumePoints { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_extruder_colors = { var value1 = orcinus.bridge.Vector_float(); for value2 in exclusionExtruderColors { value1.push_back(value2) }; return value1 }()
+        cxx.belt_open_y = beltOpenY
+        cxx.gravity_up = { var value1 = orcinus.bridge.Vector_double(); for value2 in gravityUp { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -1806,6 +2078,12 @@ public struct NativePlateValidation: Sendable {
     public var copyHullCounts: [Int32]
     public var copyHulls: [Double]
     public var copyTops: [Double]
+    public var imexConflict: Bool
+    public var exclusionHeights: [Double]
+    public var exclusionIntersections: [Float]
+    public var exclusionCollidingObjects: [Int32]
+    public var exclusionCollidingInstances: [Int32]
+    public var exclusionExtruderColors: [Float]
 
     public init() {
         self.init(orcinus.orca.PlateValidation())
@@ -1827,6 +2105,12 @@ public struct NativePlateValidation: Sendable {
         copyHullCounts = Array(cxx.copy_hull_counts)
         copyHulls = Array(cxx.copy_hulls)
         copyTops = Array(cxx.copy_tops)
+        imexConflict = cxx.imex_conflict
+        exclusionHeights = Array(cxx.exclusion_heights)
+        exclusionIntersections = Array(cxx.exclusion_intersections)
+        exclusionCollidingObjects = Array(cxx.exclusion_colliding_objects)
+        exclusionCollidingInstances = Array(cxx.exclusion_colliding_instances)
+        exclusionExtruderColors = Array(cxx.exclusion_extruder_colors)
     }
 
     func cxx() -> orcinus.orca.PlateValidation {
@@ -1846,6 +2130,12 @@ public struct NativePlateValidation: Sendable {
         cxx.copy_hull_counts = { var value1 = orcinus.bridge.Vector_int32(); for value2 in copyHullCounts { value1.push_back(value2) }; return value1 }()
         cxx.copy_hulls = { var value1 = orcinus.bridge.Vector_double(); for value2 in copyHulls { value1.push_back(value2) }; return value1 }()
         cxx.copy_tops = { var value1 = orcinus.bridge.Vector_double(); for value2 in copyTops { value1.push_back(value2) }; return value1 }()
+        cxx.imex_conflict = imexConflict
+        cxx.exclusion_heights = { var value1 = orcinus.bridge.Vector_double(); for value2 in exclusionHeights { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_intersections = { var value1 = orcinus.bridge.Vector_float(); for value2 in exclusionIntersections { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_colliding_objects = { var value1 = orcinus.bridge.Vector_int32(); for value2 in exclusionCollidingObjects { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_colliding_instances = { var value1 = orcinus.bridge.Vector_int32(); for value2 in exclusionCollidingInstances { value1.push_back(value2) }; return value1 }()
+        cxx.exclusion_extruder_colors = { var value1 = orcinus.bridge.Vector_float(); for value2 in exclusionExtruderColors { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -2013,6 +2303,7 @@ public struct NativePaintPlacement: Sendable {
     public var instance: Int32
     public var assemblyView: Bool
     public var explosionRatio: Double
+    public var textureSlot: Int32
 
     public init() {
         self.init(orcinus.orca.PaintPlacement())
@@ -2022,6 +2313,7 @@ public struct NativePaintPlacement: Sendable {
         instance = cxx.instance
         assemblyView = cxx.assembly_view
         explosionRatio = cxx.explosion_ratio
+        textureSlot = cxx.texture_slot
     }
 
     func cxx() -> orcinus.orca.PaintPlacement {
@@ -2029,6 +2321,7 @@ public struct NativePaintPlacement: Sendable {
         cxx.instance = instance
         cxx.assembly_view = assemblyView
         cxx.explosion_ratio = explosionRatio
+        cxx.texture_slot = textureSlot
         return cxx
     }
 }
@@ -2102,14 +2395,216 @@ public struct NativePresetChange: Sendable {
     }
 }
 
+public struct NativeGradientPoint: Sendable {
+    public var x: Double
+    public var y: Double
+    public var mIn: Double
+    public var mOut: Double
+
+    public init() {
+        self.init(orcinus.orca.GradientPoint())
+    }
+
+    init(_ cxx: orcinus.orca.GradientPoint) {
+        x = cxx.x
+        y = cxx.y
+        mIn = cxx.m_in
+        mOut = cxx.m_out
+    }
+
+    func cxx() -> orcinus.orca.GradientPoint {
+        var cxx = orcinus.orca.GradientPoint()
+        cxx.x = x
+        cxx.y = y
+        cxx.m_in = mIn
+        cxx.m_out = mOut
+        return cxx
+    }
+}
+
+public struct NativeMixedFilament: Sendable {
+    public var components: [Int32]
+    public var ratios: [Int32]
+    public var gradient: Bool
+    public var gradientDirection: Int32
+    public var perPartGradient: Bool
+    public var gradientCurve: [NativeGradientPoint]
+
+    public init() {
+        self.init(orcinus.orca.MixedFilament())
+    }
+
+    init(_ cxx: orcinus.orca.MixedFilament) {
+        components = Array(cxx.components)
+        ratios = Array(cxx.ratios)
+        gradient = cxx.gradient
+        gradientDirection = cxx.gradient_direction
+        perPartGradient = cxx.per_part_gradient
+        gradientCurve = cxx.gradient_curve.map { value1 in NativeGradientPoint(value1) }
+    }
+
+    func cxx() -> orcinus.orca.MixedFilament {
+        var cxx = orcinus.orca.MixedFilament()
+        cxx.components = { var value1 = orcinus.bridge.Vector_int(); for value2 in components { value1.push_back(value2) }; return value1 }()
+        cxx.ratios = { var value1 = orcinus.bridge.Vector_int(); for value2 in ratios { value1.push_back(value2) }; return value1 }()
+        cxx.gradient = gradient
+        cxx.gradient_direction = gradientDirection
+        cxx.per_part_gradient = perPartGradient
+        cxx.gradient_curve = { var value1 = orcinus.bridge.Vector_GradientPoint(); for value2 in gradientCurve { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeMixedFilamentSlot: Sendable {
+    public var slot: Int
+    public var mix: NativeMixedFilament
+    public var broken: Bool
+    public var ramp: [String]
+
+    public init() {
+        self.init(orcinus.orca.MixedFilamentSlot())
+    }
+
+    init(_ cxx: orcinus.orca.MixedFilamentSlot) {
+        slot = cxx.slot
+        mix = NativeMixedFilament(cxx.mix)
+        broken = cxx.broken
+        ramp = cxx.ramp.map { value1 in String(value1) }
+    }
+
+    func cxx() -> orcinus.orca.MixedFilamentSlot {
+        var cxx = orcinus.orca.MixedFilamentSlot()
+        cxx.slot = slot
+        cxx.mix = mix.cxx()
+        cxx.broken = broken
+        cxx.ramp = { var value1 = orcinus.bridge.Vector_string(); for value2 in ramp { value1.push_back(std.string(value2)) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeMixedFilamentRecommendation: Sendable {
+    public var components: [Int32]
+    public var ratios: [Int32]
+    public var color: String
+    public var names: String
+
+    public init() {
+        self.init(orcinus.orca.MixedFilamentRecommendation())
+    }
+
+    init(_ cxx: orcinus.orca.MixedFilamentRecommendation) {
+        components = Array(cxx.components)
+        ratios = Array(cxx.ratios)
+        color = String(cxx.color)
+        names = String(cxx.names)
+    }
+
+    func cxx() -> orcinus.orca.MixedFilamentRecommendation {
+        var cxx = orcinus.orca.MixedFilamentRecommendation()
+        cxx.components = { var value1 = orcinus.bridge.Vector_int(); for value2 in components { value1.push_back(value2) }; return value1 }()
+        cxx.ratios = { var value1 = orcinus.bridge.Vector_int(); for value2 in ratios { value1.push_back(value2) }; return value1 }()
+        cxx.color = std.string(color)
+        cxx.names = std.string(names)
+        return cxx
+    }
+}
+
+public struct NativeMixedFilamentPreview: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var color: String
+    public var ramp: [String]
+    public var hasUnselected: Bool
+    public var mismatchedTypes: [String]
+    public var mismatchedSlots: [[Int32]]
+    public var recommendations: [NativeMixedFilamentRecommendation]
+
+    public init() {
+        self.init(orcinus.orca.MixedFilamentPreview())
+    }
+
+    init(_ cxx: orcinus.orca.MixedFilamentPreview) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        color = String(cxx.color)
+        ramp = cxx.ramp.map { value1 in String(value1) }
+        hasUnselected = cxx.has_unselected
+        mismatchedTypes = cxx.mismatched_types.map { value1 in String(value1) }
+        mismatchedSlots = cxx.mismatched_slots.map { value1 in Array(value1) }
+        recommendations = cxx.recommendations.map { value1 in NativeMixedFilamentRecommendation(value1) }
+    }
+
+    func cxx() -> orcinus.orca.MixedFilamentPreview {
+        var cxx = orcinus.orca.MixedFilamentPreview()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.color = std.string(color)
+        cxx.ramp = { var value1 = orcinus.bridge.Vector_string(); for value2 in ramp { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.has_unselected = hasUnselected
+        cxx.mismatched_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in mismatchedTypes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.mismatched_slots = { var value1 = orcinus.bridge.Vector_Vector_int(); for value2 in mismatchedSlots { value1.push_back({ var value3 = orcinus.bridge.Vector_int(); for value4 in value2 { value3.push_back(value4) }; return value3 }()) }; return value1 }()
+        cxx.recommendations = { var value1 = orcinus.bridge.Vector_MixedFilamentRecommendation(); for value2 in recommendations { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeExtruderCard: Sendable {
+    public var extruder: Int32
+    public var title: String
+    public var diameters: [String]
+    public var diameter: String
+    public var flowTypes: [Int32]
+    public var flowLabels: [String]
+    public var flowType: Int32
+    public var flowShown: Bool
+    public var ams4: Int32
+    public var ams1: Int32
+
+    public init() {
+        self.init(orcinus.orca.ExtruderCard())
+    }
+
+    init(_ cxx: orcinus.orca.ExtruderCard) {
+        extruder = cxx.extruder
+        title = String(cxx.title)
+        diameters = cxx.diameters.map { value1 in String(value1) }
+        diameter = String(cxx.diameter)
+        flowTypes = Array(cxx.flow_types)
+        flowLabels = cxx.flow_labels.map { value1 in String(value1) }
+        flowType = cxx.flow_type
+        flowShown = cxx.flow_shown
+        ams4 = cxx.ams4
+        ams1 = cxx.ams1
+    }
+
+    func cxx() -> orcinus.orca.ExtruderCard {
+        var cxx = orcinus.orca.ExtruderCard()
+        cxx.extruder = extruder
+        cxx.title = std.string(title)
+        cxx.diameters = { var value1 = orcinus.bridge.Vector_string(); for value2 in diameters { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.diameter = std.string(diameter)
+        cxx.flow_types = { var value1 = orcinus.bridge.Vector_int(); for value2 in flowTypes { value1.push_back(value2) }; return value1 }()
+        cxx.flow_labels = { var value1 = orcinus.bridge.Vector_string(); for value2 in flowLabels { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.flow_type = flowType
+        cxx.flow_shown = flowShown
+        cxx.ams4 = ams4
+        cxx.ams1 = ams1
+        return cxx
+    }
+}
+
 public struct NativePresetState: Sendable {
     public var status: NativeSceneStatus
     public var message: String
     public var setupRequired: Bool
     public var selection: NativeProfileSelection
     public var filamentColors: [String]
+    public var filamentMultiColors: [String]
+    public var filamentColourTypes: [String]
     public var filamentTypes: [String]
     public var filamentDisplayTypes: [String]
+    public var physicalFilaments: Int
+    public var mixedFilaments: [NativeMixedFilamentSlot]
     public var printers: [NativePresetItem]
     public var filaments: [NativePresetItem]
     public var processes: [NativePresetItem]
@@ -2122,7 +2617,7 @@ public struct NativePresetState: Sendable {
     public var changedPreset: String
     public var unsavedChanges: [NativePresetChange]
     public var canTransfer: Bool
-    public var transferDropsVariants: Bool
+    public var transferDropped: [String]
     public var cancelSelects: Bool
     public var saveName: String
     public var saveNameCopySuffix: Bool
@@ -2140,6 +2635,11 @@ public struct NativePresetState: Sendable {
     public var nozzleType: String
     public var extruderCount: Int32
     public var pelletPrinter: Bool
+    public var imexModes: [String]
+    public var imexModeKinds: [Int32]
+    public var imexProcessMode: String
+    public var imexPhysicalExtruderMap: [Int32]
+    public var extruderCards: [NativeExtruderCard]
 
     public init() {
         self.init(orcinus.orca.PresetState())
@@ -2151,8 +2651,12 @@ public struct NativePresetState: Sendable {
         setupRequired = cxx.setup_required
         selection = NativeProfileSelection(cxx.selection)
         filamentColors = cxx.filament_colors.map { value1 in String(value1) }
+        filamentMultiColors = cxx.filament_multi_colors.map { value1 in String(value1) }
+        filamentColourTypes = cxx.filament_colour_types.map { value1 in String(value1) }
         filamentTypes = cxx.filament_types.map { value1 in String(value1) }
         filamentDisplayTypes = cxx.filament_display_types.map { value1 in String(value1) }
+        physicalFilaments = cxx.physical_filaments
+        mixedFilaments = cxx.mixed_filaments.map { value1 in NativeMixedFilamentSlot(value1) }
         printers = cxx.printers.map { value1 in NativePresetItem(value1) }
         filaments = cxx.filaments.map { value1 in NativePresetItem(value1) }
         processes = cxx.processes.map { value1 in NativePresetItem(value1) }
@@ -2165,7 +2669,7 @@ public struct NativePresetState: Sendable {
         changedPreset = String(cxx.changed_preset)
         unsavedChanges = cxx.unsaved_changes.map { value1 in NativePresetChange(value1) }
         canTransfer = cxx.can_transfer
-        transferDropsVariants = cxx.transfer_drops_variants
+        transferDropped = cxx.transfer_dropped.map { value1 in String(value1) }
         cancelSelects = cxx.cancel_selects
         saveName = String(cxx.save_name)
         saveNameCopySuffix = cxx.save_name_copy_suffix
@@ -2183,6 +2687,11 @@ public struct NativePresetState: Sendable {
         nozzleType = String(cxx.nozzle_type)
         extruderCount = cxx.extruder_count
         pelletPrinter = cxx.pellet_printer
+        imexModes = cxx.imex_modes.map { value1 in String(value1) }
+        imexModeKinds = Array(cxx.imex_mode_kinds)
+        imexProcessMode = String(cxx.imex_process_mode)
+        imexPhysicalExtruderMap = Array(cxx.imex_physical_extruder_map)
+        extruderCards = cxx.extruder_cards.map { value1 in NativeExtruderCard(value1) }
     }
 
     func cxx() -> orcinus.orca.PresetState {
@@ -2192,8 +2701,12 @@ public struct NativePresetState: Sendable {
         cxx.setup_required = setupRequired
         cxx.selection = selection.cxx()
         cxx.filament_colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in filamentColors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.filament_multi_colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in filamentMultiColors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.filament_colour_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in filamentColourTypes { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.filament_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in filamentTypes { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.filament_display_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in filamentDisplayTypes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.physical_filaments = physicalFilaments
+        cxx.mixed_filaments = { var value1 = orcinus.bridge.Vector_MixedFilamentSlot(); for value2 in mixedFilaments { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.printers = { var value1 = orcinus.bridge.Vector_PresetItem(); for value2 in printers { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.filaments = { var value1 = orcinus.bridge.Vector_PresetItem(); for value2 in filaments { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.processes = { var value1 = orcinus.bridge.Vector_PresetItem(); for value2 in processes { value1.push_back(value2.cxx()) }; return value1 }()
@@ -2206,7 +2719,7 @@ public struct NativePresetState: Sendable {
         cxx.changed_preset = std.string(changedPreset)
         cxx.unsaved_changes = { var value1 = orcinus.bridge.Vector_PresetChange(); for value2 in unsavedChanges { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.can_transfer = canTransfer
-        cxx.transfer_drops_variants = transferDropsVariants
+        cxx.transfer_dropped = { var value1 = orcinus.bridge.Vector_string(); for value2 in transferDropped { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.cancel_selects = cancelSelects
         cxx.save_name = std.string(saveName)
         cxx.save_name_copy_suffix = saveNameCopySuffix
@@ -2224,6 +2737,32 @@ public struct NativePresetState: Sendable {
         cxx.nozzle_type = std.string(nozzleType)
         cxx.extruder_count = extruderCount
         cxx.pellet_printer = pelletPrinter
+        cxx.imex_modes = { var value1 = orcinus.bridge.Vector_string(); for value2 in imexModes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.imex_mode_kinds = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexModeKinds { value1.push_back(value2) }; return value1 }()
+        cxx.imex_process_mode = std.string(imexProcessMode)
+        cxx.imex_physical_extruder_map = { var value1 = orcinus.bridge.Vector_int32(); for value2 in imexPhysicalExtruderMap { value1.push_back(value2) }; return value1 }()
+        cxx.extruder_cards = { var value1 = orcinus.bridge.Vector_ExtruderCard(); for value2 in extruderCards { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativePresetChangeAnswer: Sendable {
+    public var action: NativePresetChangeAction
+    public var unselected: [String]
+
+    public init() {
+        self.init(orcinus.orca.PresetChangeAnswer())
+    }
+
+    init(_ cxx: orcinus.orca.PresetChangeAnswer) {
+        action = NativePresetChangeAction(cxx.action)
+        unselected = cxx.unselected.map { value1 in String(value1) }
+    }
+
+    func cxx() -> orcinus.orca.PresetChangeAnswer {
+        var cxx = orcinus.orca.PresetChangeAnswer()
+        cxx.action = action.cxx
+        cxx.unselected = { var value1 = orcinus.bridge.Vector_string(); for value2 in unselected { value1.push_back(std.string(value2)) }; return value1 }()
         return cxx
     }
 }
@@ -2281,6 +2820,243 @@ public struct NativeDirtyPresets: Sendable {
         cxx.status = status.cxx
         cxx.message = std.string(message)
         cxx.presets = { var value1 = orcinus.bridge.Vector_DirtyPreset(); for value2 in presets { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeFilamentColorCode: Sendable {
+    public var code: String
+    public var colors: [String]
+    public var type: Int32
+    public var nameLanguages: [String]
+    public var names: [String]
+
+    public init() {
+        self.init(orcinus.orca.FilamentColorCode())
+    }
+
+    init(_ cxx: orcinus.orca.FilamentColorCode) {
+        code = String(cxx.code)
+        colors = cxx.colors.map { value1 in String(value1) }
+        type = cxx.type
+        nameLanguages = cxx.name_languages.map { value1 in String(value1) }
+        names = cxx.names.map { value1 in String(value1) }
+    }
+
+    func cxx() -> orcinus.orca.FilamentColorCode {
+        var cxx = orcinus.orca.FilamentColorCode()
+        cxx.code = std.string(code)
+        cxx.colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in colors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.type = type
+        cxx.name_languages = { var value1 = orcinus.bridge.Vector_string(); for value2 in nameLanguages { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.names = { var value1 = orcinus.bridge.Vector_string(); for value2 in names { value1.push_back(std.string(value2)) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeFilamentColorCodes: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var filamentType: String
+    public var official: Bool
+    public var currentColors: [String]
+    public var currentType: Int32
+    public var codes: [NativeFilamentColorCode]
+    public var currentCode: Int64
+
+    public init() {
+        self.init(orcinus.orca.FilamentColorCodes())
+    }
+
+    init(_ cxx: orcinus.orca.FilamentColorCodes) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        filamentType = String(cxx.filament_type)
+        official = cxx.official
+        currentColors = cxx.current_colors.map { value1 in String(value1) }
+        currentType = cxx.current_type
+        codes = cxx.codes.map { value1 in NativeFilamentColorCode(value1) }
+        currentCode = cxx.current_code
+    }
+
+    func cxx() -> orcinus.orca.FilamentColorCodes {
+        var cxx = orcinus.orca.FilamentColorCodes()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.filament_type = std.string(filamentType)
+        cxx.official = official
+        cxx.current_colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in currentColors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.current_type = currentType
+        cxx.codes = { var value1 = orcinus.bridge.Vector_FilamentColorCode(); for value2 in codes { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.current_code = currentCode
+        return cxx
+    }
+}
+
+public struct NativeDecomposeComponent: Sendable {
+    public var color: String
+    public var ratio: Int32
+    public var filament: Int32
+    public var base: NativeDecomposeBaseColor
+
+    public init() {
+        self.init(orcinus.orca.DecomposeComponent())
+    }
+
+    init(_ cxx: orcinus.orca.DecomposeComponent) {
+        color = String(cxx.color)
+        ratio = cxx.ratio
+        filament = cxx.filament
+        base = NativeDecomposeBaseColor(cxx.base)
+    }
+
+    func cxx() -> orcinus.orca.DecomposeComponent {
+        var cxx = orcinus.orca.DecomposeComponent()
+        cxx.color = std.string(color)
+        cxx.ratio = ratio
+        cxx.filament = filament
+        cxx.base = base.cxx
+        return cxx
+    }
+}
+
+public struct NativeDecomposeMissingComponent: Sendable {
+    public var component: Int
+    public var color: String
+    public var preset: String
+    public var base: NativeDecomposeBaseColor
+    public var basicType: String
+
+    public init() {
+        self.init(orcinus.orca.DecomposeMissingComponent())
+    }
+
+    init(_ cxx: orcinus.orca.DecomposeMissingComponent) {
+        component = cxx.component
+        color = String(cxx.color)
+        preset = String(cxx.preset)
+        base = NativeDecomposeBaseColor(cxx.base)
+        basicType = String(cxx.basic_type)
+    }
+
+    func cxx() -> orcinus.orca.DecomposeMissingComponent {
+        var cxx = orcinus.orca.DecomposeMissingComponent()
+        cxx.component = component
+        cxx.color = std.string(color)
+        cxx.preset = std.string(preset)
+        cxx.base = base.cxx
+        cxx.basic_type = std.string(basicType)
+        return cxx
+    }
+}
+
+public struct NativeColorDecomposeResult: Sendable {
+    public var mode: NativeColorDecomposeMode
+    public var matchedColor: String
+    public var components: [NativeDecomposeComponent]
+    public var newPhysical: Int
+    public var mixable: Bool
+    public var mix: NativeMixedFilament
+    public var missing: [NativeDecomposeMissingComponent]
+
+    public init() {
+        self.init(orcinus.orca.ColorDecomposeResult())
+    }
+
+    init(_ cxx: orcinus.orca.ColorDecomposeResult) {
+        mode = NativeColorDecomposeMode(cxx.mode)
+        matchedColor = String(cxx.matched_color)
+        components = cxx.components.map { value1 in NativeDecomposeComponent(value1) }
+        newPhysical = cxx.new_physical
+        mixable = cxx.mixable
+        mix = NativeMixedFilament(cxx.mix)
+        missing = cxx.missing.map { value1 in NativeDecomposeMissingComponent(value1) }
+    }
+
+    func cxx() -> orcinus.orca.ColorDecomposeResult {
+        var cxx = orcinus.orca.ColorDecomposeResult()
+        cxx.mode = mode.cxx
+        cxx.matched_color = std.string(matchedColor)
+        cxx.components = { var value1 = orcinus.bridge.Vector_DecomposeComponent(); for value2 in components { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.new_physical = newPhysical
+        cxx.mixable = mixable
+        cxx.mix = mix.cxx()
+        cxx.missing = { var value1 = orcinus.bridge.Vector_DecomposeMissingComponent(); for value2 in missing { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeColorDecomposition: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var target: String
+    public var colors: [String]
+    public var names: [String]
+    public var types: [String]
+    public var official: [Bool]
+    public var source: Int32
+    public var filamentCount: Int
+    public var preferredType: String
+    public var results: [NativeColorDecomposeResult]
+
+    public init() {
+        self.init(orcinus.orca.ColorDecomposition())
+    }
+
+    init(_ cxx: orcinus.orca.ColorDecomposition) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        target = String(cxx.target)
+        colors = cxx.colors.map { value1 in String(value1) }
+        names = cxx.names.map { value1 in String(value1) }
+        types = cxx.types.map { value1 in String(value1) }
+        official = { let value1 = cxx.official; return (0..<value1.size()).map { orcinus.bridge.vector_bool_at(value1, $0) } }()
+        source = cxx.source
+        filamentCount = cxx.filament_count
+        preferredType = String(cxx.preferred_type)
+        results = cxx.results.map { value1 in NativeColorDecomposeResult(value1) }
+    }
+
+    func cxx() -> orcinus.orca.ColorDecomposition {
+        var cxx = orcinus.orca.ColorDecomposition()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.target = std.string(target)
+        cxx.colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in colors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.names = { var value1 = orcinus.bridge.Vector_string(); for value2 in names { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.types = { var value1 = orcinus.bridge.Vector_string(); for value2 in types { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.official = { var value1 = orcinus.bridge.Vector_bool(); for value2 in official { orcinus.bridge.vector_bool_push(&value1, value2) }; return value1 }()
+        cxx.source = source
+        cxx.filament_count = filamentCount
+        cxx.preferred_type = std.string(preferredType)
+        cxx.results = { var value1 = orcinus.bridge.Vector_ColorDecomposeResult(); for value2 in results { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeStandardRecipe: Sendable {
+    public var valid: Bool
+    public var matchedColor: String
+    public var colors: [String]
+    public var ratios: [Int32]
+
+    public init() {
+        self.init(orcinus.orca.StandardRecipe())
+    }
+
+    init(_ cxx: orcinus.orca.StandardRecipe) {
+        valid = cxx.valid
+        matchedColor = String(cxx.matched_color)
+        colors = cxx.colors.map { value1 in String(value1) }
+        ratios = Array(cxx.ratios)
+    }
+
+    func cxx() -> orcinus.orca.StandardRecipe {
+        var cxx = orcinus.orca.StandardRecipe()
+        cxx.valid = valid
+        cxx.matched_color = std.string(matchedColor)
+        cxx.colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in colors { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.ratios = { var value1 = orcinus.bridge.Vector_int(); for value2 in ratios { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -2809,6 +3585,7 @@ public struct NativeSettingState: Sendable {
     public var mixed: Bool
     public var overrideEnabled: Bool
     public var listValues: [String]
+    public var savedListValues: [String]
 
     public init() {
         self.init(orcinus.orca.SettingState())
@@ -2831,6 +3608,7 @@ public struct NativeSettingState: Sendable {
         mixed = cxx.mixed
         overrideEnabled = cxx.override_enabled
         listValues = cxx.list_values.map { value1 in String(value1) }
+        savedListValues = cxx.saved_list_values.map { value1 in String(value1) }
     }
 
     func cxx() -> orcinus.orca.SettingState {
@@ -2851,6 +3629,7 @@ public struct NativeSettingState: Sendable {
         cxx.mixed = mixed
         cxx.override_enabled = overrideEnabled
         cxx.list_values = { var value1 = orcinus.bridge.Vector_string(); for value2 in listValues { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.saved_list_values = { var value1 = orcinus.bridge.Vector_string(); for value2 in savedListValues { value1.push_back(std.string(value2)) }; return value1 }()
         return cxx
     }
 }
@@ -2872,6 +3651,7 @@ public struct NativePresetSettings: Sendable {
     public var activePage: String
     public var variants: [String]
     public var variant: Int32
+    public var extruderSync: Bool
     public var settings: [NativeSettingState]
     public var saveName: String
     public var saveNameCopySuffix: Bool
@@ -2903,6 +3683,7 @@ public struct NativePresetSettings: Sendable {
         activePage = String(cxx.active_page)
         variants = cxx.variants.map { value1 in String(value1) }
         variant = cxx.variant
+        extruderSync = cxx.extruder_sync
         settings = cxx.settings.map { value1 in NativeSettingState(value1) }
         saveName = String(cxx.save_name)
         saveNameCopySuffix = cxx.save_name_copy_suffix
@@ -2932,6 +3713,7 @@ public struct NativePresetSettings: Sendable {
         cxx.active_page = std.string(activePage)
         cxx.variants = { var value1 = orcinus.bridge.Vector_string(); for value2 in variants { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.variant = variant
+        cxx.extruder_sync = extruderSync
         cxx.settings = { var value1 = orcinus.bridge.Vector_SettingState(); for value2 in settings { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.save_name = std.string(saveName)
         cxx.save_name_copy_suffix = saveNameCopySuffix
@@ -2945,50 +3727,704 @@ public struct NativePresetSettings: Sendable {
     }
 }
 
-public struct NativeObjColorChoice: Sendable {
-    public var chosen: Bool
-    public var clusterFilaments: [Int32]
+public struct NativeTextureLayerSettings: Sendable {
+    public var slot: Int32
+    public var name: String
+    public var depth: Double
+    public var tileSize: Double
+    public var rotation: Double
+    public var midlevel: Double
+    public var smoothing: Double
+    public var edgeFade: Bool
+    public var edgeFadeAmount: Double
+    public var invert: Bool
+    public var tile: Bool
+    public var tileMethod: Int32
+    public var projection: Int32
+    public var blend: Int32
+    public var viewProjective: Bool
+    public var color: Bool
+    public var offsetU: Double
+    public var offsetV: Double
 
     public init() {
-        self.init(orcinus.orca.ObjColorChoice())
+        self.init(orcinus.orca.TextureLayerSettings())
     }
 
-    init(_ cxx: orcinus.orca.ObjColorChoice) {
-        chosen = cxx.chosen
-        clusterFilaments = Array(cxx.cluster_filaments)
+    init(_ cxx: orcinus.orca.TextureLayerSettings) {
+        slot = cxx.slot
+        name = String(cxx.name)
+        depth = cxx.depth
+        tileSize = cxx.tile_size
+        rotation = cxx.rotation
+        midlevel = cxx.midlevel
+        smoothing = cxx.smoothing
+        edgeFade = cxx.edge_fade
+        edgeFadeAmount = cxx.edge_fade_amount
+        invert = cxx.invert
+        tile = cxx.tile
+        tileMethod = cxx.tile_method
+        projection = cxx.projection
+        blend = cxx.blend
+        viewProjective = cxx.view_projective
+        color = cxx.color
+        offsetU = cxx.offset_u
+        offsetV = cxx.offset_v
     }
 
-    func cxx() -> orcinus.orca.ObjColorChoice {
-        var cxx = orcinus.orca.ObjColorChoice()
-        cxx.chosen = chosen
-        cxx.cluster_filaments = { var value1 = orcinus.bridge.Vector_int(); for value2 in clusterFilaments { value1.push_back(value2) }; return value1 }()
+    func cxx() -> orcinus.orca.TextureLayerSettings {
+        var cxx = orcinus.orca.TextureLayerSettings()
+        cxx.slot = slot
+        cxx.name = std.string(name)
+        cxx.depth = depth
+        cxx.tile_size = tileSize
+        cxx.rotation = rotation
+        cxx.midlevel = midlevel
+        cxx.smoothing = smoothing
+        cxx.edge_fade = edgeFade
+        cxx.edge_fade_amount = edgeFadeAmount
+        cxx.invert = invert
+        cxx.tile = tile
+        cxx.tile_method = tileMethod
+        cxx.projection = projection
+        cxx.blend = blend
+        cxx.view_projective = viewProjective
+        cxx.color = color
+        cxx.offset_u = offsetU
+        cxx.offset_v = offsetV
         return cxx
     }
 }
 
-public struct NativeObjColorQuestion: Sendable {
-    public var lostMaterialName: String
-    public var someFaceNoColor: Bool
-    public var clusterColors: [String]
-    public var recommended: Int32
+public struct NativeTextureStackOptions: Sendable {
+    public var displaceBorder: Bool
+    public var smoothEnabled: Bool
+    public var smoothStrength: Double
+    public var smoothIterations: Int32
+    public var smoothSkipBorder: Bool
+    public var pipelineV2: Bool
+    public var panelMode: Int32
+    public var activeSlot: Int32
+    public var colorMix: Bool
+    public var colorMixCount: Int32
+    public var colorDespeckle: Int32
 
     public init() {
-        self.init(orcinus.orca.ObjColorQuestion())
+        self.init(orcinus.orca.TextureStackOptions())
     }
 
-    init(_ cxx: orcinus.orca.ObjColorQuestion) {
-        lostMaterialName = String(cxx.lost_material_name)
-        someFaceNoColor = cxx.some_face_no_color
+    init(_ cxx: orcinus.orca.TextureStackOptions) {
+        displaceBorder = cxx.displace_border
+        smoothEnabled = cxx.smooth_enabled
+        smoothStrength = cxx.smooth_strength
+        smoothIterations = cxx.smooth_iterations
+        smoothSkipBorder = cxx.smooth_skip_border
+        pipelineV2 = cxx.pipeline_v2
+        panelMode = cxx.panel_mode
+        activeSlot = cxx.active_slot
+        colorMix = cxx.color_mix
+        colorMixCount = cxx.color_mix_count
+        colorDespeckle = cxx.color_despeckle
+    }
+
+    func cxx() -> orcinus.orca.TextureStackOptions {
+        var cxx = orcinus.orca.TextureStackOptions()
+        cxx.displace_border = displaceBorder
+        cxx.smooth_enabled = smoothEnabled
+        cxx.smooth_strength = smoothStrength
+        cxx.smooth_iterations = smoothIterations
+        cxx.smooth_skip_border = smoothSkipBorder
+        cxx.pipeline_v2 = pipelineV2
+        cxx.panel_mode = panelMode
+        cxx.active_slot = activeSlot
+        cxx.color_mix = colorMix
+        cxx.color_mix_count = colorMixCount
+        cxx.color_despeckle = colorDespeckle
+        return cxx
+    }
+}
+
+public struct NativeTextureLayerState: Sendable {
+    public var settings: NativeTextureLayerSettings
+    public var image: String
+    public var painted: Bool
+    public var hasColor: Bool
+    public var anchor: [Double]
+    public var aspect: Double
+
+    public init() {
+        self.init(orcinus.orca.TextureLayerState())
+    }
+
+    init(_ cxx: orcinus.orca.TextureLayerState) {
+        settings = NativeTextureLayerSettings(cxx.settings)
+        image = String(cxx.image)
+        painted = cxx.painted
+        hasColor = cxx.has_color
+        anchor = Array(cxx.anchor)
+        aspect = cxx.aspect
+    }
+
+    func cxx() -> orcinus.orca.TextureLayerState {
+        var cxx = orcinus.orca.TextureLayerState()
+        cxx.settings = settings.cxx()
+        cxx.image = std.string(image)
+        cxx.painted = painted
+        cxx.has_color = hasColor
+        cxx.anchor = { var value1 = orcinus.bridge.Vector_double(); for value2 in anchor { value1.push_back(value2) }; return value1 }()
+        cxx.aspect = aspect
+        return cxx
+    }
+}
+
+public struct NativeTextureDisplacementState: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var layers: [NativeTextureLayerState]
+    public var refineMm: Double
+    public var budgetK: Int32
+    public var recommendedRefineMm: Double
+    public var recommendedBudgetK: Int32
+    public var baseTriangles: Int32
+    public var facets: String
+    public var partFacets: [String]
+    public var options: NativeTextureStackOptions
+    public var meanEdgeMm: Double
+    public var paintedAreaMm2: Double
+    public var hasModelUv: Bool
+    public var notices: [NativeSettingsDialog]
+    public var colors: Bool
+    public var printableColors: Int32
+    public var colorFilaments: Int32
+    public var maxMixes: Int32
+    public var ownerVolume: Int32
+    public var handleHalf: Double
+
+    public init() {
+        self.init(orcinus.orca.TextureDisplacementState())
+    }
+
+    init(_ cxx: orcinus.orca.TextureDisplacementState) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        layers = cxx.layers.map { value1 in NativeTextureLayerState(value1) }
+        refineMm = cxx.refine_mm
+        budgetK = cxx.budget_k
+        recommendedRefineMm = cxx.recommended_refine_mm
+        recommendedBudgetK = cxx.recommended_budget_k
+        baseTriangles = cxx.base_triangles
+        facets = String(cxx.facets)
+        partFacets = cxx.part_facets.map { value1 in String(value1) }
+        options = NativeTextureStackOptions(cxx.options)
+        meanEdgeMm = cxx.mean_edge_mm
+        paintedAreaMm2 = cxx.painted_area_mm2
+        hasModelUv = cxx.has_model_uv
+        notices = cxx.notices.map { value1 in NativeSettingsDialog(value1) }
+        colors = cxx.colors
+        printableColors = cxx.printable_colors
+        colorFilaments = cxx.color_filaments
+        maxMixes = cxx.max_mixes
+        ownerVolume = cxx.owner_volume
+        handleHalf = cxx.handle_half
+    }
+
+    func cxx() -> orcinus.orca.TextureDisplacementState {
+        var cxx = orcinus.orca.TextureDisplacementState()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.layers = { var value1 = orcinus.bridge.Vector_TextureLayerState(); for value2 in layers { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.refine_mm = refineMm
+        cxx.budget_k = budgetK
+        cxx.recommended_refine_mm = recommendedRefineMm
+        cxx.recommended_budget_k = recommendedBudgetK
+        cxx.base_triangles = baseTriangles
+        cxx.facets = std.string(facets)
+        cxx.part_facets = { var value1 = orcinus.bridge.Vector_string(); for value2 in partFacets { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.options = options.cxx()
+        cxx.mean_edge_mm = meanEdgeMm
+        cxx.painted_area_mm2 = paintedAreaMm2
+        cxx.has_model_uv = hasModelUv
+        cxx.notices = { var value1 = orcinus.bridge.Vector_SettingsDialog(); for value2 in notices { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.colors = colors
+        cxx.printable_colors = printableColors
+        cxx.color_filaments = colorFilaments
+        cxx.max_mixes = maxMixes
+        cxx.owner_volume = ownerVolume
+        cxx.handle_half = handleHalf
+        return cxx
+    }
+}
+
+public struct NativeTextureUvEdit: Sendable {
+    public var command: NativeTextureUvCommand
+    public var island: Int32
+    public var selection: [Int32]
+    public var offsetU: Double
+    public var offsetV: Double
+    public var rotation: Double
+    public var scale: Double
+    public var vertices: [Int32]
+    public var vertexUvs: [Double]
+    public var value: Double
+    public var ray: [Double]
+    public var anchor: Int32
+
+    public init() {
+        self.init(orcinus.orca.TextureUvEdit())
+    }
+
+    init(_ cxx: orcinus.orca.TextureUvEdit) {
+        command = NativeTextureUvCommand(cxx.command)
+        island = cxx.island
+        selection = Array(cxx.selection)
+        offsetU = cxx.offset_u
+        offsetV = cxx.offset_v
+        rotation = cxx.rotation
+        scale = cxx.scale
+        vertices = Array(cxx.vertices)
+        vertexUvs = Array(cxx.vertex_uvs)
+        value = cxx.value
+        ray = Array(cxx.ray)
+        anchor = cxx.anchor
+    }
+
+    func cxx() -> orcinus.orca.TextureUvEdit {
+        var cxx = orcinus.orca.TextureUvEdit()
+        cxx.command = command.cxx
+        cxx.island = island
+        cxx.selection = { var value1 = orcinus.bridge.Vector_int(); for value2 in selection { value1.push_back(value2) }; return value1 }()
+        cxx.offset_u = offsetU
+        cxx.offset_v = offsetV
+        cxx.rotation = rotation
+        cxx.scale = scale
+        cxx.vertices = { var value1 = orcinus.bridge.Vector_int(); for value2 in vertices { value1.push_back(value2) }; return value1 }()
+        cxx.vertex_uvs = { var value1 = orcinus.bridge.Vector_double(); for value2 in vertexUvs { value1.push_back(value2) }; return value1 }()
+        cxx.value = value
+        cxx.ray = { var value1 = orcinus.bridge.Vector_double(); for value2 in ray { value1.push_back(value2) }; return value1 }()
+        cxx.anchor = anchor
+        return cxx
+    }
+}
+
+public struct NativeTextureImageAdjust: Sendable {
+    public var brightness: Double
+    public var contrast: Double
+    public var sharpness: Double
+    public var blur: Double
+    public var hueDeg: Double
+
+    public init() {
+        self.init(orcinus.orca.TextureImageAdjust())
+    }
+
+    init(_ cxx: orcinus.orca.TextureImageAdjust) {
+        brightness = cxx.brightness
+        contrast = cxx.contrast
+        sharpness = cxx.sharpness
+        blur = cxx.blur
+        hueDeg = cxx.hue_deg
+    }
+
+    func cxx() -> orcinus.orca.TextureImageAdjust {
+        var cxx = orcinus.orca.TextureImageAdjust()
+        cxx.brightness = brightness
+        cxx.contrast = contrast
+        cxx.sharpness = sharpness
+        cxx.blur = blur
+        cxx.hue_deg = hueDeg
+        return cxx
+    }
+}
+
+public struct NativeTextureViewProjection: Sendable {
+    public var view: [Double]
+    public var projection: [Double]
+    public var viewport: [Double]
+    public var frameRect: [Double]
+    public var capture: Bool
+    public var visibleOnly: Bool
+    public var frame: Bool
+
+    public init() {
+        self.init(orcinus.orca.TextureViewProjection())
+    }
+
+    init(_ cxx: orcinus.orca.TextureViewProjection) {
+        view = Array(cxx.view)
+        projection = Array(cxx.projection)
+        viewport = Array(cxx.viewport)
+        frameRect = Array(cxx.frame_rect)
+        capture = cxx.capture
+        visibleOnly = cxx.visible_only
+        frame = cxx.frame
+    }
+
+    func cxx() -> orcinus.orca.TextureViewProjection {
+        var cxx = orcinus.orca.TextureViewProjection()
+        cxx.view = { var value1 = orcinus.bridge.Vector_double(); for value2 in view { value1.push_back(value2) }; return value1 }()
+        cxx.projection = { var value1 = orcinus.bridge.Vector_double(); for value2 in projection { value1.push_back(value2) }; return value1 }()
+        cxx.viewport = { var value1 = orcinus.bridge.Vector_double(); for value2 in viewport { value1.push_back(value2) }; return value1 }()
+        cxx.frame_rect = { var value1 = orcinus.bridge.Vector_double(); for value2 in frameRect { value1.push_back(value2) }; return value1 }()
+        cxx.capture = capture
+        cxx.visible_only = visibleOnly
+        cxx.frame = frame
+        return cxx
+    }
+}
+
+public struct NativeTextureLayerEdit: Sendable {
+    public var kind: NativeTextureLayerEditKind
+    public var slot: Int32
+    public var otherSlot: Int32
+    public var texture: String
+    public var settings: NativeTextureLayerSettings
+    public var refineMm: Double
+    public var budgetK: Int32
+    public var options: NativeTextureStackOptions
+    public var view: NativeTextureViewProjection
+    public var adjust: NativeTextureImageAdjust
+    public var instance: Int32
+    public var uv: NativeTextureUvEdit
+
+    public init() {
+        self.init(orcinus.orca.TextureLayerEdit())
+    }
+
+    init(_ cxx: orcinus.orca.TextureLayerEdit) {
+        kind = NativeTextureLayerEditKind(cxx.kind)
+        slot = cxx.slot
+        otherSlot = cxx.other_slot
+        texture = String(cxx.texture)
+        settings = NativeTextureLayerSettings(cxx.settings)
+        refineMm = cxx.refine_mm
+        budgetK = cxx.budget_k
+        options = NativeTextureStackOptions(cxx.options)
+        view = NativeTextureViewProjection(cxx.view)
+        adjust = NativeTextureImageAdjust(cxx.adjust)
+        instance = cxx.instance
+        uv = NativeTextureUvEdit(cxx.uv)
+    }
+
+    func cxx() -> orcinus.orca.TextureLayerEdit {
+        var cxx = orcinus.orca.TextureLayerEdit()
+        cxx.kind = kind.cxx
+        cxx.slot = slot
+        cxx.other_slot = otherSlot
+        cxx.texture = std.string(texture)
+        cxx.settings = settings.cxx()
+        cxx.refine_mm = refineMm
+        cxx.budget_k = budgetK
+        cxx.options = options.cxx()
+        cxx.view = view.cxx()
+        cxx.adjust = adjust.cxx()
+        cxx.instance = instance
+        cxx.uv = uv.cxx()
+        return cxx
+    }
+}
+
+public struct NativeTextureJob: Sendable {
+    public var kind: NativeTextureJobKind
+    public var remeshEdgeMm: Double
+    public var remeshSharpDeg: Double
+    public var subdivideCount: Int32
+    public var subdivTargetMm: Double
+    public var subdivDetailMm: Double
+    public var subdivMinEdgeMm: Double
+    public var subdivBorderMm: Double
+    public var subdivFeature: Bool
+    public var subdivBudgetK: Int32
+    public var adjustSlot: Int32
+    public var adjust: NativeTextureImageAdjust
+    public var subdivColorMm: Double
+    public var layer: NativeTextureLayerSettings
+    public var hasOptions: Bool
+    public var options: NativeTextureStackOptions
+    public var hasQuality: Bool
+    public var refineMm: Double
+    public var budgetK: Int32
+    public var slot: Int32
+    public var uvPane: Bool
+    public var uvGeneration: Int64
+    public var uvRay: [Double]
+    public var uvInstance: Int32
+    public var uvAnchor: Int32
+
+    public init() {
+        self.init(orcinus.orca.TextureJob())
+    }
+
+    init(_ cxx: orcinus.orca.TextureJob) {
+        kind = NativeTextureJobKind(cxx.kind)
+        remeshEdgeMm = cxx.remesh_edge_mm
+        remeshSharpDeg = cxx.remesh_sharp_deg
+        subdivideCount = cxx.subdivide_count
+        subdivTargetMm = cxx.subdiv_target_mm
+        subdivDetailMm = cxx.subdiv_detail_mm
+        subdivMinEdgeMm = cxx.subdiv_min_edge_mm
+        subdivBorderMm = cxx.subdiv_border_mm
+        subdivFeature = cxx.subdiv_feature
+        subdivBudgetK = cxx.subdiv_budget_k
+        adjustSlot = cxx.adjust_slot
+        adjust = NativeTextureImageAdjust(cxx.adjust)
+        subdivColorMm = cxx.subdiv_color_mm
+        layer = NativeTextureLayerSettings(cxx.layer)
+        hasOptions = cxx.has_options
+        options = NativeTextureStackOptions(cxx.options)
+        hasQuality = cxx.has_quality
+        refineMm = cxx.refine_mm
+        budgetK = cxx.budget_k
+        slot = cxx.slot
+        uvPane = cxx.uv_pane
+        uvGeneration = cxx.uv_generation
+        uvRay = Array(cxx.uv_ray)
+        uvInstance = cxx.uv_instance
+        uvAnchor = cxx.uv_anchor
+    }
+
+    func cxx() -> orcinus.orca.TextureJob {
+        var cxx = orcinus.orca.TextureJob()
+        cxx.kind = kind.cxx
+        cxx.remesh_edge_mm = remeshEdgeMm
+        cxx.remesh_sharp_deg = remeshSharpDeg
+        cxx.subdivide_count = subdivideCount
+        cxx.subdiv_target_mm = subdivTargetMm
+        cxx.subdiv_detail_mm = subdivDetailMm
+        cxx.subdiv_min_edge_mm = subdivMinEdgeMm
+        cxx.subdiv_border_mm = subdivBorderMm
+        cxx.subdiv_feature = subdivFeature
+        cxx.subdiv_budget_k = subdivBudgetK
+        cxx.adjust_slot = adjustSlot
+        cxx.adjust = adjust.cxx()
+        cxx.subdiv_color_mm = subdivColorMm
+        cxx.layer = layer.cxx()
+        cxx.has_options = hasOptions
+        cxx.options = options.cxx()
+        cxx.has_quality = hasQuality
+        cxx.refine_mm = refineMm
+        cxx.budget_k = budgetK
+        cxx.slot = slot
+        cxx.uv_pane = uvPane
+        cxx.uv_generation = uvGeneration
+        cxx.uv_ray = { var value1 = orcinus.bridge.Vector_double(); for value2 in uvRay { value1.push_back(value2) }; return value1 }()
+        cxx.uv_instance = uvInstance
+        cxx.uv_anchor = uvAnchor
+        return cxx
+    }
+}
+
+public struct NativeTextureDisplacementPreview: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var cancelled: Bool
+    public var meshes: [String]
+    public var volumes: [Int32]
+    public var triangles: Int32
+    public var image: String
+    public var colorMeshes: [String]
+    public var colorVolumes: [Int32]
+    public var colorValues: [String]
+
+    public init() {
+        self.init(orcinus.orca.TextureDisplacementPreview())
+    }
+
+    init(_ cxx: orcinus.orca.TextureDisplacementPreview) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        cancelled = cxx.cancelled
+        meshes = cxx.meshes.map { value1 in String(value1) }
+        volumes = Array(cxx.volumes)
+        triangles = cxx.triangles
+        image = String(cxx.image)
+        colorMeshes = cxx.color_meshes.map { value1 in String(value1) }
+        colorVolumes = Array(cxx.color_volumes)
+        colorValues = cxx.color_values.map { value1 in String(value1) }
+    }
+
+    func cxx() -> orcinus.orca.TextureDisplacementPreview {
+        var cxx = orcinus.orca.TextureDisplacementPreview()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.cancelled = cancelled
+        cxx.meshes = { var value1 = orcinus.bridge.Vector_string(); for value2 in meshes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.volumes = { var value1 = orcinus.bridge.Vector_int(); for value2 in volumes { value1.push_back(value2) }; return value1 }()
+        cxx.triangles = triangles
+        cxx.image = std.string(image)
+        cxx.color_meshes = { var value1 = orcinus.bridge.Vector_string(); for value2 in colorMeshes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.color_volumes = { var value1 = orcinus.bridge.Vector_int(); for value2 in colorVolumes { value1.push_back(value2) }; return value1 }()
+        cxx.color_values = { var value1 = orcinus.bridge.Vector_string(); for value2 in colorValues { value1.push_back(std.string(value2)) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeTextureLibraryEntry: Sendable {
+    public var name: String
+    public var path: String
+    public var user: Bool
+
+    public init() {
+        self.init(orcinus.orca.TextureLibraryEntry())
+    }
+
+    init(_ cxx: orcinus.orca.TextureLibraryEntry) {
+        name = String(cxx.name)
+        path = String(cxx.path)
+        user = cxx.user
+    }
+
+    func cxx() -> orcinus.orca.TextureLibraryEntry {
+        var cxx = orcinus.orca.TextureLibraryEntry()
+        cxx.name = std.string(name)
+        cxx.path = std.string(path)
+        cxx.user = user
+        return cxx
+    }
+}
+
+public struct NativeTextureFilamentEntry: Sendable {
+    public var kind: NativeTextureFilamentKind
+    public var projectIndex: Int32
+    public var color: String
+    public var name: String
+    public var type: String
+    public var presetName: String
+    public var mixedComponents: [Int32]
+    public var mixedRatios: [Int32]
+
+    public init() {
+        self.init(orcinus.orca.TextureFilamentEntry())
+    }
+
+    init(_ cxx: orcinus.orca.TextureFilamentEntry) {
+        kind = NativeTextureFilamentKind(cxx.kind)
+        projectIndex = cxx.project_index
+        color = String(cxx.color)
+        name = String(cxx.name)
+        type = String(cxx.type)
+        presetName = String(cxx.preset_name)
+        mixedComponents = Array(cxx.mixed_components)
+        mixedRatios = Array(cxx.mixed_ratios)
+    }
+
+    func cxx() -> orcinus.orca.TextureFilamentEntry {
+        var cxx = orcinus.orca.TextureFilamentEntry()
+        cxx.kind = kind.cxx
+        cxx.project_index = projectIndex
+        cxx.color = std.string(color)
+        cxx.name = std.string(name)
+        cxx.type = std.string(type)
+        cxx.preset_name = std.string(presetName)
+        cxx.mixed_components = { var value1 = orcinus.bridge.Vector_int(); for value2 in mixedComponents { value1.push_back(value2) }; return value1 }()
+        cxx.mixed_ratios = { var value1 = orcinus.bridge.Vector_int(); for value2 in mixedRatios { value1.push_back(value2) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeTextureImportQuestion: Sendable {
+    public var filaments: [NativeTextureFilamentEntry]
+    public var defaultPreset: String
+    public var originalMesh: String
+    public var originalColors: String
+    public var originalTexture: String
+
+    public init() {
+        self.init(orcinus.orca.TextureImportQuestion())
+    }
+
+    init(_ cxx: orcinus.orca.TextureImportQuestion) {
+        filaments = cxx.filaments.map { value1 in NativeTextureFilamentEntry(value1) }
+        defaultPreset = String(cxx.default_preset)
+        originalMesh = String(cxx.original_mesh)
+        originalColors = String(cxx.original_colors)
+        originalTexture = String(cxx.original_texture)
+    }
+
+    func cxx() -> orcinus.orca.TextureImportQuestion {
+        var cxx = orcinus.orca.TextureImportQuestion()
+        cxx.filaments = { var value1 = orcinus.bridge.Vector_TextureFilamentEntry(); for value2 in filaments { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.default_preset = std.string(defaultPreset)
+        cxx.original_mesh = std.string(originalMesh)
+        cxx.original_colors = std.string(originalColors)
+        cxx.original_texture = std.string(originalTexture)
+        return cxx
+    }
+}
+
+public struct NativeTexturePaintingRequest: Sendable {
+    public var colorCount: Int32
+    public var smooth: Int32
+    public var repair: NativeTextureMeshRepair
+
+    public init() {
+        self.init(orcinus.orca.TexturePaintingRequest())
+    }
+
+    init(_ cxx: orcinus.orca.TexturePaintingRequest) {
+        colorCount = cxx.color_count
+        smooth = cxx.smooth
+        repair = NativeTextureMeshRepair(cxx.repair)
+    }
+
+    func cxx() -> orcinus.orca.TexturePaintingRequest {
+        var cxx = orcinus.orca.TexturePaintingRequest()
+        cxx.color_count = colorCount
+        cxx.smooth = smooth
+        cxx.repair = repair.cxx
+        return cxx
+    }
+}
+
+public struct NativeTexturePainting: Sendable {
+    public var ok: Bool
+    public var repairRequired: Bool
+    public var cancelled: Bool
+    public var clusterColors: [String]
+    public var paintedMesh: String
+    public var paintedColors: String
+
+    public init() {
+        self.init(orcinus.orca.TexturePainting())
+    }
+
+    init(_ cxx: orcinus.orca.TexturePainting) {
+        ok = cxx.ok
+        repairRequired = cxx.repair_required
+        cancelled = cxx.cancelled
         clusterColors = cxx.cluster_colors.map { value1 in String(value1) }
-        recommended = cxx.recommended
+        paintedMesh = String(cxx.painted_mesh)
+        paintedColors = String(cxx.painted_colors)
     }
 
-    func cxx() -> orcinus.orca.ObjColorQuestion {
-        var cxx = orcinus.orca.ObjColorQuestion()
-        cxx.lost_material_name = std.string(lostMaterialName)
-        cxx.some_face_no_color = someFaceNoColor
+    func cxx() -> orcinus.orca.TexturePainting {
+        var cxx = orcinus.orca.TexturePainting()
+        cxx.ok = ok
+        cxx.repair_required = repairRequired
+        cxx.cancelled = cancelled
         cxx.cluster_colors = { var value1 = orcinus.bridge.Vector_string(); for value2 in clusterColors { value1.push_back(std.string(value2)) }; return value1 }()
-        cxx.recommended = recommended
+        cxx.painted_mesh = std.string(paintedMesh)
+        cxx.painted_colors = std.string(paintedColors)
+        return cxx
+    }
+}
+
+public struct NativeTextureImportChoice: Sendable {
+    public var answer: NativeTextureImportAnswer
+    public var clusterFilaments: [Int32]
+
+    public init() {
+        self.init(orcinus.orca.TextureImportChoice())
+    }
+
+    init(_ cxx: orcinus.orca.TextureImportChoice) {
+        answer = NativeTextureImportAnswer(cxx.answer)
+        clusterFilaments = Array(cxx.cluster_filaments)
+    }
+
+    func cxx() -> orcinus.orca.TextureImportChoice {
+        var cxx = orcinus.orca.TextureImportChoice()
+        cxx.answer = answer.cxx
+        cxx.cluster_filaments = { var value1 = orcinus.bridge.Vector_int(); for value2 in clusterFilaments { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -3238,9 +4674,9 @@ public struct NativeImportedModels: Sendable {
     public var stepAngleDeflection: Double
     public var stepSplitCompound: Bool
     public var stepFile: Int32
-    public var objColors: Bool
-    public var objColor: NativeObjColorQuestion
-    public var objColorFile: Int32
+    public var texture: Bool
+    public var textureQuestion: NativeTextureImportQuestion
+    public var textureFile: Int32
     public var cancelled: Bool
     public var objects: [NativeImportedObject]
     public var splitToObjects: Bool
@@ -3253,6 +4689,8 @@ public struct NativeImportedModels: Sendable {
     public var presetsChanged: Bool
     public var calibration: NativeCalibrationParams
     public var plateCount: Int32
+    public var layerGcodes: [NativeLayerGcode]
+    public var mixedFilaments: [NativeMixedFilament]
 
     public init() {
         self.init(orcinus.orca.ImportedModels())
@@ -3269,9 +4707,9 @@ public struct NativeImportedModels: Sendable {
         stepAngleDeflection = cxx.step_angle_deflection
         stepSplitCompound = cxx.step_split_compound
         stepFile = cxx.step_file
-        objColors = cxx.obj_colors
-        objColor = NativeObjColorQuestion(cxx.obj_color)
-        objColorFile = cxx.obj_color_file
+        texture = cxx.texture
+        textureQuestion = NativeTextureImportQuestion(cxx.texture_question)
+        textureFile = cxx.texture_file
         cancelled = cxx.cancelled
         objects = cxx.objects.map { value1 in NativeImportedObject(value1) }
         splitToObjects = cxx.split_to_objects
@@ -3284,6 +4722,8 @@ public struct NativeImportedModels: Sendable {
         presetsChanged = cxx.presets_changed
         calibration = NativeCalibrationParams(cxx.calibration)
         plateCount = cxx.plate_count
+        layerGcodes = cxx.layer_gcodes.map { value1 in NativeLayerGcode(value1) }
+        mixedFilaments = cxx.mixed_filaments.map { value1 in NativeMixedFilament(value1) }
     }
 
     func cxx() -> orcinus.orca.ImportedModels {
@@ -3298,9 +4738,9 @@ public struct NativeImportedModels: Sendable {
         cxx.step_angle_deflection = stepAngleDeflection
         cxx.step_split_compound = stepSplitCompound
         cxx.step_file = stepFile
-        cxx.obj_colors = objColors
-        cxx.obj_color = objColor.cxx()
-        cxx.obj_color_file = objColorFile
+        cxx.texture = texture
+        cxx.texture_question = textureQuestion.cxx()
+        cxx.texture_file = textureFile
         cxx.cancelled = cancelled
         cxx.objects = { var value1 = orcinus.bridge.Vector_ImportedObject(); for value2 in objects { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.split_to_objects = splitToObjects
@@ -3313,6 +4753,8 @@ public struct NativeImportedModels: Sendable {
         cxx.presets_changed = presetsChanged
         cxx.calibration = calibration.cxx()
         cxx.plate_count = plateCount
+        cxx.layer_gcodes = { var value1 = orcinus.bridge.Vector_LayerGcode(); for value2 in layerGcodes { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.mixed_filaments = { var value1 = orcinus.bridge.Vector_MixedFilament(); for value2 in mixedFilaments { value1.push_back(value2.cxx()) }; return value1 }()
         return cxx
     }
 }
@@ -3344,6 +4786,9 @@ public struct NativeCalibrationPrinter: Sendable {
     public var gcodeFlavor: String
     public var junctionDeviation: Bool
     public var shaperTypes: [String]
+    public var beltPrinter: Bool
+    public var beltTilted: Bool
+    public var beltTempTowers: [Int32]
 
     public init() {
         self.init(orcinus.orca.CalibrationPrinter())
@@ -3355,6 +4800,9 @@ public struct NativeCalibrationPrinter: Sendable {
         gcodeFlavor = String(cxx.gcode_flavor)
         junctionDeviation = cxx.junction_deviation
         shaperTypes = cxx.shaper_types.map { value1 in String(value1) }
+        beltPrinter = cxx.belt_printer
+        beltTilted = cxx.belt_tilted
+        beltTempTowers = Array(cxx.belt_temp_towers)
     }
 
     func cxx() -> orcinus.orca.CalibrationPrinter {
@@ -3364,6 +4812,9 @@ public struct NativeCalibrationPrinter: Sendable {
         cxx.gcode_flavor = std.string(gcodeFlavor)
         cxx.junction_deviation = junctionDeviation
         cxx.shaper_types = { var value1 = orcinus.bridge.Vector_string(); for value2 in shaperTypes { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.belt_printer = beltPrinter
+        cxx.belt_tilted = beltTilted
+        cxx.belt_temp_towers = { var value1 = orcinus.bridge.Vector_int(); for value2 in beltTempTowers { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -3980,7 +5431,7 @@ public struct NativeBrimEars: Sendable {
     public var status: NativeSceneStatus
     public var message: String
     public var detectionRadiusMax: Double
-    public var defaultHeadDiameter: Double
+    public var defaultHeadRadius: Double
     public var painted: Bool
 
     public init() {
@@ -3991,7 +5442,7 @@ public struct NativeBrimEars: Sendable {
         status = NativeSceneStatus(cxx.status)
         message = String(cxx.message)
         detectionRadiusMax = cxx.detection_radius_max
-        defaultHeadDiameter = cxx.default_head_diameter
+        defaultHeadRadius = cxx.default_head_radius
         painted = cxx.painted
     }
 
@@ -4000,7 +5451,7 @@ public struct NativeBrimEars: Sendable {
         cxx.status = status.cxx
         cxx.message = std.string(message)
         cxx.detection_radius_max = detectionRadiusMax
-        cxx.default_head_diameter = defaultHeadDiameter
+        cxx.default_head_radius = defaultHeadRadius
         cxx.painted = painted
         return cxx
     }
@@ -4431,6 +5882,36 @@ public struct NativeMeshExport: Sendable {
         cxx.warning = std.string(warning)
         cxx.paths = { var value1 = orcinus.bridge.Vector_string(); for value2 in paths { value1.push_back(std.string(value2)) }; return value1 }()
         cxx.names = { var value1 = orcinus.bridge.Vector_string(); for value2 in names { value1.push_back(std.string(value2)) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeBeltPurgeTowers: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var removed: [Int32]
+    public var added: NativeImportedModels
+    public var signatures: [Int64]
+
+    public init() {
+        self.init(orcinus.orca.BeltPurgeTowers())
+    }
+
+    init(_ cxx: orcinus.orca.BeltPurgeTowers) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        removed = Array(cxx.removed)
+        added = NativeImportedModels(cxx.added)
+        signatures = Array(cxx.signatures)
+    }
+
+    func cxx() -> orcinus.orca.BeltPurgeTowers {
+        var cxx = orcinus.orca.BeltPurgeTowers()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.removed = { var value1 = orcinus.bridge.Vector_int32(); for value2 in removed { value1.push_back(value2) }; return value1 }()
+        cxx.added = added.cxx()
+        cxx.signatures = { var value1 = orcinus.bridge.Vector_int64(); for value2 in signatures { value1.push_back(value2) }; return value1 }()
         return cxx
     }
 }
@@ -5112,6 +6593,8 @@ public struct NativeSearchOption: Sendable {
     public var group: [NativeUiText]
     public var label: [NativeUiText]
     public var mode: NativeSettingsMode
+    public var tooltip: [NativeUiText]
+    public var labelPath: String
 
     public init() {
         self.init(orcinus.orca.SearchOption())
@@ -5125,6 +6608,8 @@ public struct NativeSearchOption: Sendable {
         group = cxx.group.map { value1 in NativeUiText(value1) }
         label = cxx.label.map { value1 in NativeUiText(value1) }
         mode = NativeSettingsMode(cxx.mode)
+        tooltip = cxx.tooltip.map { value1 in NativeUiText(value1) }
+        labelPath = String(cxx.label_path)
     }
 
     func cxx() -> orcinus.orca.SearchOption {
@@ -5136,6 +6621,8 @@ public struct NativeSearchOption: Sendable {
         cxx.group = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in group { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.label = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in label { value1.push_back(value2.cxx()) }; return value1 }()
         cxx.mode = mode.cxx
+        cxx.tooltip = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in tooltip { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.label_path = std.string(labelPath)
         return cxx
     }
 }
@@ -5298,6 +6785,117 @@ public struct NativeBedShapeState: Sendable {
         cxx.texture = std.string(texture)
         cxx.model = std.string(model)
         cxx.points = { var value1 = orcinus.bridge.Vector_double(); for value2 in points { value1.push_back(value2) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeExtruderSyncCell: Sendable {
+    public var index: Int32
+    public var copies: Bool
+    public var value: [NativeUiText]
+
+    public init() {
+        self.init(orcinus.orca.ExtruderSyncCell())
+    }
+
+    init(_ cxx: orcinus.orca.ExtruderSyncCell) {
+        index = cxx.index
+        copies = cxx.copies
+        value = cxx.value.map { value1 in NativeUiText(value1) }
+    }
+
+    func cxx() -> orcinus.orca.ExtruderSyncCell {
+        var cxx = orcinus.orca.ExtruderSyncCell()
+        cxx.index = index
+        cxx.copies = copies
+        cxx.value = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in value { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeExtruderSyncRow: Sendable {
+    public var key: String
+    public var category: [NativeUiText]
+    public var group: [NativeUiText]
+    public var label: [NativeUiText]
+    public var cells: [NativeExtruderSyncCell]
+
+    public init() {
+        self.init(orcinus.orca.ExtruderSyncRow())
+    }
+
+    init(_ cxx: orcinus.orca.ExtruderSyncRow) {
+        key = String(cxx.key)
+        category = cxx.category.map { value1 in NativeUiText(value1) }
+        group = cxx.group.map { value1 in NativeUiText(value1) }
+        label = cxx.label.map { value1 in NativeUiText(value1) }
+        cells = cxx.cells.map { value1 in NativeExtruderSyncCell(value1) }
+    }
+
+    func cxx() -> orcinus.orca.ExtruderSyncRow {
+        var cxx = orcinus.orca.ExtruderSyncRow()
+        cxx.key = std.string(key)
+        cxx.category = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in category { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.group = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in group { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.label = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in label { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.cells = { var value1 = orcinus.bridge.Vector_ExtruderSyncCell(); for value2 in cells { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeExtruderSync: Sendable {
+    public var status: NativeSceneStatus
+    public var message: String
+    public var columns: [String]
+    public var source: Int32
+    public var title: [NativeUiText]
+    public var header: [NativeUiText]
+    public var rows: [NativeExtruderSyncRow]
+
+    public init() {
+        self.init(orcinus.orca.ExtruderSync())
+    }
+
+    init(_ cxx: orcinus.orca.ExtruderSync) {
+        status = NativeSceneStatus(cxx.status)
+        message = String(cxx.message)
+        columns = cxx.columns.map { value1 in String(value1) }
+        source = cxx.source
+        title = cxx.title.map { value1 in NativeUiText(value1) }
+        header = cxx.header.map { value1 in NativeUiText(value1) }
+        rows = cxx.rows.map { value1 in NativeExtruderSyncRow(value1) }
+    }
+
+    func cxx() -> orcinus.orca.ExtruderSync {
+        var cxx = orcinus.orca.ExtruderSync()
+        cxx.status = status.cxx
+        cxx.message = std.string(message)
+        cxx.columns = { var value1 = orcinus.bridge.Vector_string(); for value2 in columns { value1.push_back(std.string(value2)) }; return value1 }()
+        cxx.source = source
+        cxx.title = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in title { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.header = { var value1 = orcinus.bridge.Vector_UiText(); for value2 in header { value1.push_back(value2.cxx()) }; return value1 }()
+        cxx.rows = { var value1 = orcinus.bridge.Vector_ExtruderSyncRow(); for value2 in rows { value1.push_back(value2.cxx()) }; return value1 }()
+        return cxx
+    }
+}
+
+public struct NativeExtruderCopy: Sendable {
+    public var key: String
+    public var index: Int32
+
+    public init() {
+        self.init(orcinus.orca.ExtruderCopy())
+    }
+
+    init(_ cxx: orcinus.orca.ExtruderCopy) {
+        key = String(cxx.key)
+        index = cxx.index
+    }
+
+    func cxx() -> orcinus.orca.ExtruderCopy {
+        var cxx = orcinus.orca.ExtruderCopy()
+        cxx.key = std.string(key)
+        cxx.index = index
         return cxx
     }
 }

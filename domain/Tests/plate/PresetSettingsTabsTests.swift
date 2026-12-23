@@ -162,9 +162,24 @@ import Testing
     @Test func theFilamentSlotsFollowTheExtruderCountOfThePrinter() async {
         let repository = FakeRepository(Self.ready)
         let applied = Box<[PresetsOutcome]>([])
+        let shown = Box<[String?]>([])
+        let editor = FakeEditor { call in
+            var settings = Self.standard
+            if case .change(let change) = call.request {
+                settings.settings = [
+                    SettingState(id: change.id, key: change.id, value: change.text, modified: true, system: false, enabled: true, visible: true)
+                ]
+            }
+            return .success(PresetSettingsOutcome.Success(settings: settings, notices: []))
+        }
         let tabs = PresetSettingsTabs(
-            editor: FakeEditor(), presetManager: FakePresetManager(), flushVolumes: noFlushUpdates, repository: repository, applicationScope: scope,
-            platePresets: { { _, outcome in applied.value.append(outcome) } }
+            editor: editor, presetManager: FakePresetManager(), flushVolumes: noFlushUpdates, repository: repository, applicationScope: scope,
+            platePresets: {
+                { _, outcome in
+                    applied.value.append(outcome)
+                    shown.value.append(repository.state.value.settingsTabs[.printer]?.settings?.settings.first { $0.id == "extruders_count" }?.value)
+                }
+            }
         )
         await tabs.refresh()
 
@@ -177,6 +192,10 @@ import Testing
         tabs.request(.printer, .change(SettingsRequest.Change(id: "extruders_count", text: "2")))
 
         #expect(applied.value.count == 1)
+        // iOS (Android bug 38): the plate has its filaments before the tab shows
+        // the count, which the watchers of its values ask the engine about.
+        #expect(shown.value == [nil])
+        #expect(repository.state.value.settingsTabs[.printer]?.settings?.settings.map(\.value) == ["2"])
     }
 
     @Test func theBedIsBuiltAnewAfterAChangeOfItsShapeAndAfterAResetOfThePrinter() async {
@@ -199,6 +218,65 @@ import Testing
         // A reset of the process leaves the bed.
         tabs.request(.print, .reset(SettingsRequest.Reset(ids: [])))
         #expect(applied.value.count == 2)
+    }
+
+    @Test func theTabsTheBedsPresetsDescribeAgainInsideARequestLeaveTheNextRequestFreeToRun() async throws {
+        let repository = FakeRepository(Self.ready)
+        var printer = Self.standard
+        printer.kind = .printer
+        printer.preset = "printer"
+        printer.label = "printer"
+        let volumes = SettingState(
+            id: "bed_exclude_volumes", key: "bed_exclude_volumes", value: "", modified: false, system: true, enabled: true, visible: true
+        )
+        var changed = volumes
+        changed.value = "0..40;10x0,90x0,90x80,10x80"
+        changed.modified = true
+        changed.system = false
+        var edited = printer
+        edited.label = "* printer"
+        edited.dirty = true
+        edited.settings = [changed]
+        var saved = printer
+        saved.settings = [volumes]
+        let editor = FakeEditor { [edited, saved] call in
+            if call.kind != .printer {
+                var other = Self.standard
+                other.kind = call.kind
+                return .success(PresetSettingsOutcome.Success(settings: other, notices: []))
+            }
+            if case .change = call.request { return .success(PresetSettingsOutcome.Success(settings: edited, notices: [])) }
+            return .success(PresetSettingsOutcome.Success(settings: saved, notices: []))
+        }
+        let box = Box<PresetSettingsTabs?>(nil)
+        // PlatePresets.apply() ends by describing the open tabs again (refresh()).
+        let tabs = PresetSettingsTabs(
+            editor: editor, presetManager: FakePresetManager(), flushVolumes: noFlushUpdates, repository: repository, applicationScope: scope,
+            platePresets: { { _, _ in await box.value?.refresh() } }
+        )
+        box.value = tabs
+        await tabs.refresh()
+        let printerTab = { try repository.state.value.settingsTabs.getValue(.printer) }
+
+        // A collision volume, which builds the bed anew.
+        tabs.request(.printer, .change(SettingsRequest.Change(id: "bed_exclude_volumes", text: "0..40;10x0,90x0,90x80,10x80")))
+        #expect(try #require(editor.requests.last).request == .describe)
+        #expect(try !printerTab().changing)
+        editor.requests.removeAll()
+
+        // The field's undo button: the reset runs, and the tab shows the saved value.
+        tabs.request(.printer, .reset(SettingsRequest.Reset(ids: ["bed_exclude_volumes"])))
+        #expect(editor.requests.first?.request == .reset(SettingsRequest.Reset(ids: ["bed_exclude_volumes"])))
+        #expect(try printerTab().settings?.settings == [volumes])
+        #expect(try !printerTab().changing)
+
+        // ... and the preset's, after the same change again.
+        tabs.request(.printer, .change(SettingsRequest.Change(id: "bed_exclude_volumes", text: "0..40;10x0,90x0,90x80,10x80")))
+        editor.requests.removeAll()
+        tabs.request(.printer, .reset(SettingsRequest.Reset(ids: [])))
+        #expect(editor.requests.first?.request == .reset(SettingsRequest.Reset(ids: [])))
+        #expect(try printerTab().settings?.settings == [volumes])
+        #expect(try #require(printerTab().settings).dirty == false)
     }
 
     @Test func requestsCarryThePageTheTabShowsAndThePageFollowsTheOneTheEngineToggled() async throws {
@@ -647,6 +725,27 @@ import Testing
         #expect(try repository.state.value.settingsTabs.getValue(.print).settings?.preset == "parent")
     }
 
+    @Test func theCopyButtonsYesAndTheUnsavedChangesSaveReachTheEngineWithTheBoxesTheyHadTicked() async throws {
+        let repository = FakeRepository(Self.ready)
+        let editor = FakeEditor()
+        let tabs = PresetSettingsTabs(
+            editor: editor, presetManager: FakePresetManager(), flushVolumes: noFlushUpdates, repository: repository, applicationScope: scope
+        )
+
+        // Tab::sync_excluder() after Yes: the ticked copies, on the page the tab shows.
+        let copies = [ExtruderCopy(key: "retraction_length", index: 2), ExtruderCopy(key: "max_layer_height", index: 1)]
+        tabs.request(.printer, .syncExtruders(SettingsRequest.SyncExtruders(copies: copies)))
+        #expect(try #require(editor.requests.last).request == .syncExtruders(SettingsRequest.SyncExtruders(copies: copies)))
+        #expect(try #require(editor.requests.last).kind == .printer)
+
+        // UnsavedChangesDialog's Save: the unticked change goes back before the save (get_unselected_options()).
+        await tabs.save(.print, PresetSave(name: "mine"), ["initial_layer_print_height"])
+        #expect(
+            try #require(editor.requests.last).request ==
+                .save(SettingsRequest.Save(save: PresetSave(name: "mine"), unticked: ["initial_layer_print_height"]))
+        )
+    }
+
     @Test func nothingIsRequestedWhileThePlateIsBusyAndAFailureIsReported() async throws {
         var initial = Self.ready
         initial.changingPresets = true
@@ -896,8 +995,12 @@ private final class FakeEditor: PresetSettingsEditor, @unchecked Sendable {
 
     func checkPresetName(kind: PresetKind, name: String) async -> PresetNameOutcome { .failure(PresetNameOutcome.Failure(message: "not used")) }
 
-    func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool) async -> PresetSettingsOutcome {
-        run(kind, "", .save(SettingsRequest.Save(save: PresetSave(name: name, toProject: saveToProject, detach: detach))), [:])
+    func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool, unticked: [String]) async -> PresetSettingsOutcome {
+        run(kind, "", .save(SettingsRequest.Save(save: PresetSave(name: name, toProject: saveToProject, detach: detach), unticked: unticked)), [:])
+    }
+
+    func syncExtruders(kind: PresetKind, page: String, copies: [ExtruderCopy], answers: LinkedHashMap<String, Bool>) async -> PresetSettingsOutcome {
+        run(kind, page, .syncExtruders(SettingsRequest.SyncExtruders(copies: copies)), answers)
     }
 
     func deletePreset(kind: PresetKind, answers: LinkedHashMap<String, Bool>) async -> PresetSettingsOutcome { run(kind, "", .delete, answers) }
@@ -913,7 +1016,7 @@ private final class FakePresetManager: PresetManager, @unchecked Sendable {
         return .success(PresetsOutcome.Success(presets: presets))
     }
 
-    func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
+    func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
 
     func transferPresetOptions(kind: PresetKind, from: String, to: String, options: [String]) async -> PresetsOutcome {
         .failure(PresetsOutcome.Failure(message: "not used"))
@@ -947,7 +1050,7 @@ private final class FakePresetManager: PresetManager, @unchecked Sendable {
         .failure(PresetCreationOutcome.Failure(message: "not used"))
     }
 
-    func addFilament(color: String?) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
+    func addFilament(color: String?, preset: String?) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
 
     func removeFilament(index: Int) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
 
@@ -955,13 +1058,13 @@ private final class FakePresetManager: PresetManager, @unchecked Sendable {
         .failure(PresetsOutcome.Failure(message: "not used"))
     }
 
-    func setFilamentColor(index: Int, color: String) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
+    func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome { .failure(PresetsOutcome.Failure(message: "not used")) }
 
     func setupPrinters() async -> SetupPrintersOutcome { .failure(SetupPrintersOutcome.Failure(message: "not used")) }
 
     func setupFilaments(models: [String]) async -> SetupFilamentsOutcome { .failure(SetupFilamentsOutcome.Failure(message: "not used")) }
 
-    func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome {
+    func applySetup(models: [String], filaments: [String], keepChanges: Bool, unticked: LinkedHashMap<PresetKind, [String]>) async -> PresetsOutcome {
         .failure(PresetsOutcome.Failure(message: "not used"))
     }
 

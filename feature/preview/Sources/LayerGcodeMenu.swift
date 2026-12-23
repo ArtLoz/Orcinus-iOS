@@ -160,7 +160,7 @@ private struct LayerGcodeItems: View {
                             onClick: run { actions.addTemplate(printZ) }
                         )
                     }
-                    SheetItem(text: catalog.translate("Jump to Layer"), hint: nil, enabled: true, onClick: run(onJumpToLayer))
+                    SheetItem(text: catalog.translate("Jump to layer"), hint: nil, enabled: true, onClick: run(onJumpToLayer))
                     FilamentItems(filamentColors: filamentColors, enabled: enabled && rules.canChangeFilament, current: nil) { filament in
                         onDismiss()
                         actions.changeFilament(printZ, filament)
@@ -215,7 +215,7 @@ private struct FilamentItems: View {
                     HStack(alignment: .center, spacing: 0) {
                         OrcaFilamentSlot(filament, color: filamentColors[index])
                             .frame(width: 24, height: 24)
-                        Text(catalog.translate("Filament ") + String(filament))
+                        Text(catalog.format(OrcaText(msgid: "Filament %d", args: [String(filament)])))
                             .foregroundStyle(enabled ? colors.text : colors.textDisabled)
                             .font(filament == current ? theme.typography.head14 : theme.typography.body14)
                             .padding(.leading, 12)
@@ -361,11 +361,11 @@ private struct JumpToLayerForm: View {
     var body: some View {
         let number = toIntOrNull(text).flatMap { $0 >= 1 && $0 <= layerCount ? $0 : nil }
         DialogSheet(
-            catalog.translate("Jump to Layer"),
+            catalog.translate("Jump to layer"),
             dismiss: DialogButton(catalog.translate("Cancel"), action: onDismiss),
             confirm: DialogButton(catalog.translate("OK"), enabled: number != nil, action: { if let number { onJump(number - 1) } })
         ) {
-            Text(catalog.translate("Please enter the layer number") + " (1 - \(layerCount)):")
+            Text(catalog.translate("Please enter the layer number.") + " (1 - \(layerCount)):")
                 .font(theme.typography.body14)
             OrcaTextField(text, onValueChange: { value in text = digitsOf(value).take(6) })
                 // KeyboardType.Number with ImeAction.Done.

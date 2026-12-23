@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s посилається на файли поруч із ним: %2$s. iOS дозволив застосунку прочитати лише вибраний файл. Виберіть папку, у якій він лежить, щоб завантажити і їх.</string>
+</resources>

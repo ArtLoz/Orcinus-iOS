@@ -11,7 +11,9 @@ import StorageAPI
 /// object as a part, a negative volume, a modifier, or a support blocker or
 /// enforcer. The engine places it beside the object and writes its mesh for the
 /// 3D view; every copy of the object gets it, and G-code sliced before no
-/// longer applies. Nothing is added while the plate is busy.
+/// longer applies. Nothing is added while the plate is busy. Its size is the
+/// one PrimitiveSizeDialog asks for, in primitive_size_fields() order; empty
+/// for the default size.
 public final class AddObjectPartUseCase: Sendable {
     private let inspector: any PlateInspector
     private let sceneFiles: any SceneFiles
@@ -40,7 +42,7 @@ public final class AddObjectPartUseCase: Sendable {
         self.placePlateObjects = placePlateObjects
     }
 
-    public func callAsFunction(_ mesh: ScenePath, _ shape: String, _ type: VolumeType, _ name: String = "") {
+    public func callAsFunction(_ mesh: ScenePath, _ shape: String, _ type: VolumeType, _ name: String = "", _ size: [Double] = []) {
         var request: (PlateObject, SlicingProfileSelection)?
         repository.update { state in
             request = nil
@@ -53,7 +55,9 @@ public final class AddObjectPartUseCase: Sendable {
         let (target, profiles) = request
         applicationScope.launch { [self] in
             let partMesh = sceneFiles.newObjectMesh()
-            let outcome = await inspector.addPart(plateObject: target.placed(), shape: shape, type: type, profiles: profiles, mesh: partMesh)
+            let outcome = await inspector.addPart(
+                plateObject: target.placed(), shape: shape, type: type, profiles: profiles, mesh: partMesh, size: size
+            )
             // Kotlin's catch of CancellationException: the mesh goes, and nothing joins the plate.
             if Task.isCancelled {
                 sceneFiles.deleteObjectMesh(mesh: partMesh)
@@ -69,13 +73,15 @@ public final class AddObjectPartUseCase: Sendable {
                         mesh: partMesh,
                         placement: success.inspection.placement,
                         settings: newVolumeSettings(current, type),
-                        name: name
+                        name: name,
+                        shapeSize: size
                     )
                     // reorder_volumes_and_get_selection(): ModelObject::sort_volumes(true)
                     // orders the volumes by type (parts, negative volumes,
-                    // modifiers, blockers, enforcers), keeping the order of
-                    // each type, and the list selects the new volume.
-                    let sorted = (current.parts + [part]).stableSorted(by: { $0.type.ordinal })
+                    // modifiers, blockers, enforcers, then the strong and the
+                    // weak Precise Seam modifiers), keeping the order of each,
+                    // and the list selects the new volume.
+                    let sorted = (current.parts + [part]).stableSorted(by: { $0.type.sortRank })
                     let instance = state.selectedInstances.first(where: { $0.mesh == mesh })?.instance ?? 0
                     state = state.recorded()
                     state.objects = state.objects.replaced(current.withParts(sorted))

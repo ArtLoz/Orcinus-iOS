@@ -23,7 +23,6 @@ public final class ReloadFromDiskUseCase: Sendable {
     private let sceneFiles: any SceneFiles
     private let repository: any PlateRepository
     private let applicationScope: AppScope
-    private let objColorPrompt: ObjColorPrompt?
 
     public init(
         importModel: ImportModelUseCase,
@@ -32,8 +31,7 @@ public final class ReloadFromDiskUseCase: Sendable {
         inspector: any PlateInspector,
         sceneFiles: any SceneFiles,
         repository: any PlateRepository,
-        applicationScope: AppScope,
-        objColorPrompt: ObjColorPrompt? = nil
+        applicationScope: AppScope
     ) {
         self.importModel = importModel
         self.sources = sources
@@ -42,7 +40,6 @@ public final class ReloadFromDiskUseCase: Sendable {
         self.sceneFiles = sceneFiles
         self.repository = repository
         self.applicationScope = applicationScope
-        self.objColorPrompt = objColorPrompt
     }
 
     private let picked = PromptSlot<ExternalDocumentReference>()
@@ -130,21 +127,12 @@ public final class ReloadFromDiskUseCase: Sendable {
                         guard case .success(let imported) = await importModel(document.document) else { break reading }
                         path = imported.model.path
                     }
-                    // obj_color_fun: ObjColorDialog once for the file, which every object reads alike.
-                    var objColor: ObjColorChoice?
                     for (index, volumes) in LinkedHashMap(grouping: selected, by: { $0.0 }).mapValues({ $0.map { $0.1 } }) {
                         let prefix = sceneFiles.newImportPrefix()
                         // Kotlin turns an exception of the engine into a Failure; the Swift port throws none.
-                        var outcome = await inspector.reloadVolumes(
-                            plate: objects.map { $0.placed() }, index: index, volumes: volumes, source: path, profiles: profiles, prefix: prefix, objColor: objColor
+                        let outcome = await inspector.reloadVolumes(
+                            plate: objects.map { $0.placed() }, index: index, volumes: volumes, source: path, profiles: profiles, prefix: prefix
                         )
-                        if case .objColors(let colors) = outcome {
-                            objColor = await objColorPrompt?.ask(path, colors.question) ?? ObjColorChoice()
-                            outcome = await inspector.reloadVolumes(
-                                plate: objects.map { $0.placed() }, index: index, volumes: volumes, source: path, profiles: profiles, prefix: prefix,
-                                objColor: objColor
-                            )
-                        }
                         // error while loading
                         guard case .success(let loaded) = outcome else {
                             sceneFiles.deleteImport(prefix: prefix)
@@ -202,8 +190,6 @@ public final class ReloadFromDiskUseCase: Sendable {
             }
             await reloading()
             // Kotlin's finally.
-            // The colours kept for ObjColorDialog go with the reload.
-            await inspector.releaseObjColors()
             let changed = objects != plate
             repository.update { state in
                 var done = state

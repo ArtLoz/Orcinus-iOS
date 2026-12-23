@@ -88,8 +88,12 @@
   неизменённого состояния), это отличие записывается в журнал.
 - `"abc".contains("")` в Kotlin — `true`, в Swift с Foundation — `false`: пустую
   строку проверять явно.
-- `\d` и `\s` в регулярных выражениях Java — только ASCII; в `Regex` Swift — любые
-  цифры и пробелы Unicode: нужен `.asciiOnlyDigits()` / `.asciiOnlyWhitespace()`.
+- `\d`, `\s` и `\w` в регулярных выражениях на Android всегда Unicode, как и в
+  `Regex` Swift: там `java.util.regex` работает на ICU (на настольной JVM эти классы —
+  только ASCII, поэтому модульные тесты Kotlin разницы не покажут). Для текста,
+  который вводит человек, ничего ограничивать не нужно: пробел японской раскладки
+  (U+3000) тоже делит слова. `.asciiOnlyDigits()` оставляем там, где число дальше
+  разбирает `Int(_:)`, который цифр Unicode не понимает.
 
 ## Корутины, use case и их тесты
 
@@ -150,6 +154,26 @@ composable и расширение `View` с тем же именем со ст�
 | `OrcaPickerSheet(anchor, onDismissRequest, title, skipPartiallyExpanded, minPopupWidth) { … }`, `rememberOrcaPickerAnchor()`, `Modifier.orcaPickerAnchor(anchor)` | `@State private var anchor = rememberOrcaPickerAnchor()`; у поля `.orcaPickerAnchor(anchor)`; у вида того же окна или листа — `.orcaPickerSheet(value:anchor:onDismissRequest:title:skipPartiallyExpanded:minPopupWidth:) { … }` (или `isPresented:`). Телефон или нет поля — лист `OrcaSheet` с заголовком; широкое окно — popover iOS у поля, не уже поля и `minPopupWidth`. Заголовок — параметр `title`, а не текст в содержимом |
 | `currentOrcaWindowLayout()`, `currentOrcaWindowTall()`, `currentOrcaSidebarDocked()` | `@Environment(\.orcaWindowLayout)`, `\.orcaWindowTall`, `\.orcaSidebarDocked`; их задаёт `orcaWindowLayout()` у корня |
 | `DropdownMenu` | данные `OrcaMenuElement` из `@OrcaMenuBuilder`, открытые как меню iOS |
+| `remember(value) { mutableStateOf(…) }` | состояние хранит и значение, для которого оно создано: `@State var edited: (shown: String, text: String)?`, а `body` берёт его, только пока `shown` совпадает (`PositionField` в `PrepareScreen.swift`). Не `onChange(of: value) { text = value }`, см. ниже |
+
+**`onChange(of:)` срабатывает не чаще раза за кадр.** Второе изменение в том же кадре
+SwiftUI теряет, в журнале остаётся «onChange(of:) action tried to update multiple times
+per frame». Поле, которое так копирует значение к себе, показывает старое число, пока
+значение не изменится снова: так отставали поля окон «Масштаб» и «Перемещение». Всё, что
+выводится из входных значений, считается в `body`; `onChange` остаётся для действий,
+которым пропуск не вредит.
+
+**Касание рамки поля — `.editsFieldOnTap($focused)`**, а не `.onTapGesture { focused = true }`
+(`core/designsystem/Sources/component/FieldTouch.swift`). SwiftUI может молча отказать в
+фокусе: после двух заходов в «Просмотр» с окном фигуры между ними `focused = true`
+оставалось `false`, и касание рамки рядом с текстом не открывало клавиатуру. Модификатор
+отдаёт фокус самому полю через UIKit, как касание текста. Проверяет это
+`SettingsScenarios/testParts`.
+
+**Большие состояния.** `data class` Kotlin держит ссылки, а `struct` Swift — сами поля.
+Состояние из сотни полей занимает килобайты, и отладочная сборка копирует его на стек при
+каждом вызове и замыкании; стек кооперативного потока — 544 КБ, и приложение падало при
+запуске. Тяжёлые поля таких состояний — `@Boxed` (`core/model/Sources/Boxed.swift`).
 
 ## Модули и зависимости
 
@@ -162,5 +186,9 @@ composable и расширение `View` с тем же именем со ст�
 ## Проверка переноса
 
 - Модуль собирается; тесты Kotlin перенесены и проходят, их столько же.
+- Сценарий UI снимает экран через `XCUIScreen.main.drawnScreenshot()`: он ждёт, пока холст
+  дорисует кадр (`canvas.drawing` → `canvas`). OpenGL ES в симуляторе программный, и первый
+  кадр с кубом на весь экран занял 2,75 с; обычный `screenshot()` показал бы прошлый кадр.
+  Обычный снимок — только в обработчике отказа `record(_:)`.
 - Журнал `docs/port-ledger.json`: файл — `done`, путь Swift, коммит Android, число тестов.
 - В восьми больших файлах журнал ведёт объявления по отдельности.

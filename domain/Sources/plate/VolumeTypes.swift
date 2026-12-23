@@ -9,7 +9,9 @@ import StorageAPI
 /// takes another type, the object's volumes are sorted by type, and the list
 /// selects the volume in its new place, as one step of Undo ("Change part
 /// type"). OrcaSlicer refuses to change the object's last solid part; its
-/// message box says so.
+/// message box says so. With preserveSubtype, as "Change type" calls it, its
+/// "Precise Seam" entry (a Seam Center) leaves a Precise Seam modifier's
+/// subtype alone; the "Precise Seam Type" submenu sets the subtype as picked.
 public final class ChangeVolumeTypeUseCase: Sendable {
     private let inspector: PlateInspector
     private let sceneFiles: SceneFiles
@@ -23,13 +25,14 @@ public final class ChangeVolumeTypeUseCase: Sendable {
         self.applicationScope = applicationScope
     }
 
-    public func callAsFunction(_ id: ObjectPartId, _ type: VolumeType) {
+    public func callAsFunction(_ id: ObjectPartId, _ type: VolumeType, preserveSubtype: Bool = true) {
         var profiles: SlicingProfileSelection?
         repository.update { state in
             profiles = nil
             let target = state.objects.withMesh(id.mesh)
             let volume = target?.volumeAt(id.index)
-            guard !state.busy, state.profiles != nil, let volume, volume.type != type, let target, !target.placing else { return }
+            guard !state.busy, state.profiles != nil, let volume, let target, !target.placing else { return }
+            if volume.type == effectiveType(volume.type, type, preserveSubtype) || (refusedByEmboss(type) && volume.emboss != nil) { return }
             profiles = state.profiles
             state.editing = true
             state.problem = nil
@@ -84,16 +87,20 @@ public final class ChangeVolumeTypeUseCase: Sendable {
     }
 
     /// ObjectList::set_volume_type() of several volumes of one object: none
-    /// of them a text or an SVG for a support blocker or enforcer, and not
-    /// every solid part of the object, which OrcaSlicer refuses with its
-    /// message; they take [type] as one step of Undo ("Change part type"), the
-    /// volumes are sorted by type, and the list selects them in their new
-    /// places. The engine changes one volume at a time: those of a lower type
-    /// from the last on and those of a higher one from the first on, so that
-    /// each sorting leaves them in the order OrcaSlicer's single sort does.
-    public func all(_ ids: [ObjectPartId], _ type: VolumeType) {
+    /// of them a text or an SVG for a support blocker or enforcer or a Precise
+    /// Seam modifier, and not every solid part of the object, which OrcaSlicer
+    /// refuses with its message; they take [type] as one step of Undo ("Change
+    /// part type"), the volumes are sorted by type, and the list selects them
+    /// in their new places. The engine changes one volume at a time: those of
+    /// a lower type from the last on and those of a higher one from the first
+    /// on, so that each sorting leaves them in the order OrcaSlicer's single
+    /// sort does; then, in the order of the selection, those that cross into
+    /// or out of the Precise Seam modifiers or between their strong and weak
+    /// groups, which OrcaSlicer moves to the end of the volumes before its sort
+    /// (move_volume_to_end()).
+    public func all(_ ids: [ObjectPartId], _ type: VolumeType, preserveSubtype: Bool = true) {
         if ids.count < 2 {
-            if let id = ids.first { callAsFunction(id, type) }
+            if let id = ids.first { callAsFunction(id, type, preserveSubtype: preserveSubtype) }
             return
         }
         let mesh = ids[0].mesh
@@ -105,8 +112,10 @@ public final class ChangeVolumeTypeUseCase: Sendable {
             guard !state.busy, let profiles, let target, !target.placing, !ids.contains(where: { $0.mesh != mesh }) else { return }
             let types = (0...target.parts.count).map { target.volumeAt($0)?.type ?? .part }
             let parts = ids.compactMap { target.volumeAt($0.index) }
-            let support = type == .supportBlocker || type == .supportEnforcer
-            if parts.count != ids.count || (support && parts.contains { $0.emboss != nil }) || !parts.contains(where: { $0.type != type }) { return }
+            if parts.count != ids.count || (refusedByEmboss(type) && parts.contains { $0.emboss != nil })
+                || !parts.contains(where: { $0.type != effectiveType($0.type, type, preserveSubtype) }) {
+                return
+            }
             if type != .part && parts.count(where: { $0.type == .part }) == types.count(where: { $0 == .part }) {
                 state.plateNotices = state.plateNotices + [lastSolidPart]
                 return
@@ -117,16 +126,21 @@ public final class ChangeVolumeTypeUseCase: Sendable {
         }
         guard let (profiles, before) = request else { return }
         let targets = Array(LinkedHashSet(ids.map(\.index)))
-        let lower = targets.filter { before[$0].ordinal < type.ordinal }.sorted(by: >)
-        let higher = targets.filter { before[$0].ordinal > type.ordinal }.sorted()
+        let after = LinkedHashMap(targets.map { ($0, effectiveType(before[$0], type, preserveSubtype)) })
+        let changing = targets.filter { before[$0] != after[$0]! }
+        let crossing = changing.filter { preciseSeamGroupChanged(before[$0], after[$0]!) }
+        let staying = changing.filter { !crossing.contains($0) }
+        let lower = staying.filter { before[$0].sortRank < after[$0]!.sortRank }.sorted(by: >)
+        let higher = staying.filter { before[$0].sortRank >= after[$0]!.sortRank }.sorted()
         applicationScope.launch { [self] in
-            // Where every volume is, by its place before the change; ModelObject::sort_volumes(true) is a stable sort by type.
+            // Where every volume is, by its place before the change; ModelObject::sort_volumes(true) is a stable sort by type
+            // that keeps the order of the Precise Seam modifiers within their strong and weak groups (VolumeType.sortRank).
             var types = before
             var order = Array(before.indices)
             var current = mesh
             var recorded = false
             defer { repository.update { $0.editing = false } }
-            for volume in lower + higher {
+            for volume in lower + higher + crossing {
                 let plate = repository.state.value.objects
                 let index = plate.firstIndex { $0.mesh == current } ?? -1
                 guard let old = plate.getOrNull(index) else { break }
@@ -135,7 +149,7 @@ public final class ChangeVolumeTypeUseCase: Sendable {
                     plate: plate.map { $0.placed() },
                     index: index,
                     volume: order.firstIndex(of: volume) ?? -1,
-                    type: type,
+                    type: after[volume]!,
                     profiles: profiles,
                     prefix: prefix
                 )
@@ -154,8 +168,9 @@ public final class ChangeVolumeTypeUseCase: Sendable {
                     }
                     break
                 }
-                types[volume] = type
-                order = order.stableSorted(by: { types[$0].ordinal })
+                types[volume] = after[volume]!
+                if crossing.contains(volume) { order = order.filter { $0 != volume } + [volume] }
+                order = order.stableSorted(by: { types[$0].sortRank })
                 let selected = targets.map { ObjectPartId(mesh: changed.mesh, index: order.firstIndex(of: $0) ?? -1) }
                 let edited = current
                 let first = !recorded
@@ -178,12 +193,24 @@ public final class ChangeVolumeTypeUseCase: Sendable {
     }
 }
 
+/// set_volume_type()'s effective_new_type(): with preserve_ps_subtype, the
+/// "Precise Seam" entry (a Seam Center) keeps the subtype of a volume that is
+/// a Precise Seam modifier already.
+private func effectiveType(_ old: VolumeType, _ type: VolumeType, _ preserveSubtype: Bool) -> VolumeType {
+    preserveSubtype && type == .preciseSeamCenter && old.isPreciseSeam ? old : type
+}
+
+/// A type set_volume_type() refuses a text or an SVG: a support blocker or enforcer, or a Precise Seam modifier.
+private func refusedByEmboss(_ type: VolumeType) -> Bool {
+    type == .supportBlocker || type == .supportEnforcer || type.isPreciseSeam
+}
+
 /// set_volume_type()'s show_error() when every solid part of an object would change.
 private let lastSolidPart = SettingsDialog(
     id: "last_solid_part",
     icon: .error,
     title: [],
-    text: [OrcaText(msgid: "The type of the last solid object part is not to be changed.")],
+    text: [OrcaText(msgid: "The type of the last solid object part cannot be changed.")],
     question: false,
     yes: nil,
     no: nil

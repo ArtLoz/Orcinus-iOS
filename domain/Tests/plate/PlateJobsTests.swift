@@ -236,7 +236,7 @@ import Testing
             chosen: Bool,
             stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
             askMulti: Bool,
-            objColors: LinkedHashMap<Int, ObjColorChoice>,
+            textures: LinkedHashMap<Int, TextureImportChoice>,
             progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
         ) async -> ModelLoadOutcome { fatalError("Unexpected load") }
 
@@ -352,8 +352,7 @@ import Testing
             volumes: [Int],
             source: ModelPath,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath,
-            objColor: ObjColorChoice?
+            prefix: ScenePath
         ) async -> ModelLoadOutcome { fatalError("Unexpected reloadVolumes") }
 
         func loadVolume(
@@ -377,22 +376,24 @@ import Testing
 
         func releaseStepFile() async { fatalError("Unexpected releaseStepFile") }
 
-        func objColorClusters(source: ModelPath, count: Int) async -> [String] { fatalError("Unexpected objColorClusters") }
-
-        func releaseObjColors() async { fatalError("Unexpected releaseObjColors") }
-
-        func objColorPreview(
+        func texturePainting(
             source: ModelPath,
-            choice: ObjColorChoice,
-            prefix: ScenePath
-        ) async -> ModelLoadOutcome { fatalError("Unexpected objColorPreview") }
+            request: TexturePaintingRequest,
+            prefix: ScenePath,
+            progress: @escaping @Sendable (_ percent: Int) -> Void
+        ) async -> TexturePaintingOutcome { fatalError("Unexpected texturePainting") }
+
+        func cancelTexturePainting() { fatalError("Unexpected cancelTexturePainting") }
+
+        func releaseTextures() async { fatalError("Unexpected releaseTextures") }
 
         func addPrimitive(
             plate: [PlacedModel],
             shape: String,
             name: String,
             profiles: SlicingProfileSelection,
-            prefix: ScenePath
+            prefix: ScenePath,
+            size: [Double]
         ) async -> ModelLoadOutcome { fatalError("Unexpected addPrimitive") }
 
         func handyModel(file: String) async -> ModelPath? { fatalError("Unexpected handyModel") }
@@ -592,7 +593,8 @@ import Testing
             shape: String,
             type: VolumeType,
             profiles: SlicingProfileSelection,
-            mesh: ScenePath
+            mesh: ScenePath,
+            size: [Double]
         ) async -> ModelInspectionOutcome { fatalError("Unexpected addPart") }
 
         func flatteningPlanes(

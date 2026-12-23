@@ -107,7 +107,14 @@ struct PreviewRoute: View {
                 nameError: { viewModel.slicedNameError() },
                 export: { await viewModel.exportSliced($0) }
             ),
-            tall: tall
+            tall: tall,
+            xray: viewModel.xray,
+            sectionActions: SectionViewActions(
+                setRatio: { viewModel.setSectionRatio($0) },
+                toggle: { viewModel.toggleSection() },
+                alignToCamera: { viewModel.alignSectionToCamera() }
+            ),
+            onSectionAimed: { viewModel.sectionAimed($0) }
         )
         .task(id: ObjectIdentifier(viewModel)) {
             for await option in viewModel.settingToOpen { onOpenSetting(option) }
@@ -233,6 +240,17 @@ final class SlicedExport {
 /// GCodeViewer does while it runs.
 private let previewToolpathsMemory = ToolpathsMemory()
 
+extension SectionView {
+    /// _get_section_view_plane() of the toolpaths' box, about its centre with the radius of its sphere.
+    fileprivate func plane(_ box: LayerBounds) -> ClippingPlane? {
+        let center = Vector3(x: (box.min.x + box.max.x) / 2, y: (box.min.y + box.max.y) / 2, z: (box.min.z + box.max.z) / 2)
+        let dx = box.max.x - box.min.x
+        let dy = box.max.y - box.min.y
+        let dz = box.max.z - box.min.z
+        return plane(center, 0.5 * (dx * dx + dy * dy + dz * dz).squareRoot())
+    }
+}
+
 /// GCodeViewer::load_shells()' alpha, and GLCanvas3D::set_shell_transparence()'s once the G-code is loaded.
 private let shellAlpha: Float = 0.5
 private let shellAlphaGcode: Float = 0.2
@@ -279,6 +297,9 @@ struct PreviewScreen: View {
     private let notifications: PreviewNotificationActions
     private let slicedExport: SlicedExport
     private let tall: Bool
+    private let xray: Bool
+    private let sectionActions: SectionViewActions
+    private let onSectionAimed: (Vector3) -> Void
 
     @State private var viewCamera = rememberPlateViewCamera()
     // GLCanvas3D's wxGLCanvas, which holds the keyboard focus as the page shows and as it is pressed.
@@ -311,6 +332,10 @@ struct PreviewScreen: View {
     // The plate view owns the layer once it has it; it starts from what the G-code before left.
     @State private var layer: ToolpathsLayer?
     @State private var layerView: LayerView?
+    // GCodeViewer::m_belt_show_designed, which the one viewer keeps while the app runs.
+    @State private var beltShowDesigned = previewToolpathsMemory.beltShowDesigned
+    // set_section_view_ratio() and align_section_view_to_camera(): the aims this view's camera answered.
+    @State private var aimsSeen: Int
     // A wide canvas: the size of the navigator and its buttons in the top right corner, which
     // the layer slider and the notifications keep clear of, where the plate bar ends, under
     // which the legend stands, and whether the legend is folded away.
@@ -363,7 +388,12 @@ struct PreviewScreen: View {
         notifications: PreviewNotificationActions = .none,
         slicedExport: SlicedExport = .none,
         /// The window has the height for the legend beside the canvas; a phone in landscape keeps the sheet.
-        tall: Bool = true
+        tall: Bool = true,
+        /// Plater::is_show_xray(): the canvas menu's "X-Ray", which the preview's menu shows but does not draw with.
+        xray: Bool = false,
+        /// The canvas section view's button and window, and the direction the view aimed its plane along.
+        sectionActions: SectionViewActions = .none,
+        onSectionAimed: @escaping (Vector3) -> Void = { _ in }
     ) {
         self.state = state
         self.layout = layout
@@ -389,6 +419,10 @@ struct PreviewScreen: View {
         self.notifications = notifications
         self.slicedExport = slicedExport
         self.tall = tall
+        self.xray = xray
+        self.sectionActions = sectionActions
+        self.onSectionAimed = onSectionAimed
+        _aimsSeen = State(initialValue: state.section?.aims ?? 0)
         _uploadJobs = State(initialValue: printers.jobs.value)
     }
 
@@ -414,6 +448,47 @@ struct PreviewScreen: View {
 
     private func send() {
         if let error = gcodeNameError() { nameError = error } else { openSending() }
+    }
+
+    /// GCodeViewer::toggle_belt_show_designed() of belt G-code (is_belt_view()), and
+    /// Preview::refresh_belt_view(): the toolpaths load again in the other view.
+    private func toggleBeltRawGcode() {
+        if previewToolpathsMemory.beltView {
+            beltShowDesigned.toggle()
+            previewToolpathsMemory.beltShowDesigned = beltShowDesigned
+        }
+    }
+
+    /// The G-code Preview preferences: the view type the next G-code opens with,
+    /// and what the loaded one shows at once (translucent filaments, dimmed layers).
+    private var display: ToolpathsDisplay {
+        ToolpathsDisplay(
+            defaultViewType: canvas.previewDefaultViewType,
+            lastViewType: canvas.previewLastViewType,
+            translucentFilaments: canvas.translucentFilaments,
+            dimPreviousLayers: canvas.dimPreviousLayers,
+            dimBrightness: canvas.dimPreviousLayersBrightness
+        )
+    }
+
+    /// The legend's view type combo: GCodeViewer remembers the pick for the "Last used" default (preview_last_view_type).
+    private func changeViewType(_ type: ToolpathsViewType) {
+        layer?.setViewType(type)
+        if let name = type.configName { onSetCanvas(AppConfigKeys.previewLastViewType, name) }
+    }
+
+    /// GLCanvas3D::_render() of the preview: m_gcode_viewer.set_clipping_plane(_get_section_view_plane()),
+    /// the plane of the Prepare page's objects, or of the toolpaths' box for a G-code without objects.
+    private var sectionPlane: ClippingPlane? {
+        state.sectionPlane ?? state.section.flatMap { cut in layer.flatMap { cut.plane($0.bounds) } }
+    }
+
+    /// set_section_view_ratio() and align_section_view_to_camera(): the plane faces this view's
+    /// camera (-get_dir_forward()) on the first cut, and again on "Set viewing angle"; the aims to
+    /// answer, nil for none. The camera is the plate view's, once it shows.
+    private var aimDue: Int? {
+        guard let section = state.section, section.aims != aimsSeen || section.active && section.normal == nil else { return nil }
+        return viewCamera.eye() == nil ? nil : section.aims
     }
 
     private func openSending() {
@@ -456,7 +531,10 @@ struct PreviewScreen: View {
                 printPlate: printPlateEnabled ? {
                     sendingAll = false
                     send()
-                } : nil
+                } : nil,
+                toggleBeltRawGcode: toggleBeltRawGcode,
+                plateCount: state.plateOrigins.count,
+                onSelectPlate: onSelectPlate
             )
     }
 
@@ -471,7 +549,9 @@ struct PreviewScreen: View {
         .task(id: ObjectIdentifier(printers.jobs)) {
             for await jobs in printers.jobs.values() { uploadJobs = jobs }
         }
-        .task(id: state.result?.gcode) {
+        // Kotlin keys it with the path alone. A plate sliced again with its G-code still there (which
+        // Android bug 13 keeps from happening) writes the same path, whose lines end elsewhere.
+        .task(id: GcodeSource(path: state.result?.gcode, toolpaths: state.result?.toolpaths, job: state.result?.jobId)) {
             let gcodePath = state.result?.gcode.value
             let lines: GcodeLines? = if inspection {
                 nil
@@ -483,12 +563,12 @@ struct PreviewScreen: View {
             if Task.isCancelled { return }
             gcodeLines = lines
         }
-        .task(id: state.result?.toolpaths) {
+        .task(id: ToolpathsSource(path: state.result?.toolpaths, designed: beltShowDesigned)) {
             let toolpaths = state.result?.toolpaths
             let loaded: ToolpathsLayer? = if inspection {
                 nil
             } else if let toolpaths {
-                await ToolpathsLayer.load(toolpaths, previewToolpathsMemory)
+                await ToolpathsLayer.load(toolpaths, previewToolpathsMemory, display: display, designed: beltShowDesigned)
             } else {
                 nil
             }
@@ -503,6 +583,13 @@ struct PreviewScreen: View {
         .task(id: layer.map(ObjectIdentifier.init)) {
             guard let layer else { return }
             for await next in layer.view.values() { layerView = LayerView(layer: layer, view: next) }
+        }
+        .onChange(of: LayerValue(layer, display), initial: true) { _, shown in shown.layer?.setDisplay(shown.value) }
+        .onChange(of: LayerValue(layer, sectionPlane), initial: true) { _, shown in shown.layer?.setClippingPlane(shown.value) }
+        .onChange(of: aimDue, initial: true) { _, aims in
+            guard let aims, let forward = viewCamera.eye()?.forward else { return }
+            aimsSeen = aims
+            onSectionAimed(Vector3(x: -forward.x, y: -forward.y, z: -forward.z))
         }
         // DisposableEffect(exportable): the writer of the layer shown, none once the page goes.
         .onAppear { keepToolpathsExport() }
@@ -529,6 +616,8 @@ struct PreviewScreen: View {
             OrcaCanvas {
                 canvasContent(insets: insets, shown: shown, view: view, peek: peek)
             }
+            // iOS: the center of mass details stand over the page's controls, as Compose's Popup does.
+            .centerOfMassDetailsHost()
             .coordinateSpace(.named(previewCanvasSpace))
             .shortcutCanvas(shortcutCanvas)
             // A wide canvas with the height for it has the legend at its side instead.
@@ -538,7 +627,7 @@ struct PreviewScreen: View {
                         view: view,
                         statistics: shown.statistics,
                         imperial: canvas.imperialUnits,
-                        onViewTypeChange: { shown.setViewType($0) },
+                        onViewTypeChange: changeViewType,
                         onRoleVisibleChange: { shown.setRoleVisible($0, $1) },
                         onOptionVisibleChange: { shown.setOptionVisible($0, $1) },
                         gcodeWindow: canvas.gcodeWindow,
@@ -725,7 +814,14 @@ struct PreviewScreen: View {
                     if key == AppConfigKeys.usePerspectiveCamera { viewCamera.applyFreeCameraCorrection() }
                 },
                 onZoom: { viewCamera.zoomToFit() },
-                preview: true
+                preview: true,
+                section: state.section,
+                sectionActions: sectionActions,
+                imex: state.imexPrinter,
+                // Belt printers: the raw machine-frame G-code instead of the designed view.
+                beltRawGcode: shown?.belt.map { _ in !beltShowDesigned },
+                onToggleBeltRawGcode: toggleBeltRawGcode,
+                xray: xray
             )
             NavigatorStack(row: legendBeside, spacing: 8) {
                 navigator
@@ -793,6 +889,28 @@ struct PreviewScreen: View {
 
     private func plateView(shown: ToolpathsLayer?, view: ToolpathsView?) -> some View {
         let untitled = catalog.translate("Untitled")
+        // GLCanvas3D::CenterOfMass::render() of the preview while "Center of mass" is on: the G-code's
+        // masses, of the finished print and of what is printed up to the slider's top layer.
+        let gcodeCenterOfMass: GcodeCenterOfMass? = if let view, let shown, canvas.centerOfMass, !shown.masses.isEmpty {
+            GcodeCenterOfMass(masses: shown.masses, topLayer: view.upperLayer, layerCount: view.layerZs.count)
+        } else {
+            nil
+        }
+        // GCodeViewer::render_markers(): the secondary carriages of the plate's parallel mode, coloured by
+        // filament in the Filament view (EViewType::ColorPrint) and by carriage elsewhere.
+        let imexMarkers = state.imexMarkerPlan.map { plan in
+            ImexMarkers(
+                plan: plan,
+                colors: imexMarkerColors(
+                    plan,
+                    state.imexPhysicalExtruderMap,
+                    state.imexHeadFilamentMap,
+                    state.filamentColors,
+                    view?.viewType == .colorPrint
+                ),
+                toolheadBoxes: canvas.imexToolheadBoxes
+            )
+        }
         return PlateView(
             plate: state.plate,
             objects: [],
@@ -811,6 +929,7 @@ struct PreviewScreen: View {
             currentPlate: state.currentPlate,
             followCurrentPlate: true,
             plateNames: state.plateNames.map { $0.ifEmpty(untitled) },
+            plateImexModes: state.plateImexModes,
             orbitSpeed: canvas.orbitSpeed,
             freeCamera: canvas.freeCamera,
             zoomToFingers: canvas.zoomToMouse,
@@ -828,17 +947,29 @@ struct PreviewScreen: View {
                 autoPerspective: canvas.autoPerspective,
                 axes: canvas.axes,
                 gridlines: canvas.gridlines,
-                phong: canvas.realistic && canvas.phong,
-                ssao: canvas.realistic && canvas.ssao
+                // GLCanvas3D::_is_realistic_view_enabled(): Preview needs its own opt-in.
+                realistic: canvas.realistic && canvas.realisticPreview,
+                phong: canvas.phong,
+                shadows: canvas.shadows,
+                ssao: canvas.ssao,
+                gloss: canvas.realisticGloss
             ),
             onPerspectiveChange: { onSetCanvas(AppConfigKeys.usePerspectiveCamera, String($0)) },
             camera: viewCamera,
-            smoothNormals: canvas.realistic && canvas.smoothNormals,
+            smoothNormals: canvas.smoothNormals,
             // PartPlate::render_logo() of a Bambu Lab plate, without the calibration lines (render_cali).
             bedType: state.bedType,
             // Preview::load_print_as_fff(): the shells, more see-through once the G-code shows.
             shells: PlateShells(objects: state.shells, alpha: view != nil ? shellAlphaGcode : shellAlpha),
             toolMarker: view?.marker,
+            // ORCA Tilt the marker to the layer normal of the designed belt view.
+            toolMarkerAxis: shown?.belt.flatMap { $0.designedShown ? $0.nozzleAxis : nil },
+            imexMarkers: imexMarkers,
+            // PartPlate::render_exclusion_volume_previews() of every plate, whole with
+            // Plater::are_collision_volumes_shown(); the intersections are the 3D view's.
+            exclusion: PlateExclusion(heights: state.exclusionHeights, showAll: canvas.collisionVolumes, colors: state.exclusionColors),
+            gcodeCenterOfMass: gcodeCenterOfMass,
+            centerOfMassDetails: { details, close in AnyView(CenterOfMassDetailsPanel(details: details, onClose: close)) },
             onPress: { shortcutCanvas.requestFocus() }
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -990,7 +1121,7 @@ struct PreviewScreen: View {
                             view: view,
                             statistics: shown.statistics,
                             imperial: canvas.imperialUnits,
-                            onViewTypeChange: { shown.setViewType($0) },
+                            onViewTypeChange: changeViewType,
                             onRoleVisibleChange: { shown.setRoleVisible($0, $1) },
                             onOptionVisibleChange: { shown.setOptionVisible($0, $1) },
                             expanded: legendExpanded,
@@ -1122,6 +1253,32 @@ struct PreviewScreen: View {
             no: nil
         )
     }
+}
+
+/// What the lines of the G-code are read from: the file, and the slice that wrote it.
+private struct GcodeSource: Hashable {
+    let path: OutputPath?
+    let toolpaths: ScenePath?
+    let job: SliceJobId?
+}
+
+/// What the toolpaths are read from: produceState(null, toolpaths, beltShowDesigned).
+private struct ToolpathsSource: Hashable {
+    let path: ScenePath?
+    let designed: Bool
+}
+
+/// A value the layer shown takes: LaunchedEffect(shown, value).
+private struct LayerValue<Value: Equatable>: Equatable {
+    let layer: ToolpathsLayer?
+    let value: Value
+
+    init(_ layer: ToolpathsLayer?, _ value: Value) {
+        self.layer = layer
+        self.value = value
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.layer === rhs.layer && lhs.value == rhs.value }
 }
 
 /// The layer's view as its flow gave it last, with the layer it is of.

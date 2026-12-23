@@ -62,6 +62,12 @@ extension NativeBindings {
         return outcome.value
     }
 
+    public static func describeObjectMasses(objects: [NativePlateObject], profiles: NativeProfileSelection) throws(NativeEngineError) -> NativeObjectMasses {
+        let outcome = orcinus.bridge.describe_object_masses({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in objects { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeObjectMasses(outcome.value)
+    }
+
     public static func describePlate(profiles: NativeProfileSelection, outputDir: String) throws(NativeEngineError) -> NativePlateDescription {
         let outcome = orcinus.bridge.describe_plate(profiles.cxx(), std.string(outputDir))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
@@ -98,8 +104,8 @@ extension NativeBindings {
         return NativeInstancePlacement(outcome.value)
     }
 
-    public static func addObjectPart(object: NativePlateObject, shape: String, type: NativeVolumeType, profiles: NativeProfileSelection, meshPath: String) throws(NativeEngineError) -> NativeModelInspection {
-        let outcome = orcinus.bridge.add_object_part(object.cxx(), std.string(shape), type.cxx, profiles.cxx(), std.string(meshPath))
+    public static func addObjectPart(object: NativePlateObject, shape: String, type: NativeVolumeType, profiles: NativeProfileSelection, meshPath: String, shapeSize: [Double] = []) throws(NativeEngineError) -> NativeModelInspection {
+        let outcome = orcinus.bridge.add_object_part(object.cxx(), std.string(shape), type.cxx, profiles.cxx(), std.string(meshPath), { var value1 = orcinus.bridge.Vector_double(); for value2 in shapeSize { value1.push_back(value2) }; return value1 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeModelInspection(outcome.value)
     }
@@ -128,6 +134,12 @@ extension NativeBindings {
         let outcome = orcinus.bridge.validate_plate({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx(), plateSettings.cxx())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePlateValidation(outcome.value)
+    }
+
+    public static func imexPreSliceWarnings(objects: [NativePlateObject], profiles: NativeProfileSelection, plateSettings: [NativeModelSettings], plates: [Int32]) throws(NativeEngineError) -> [[String]] {
+        let outcome = orcinus.bridge.imex_pre_slice_warnings({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in objects { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx(), { var value3 = orcinus.bridge.Vector_ModelSettings(); for value4 in plateSettings { value3.push_back(value4.cxx()) }; return value3 }(), { var value5 = orcinus.bridge.Vector_int(); for value6 in plates { value5.push_back(value6) }; return value5 }())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return outcome.value.map { value1 in value1.map { value2 in String(value2) } }
     }
 
     public static func describeFlushVolumes(plate: [NativePlateObject], profiles: NativeProfileSelection, plateSettings: NativeModelSettings) throws(NativeEngineError) -> NativeFlushVolumes {
@@ -214,14 +226,38 @@ extension NativeBindings {
         return NativePaintingState(outcome.value)
     }
 
+    public static func shiftPaintedFilaments(object: NativePlateObject, firstFilament: Int32, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativePaintingState {
+        let outcome = orcinus.bridge.shift_painted_filaments(object.cxx(), firstFilament, profiles.cxx(), std.string(outputPrefix))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePaintingState(outcome.value)
+    }
+
     public static func describePresets() throws(NativeEngineError) -> NativePresetState {
         let outcome = orcinus.bridge.describe_presets()
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
 
+    public static func selectNozzleVolumeType(extruder: Int32, volumeType: Int32) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.select_nozzle_volume_type(extruder, volumeType)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetState(outcome.value)
+    }
+
+    public static func setExtruderAmsCount(extruder: Int32, ams4: Int32, ams1: Int32) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.set_extruder_ams_count(extruder, ams4, ams1)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetState(outcome.value)
+    }
+
     public static func selectBedType(value: String) throws(NativeEngineError) -> NativePresetState {
         let outcome = orcinus.bridge.select_bed_type(std.string(value))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetState(outcome.value)
+    }
+
+    public static func selectPreset(choice: NativePresetChoice, value: String, answers: [NativePresetChangeAnswer]) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.select_preset(choice.cxx, std.string(value), { var value1 = orcinus.bridge.Vector_PresetChangeAnswer(); for value2 in answers { value1.push_back(value2.cxx()) }; return value1 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
@@ -250,8 +286,8 @@ extension NativeBindings {
         return NativePresetState(outcome.value)
     }
 
-    public static func resetProjectPresets() throws(NativeEngineError) -> NativePresetState {
-        let outcome = orcinus.bridge.reset_project_presets()
+    public static func resetProjectPresets(kept: [NativePresetKind: [String]]? = nil) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.reset_project_presets((kept.map { value1 in orcinus.bridge.make_Optional_Map_PresetKind_Vector_string({ var value2 = orcinus.bridge.Map_PresetKind_Vector_string(); for (value3, value4) in value1 { orcinus.bridge.insert_Map_PresetKind_Vector_string(&value2, value3.cxx, { var value5 = orcinus.bridge.Vector_string(); for value6 in value4 { value5.push_back(std.string(value6)) }; return value5 }()) }; return value2 }()) } ?? orcinus.bridge.Optional_Map_PresetKind_Vector_string()))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
@@ -261,8 +297,14 @@ extension NativeBindings {
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
     }
 
-    public static func addFilament(color: String = "") throws(NativeEngineError) -> NativePresetState {
-        let outcome = orcinus.bridge.add_filament(std.string(color))
+    public static func filamentColorCodes(filamentIndex: Int64) throws(NativeEngineError) -> NativeFilamentColorCodes {
+        let outcome = orcinus.bridge.filament_color_codes(filamentIndex)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeFilamentColorCodes(outcome.value)
+    }
+
+    public static func addFilament(color: String = "", presetName: String = "") throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.add_filament(std.string(color), std.string(presetName))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
@@ -273,14 +315,44 @@ extension NativeBindings {
         return NativePresetState(outcome.value)
     }
 
+    public static func addMixedFilament(mix: NativeMixedFilament) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.add_mixed_filament(mix.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetState(outcome.value)
+    }
+
+    public static func editMixedFilament(slot: Int64, mix: NativeMixedFilament) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.edit_mixed_filament(slot, mix.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetState(outcome.value)
+    }
+
+    public static func previewMixedFilament(mix: NativeMixedFilament) throws(NativeEngineError) -> NativeMixedFilamentPreview {
+        let outcome = orcinus.bridge.preview_mixed_filament(mix.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeMixedFilamentPreview(outcome.value)
+    }
+
+    public static func decomposeColor(slot: Int64, target: String, preferredType: String) throws(NativeEngineError) -> NativeColorDecomposition {
+        let outcome = orcinus.bridge.decompose_color(slot, std.string(target), std.string(preferredType))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeColorDecomposition(outcome.value)
+    }
+
+    public static func standardRecipes(colors: [String], mode: NativeColorDecomposeMode) throws(NativeEngineError) -> [NativeStandardRecipe] {
+        let outcome = orcinus.bridge.standard_recipes({ var value1 = orcinus.bridge.Vector_string(); for value2 in colors { value1.push_back(std.string(value2)) }; return value1 }(), mode.cxx)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return outcome.value.map { value1 in NativeStandardRecipe(value1) }
+    }
+
     public static func selectFilament(index: Int64, name: String, action: NativePresetChangeAction = .ask) throws(NativeEngineError) -> NativePresetState {
         let outcome = orcinus.bridge.select_filament(index, std.string(name), action.cxx)
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
 
-    public static func setFilamentColor(index: Int64, color: String) throws(NativeEngineError) -> NativePresetState {
-        let outcome = orcinus.bridge.set_filament_color(index, std.string(color))
+    public static func setFilamentColor(index: Int64, colors: [String], gradient: Bool) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.set_filament_color(index, { var value1 = orcinus.bridge.Vector_string(); for value2 in colors { value1.push_back(std.string(value2)) }; return value1 }(), gradient)
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
@@ -313,8 +385,8 @@ extension NativeBindings {
         return NativeSetupFilaments(outcome.value)
     }
 
-    public static func applySetup(models: [String], filaments: [String], keepChanges: Bool = false) throws(NativeEngineError) -> NativePresetState {
-        let outcome = orcinus.bridge.apply_setup({ var value1 = orcinus.bridge.Vector_string(); for value2 in models { value1.push_back(std.string(value2)) }; return value1 }(), { var value3 = orcinus.bridge.Vector_string(); for value4 in filaments { value3.push_back(std.string(value4)) }; return value3 }(), keepChanges)
+    public static func applySetup(models: [String], filaments: [String], keepChanges: Bool = false, unselected: [NativePresetKind: [String]] = [:]) throws(NativeEngineError) -> NativePresetState {
+        let outcome = orcinus.bridge.apply_setup({ var value1 = orcinus.bridge.Vector_string(); for value2 in models { value1.push_back(std.string(value2)) }; return value1 }(), { var value3 = orcinus.bridge.Vector_string(); for value4 in filaments { value3.push_back(std.string(value4)) }; return value3 }(), keepChanges, { var value5 = orcinus.bridge.Map_PresetKind_Vector_string(); for (value6, value7) in unselected { orcinus.bridge.insert_Map_PresetKind_Vector_string(&value5, value6.cxx, { var value8 = orcinus.bridge.Vector_string(); for value9 in value7 { value8.push_back(std.string(value9)) }; return value8 }()) }; return value5 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetState(outcome.value)
     }
@@ -390,14 +462,88 @@ extension NativeBindings {
         return NativeSettingDefinitions(outcome.value)
     }
 
-    public static func objColorClusters(path: String, clusterNumber: Int32) throws(NativeEngineError) -> [String] {
-        let outcome = orcinus.bridge.obj_color_clusters(std.string(path), clusterNumber)
+    public static func textureDisplacementState(object: NativePlateObject, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativeTextureDisplacementState {
+        let outcome = orcinus.bridge.texture_displacement_state(object.cxx(), profiles.cxx(), std.string(outputPrefix))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
-        return outcome.value.map { value1 in String(value1) }
+        return NativeTextureDisplacementState(outcome.value)
     }
 
-    public static func releaseObjColors() throws(NativeEngineError) {
-        let outcome = orcinus.bridge.release_obj_colors()
+    public static func editTextureDisplacement(object: NativePlateObject, edit: NativeTextureLayerEdit, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativeTextureDisplacementState {
+        let outcome = orcinus.bridge.edit_texture_displacement(object.cxx(), edit.cxx(), profiles.cxx(), std.string(outputPrefix))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeTextureDisplacementState(outcome.value)
+    }
+
+    public static func previewTextureDisplacement(object: NativePlateObject, profiles: NativeProfileSelection, outputPrefix: String, progress: (@Sendable (Int32) -> Void)? = nil, cancel: (@Sendable () -> Bool)? = nil, job: NativeTextureJob = .init()) throws(NativeEngineError) -> NativeTextureDisplacementPreview {
+        let progressBox = progress.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { progressBox?.release() }
+        let progressFunction: (@convention(c) (UnsafeMutableRawPointer?, Int32) -> Void)? = progressBox == nil ? nil : { context, arg0 in Unmanaged<CallbackBox<@Sendable (Int32) -> Void>>.fromOpaque(context!).takeUnretainedValue().call(arg0) }
+        let cancelBox = cancel.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { cancelBox?.release() }
+        let cancelFunction: (@convention(c) (UnsafeMutableRawPointer?) -> Bool)? = cancelBox == nil ? nil : { context in Unmanaged<CallbackBox<@Sendable () -> Bool>>.fromOpaque(context!).takeUnretainedValue().call() }
+        let outcome = orcinus.bridge.preview_texture_displacement(object.cxx(), profiles.cxx(), std.string(outputPrefix), progressFunction, progressBox?.toOpaque(), cancelFunction, cancelBox?.toOpaque(), job.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeTextureDisplacementPreview(outcome.value)
+    }
+
+    public static func bakeTextureDisplacement(plate: [NativePlateObject], objectIndex: Int, profiles: NativeProfileSelection, outputPrefix: String, progress: (@Sendable (Int32) -> Void)? = nil, cancel: (@Sendable () -> Bool)? = nil, job: NativeTextureJob = .init()) throws(NativeEngineError) -> NativeImportedModels {
+        let progressBox = progress.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { progressBox?.release() }
+        let progressFunction: (@convention(c) (UnsafeMutableRawPointer?, Int32) -> Void)? = progressBox == nil ? nil : { context, arg0 in Unmanaged<CallbackBox<@Sendable (Int32) -> Void>>.fromOpaque(context!).takeUnretainedValue().call(arg0) }
+        let cancelBox = cancel.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { cancelBox?.release() }
+        let cancelFunction: (@convention(c) (UnsafeMutableRawPointer?) -> Bool)? = cancelBox == nil ? nil : { context in Unmanaged<CallbackBox<@Sendable () -> Bool>>.fromOpaque(context!).takeUnretainedValue().call() }
+        let outcome = orcinus.bridge.bake_texture_displacement({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), objectIndex, profiles.cxx(), std.string(outputPrefix), progressFunction, progressBox?.toOpaque(), cancelFunction, cancelBox?.toOpaque(), job.cxx())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeImportedModels(outcome.value)
+    }
+
+    public static func cancelTextureDisplacement() throws(NativeEngineError) {
+        let outcome = orcinus.bridge.cancel_texture_displacement()
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+    }
+
+    public static func textureLibrary() throws(NativeEngineError) -> [NativeTextureLibraryEntry] {
+        let outcome = orcinus.bridge.texture_library()
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return outcome.value.map { value1 in NativeTextureLibraryEntry(value1) }
+    }
+
+    public static func importTextureToLibrary(source: String, name: String, error: inout String) throws(NativeEngineError) -> NativeTextureLibraryEntry {
+        var errorWritten = std.string(error)
+        let outcome = orcinus.bridge.import_texture_to_library(std.string(source), std.string(name), &errorWritten)
+        error = String(errorWritten)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeTextureLibraryEntry(outcome.value)
+    }
+
+    public static func removeUserTexture(path: String, error: inout String) throws(NativeEngineError) -> Bool {
+        var errorWritten = std.string(error)
+        let outcome = orcinus.bridge.remove_user_texture(std.string(path), &errorWritten)
+        error = String(errorWritten)
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return outcome.value
+    }
+
+    public static func texturePainting(path: String, request: NativeTexturePaintingRequest, outputPrefix: String, progress: (@Sendable (Int32) -> Void)? = nil, cancel: (@Sendable () -> Bool)? = nil) throws(NativeEngineError) -> NativeTexturePainting {
+        let progressBox = progress.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { progressBox?.release() }
+        let progressFunction: (@convention(c) (UnsafeMutableRawPointer?, Int32) -> Void)? = progressBox == nil ? nil : { context, arg0 in Unmanaged<CallbackBox<@Sendable (Int32) -> Void>>.fromOpaque(context!).takeUnretainedValue().call(arg0) }
+        let cancelBox = cancel.map { Unmanaged.passRetained(CallbackBox($0)) }
+        defer { cancelBox?.release() }
+        let cancelFunction: (@convention(c) (UnsafeMutableRawPointer?) -> Bool)? = cancelBox == nil ? nil : { context in Unmanaged<CallbackBox<@Sendable () -> Bool>>.fromOpaque(context!).takeUnretainedValue().call() }
+        let outcome = orcinus.bridge.texture_painting(std.string(path), request.cxx(), std.string(outputPrefix), progressFunction, progressBox?.toOpaque(), cancelFunction, cancelBox?.toOpaque())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeTexturePainting(outcome.value)
+    }
+
+    public static func cancelTexturePainting() throws(NativeEngineError) {
+        let outcome = orcinus.bridge.cancel_texture_painting()
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+    }
+
+    public static func releaseTextures() throws(NativeEngineError) {
+        let outcome = orcinus.bridge.release_textures()
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
     }
 
@@ -467,6 +613,12 @@ extension NativeBindings {
 
     public static func assemblySection(plate: [NativePlateObject], profiles: NativeProfileSelection, plane: [Double], explosionRatio: Double, meshPath: String) throws(NativeEngineError) -> NativeAssemblySection {
         let outcome = orcinus.bridge.assembly_section({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx(), { var value3 = orcinus.bridge.Vector_double(); for value4 in plane { value3.push_back(value4) }; return value3 }(), explosionRatio, std.string(meshPath))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeAssemblySection(outcome.value)
+    }
+
+    public static func sectionViewCut(plate: [NativePlateObject], profiles: NativeProfileSelection, plane: [Double], meshPath: String) throws(NativeEngineError) -> NativeAssemblySection {
+        let outcome = orcinus.bridge.section_view_cut({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx(), { var value3 = orcinus.bridge.Vector_double(); for value4 in plane { value3.push_back(value4) }; return value3 }(), std.string(meshPath))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeAssemblySection(outcome.value)
     }
@@ -582,8 +734,8 @@ extension NativeBindings {
         return NativeBrimEarHit(outcome.value)
     }
 
-    public static func generateBrimEars(points: [Double], maxAngle: Double, detectionRadius: Double, headDiameter: Double) throws(NativeEngineError) -> [Double] {
-        let outcome = orcinus.bridge.generate_brim_ears({ var value1 = orcinus.bridge.Vector_double(); for value2 in points { value1.push_back(value2) }; return value1 }(), maxAngle, detectionRadius, headDiameter)
+    public static func generateBrimEars(points: [Double], maxAngle: Double, detectionRadius: Double, headRadius: Double) throws(NativeEngineError) -> [Double] {
+        let outcome = orcinus.bridge.generate_brim_ears({ var value1 = orcinus.bridge.Vector_double(); for value2 in points { value1.push_back(value2) }; return value1 }(), maxAngle, detectionRadius, headRadius)
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return Array(outcome.value)
     }
@@ -737,16 +889,22 @@ extension NativeBindings {
         return NativeImportedModels(outcome.value)
     }
 
-    public static func reloadVolumes(plate: [NativePlateObject], objectIndex: Int, volumeIndices: [Int32], sourcePath: String, profiles: NativeProfileSelection, outputPrefix: String, objColor: NativeObjColorChoice = .init()) throws(NativeEngineError) -> NativeImportedModels {
-        let outcome = orcinus.bridge.reload_volumes({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), objectIndex, { var value3 = orcinus.bridge.Vector_int(); for value4 in volumeIndices { value3.push_back(value4) }; return value3 }(), std.string(sourcePath), profiles.cxx(), std.string(outputPrefix), objColor.cxx())
+    public static func reloadVolumes(plate: [NativePlateObject], objectIndex: Int, volumeIndices: [Int32], sourcePath: String, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativeImportedModels {
+        let outcome = orcinus.bridge.reload_volumes({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), objectIndex, { var value3 = orcinus.bridge.Vector_int(); for value4 in volumeIndices { value3.push_back(value4) }; return value3 }(), std.string(sourcePath), profiles.cxx(), std.string(outputPrefix))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeImportedModels(outcome.value)
     }
 
-    public static func addPrimitive(plate: [NativePlateObject], shape: String, name: String, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativeImportedModels {
-        let outcome = orcinus.bridge.add_primitive({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), std.string(shape), std.string(name), profiles.cxx(), std.string(outputPrefix))
+    public static func addPrimitive(plate: [NativePlateObject], shape: String, name: String, profiles: NativeProfileSelection, outputPrefix: String, size: [Double] = []) throws(NativeEngineError) -> NativeImportedModels {
+        let outcome = orcinus.bridge.add_primitive({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), std.string(shape), std.string(name), profiles.cxx(), std.string(outputPrefix), { var value3 = orcinus.bridge.Vector_double(); for value4 in size { value3.push_back(value4) }; return value3 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeImportedModels(outcome.value)
+    }
+
+    public static func ensureBeltPurgeTower(plate: [NativePlateObject], profiles: NativeProfileSelection, plateSettings: NativeModelSettings, signatures: [Int64], outputPrefix: String) throws(NativeEngineError) -> NativeBeltPurgeTowers {
+        let outcome = orcinus.bridge.ensure_belt_purge_tower({ var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), profiles.cxx(), plateSettings.cxx(), { var value3 = orcinus.bridge.Vector_int64(); for value4 in signatures { value3.push_back(value4) }; return value3 }(), std.string(outputPrefix))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeBeltPurgeTowers(outcome.value)
     }
 
     public static func pasteVolumes(plate: [NativePlateObject], objectIndex: Int, instance: Int, source: NativePlateObject, volumes: [Int32], sameInputFile: Bool, profiles: NativeProfileSelection, outputPrefix: String) throws(NativeEngineError) -> NativeImportedModels {
@@ -755,23 +913,17 @@ extension NativeBindings {
         return NativeImportedModels(outcome.value)
     }
 
-    public static func importModel(sourcePath: String, profiles: NativeProfileSelection, plate: [NativePlateObject], outputPrefix: String, answers: [(String, Bool)], load: NativeModelLoad = .geometry, chosen: Bool = false, stepMesh: NativeStepMeshChoice = .init(), objColor: NativeObjColorChoice = .init()) throws(NativeEngineError) -> NativeImportedModels {
-        let outcome = orcinus.bridge.import_model(std.string(sourcePath), profiles.cxx(), { var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), std.string(outputPrefix), { var value3 = orcinus.bridge.Vector_Pair_string_bool(); for value4 in answers { value3.push_back({ let value5 = value4; return orcinus.bridge.make_Pair_string_bool(std.string(value5.0), value5.1) }()) }; return value3 }(), load.cxx, chosen, stepMesh.cxx(), objColor.cxx())
+    public static func importModel(sourcePath: String, profiles: NativeProfileSelection, plate: [NativePlateObject], outputPrefix: String, answers: [(String, Bool)], load: NativeModelLoad = .geometry, chosen: Bool = false, stepMesh: NativeStepMeshChoice = .init(), texture: NativeTextureImportChoice = .init()) throws(NativeEngineError) -> NativeImportedModels {
+        let outcome = orcinus.bridge.import_model(std.string(sourcePath), profiles.cxx(), { var value1 = orcinus.bridge.Vector_PlateObject(); for value2 in plate { value1.push_back(value2.cxx()) }; return value1 }(), std.string(outputPrefix), { var value3 = orcinus.bridge.Vector_Pair_string_bool(); for value4 in answers { value3.push_back({ let value5 = value4; return orcinus.bridge.make_Pair_string_bool(std.string(value5.0), value5.1) }()) }; return value3 }(), load.cxx, chosen, stepMesh.cxx(), texture.cxx())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeImportedModels(outcome.value)
     }
 
-    public static func importModels(sourcePaths: [String], profiles: NativeProfileSelection, plate: [NativePlateObject], outputPrefix: String, answers: [(String, Bool)], load: NativeModelLoad, chosen: Bool, stepMeshes: [NativeStepMeshChoice], askMulti: Bool, objColors: [NativeObjColorChoice] = [], progress: (@Sendable (Int32, String) -> Bool)? = nil) throws(NativeEngineError) -> NativeImportedModels {
+    public static func importModels(sourcePaths: [String], profiles: NativeProfileSelection, plate: [NativePlateObject], outputPrefix: String, answers: [(String, Bool)], load: NativeModelLoad, chosen: Bool, stepMeshes: [NativeStepMeshChoice], askMulti: Bool, textures: [NativeTextureImportChoice] = [], progress: (@Sendable (Int32, String) -> Bool)? = nil) throws(NativeEngineError) -> NativeImportedModels {
         let progressBox = progress.map { Unmanaged.passRetained(CallbackBox($0)) }
         defer { progressBox?.release() }
         let progressFunction: (@convention(c) (UnsafeMutableRawPointer?, Int32, UnsafePointer<CChar>?) -> Bool)? = progressBox == nil ? nil : { context, arg0, arg1 in Unmanaged<CallbackBox<@Sendable (Int32, String) -> Bool>>.fromOpaque(context!).takeUnretainedValue().call(arg0, arg1.map { String(cString: $0) } ?? "") }
-        let outcome = orcinus.bridge.import_models({ var value1 = orcinus.bridge.Vector_string(); for value2 in sourcePaths { value1.push_back(std.string(value2)) }; return value1 }(), profiles.cxx(), { var value3 = orcinus.bridge.Vector_PlateObject(); for value4 in plate { value3.push_back(value4.cxx()) }; return value3 }(), std.string(outputPrefix), { var value5 = orcinus.bridge.Vector_Pair_string_bool(); for value6 in answers { value5.push_back({ let value7 = value6; return orcinus.bridge.make_Pair_string_bool(std.string(value7.0), value7.1) }()) }; return value5 }(), load.cxx, chosen, { var value8 = orcinus.bridge.Vector_StepMeshChoice(); for value9 in stepMeshes { value8.push_back(value9.cxx()) }; return value8 }(), askMulti, { var value10 = orcinus.bridge.Vector_ObjColorChoice(); for value11 in objColors { value10.push_back(value11.cxx()) }; return value10 }(), progressFunction, progressBox?.toOpaque())
-        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
-        return NativeImportedModels(outcome.value)
-    }
-
-    public static func objColorPreview(path: String, choice: NativeObjColorChoice, outputPrefix: String) throws(NativeEngineError) -> NativeImportedModels {
-        let outcome = orcinus.bridge.obj_color_preview(std.string(path), choice.cxx(), std.string(outputPrefix))
+        let outcome = orcinus.bridge.import_models({ var value1 = orcinus.bridge.Vector_string(); for value2 in sourcePaths { value1.push_back(std.string(value2)) }; return value1 }(), profiles.cxx(), { var value3 = orcinus.bridge.Vector_PlateObject(); for value4 in plate { value3.push_back(value4.cxx()) }; return value3 }(), std.string(outputPrefix), { var value5 = orcinus.bridge.Vector_Pair_string_bool(); for value6 in answers { value5.push_back({ let value7 = value6; return orcinus.bridge.make_Pair_string_bool(std.string(value7.0), value7.1) }()) }; return value5 }(), load.cxx, chosen, { var value8 = orcinus.bridge.Vector_StepMeshChoice(); for value9 in stepMeshes { value8.push_back(value9.cxx()) }; return value8 }(), askMulti, { var value10 = orcinus.bridge.Vector_TextureImportChoice(); for value11 in textures { value10.push_back(value11.cxx()) }; return value10 }(), progressFunction, progressBox?.toOpaque())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativeImportedModels(outcome.value)
     }
@@ -820,6 +972,12 @@ extension NativeBindings {
 
     public static func setRammingParameters(kind: NativePresetKind, page: String, parameters: String, answers: [(String, Bool)]) throws(NativeEngineError) -> NativePresetSettings {
         let outcome = orcinus.bridge.set_ramming_parameters(kind.cxx, std.string(page), std.string(parameters), { var value1 = orcinus.bridge.Vector_Pair_string_bool(); for value2 in answers { value1.push_back({ let value3 = value2; return orcinus.bridge.make_Pair_string_bool(std.string(value3.0), value3.1) }()) }; return value1 }())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetSettings(outcome.value)
+    }
+
+    public static func setImexModes(kind: NativePresetKind, page: String, names: [String], tools: [String], gcodes: [String], answers: [(String, Bool)]) throws(NativeEngineError) -> NativePresetSettings {
+        let outcome = orcinus.bridge.set_imex_modes(kind.cxx, std.string(page), { var value1 = orcinus.bridge.Vector_string(); for value2 in names { value1.push_back(std.string(value2)) }; return value1 }(), { var value3 = orcinus.bridge.Vector_string(); for value4 in tools { value3.push_back(std.string(value4)) }; return value3 }(), { var value5 = orcinus.bridge.Vector_string(); for value6 in gcodes { value5.push_back(std.string(value6)) }; return value5 }(), { var value7 = orcinus.bridge.Vector_Pair_string_bool(); for value8 in answers { value7.push_back({ let value9 = value8; return orcinus.bridge.make_Pair_string_bool(std.string(value9.0), value9.1) }()) }; return value7 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetSettings(outcome.value)
     }
@@ -1010,6 +1168,18 @@ extension NativeBindings {
         return NativePresetSettings(outcome.value)
     }
 
+    public static func extruderSync(kind: NativePresetKind, page: String) throws(NativeEngineError) -> NativeExtruderSync {
+        let outcome = orcinus.bridge.extruder_sync(kind.cxx, std.string(page))
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativeExtruderSync(outcome.value)
+    }
+
+    public static func syncExtruders(kind: NativePresetKind, page: String, copies: [NativeExtruderCopy], answers: [(String, Bool)]) throws(NativeEngineError) -> NativePresetSettings {
+        let outcome = orcinus.bridge.sync_extruders(kind.cxx, std.string(page), { var value1 = orcinus.bridge.Vector_ExtruderCopy(); for value2 in copies { value1.push_back(value2.cxx()) }; return value1 }(), { var value3 = orcinus.bridge.Vector_Pair_string_bool(); for value4 in answers { value3.push_back({ let value5 = value4; return orcinus.bridge.make_Pair_string_bool(std.string(value5.0), value5.1) }()) }; return value3 }())
+        if outcome.failed { throw NativeEngineError(String(outcome.error)) }
+        return NativePresetSettings(outcome.value)
+    }
+
     public static func settingTooltip(kind: NativePresetKind, id: String) throws(NativeEngineError) -> [NativeUiText] {
         let outcome = orcinus.bridge.setting_tooltip(kind.cxx, std.string(id))
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
@@ -1022,8 +1192,8 @@ extension NativeBindings {
         return NativePresetNameValidation(outcome.value)
     }
 
-    public static func savePreset(kind: NativePresetKind, name: String, detach: Bool = false, saveToProject: Bool = false) throws(NativeEngineError) -> NativePresetSettings {
-        let outcome = orcinus.bridge.save_preset(kind.cxx, std.string(name), detach, saveToProject)
+    public static func savePreset(kind: NativePresetKind, name: String, detach: Bool = false, saveToProject: Bool = false, unselected: [String] = []) throws(NativeEngineError) -> NativePresetSettings {
+        let outcome = orcinus.bridge.save_preset(kind.cxx, std.string(name), detach, saveToProject, { var value1 = orcinus.bridge.Vector_string(); for value2 in unselected { value1.push_back(std.string(value2)) }; return value1 }())
         if outcome.failed { throw NativeEngineError(String(outcome.error)) }
         return NativePresetSettings(outcome.value)
     }

@@ -198,7 +198,7 @@ internal enum MeshFiles {
     }
 
     /// GLModel::init_from(const indexed_triangle_set&): a vertex per corner,
-    /// with the face's normal, or in the realistic view with "Smooth normals"
+    /// with the face's normal, or with "Smooth normals"
     /// ([smooth]) the corner's normal of igl::per_corner_normals() at 5 degrees.
     ///
     /// iOS: [indices] are little-endian 32-bit numbers, three a triangle, read

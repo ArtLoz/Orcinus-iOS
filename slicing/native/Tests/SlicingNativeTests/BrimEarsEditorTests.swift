@@ -21,11 +21,11 @@ extension NativeSlicerEngineTests {
         #expect(begun.setup.detectionRadiusMax > 0 && begun.setup.detectionRadiusMax <= 100)
         // get_brim_default_radius(): sixteen first layer lines, which the
         // presets before the Setup Wizard leave at none.
-        #expect(begun.setup.defaultHeadDiameter >= 0)
+        #expect(begun.setup.defaultHeadRadius >= 0)
         #expect(!begun.setup.painted)
 
         // The window's defaults: Max angle 125°, Detection radius 1 mm.
-        let ears = await engine.generateBrimEars(points: [], maxAngle: 125, detectionRadius: 1, headDiameter: 4)
+        let ears = await engine.generateBrimEars(points: [], maxAngle: 125, detectionRadius: 1, headRadius: 2)
         #expect(ears.count == 4)
         // In the object's coordinates, on the plate under the corners of the
         // first layer, which the slicing of the tool grows by 0.05 mm.
@@ -35,7 +35,7 @@ extension NativeSlicerEngineTests {
             #expect(ear.radius == 2)
         }
         // A point there already is is left out.
-        #expect(await engine.generateBrimEars(points: ears, maxAngle: 125, detectionRadius: 1, headDiameter: 4) == ears)
+        #expect(await engine.generateBrimEars(points: ears, maxAngle: 125, detectionRadius: 1, headRadius: 2) == ears)
 
         // find_single(): an ear away from the first layer and the other ears.
         let away = BrimPoint(position: Vector3(x: 60, y: 60, z: -10), radius: 2)
@@ -52,7 +52,7 @@ extension NativeSlicerEngineTests {
         #expect(await engine.hitBrimEars(origin: Vector3(x: 150, y: 150, z: 50), direction: Vector3(x: 0, y: 0, z: -1), clipping: nil) == nil)
 
         await engine.endBrimEars()
-        #expect(await engine.generateBrimEars(points: [], maxAngle: 125, detectionRadius: 1, headDiameter: 4).isEmpty)
+        #expect(await engine.generateBrimEars(points: [], maxAngle: 125, detectionRadius: 1, headRadius: 2).isEmpty)
         #expect(await engine.checkBrimEars(points: [away]).isEmpty)
     }
 }

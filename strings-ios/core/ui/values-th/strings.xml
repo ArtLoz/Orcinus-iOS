@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s ใช้ไฟล์ที่อยู่ข้างกัน: %2$s iOS ให้แอปอ่านได้เฉพาะไฟล์ที่เลือกเท่านั้น เลือกโฟลเดอร์ที่ไฟล์นั้นอยู่เพื่อโหลดไฟล์เหล่านี้ด้วย</string>
+</resources>

@@ -81,3 +81,6 @@
 "plate_locked" = "Пластину заблоковано";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Згорнути";
+"obj_folder_title" = "Файли матеріалів і текстур";
+"obj_folder_message" = "%1$@ посилається на файли поруч із ним: %2$@. iOS дозволив застосунку прочитати лише вибраний файл. Виберіть папку, у якій він лежить, щоб завантажити і їх.";
+"obj_folder_choose" = "Вибрати папку";

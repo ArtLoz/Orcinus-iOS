@@ -207,7 +207,7 @@ private final class RecordingInspector: PlateInspector, @unchecked Sendable {
         chosen: Bool,
         stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
         askMulti: Bool,
-        objColors: LinkedHashMap<Int, ObjColorChoice>,
+        textures: LinkedHashMap<Int, TextureImportChoice>,
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
     ) async -> ModelLoadOutcome { .failure(ModelLoadOutcome.Failure(message: "not used")) }
 
@@ -263,7 +263,8 @@ private final class RecordingInspector: PlateInspector, @unchecked Sendable {
         shape: String,
         name: String,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath
+        prefix: ScenePath,
+        size: [Double]
     ) async -> ModelLoadOutcome { .failure(ModelLoadOutcome.Failure(message: "not used")) }
 
     func handyModel(file: String) async -> ModelPath? { nil }
@@ -388,7 +389,8 @@ private final class RecordingInspector: PlateInspector, @unchecked Sendable {
         shape: String,
         type: VolumeType,
         profiles: SlicingProfileSelection,
-        mesh: ScenePath
+        mesh: ScenePath,
+        size: [Double]
     ) async -> ModelInspectionOutcome { .failure(ModelInspectionOutcome.Failure(message: "not used")) }
 
     func flatteningPlanes(

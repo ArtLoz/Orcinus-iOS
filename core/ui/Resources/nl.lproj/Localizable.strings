@@ -81,3 +81,6 @@
 "plate_locked" = "Printbed vergrendeld";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimaliseren";
+"obj_folder_title" = "Materiaal- en textuurbestanden";
+"obj_folder_message" = "%1$@ gebruikt bestanden die ernaast staan: %2$@. iOS heeft de app alleen het gekozen bestand gegeven. Kies de map waarin het staat om ze ook te laden.";
+"obj_folder_choose" = "Map kiezen";

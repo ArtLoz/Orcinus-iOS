@@ -135,7 +135,7 @@ import Testing
 
         func hitBrimEars(origin: Vector3, direction: Vector3, clipping: ClippingPlane?) async -> BrimEarHit? { nil }
 
-        func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headDiameter: Double) async -> [BrimPoint] { points }
+        func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headRadius: Double) async -> [BrimPoint] { points }
 
         func checkBrimEars(points: [BrimPoint]) async -> [Int] { [] }
 

@@ -111,7 +111,7 @@ private func sliceNotice(_ notice: SliceNotice, _ sliced: [PlateObject], _ objec
 
 public struct PrepareUiState: Hashable, Sendable {
     /// The printer's plate for the 3D view; null until the engine described it.
-    public var plate: PlateDescription?
+    @Boxed public var plate: PlateDescription?
     /// The plate is busy adding objects, while no load's progress dialog shows over the app.
     public var importing: Bool
     /// The objects on the plate, as the 3D view shows them.
@@ -129,15 +129,15 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The faces the selected object can lie on while "Lay on face" is open.
     public var flatteningPlanes: [FlatteningPlane]
     /// The colour painting tool, while it is open on an object.
-    public var painting: PaintingMode?
+    @Boxed public var painting: PaintingMode?
     /// The cut gizmo, while it is open on a copy.
-    public var cut: CutMode?
+    @Boxed public var cut: CutMode?
     /// The variable layer height, while it is on and the plate can change.
-    public var layerEditing: LayerEditingMode?
+    @Boxed public var layerEditing: LayerEditingMode?
     /// The text tool (GLGizmoEmboss), while it is open on a text volume.
-    public var text: TextMode?
+    @Boxed public var text: TextMode?
     /// The SVG tool (GLGizmoSVG), while it is open on an SVG volume.
-    public var svg: SvgMode?
+    @Boxed public var svg: SvgMode?
     /// What the object list asks of the text or SVG tool, which the canvas places.
     public var embossRequest: EmbossRequest?
     /// PlateState.zoomToSelection: a row of the object list activated, each change framing the selection.
@@ -148,7 +148,7 @@ public struct PrepareUiState: Hashable, Sendable {
     public var projectResets: Int
     public var projectOpened: Bool
     /// The measuring tool (GLGizmoMeasure), while it is open.
-    public var measure: MeasureMode?
+    @Boxed public var measure: MeasureMode?
     /// The copies the measuring tool measures: the selected ones.
     public var measuredCopies: Set<PlateInstanceId>
     /// The meshes of the volumes it measures when the selection is a part; null for all of the copies' volumes.
@@ -158,7 +158,7 @@ public struct PrepareUiState: Hashable, Sendable {
     /// GLGizmoAssembly::on_is_activable(): at least two volumes are selected.
     public var canAssemble: Bool
     /// The brim ears tool (GLGizmoBrimEars), while it is open.
-    public var brimEars: BrimEarsMode?
+    @Boxed public var brimEars: BrimEarsMode?
     /// GLGizmoBrimEars::on_is_activable(): a single copy is selected whole.
     public var canEditBrimEars: Bool
     /// The mesh boolean tool (GLGizmoMeshBoolean), while it is open.
@@ -190,9 +190,13 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The height range the object list edits, which the 3D view draws (Selection::render_sidebar_layers_hints()).
     public var layerRangeHint: LayerRangeHint?
     /// The Simplify gizmo, while it is open on a volume.
-    public var simplify: SimplifyMode?
+    @Boxed public var simplify: SimplifyMode?
     /// The meshes the 3D view draws with their triangle edges over them (the gizmo's "Show wireframe").
     public var wireframes: Set<ScenePath>
+    /// The texture tool's "Adjust placement" handle while it is on.
+    @Boxed public var textureAdjust: TextureAdjustView?
+    /// The texture tool's Fast, Checker or Distortion view, its UV editor's islands and its seams on the model.
+    @Boxed public var textureView: TextureView?
     /// The canvas's "Overhangs": slope.normal_z, which the support settings give; null until the engine answered.
     public var overhangNormalZ: Float?
     /// The copies of the current plate, by their index among [sceneCopies], which the canvas's labels name.
@@ -200,7 +204,7 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The labels' "Sequence#": each copy's place in the print order, -1 for one not printed; empty while the plate prints by layer.
     public var printSequence: [Int]
     /// The plate's validation (Plater::priv::update_background_process()): its error and its warnings.
-    public var validationError: ValidationNotice?
+    @Boxed public var validationError: ValidationNotice?
     public var validationWarnings: [ValidationNotice]
     /// The notifications of the current plate's G-code, with the objects their "Jump to" selects.
     public var sliceNotices: [SliceNoticeView]
@@ -249,7 +253,7 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The objects without area the last arrangement left out, each with its warning.
     public var zeroSizeObjects: [String]
     /// What Copy and Cut took, which Paste puts on the plate.
-    public var clipboard: PlateClipboard?
+    @Boxed public var clipboard: PlateClipboard?
     /// Plater::can_undo() and can_redo().
     public var canUndo: Bool
     public var canRedo: Bool
@@ -266,6 +270,31 @@ public struct PrepareUiState: Hashable, Sendable {
     public var customizedPlates: Set<Int>
     /// What PlateSettingsDialog shows for the current plate.
     public var plateSettings: PlateSettingsChoice
+    /// An IDEX/IQEX printer's modes a plate can be set to, Primary first; empty for another printer.
+    public var imexModes: [ImexModeChoice]
+    /// The mode the current plate stores (PartPlate::get_imex_mode()).
+    public var plateImexMode: String
+    /// The mode every plate prints in (PartPlate::get_effective_imex_mode()), whose zones and icon it shows.
+    public var plateImexModes: [String]
+    /// PartPlate::has_imex_multimaterial_conflict() of the current plate: its mode icon's warning badge.
+    public var imexConflict: Bool
+    /// The printer's toolhead collision volumes on the plates beside their
+    /// geometry: the prisms' heights, the nozzles' border colours and the
+    /// copies' red intersections (PartPlate::render_exclusion_volume_previews()
+    /// and render_exclusion_volume_intersections()); the View menu's "Show all
+    /// collision volumes" is the screen's.
+    public var exclusion: PlateExclusion
+    /// The ghosts of the current plate's secondary IDEX/IQEX heads (PartPlate::get_imex_ghost_volumes()); null for none.
+    public var imexGhosts: ImexGhosts?
+    /// What the canvas's center of mass markers weigh (GLCanvas3D::CenterOfMass),
+    /// once the engine worked it out while "Center of mass" is on; null while
+    /// a tool but the move, rotate, scale and lay on face ones works on the
+    /// surface a marker would cover, and in the assembly view.
+    public var centerOfMass: CenterOfMassView?
+    /// Plater::is_show_xray(): the canvas menu's "X-Ray".
+    public var xray: Bool
+    /// What a tap on a ghost of each head shows (Plater::format_imex_ghost_tooltip(), on_imex_ghost_click()).
+    public var imexGhostTooltips: LinkedHashMap<Int, ImexGhostTooltip>
     /// PlateSettingsDialog opens with the filament sequences alone (PlateState.layerSequencePrompt).
     public var layerSequencePrompt: Bool
     /// GLGizmoCut3D::on_is_selectable(): the toolbar has Cut unless the app is in simple mode.
@@ -280,10 +309,10 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The printer's structure is I3 (printer_structure).
     public var printerI3: Bool
     /// What the info notification shows of the selection (Plater::show_object_info()); null for nothing.
-    public var objectInfo: ObjectInfo?
+    @Boxed public var objectInfo: ObjectInfo?
     /// Several copies selected together in the 3D view, which the gizmos and
     /// their windows work on as one ("Group Operations"); null otherwise.
-    public var group: GroupSelection?
+    @Boxed public var group: GroupSelection?
     /// Position of the selected object; of the wipe tower's box centre while the tower is selected.
     public var selectedPosition: ObjectPosition?
     /// Selection::is_wipe_tower(): the tower is the picked volume.
@@ -299,7 +328,7 @@ public struct PrepareUiState: Hashable, Sendable {
     /// Selection::Volume: the volume of the one selected copy the object list
     /// selected alone, which the move gizmo and its window move ("Volume
     /// Operations"); null while copies are selected.
-    public var selectedVolume: SelectedVolume?
+    @Boxed public var selectedVolume: SelectedVolume?
     /// Selection::is_multiple_volume(): the volumes of the selected copy's
     /// object selected together, which the canvas's menu of several volumes is
     /// for; empty for none or one.
@@ -312,7 +341,7 @@ public struct PrepareUiState: Hashable, Sendable {
     /// The scale window's coordinates for the selected volume; null while copies are selected (world coordinates).
     public var scaleCoordinates: CoordinateSystem?
     /// The scale gizmo of the selected volume, once the engine measured it.
-    public var volumeScale: VolumeScaleFrame?
+    @Boxed public var volumeScale: VolumeScaleFrame?
     /// A tool of the canvas is open (PrepareViewState.gizmoOpen), which stays
     /// so while the engine rewrites what the tool works on.
     public var toolOpen: Bool
@@ -322,7 +351,11 @@ public struct PrepareUiState: Hashable, Sendable {
     /// rotation turns it about: the engine's, or in the assembly view where the
     /// volume stands there with the explosion (GLVolume::world_matrix()).
     public var volumeSphere: BoundingSphere?
-    public var paintSection: PaintSectionView?
+    @Boxed public var paintSection: PaintSectionView?
+    /// The section view of the canvas that shows: the assembly view's own, else the one shared with Preview.
+    public var section: SectionView
+    /// That section view as the 3D view draws it, with the plane over the plate's objects and their cut faces.
+    @Boxed public var canvasSection: CanvasSectionView?
     /// GLGizmoMmuSegmentation::update_used_filaments(): the filaments, 0-based,
     /// the painted object uses, as its model parts' own and as paint.
     public var paintedFilaments: [Int]
@@ -396,6 +429,8 @@ public struct PrepareUiState: Hashable, Sendable {
         layerRangeHint: LayerRangeHint? = nil,
         simplify: SimplifyMode? = nil,
         wireframes: Set<ScenePath> = [],
+        textureAdjust: TextureAdjustView? = nil,
+        textureView: TextureView? = nil,
         overhangNormalZ: Float? = nil,
         currentPlateCopies: Set<Int> = [],
         printSequence: [Int] = [],
@@ -433,6 +468,15 @@ public struct PrepareUiState: Hashable, Sendable {
         lockedPlates: Set<Int> = [],
         customizedPlates: Set<Int> = [],
         plateSettings: PlateSettingsChoice = PlateSettingsChoice(),
+        imexModes: [ImexModeChoice] = [],
+        plateImexMode: String = Imex.primary,
+        plateImexModes: [String] = [],
+        imexConflict: Bool = false,
+        exclusion: PlateExclusion = PlateExclusion(),
+        imexGhosts: ImexGhosts? = nil,
+        centerOfMass: CenterOfMassView? = nil,
+        xray: Bool = false,
+        imexGhostTooltips: LinkedHashMap<Int, ImexGhostTooltip> = [:],
         layerSequencePrompt: Bool = false,
         cutSelectable: Bool = true,
         modifiersOffered: Bool = true,
@@ -458,6 +502,8 @@ public struct PrepareUiState: Hashable, Sendable {
         toolOpen: Bool = false,
         volumeSphere: BoundingSphere? = nil,
         paintSection: PaintSectionView? = nil,
+        section: SectionView = SectionView(),
+        canvasSection: CanvasSectionView? = nil,
         paintedFilaments: [Int] = [],
         selectedRotation: Vector3?,
         canResetRotation: Bool,
@@ -517,6 +563,8 @@ public struct PrepareUiState: Hashable, Sendable {
         self.layerRangeHint = layerRangeHint
         self.simplify = simplify
         self.wireframes = wireframes
+        self.textureAdjust = textureAdjust
+        self.textureView = textureView
         self.overhangNormalZ = overhangNormalZ
         self.currentPlateCopies = currentPlateCopies
         self.printSequence = printSequence
@@ -554,6 +602,15 @@ public struct PrepareUiState: Hashable, Sendable {
         self.lockedPlates = lockedPlates
         self.customizedPlates = customizedPlates
         self.plateSettings = plateSettings
+        self.imexModes = imexModes
+        self.plateImexMode = plateImexMode
+        self.plateImexModes = plateImexModes
+        self.imexConflict = imexConflict
+        self.exclusion = exclusion
+        self.imexGhosts = imexGhosts
+        self.centerOfMass = centerOfMass
+        self.xray = xray
+        self.imexGhostTooltips = imexGhostTooltips
         self.layerSequencePrompt = layerSequencePrompt
         self.cutSelectable = cutSelectable
         self.modifiersOffered = modifiersOffered
@@ -579,6 +636,8 @@ public struct PrepareUiState: Hashable, Sendable {
         self.toolOpen = toolOpen
         self.volumeSphere = volumeSphere
         self.paintSection = paintSection
+        self.section = section
+        self.canvasSection = canvasSection
         self.paintedFilaments = paintedFilaments
         self.selectedRotation = selectedRotation
         self.canResetRotation = canResetRotation
@@ -699,13 +758,12 @@ public struct PaintingMode: Hashable, Sendable {
     /// Whether the tool can undo or redo a stroke, which the Undo and Redo buttons do while it is open.
     public var canUndo: Bool
     public var canRedo: Bool
-    /// "Section view" (ObjectClipper): how far its plane has gone through the
-    /// copy, 0 to 1, 0 clipping nothing; how many times "Reset direction" was
-    /// pressed; the plane the 3D view placed; and the cut the engine made.
-    public var sectionPosition: Double
-    public var sectionResets: Int
+    /// The tool's ObjectClipper, which follows the canvas section view: the
+    /// plane the 3D view placed, and the cut the engine made.
     public var sectionPlane: ClippingPlane?
     public var section: ScenePath?
+    /// The texture displacement tool's own state, while it is the tool (PaintKind.TEXTURE_DISPLACEMENT).
+    public var texture: TextureToolMode?
 
     public init(
         mesh: ScenePath,
@@ -726,10 +784,9 @@ public struct PaintingMode: Hashable, Sendable {
         painted: Bool = false,
         canUndo: Bool = false,
         canRedo: Bool = false,
-        sectionPosition: Double = 0.0,
-        sectionResets: Int = 0,
         sectionPlane: ClippingPlane? = nil,
-        section: ScenePath? = nil
+        section: ScenePath? = nil,
+        texture: TextureToolMode? = nil
     ) {
         self.mesh = mesh
         self.kind = kind
@@ -749,10 +806,9 @@ public struct PaintingMode: Hashable, Sendable {
         self.painted = painted
         self.canUndo = canUndo
         self.canRedo = canRedo
-        self.sectionPosition = sectionPosition
-        self.sectionResets = sectionResets
         self.sectionPlane = sectionPlane
         self.section = section
+        self.texture = texture
     }
 
     /// ToolType::BRUSH: the strokes "Vertical" and "Horizontal" keep to a
@@ -783,23 +839,424 @@ public struct PaintingMode: Hashable, Sendable {
         }
         let rightButton = switch kind {
         case .supports, .seam: state == PaintState.blocker
-        case .fuzzySkin: state == PaintState.none
+        case .fuzzySkin, .textureDisplacement: state == PaintState.none
         case .color: false
         }
         return PaintCursor(shape: shape, radius: radius, height: cursorHeight, rightButton: rightButton)
     }
 }
 
+/// GLGizmoTextureDisplacement while it is open, over the painting tool that
+/// paints the [activeSlot]'s mask: the object's layer stack, the texture
+/// library, the default pipeline's quality, and the "Normal" view ([preview],
+/// the painted parts as Bake would leave them, by volume; null while not
+/// shown). [progress] is the view's or the bake's percentage while one runs;
+/// [busy] while an edit, the view or the bake has the painting closed.
+/// [picking] is the slot whose texture the library sheet picks, -1 for a new
+/// layer, null while it is closed. [options] are the stack's own (Standard or
+/// Pro, Pro's "Result"), [mesh] Pro mode's mesh preparation as the panel holds
+/// it, and [subdivision] the subdivision's preview while it is shown
+/// (m_subdivide_editing). [projectOnlyVisible] is the "From view" mapping's
+/// "Project only on visible", [frame] the projection frame while it is open,
+/// and [adjusting] the image-adjustment panel while it is open. [normalView]
+/// is the "Normal" view turned on, which [autoUpdate] ("Auto") rebuilds as a
+/// slider moves rather than once it is let go; [previewColors] are what that
+/// view prints in colour. [wireframe] is the View row's "Wireframe",
+/// [adjustPlacement] "Adjust placement" (m_adjust_texture_mode), and
+/// [adjustNeedsPaint] that it was asked for on a layer with nothing painted.
+/// [colors] to [maxMixes] are the colour card's; [ownerVolume] and
+/// [handleHalf] where the handle of "Adjust placement" lies and its size.
+/// [shadedView] is the View row's "Fast", "Checker" or "Distortion" in place
+/// of "Normal", drawn from the engine's [viewFile]; [uvEditor] the UV
+/// editor's pane while it shows, and [uvSeams] the active layer's seams on
+/// the model. [islandSwitched] and [keepNormal] are IslandViewFollow's.
+public struct TextureToolMode: Hashable, Sendable {
+    public var layers: [TextureLayerState]
+    public var activeSlot: Int
+    public var library: [TextureLibraryEntry]
+    public var refineMm: Double
+    public var budgetK: Int
+    public var recommendedRefineMm: Double
+    public var recommendedBudgetK: Int
+    public var baseTriangles: Int
+    public var preview: LinkedHashMap<Int, ScenePath>?
+    public var progress: Int?
+    public var baking: Bool
+    public var busy: Bool
+    public var picking: Int?
+    public var options: TextureStackOptions
+    public var meanEdgeMm: Double
+    public var paintedAreaMm2: Double
+    public var hasModelUv: Bool
+    public var mesh: TextureMeshControls
+    public var subdivision: TextureSubdivision?
+    public var projectOnlyVisible: Bool
+    public var frame: TextureProjectionFrame?
+    public var adjusting: TextureImageAdjusting?
+    public var normalView: Bool
+    public var autoUpdate: Bool
+    public var previewColors: [TexturePreviewColor]
+    public var wireframe: Bool
+    public var adjustPlacement: Bool
+    public var adjustNeedsPaint: Bool
+    public var colors: Bool
+    public var printableColors: Int
+    public var colorFilaments: Int
+    public var maxMixes: Int
+    public var ownerVolume: Int
+    public var handleHalf: Double
+    public var shadedView: TextureViewKind?
+    public var viewFile: ScenePath?
+    public var uvEditor: TextureUvEditorMode?
+    public var uvSeams: [Float]?
+    /// Where the first model part's own coordinates, which the seams and the islands are in, lie in the frame its volume is drawn in.
+    public var uvInObject: [Float]?
+    public var islandSwitched: Bool
+    public var keepNormal: Bool
+    /// The islands of the active layer's unwrap the UV editor last made, -1 while there is none ("Not unwrapped yet").
+    public var uvIslands: Int
+
+    public init(
+        layers: [TextureLayerState] = [],
+        activeSlot: Int = -1,
+        library: [TextureLibraryEntry] = [],
+        refineMm: Double = 0.0,
+        budgetK: Int = -1,
+        recommendedRefineMm: Double = 0.0,
+        recommendedBudgetK: Int = 0,
+        baseTriangles: Int = 0,
+        preview: LinkedHashMap<Int, ScenePath>? = nil,
+        progress: Int? = nil,
+        baking: Bool = false,
+        busy: Bool = true,
+        picking: Int? = nil,
+        options: TextureStackOptions = TextureStackOptions(),
+        meanEdgeMm: Double = 0.0,
+        paintedAreaMm2: Double = 0.0,
+        hasModelUv: Bool = false,
+        mesh: TextureMeshControls = TextureMeshControls.standard(),
+        subdivision: TextureSubdivision? = nil,
+        projectOnlyVisible: Bool = false,
+        frame: TextureProjectionFrame? = nil,
+        adjusting: TextureImageAdjusting? = nil,
+        normalView: Bool = false,
+        autoUpdate: Bool = true,
+        previewColors: [TexturePreviewColor] = [],
+        wireframe: Bool = false,
+        adjustPlacement: Bool = false,
+        adjustNeedsPaint: Bool = false,
+        colors: Bool = false,
+        printableColors: Int = 0,
+        colorFilaments: Int = 0,
+        maxMixes: Int = 1,
+        ownerVolume: Int = 0,
+        handleHalf: Double = 1.0,
+        shadedView: TextureViewKind? = nil,
+        viewFile: ScenePath? = nil,
+        uvEditor: TextureUvEditorMode? = nil,
+        uvSeams: [Float]? = nil,
+        uvInObject: [Float]? = nil,
+        islandSwitched: Bool = false,
+        keepNormal: Bool = false,
+        uvIslands: Int = -1
+    ) {
+        self.layers = layers
+        self.activeSlot = activeSlot
+        self.library = library
+        self.refineMm = refineMm
+        self.budgetK = budgetK
+        self.recommendedRefineMm = recommendedRefineMm
+        self.recommendedBudgetK = recommendedBudgetK
+        self.baseTriangles = baseTriangles
+        self.preview = preview
+        self.progress = progress
+        self.baking = baking
+        self.busy = busy
+        self.picking = picking
+        self.options = options
+        self.meanEdgeMm = meanEdgeMm
+        self.paintedAreaMm2 = paintedAreaMm2
+        self.hasModelUv = hasModelUv
+        self.mesh = mesh
+        self.subdivision = subdivision
+        self.projectOnlyVisible = projectOnlyVisible
+        self.frame = frame
+        self.adjusting = adjusting
+        self.normalView = normalView
+        self.autoUpdate = autoUpdate
+        self.previewColors = previewColors
+        self.wireframe = wireframe
+        self.adjustPlacement = adjustPlacement
+        self.adjustNeedsPaint = adjustNeedsPaint
+        self.colors = colors
+        self.printableColors = printableColors
+        self.colorFilaments = colorFilaments
+        self.maxMixes = maxMixes
+        self.ownerVolume = ownerVolume
+        self.handleHalf = handleHalf
+        self.shadedView = shadedView
+        self.viewFile = viewFile
+        self.uvEditor = uvEditor
+        self.uvSeams = uvSeams
+        self.uvInObject = uvInObject
+        self.islandSwitched = islandSwitched
+        self.keepNormal = keepNormal
+        self.uvIslands = uvIslands
+    }
+
+    public var active: TextureLayerState? { layers.first { $0.settings.slot == activeSlot } }
+
+    /// The active layer is mapped with Unwrap (LSCM), which the UV editor, Checker and Distortion work on.
+    public var unwrapLayer: Bool { active?.settings.projection == .lscm }
+
+    /// island_highlight_selection(): the UV editor shows islands selected on an Unwrap layer, which the model shows too.
+    public var islandsHighlighted: Bool { unwrapLayer && uvEditor.map { !$0.selection.isEmpty && $0.geometry != nil } == true }
+
+    /// rebuild_preview() on a stroke's end: a view or the UV editor follows the paint; a finger marking seams painted none.
+    public var followsStrokes: Bool {
+        !(uvEditor?.markSeams == true && unwrapLayer) && (normalView || shadedView != nil || (uvEditor != nil && unwrapLayer))
+    }
+
+    /// any_part_painted(): Bake has something to bake.
+    public var painted: Bool { layers.contains { $0.painted } }
+}
+
+/// The UV editor's pane (UVEditorPanel and its UVEditorCanvas) while it
+/// shows: the engine's last word on it ([pane], push_uv_pane_state() and the
+/// islands' placement), the unwrap's islands it holds ([geometry], kept while
+/// the engine sends none anew), the height map under them ([background]);
+/// the selection mode ([selectMode] 0 island, 1 vertex, 2 edge), the
+/// selected islands with the one picked last ([primary], selected_island())
+/// among them, Snap, "Mark seams" and "Path" with the path's start vertex
+/// ([anchor]) and its edges ([ring]); whether the pane fills the screen
+/// ([expanded]); the selected islands on the model ([highlight], triangles
+/// in the first model part's coordinates); and an island gesture before it
+/// is kept ([drag]).
+public struct TextureUvEditorMode: Hashable, Sendable {
+    public var pane: TextureUvFile?
+    public var geometry: TextureUvGeometry?
+    public var background: ScenePath?
+    public var selectMode: Int
+    public var selection: [Int]
+    public var primary: Int
+    public var snap: Bool
+    public var markSeams: Bool
+    public var seamPath: Bool
+    public var anchor: Int
+    public var ring: [Float]?
+    public var expanded: Bool
+    public var highlight: [Float]?
+    public var drag: TextureUvDrag?
+
+    public init(
+        pane: TextureUvFile? = nil,
+        geometry: TextureUvGeometry? = nil,
+        background: ScenePath? = nil,
+        selectMode: Int = 0,
+        selection: [Int] = [],
+        primary: Int = -1,
+        snap: Bool = false,
+        markSeams: Bool = false,
+        seamPath: Bool = false,
+        anchor: Int = -1,
+        ring: [Float]? = nil,
+        expanded: Bool = false,
+        highlight: [Float]? = nil,
+        drag: TextureUvDrag? = nil
+    ) {
+        self.pane = pane
+        self.geometry = geometry
+        self.background = background
+        self.selectMode = selectMode
+        self.selection = selection
+        self.primary = primary
+        self.snap = snap
+        self.markSeams = markSeams
+        self.seamPath = seamPath
+        self.anchor = anchor
+        self.ring = ring
+        self.expanded = expanded
+        self.highlight = highlight
+        self.drag = drag
+    }
+
+    /// UVEditorCanvas::has_islands()
+    public var hasIslands: Bool { pane?.unwrapped == true && geometry != nil && (pane?.islandCount ?? 0) > 0 }
+}
+
+/// An island gesture in the UV editor (on_island_edited()), on the [island]
+/// picked with the [selection]: so far moved by [offsetU] and [offsetV]
+/// (unwrap millimetres), turned by [rotation] degrees and scaled by [scale].
+public struct TextureUvDrag: Hashable, Sendable {
+    public var island: Int
+    public var selection: [Int]
+    public var offsetU: Double
+    public var offsetV: Double
+    public var rotation: Double
+    public var scale: Double
+
+    public init(
+        island: Int,
+        selection: [Int],
+        offsetU: Double = 0.0,
+        offsetV: Double = 0.0,
+        rotation: Double = 0.0,
+        scale: Double = 1.0
+    ) {
+        self.island = island
+        self.selection = selection
+        self.offsetU = offsetU
+        self.offsetV = offsetV
+        self.rotation = rotation
+        self.scale = scale
+    }
+}
+
+/// Pro mode's mesh preparation as the panel holds it (GLGizmoTextureDisplacement's
+/// m_subdivide_* and m_remesh_*, not kept with the object): the subdivision of
+/// [count] uniform steps or, [adaptive], of the painted area down to [targetMm]
+/// - following the texture's detail ([feature]: [detailMm], [minEdgeMm]) - with
+/// the paint's outline at [borderMm], where colours meet at [colorMm] (0 for
+/// colour ignored), and at most [budgetK] thousand triangles added; and the
+/// remesh to [remeshEdgeMm], keeping edges sharper than [sharpAngleDeg] when
+/// [keepSharpEdges]. A length of 0 is not yet seeded.
+public struct TextureMeshControls: Hashable, Sendable {
+    public var adaptive: Bool
+    public var feature: Bool
+    public var targetMm: Double
+    public var detailMm: Double
+    public var minEdgeMm: Double
+    public var borderMm: Double
+    public var count: Int
+    public var budgetK: Int
+    public var remeshEdgeMm: Double
+    public var keepSharpEdges: Bool
+    public var sharpAngleDeg: Double
+    public var colorMm: Double
+
+    public init(
+        adaptive: Bool = false,
+        feature: Bool = false,
+        targetMm: Double = 0.0,
+        detailMm: Double = 0.05,
+        minEdgeMm: Double = 0.1,
+        borderMm: Double = 0.4,
+        count: Int = 1,
+        budgetK: Int = 750,
+        remeshEdgeMm: Double = 0.0,
+        keepSharpEdges: Bool = true,
+        sharpAngleDeg: Double = 40.0,
+        colorMm: Double = 0.3
+    ) {
+        self.adaptive = adaptive
+        self.feature = feature
+        self.targetMm = targetMm
+        self.detailMm = detailMm
+        self.minEdgeMm = minEdgeMm
+        self.borderMm = borderMm
+        self.count = count
+        self.budgetK = budgetK
+        self.remeshEdgeMm = remeshEdgeMm
+        self.keepSharpEdges = keepSharpEdges
+        self.sharpAngleDeg = sharpAngleDeg
+        self.colorMm = colorMm
+    }
+
+    /// apply_standard_mode_presets(): Standard mode's fixed recipe (the STD_* values); the budget and the steps are the user's.
+    public func pinned() -> TextureMeshControls {
+        var copy = self
+        copy.adaptive = true
+        copy.feature = true
+        copy.targetMm = 20.0
+        copy.detailMm = 0.02
+        copy.minEdgeMm = 0.1
+        copy.borderMm = 0.4
+        copy.remeshEdgeMm = 1.0
+        copy.keepSharpEdges = true
+        copy.sharpAngleDeg = 40.0
+        copy.colorMm = 0.25
+        return copy
+    }
+
+    /// The subdivision the controls ask for: subdivide_model_adaptive()'s or subdivide_model()'s.
+    public func subdivisionJob() -> TextureJob {
+        adaptive
+            ? .subdivideAdaptive(
+                TextureJob.SubdivideAdaptive(
+                    targetMm: targetMm,
+                    detailMm: detailMm,
+                    minEdgeMm: minEdgeMm,
+                    borderMm: borderMm,
+                    feature: feature,
+                    budgetK: budgetK,
+                    colorMm: colorMm
+                )
+            )
+            : .subdivide(TextureJob.Subdivide(count: count))
+    }
+
+    public static func standard() -> TextureMeshControls { TextureMeshControls().pinned() }
+}
+
+/// rebuild_subdivide_preview(): the subdivided first model part ([mesh] of its [volume]) and its [triangles], null while it is worked out.
+public struct TextureSubdivision: Hashable, Sendable {
+    public var volume: Int
+    public var mesh: ScenePath?
+    public var triangles: Int
+
+    public init(
+        volume: Int = -1,
+        mesh: ScenePath? = nil,
+        triangles: Int = -1
+    ) {
+        self.volume = volume
+        self.mesh = mesh
+        self.triangles = triangles
+    }
+}
+
+/// The projection frame (TextureProjectorFrame): a window over the 3D view,
+/// [rect] its left, top, width and height in the view's pixels (null until the
+/// view placed it), [opacity] how solid it is (20 to 255).
+public struct TextureProjectionFrame: Hashable, Sendable {
+    public var rect: [Double]?
+    public var opacity: Int
+
+    public init(
+        rect: [Double]? = nil,
+        opacity: Int = 140
+    ) {
+        self.rect = rect
+        self.opacity = opacity
+    }
+}
+
+/// The image-adjustment panel, open on the layer at [slot]: what its sliders
+/// say ([adjust]), and the picture of the image adjusted so ([image]; null
+/// until it is made).
+public struct TextureImageAdjusting: Hashable, Sendable {
+    public var slot: Int
+    public var adjust: TextureImageAdjust
+    public var image: ScenePath?
+
+    public init(
+        slot: Int,
+        adjust: TextureImageAdjust = TextureImageAdjust(),
+        image: ScenePath? = nil
+    ) {
+        self.slot = slot
+        self.adjust = adjust
+        self.image = image
+    }
+}
+
 /// The assembly view while it shows (AssembleView): its explosion ratio
 /// (GLCanvas3D::m_explosion_ratio, 1 to 3), the copies its menu's "Hide" made
-/// faint (GLCanvas3D::set_selected_visible()), and "Section View"
-/// (ModelObjectsClipper): its position from 0 to 1, how many times "Reset
-/// direction" was pressed, and the cut the engine made.
+/// faint (GLCanvas3D::set_selected_visible()), and the cut the engine made of
+/// its canvas's own section view.
 public struct AssemblyViewMode: Hashable, Sendable {
     public var explosionRatio: Double
     public var hidden: Set<PlateInstanceId>
-    public var sectionPosition: Double
-    public var sectionResets: Int
     public var section: ScenePath?
     /// "Selection Mode": "Part" (true) or "Object".
     public var partSelection: Bool
@@ -807,15 +1264,11 @@ public struct AssemblyViewMode: Hashable, Sendable {
     public init(
         explosionRatio: Double = 1.0,
         hidden: Set<PlateInstanceId> = [],
-        sectionPosition: Double = 0.0,
-        sectionResets: Int = 0,
         section: ScenePath? = nil,
         partSelection: Bool = false
     ) {
         self.explosionRatio = explosionRatio
         self.hidden = hidden
-        self.sectionPosition = sectionPosition
-        self.sectionResets = sectionResets
         self.section = section
         self.partSelection = partSelection
     }
@@ -832,27 +1285,27 @@ internal struct PrepareViewState: Hashable, Sendable {
     /// The wipe tower is the picked volume, so the 3D view draws it selected.
     var wipeTowerSelected: Bool
     /// The colour painting tool, while it is open.
-    var painting: PaintingMode?
+    @Boxed var painting: PaintingMode?
     /// The cut gizmo, while it is open.
-    var cut: CutMode?
+    @Boxed var cut: CutMode?
     /// The arrange options window is open, as the pressed Arrange toolbar item shows it.
     var arrangeOptionsOpen: Bool
     /// The Simplify gizmo, while it is open.
-    var simplify: SimplifyMode?
+    @Boxed var simplify: SimplifyMode?
     /// The variable layer height window's tools, kept while it is closed.
     var layerTools: LayerEditingTools
     /// The text tool, while it is open.
-    var text: TextMode?
+    @Boxed var text: TextMode?
     /// The SVG tool, while it is open.
-    var svg: SvgMode?
+    @Boxed var svg: SvgMode?
     /// The layers of the object the variable layer height edits, as the engine described them last.
-    var layerDescription: Pair<ScenePath, LayerEditing>?
+    @Boxed var layerDescription: Pair<ScenePath, LayerEditing>?
     /// The height under the finger on the variable layer height bar.
     var layerCursor: Double?
     /// The measuring tool, while it is open.
-    var measure: MeasureMode?
+    @Boxed var measure: MeasureMode?
     /// The brim ears tool, while it is open.
-    var brimEars: BrimEarsMode?
+    @Boxed var brimEars: BrimEarsMode?
     /// The mesh boolean tool, while it is open.
     var meshBoolean: MeshBooleanMode?
     /// The copy the move window shows in "Object coordinates"; another copy
@@ -864,7 +1317,7 @@ internal struct PrepareViewState: Hashable, Sendable {
     /// The selected volume as the engine measured it last, which the rotation
     /// gizmo turns about; kept while the same volume stays selected, as a turn
     /// about its sphere's centre leaves the sphere where it was.
-    var volumeDescription: DescribedVolume?
+    @Boxed var volumeDescription: DescribedVolume?
     /// GizmoObjectManipulation::m_init_rotation_scale_tran of the selected
     /// volume: its transformation when the rotation tool opened or it was
     /// selected, which "Reset current rotation" goes back to.
@@ -885,10 +1338,14 @@ internal struct PrepareViewState: Hashable, Sendable {
     var explosionRatio: Double
     /// The copies the assembly view's "Hide" made faint, which it keeps while it shows them.
     var assemblyHidden: Set<PlateInstanceId>
-    /// The assembly view's "Section View" (m_clp_ratio), the times "Reset direction" was pressed, and the cut the engine made.
-    var sectionPosition: Double
-    var sectionResets: Int
+    /// The section view of the assembly view's canvas, and the cut the engine made of it.
+    var assemblySectionView: SectionView
     var assemblySection: ScenePath?
+    /// The canvas section view the Prepare and Preview pages share, and the cut faces the engine made of the plate's objects.
+    var canvasSection: SectionView
+    var canvasSectionCut: ScenePath?
+    /// Plater::priv::show_xray as the store the Prepare and Preview pages share has it.
+    var xray: Bool
     /// The assembly view's "Selection Mode": "Part" locks its selection to
     /// volumes (Selection::lock_volume_selection_mode()), so a tap picks the
     /// volume itself; it keeps while the app runs, as the assembly canvas's
@@ -926,9 +1383,11 @@ internal struct PrepareViewState: Hashable, Sendable {
         assemblyView: Bool = false,
         explosionRatio: Double = 1.0,
         assemblyHidden: Set<PlateInstanceId> = [],
-        sectionPosition: Double = 0.0,
-        sectionResets: Int = 0,
+        assemblySectionView: SectionView = SectionView(),
         assemblySection: ScenePath? = nil,
+        canvasSection: SectionView = SectionView(),
+        canvasSectionCut: ScenePath? = nil,
+        xray: Bool = false,
         assemblyPartSelection: Bool = false,
         groupSphere: BoundingSphere? = nil
     ) {
@@ -960,9 +1419,11 @@ internal struct PrepareViewState: Hashable, Sendable {
         self.assemblyView = assemblyView
         self.explosionRatio = explosionRatio
         self.assemblyHidden = assemblyHidden
-        self.sectionPosition = sectionPosition
-        self.sectionResets = sectionResets
+        self.assemblySectionView = assemblySectionView
         self.assemblySection = assemblySection
+        self.canvasSection = canvasSection
+        self.canvasSectionCut = canvasSectionCut
+        self.xray = xray
         self.assemblyPartSelection = assemblyPartSelection
         self.groupSphere = groupSphere
     }
@@ -1069,12 +1530,11 @@ public struct BrimEarsMode: Hashable, Sendable {
     public var draft: [BrimPoint]?
     public var selected: Set<Int>
     public var held: Int?
-    public var headDiameter: Double?
+    public var headRadius: Double?
     public var maxAngle: Double
     public var detectionRadius: Double
     public var invalid: Set<Int>
     public var hover: Vector3?
-    public var sectionPosition: Double
     public var sectionPlane: ClippingPlane?
     public var section: ScenePath?
 
@@ -1084,12 +1544,11 @@ public struct BrimEarsMode: Hashable, Sendable {
         draft: [BrimPoint]? = nil,
         selected: Set<Int> = [],
         held: Int? = nil,
-        headDiameter: Double? = nil,
+        headRadius: Double? = nil,
         maxAngle: Double = BrimEarsMode.maxAngle,
         detectionRadius: Double = BrimEarsMode.detectionRadius,
         invalid: Set<Int> = [],
         hover: Vector3? = nil,
-        sectionPosition: Double = 0.0,
         sectionPlane: ClippingPlane? = nil,
         section: ScenePath? = nil
     ) {
@@ -1098,18 +1557,17 @@ public struct BrimEarsMode: Hashable, Sendable {
         self.draft = draft
         self.selected = selected
         self.held = held
-        self.headDiameter = headDiameter
+        self.headRadius = headRadius
         self.maxAngle = maxAngle
         self.detectionRadius = detectionRadius
         self.invalid = invalid
         self.hover = hover
-        self.sectionPosition = sectionPosition
         self.sectionPlane = sectionPlane
         self.section = section
     }
 
-    /// clp_dist != 0. ? clp : nullptr: the plane a press passes by while the section clips.
-    public var clipping: ClippingPlane? { sectionPosition > 0.0 ? sectionPlane : nil }
+    /// clp_dist != 0. ? clp : nullptr: the plane a press passes by while the section, at [ratio], clips.
+    public func clipping(_ ratio: Double) -> ClippingPlane? { ratio > 0.0 ? sectionPlane : nil }
 
     /// GLGizmoBrimEars::m_max_angle and m_detection_radius as the gizmo starts.
     public static let maxAngle = 125.0
@@ -1733,7 +2191,36 @@ extension PlateState {
 private let wipeTowerMinHeight = 0.1
 
 extension PlateState {
+    /// PartPlate::calc_imex_ghosts() and update_imex_ghost_colors() of the current
+    /// plate: the secondary heads of the mode it prints in, their colours, and the
+    /// copies standing on it (obj_to_instance_set); null when it shows none.
+    fileprivate func currentImexGhosts() -> ImexGhosts? {
+        let mode = plateSettings.effectiveImexMode(presets?.imexProcessMode ?? "")
+        let heads = (plate?.geometry.imexGhostHeads ?? []).filter { $0.mode == mode }
+        if heads.isEmpty { return nil }
+        let copies = LinkedHashSet(
+            objects.flatMap { plateObject in
+                plateObject.instances.enumerated().compactMap { index, instance in
+                    plateOf(instance) == currentPlate ? PlateInstanceId(mesh: plateObject.mesh, instance: index) : nil
+                }
+            }
+        )
+        if copies.isEmpty { return nil }
+        let pem = presets?.imexPhysicalExtruderMap ?? []
+        let plateMap = plateSettings.imexHeadFilamentMap()
+        let colors = presets?.filamentColors ?? []
+        return ImexGhosts(
+            heads: heads,
+            colors: LinkedHashMap(heads.map { ($0.head, imexGhostColor($0.head, pem, plateMap, colors)) }),
+            copies: copies
+        )
+    }
+}
+
+extension PlateState {
     internal func toPrepareUiState(_ view: PrepareViewState) -> PrepareUiState {
+        // The canvas that shows keeps its section view: the assembly view's own, else the one Preview shares.
+        let section = view.assemblyView ? view.assemblySectionView : view.canvasSection
         let gizmo = view.gizmo
         let rotationStart = view.rotationStart
         let uniformScale = view.uniformScale
@@ -1743,6 +2230,11 @@ extension PlateState {
                 SceneCopy(id: PlateInstanceId(mesh: plateObject.mesh, instance: index), plateObject: plateObject, instance: instance)
             }
         }
+        // GLVolumeCollection::check_outside_state(): the copies a collision volume turns Colliding on a
+        // printer with one nozzle, which count as laid over the plate's boundary.
+        let collidingCopies = Set((validation?.exclusionColliding ?? []).compactMap { copy in
+            objects.getOrNull(copy.objectIndex).map { PlateInstanceId(mesh: $0.mesh, instance: copy.instanceIndex) }
+        })
         let selectedObject = copies.firstIndex { $0.id == selectedInstance }
         var selectedIndexes = Set(copies.indices.filter { selectedInstances.contains(copies[$0].id) })
         // The tower is drawn selected while it is the picked volume.
@@ -1788,7 +2280,9 @@ extension PlateState {
             group = nil
         }
         // GLGizmoSimplify::init_model(): the decimated mesh is drawn in the volume's place.
-        let sceneObjects = view.simplify.map { mode in objects.withSimplified(mode, selectedInstance) } ?? objects
+        let sceneObjects = (view.simplify.map { mode in objects.withSimplified(mode, selectedInstance) } ?? objects)
+            .withTexturePreview(view.painting)
+            .withTextureView(view.painting)
         let selectionMenu = !view.assemblyView && selectsSeveralObjects()
             ? selectionMenuState(self, canEditPlate, clipboard, settingsClipboard, [])
             : nil
@@ -1816,8 +2310,6 @@ extension PlateState {
             ? AssemblyViewMode(
                 explosionRatio: view.explosionRatio,
                 hidden: view.assemblyHidden,
-                sectionPosition: view.sectionPosition,
-                sectionResets: view.sectionResets,
                 section: view.assemblySection,
                 partSelection: view.assemblyPartSelection
             )
@@ -1831,12 +2323,50 @@ extension PlateState {
             let owner = selectedRange?.mesh
             return LayerRangeHint(bottom: range.bottom, top: range.top, field: layerRangeEditor, indexes: Set(copies.indices.filter { copies[$0].id.mesh == owner }))
         }
-        let wireframes: Set<ScenePath> = view.simplify.flatMap { $0.wireframe ? $0 : nil }?.preview.map { [$0.mesh] } ?? []
+        let simplified: Set<ScenePath> = view.simplify.flatMap { $0.wireframe ? $0 : nil }?.preview.map { [$0.mesh] } ?? []
+        let subdivided: Set<ScenePath> = (view.painting?.texture?.subdivision?.mesh).map { [$0] } ?? []
+        let wireframes = simplified.union(subdivided).union(textureWireframe(view.painting))
         let sliceNotices = result.map { sliced in sliced.notices.map { sliceNotice($0, sliced.objects, objects) } } ?? []
         let clearance = validation.flatMap { $0.error != nil && (!$0.clearance.isEmpty || !$0.heightLimitFill.isEmpty) ? $0 : nil }
             .map { PlateClearance(outlines: $0.clearance, fill: $0.clearanceFill, heightLimitFill: $0.heightLimitFill) }
         // is_bbl_vendor(), which the plate settings dialog's own plate type goes by too.
         let lidar = presetValue(.printer, "scan_first_layer").map { presets?.plateBedTypeSelectable == true && $0 == "1" }
+        let exclusion = PlateExclusion(
+            heights: validation?.exclusionHeights ?? [],
+            colors: validation.flatMap { $0.exclusionColors.isEmpty ? nil : $0.exclusionColors } ?? plate?.geometry.exclusionColors ?? [],
+            intersections: validation?.exclusionIntersections ?? []
+        )
+        let imexGhosts = currentImexGhosts()
+        // CenterOfMass::render(): not in the assembly view, nor under a tool but the move, rotate,
+        // scale and lay on face ones; the variable layer height is no tool there.
+        let weighed = !objectMasses.isEmpty && !view.assemblyView && view.painting == nil && view.cut == nil && view.simplify == nil &&
+            view.text == nil && view.svg == nil && view.measure == nil && view.brimEars == nil && view.meshBoolean == nil
+        let centerOfMass = weighed
+            ? CenterOfMassView(
+                objects: objectMasses,
+                plates: LinkedHashMap(copies.compactMap { copy in plateOf(copy.instance).map { (copy.id, $0) } })
+            )
+            : nil
+        let imexGhostTooltips = LinkedHashMap((imexGhosts?.heads ?? []).map { ghost in
+            (
+                ghost.head,
+                imexGhostTooltip(
+                    ghost.head,
+                    presets?.imexPhysicalExtruderMap ?? [],
+                    plateSettings.imexHeadFilamentMap(),
+                    presets?.filamentColors ?? []
+                )
+            )
+        })
+        let canvasSection = CanvasSectionView(
+            ratio: section.ratio,
+            normal: section.normal,
+            aims: section.aims,
+            assembly: view.assemblyView,
+            // _get_section_view_plane() over the plate's objects; the assembly view places its own.
+            plane: view.assemblyView ? nil : sectionViewSphere().flatMap { section.plane($0.first, $0.second) },
+            cut: !view.assemblyView && section.active ? view.canvasSectionCut : nil
+        )
         let customizedPlates = Set(partPlates().indices.filter { partPlates()[$0].settings.plateSettingsChoice() != PlateSettingsChoice() })
         let selectedPosition: ObjectPosition?
         if tools.wipeTower {
@@ -1959,23 +2489,25 @@ extension PlateState {
             } else {
                 center = copy.instance.inspection.placement.translation
             }
+            // GLGizmoTextureDisplacement keeps no ObjectClipper: the section view clips it as any volume.
+            if mode.kind == .textureDisplacement { return nil }
             return PaintSectionView(
-                position: mode.sectionPosition,
-                resets: mode.sectionResets,
+                position: section.ratio,
+                normal: section.normal,
                 center: center,
                 radius: clipperRadius(copy),
-                cut: mode.sectionPosition > 0.0 ? mode.section : nil
+                cut: section.active ? mode.section : nil
             )
         } ?? view.brimEars.flatMap { mode -> PaintSectionView? in
             // set_position_by_ratio(ratio, false, true): a level plane about the copy's offset.
             guard let copy = copies.first(where: { $0.id == mode.copy }) else { return nil }
             let center = copy.instance.inspection.placement.translation
             return PaintSectionView(
-                position: mode.sectionPosition,
-                resets: 0,
+                position: section.ratio,
+                normal: section.normal,
                 center: center,
                 radius: clipperRadius(copy),
-                cut: mode.sectionPosition > 0.0 ? mode.section : nil,
+                cut: section.active ? mode.section : nil,
                 level: true
             )
         }
@@ -1990,8 +2522,9 @@ extension PlateState {
         } else {
             volumeScale = nil
         }
+        let clashes = { (copy: SceneCopy) in copy.instance.inspection.fit == .partlyOutside || collidingCopies.contains(copy.id) }
         var clashed: [PlateObject] = []
-        for copy in copies where copy.instance.printable && copy.instance.inspection.fit == .partlyOutside && !clashed.contains(copy.plateObject) {
+        for copy in copies where copy.instance.printable && clashes(copy) && !clashed.contains(copy.plateObject) {
             clashed.append(copy.plateObject)
         }
         return PrepareUiState(
@@ -2043,6 +2576,8 @@ extension PlateState {
             layerRangeHint: layerRangeHint,
             simplify: view.simplify.flatMap { mode in objects.contains { $0.mesh == mode.volume.mesh } ? mode : nil },
             wireframes: wireframes,
+            textureAdjust: textureAdjustView(view.painting, selectedObject.map { copies[$0] }),
+            textureView: textureViewOf(view.painting),
             overhangNormalZ: overhangNormalZ,
             currentPlateCopies: Set(copies.indices.filter { plateOf(copies[$0].instance) == currentPlate }),
             printSequence: validation?.sequence ?? [],
@@ -2082,6 +2617,15 @@ extension PlateState {
             lockedPlates: lockedPlates(),
             customizedPlates: customizedPlates,
             plateSettings: plateSettings.plateSettingsChoice(),
+            imexModes: presets?.imexModes ?? [],
+            plateImexMode: plateSettings.imexMode(),
+            plateImexModes: partPlates().map { $0.settings.effectiveImexMode(presets?.imexProcessMode ?? "") },
+            imexConflict: validation?.imexConflict == true,
+            exclusion: exclusion,
+            imexGhosts: imexGhosts,
+            centerOfMass: centerOfMass,
+            xray: view.xray,
+            imexGhostTooltips: imexGhostTooltips,
             layerSequencePrompt: layerSequencePrompt,
             // wxGetApp().get_mode(), which the tabs describe their settings in.
             cutSelectable: settingsTabs[.print]?.settings?.mode != .simple,
@@ -2108,6 +2652,8 @@ extension PlateState {
             toolOpen: view.gizmoOpen,
             volumeSphere: volumeSphere,
             paintSection: paintSection,
+            section: section,
+            canvasSection: canvasSection,
             paintedFilaments: paintedFilaments,
             selectedRotation: selectedRotation,
             canResetRotation: canResetRotation,
@@ -2115,7 +2661,7 @@ extension PlateState {
             selectedScale: selectedScale,
             selectedSize: selectedSize,
             uniformScale: uniformScale,
-            objectClashed: copies.contains { $0.instance.inspection.fit == .partlyOutside },
+            objectClashed: copies.contains(where: clashes),
             clashedObjects: clashed,
             slicing: slicing,
             slicesCompleted: slicesCompleted,
@@ -2150,6 +2696,169 @@ extension Array where Element == PlateObject {
                 shown = plateObject.withPartAt(mode.volume.index - 1, part)
             }
             return shown.withPainted(PaintedFacets(), [])
+        }
+    }
+}
+
+extension PlateState {
+    /// GLGizmoTextureDisplacement::refresh_wireframe(): with "Wireframe" on, the
+    /// edges of the first model part as it is on screen - its displaced preview
+    /// in the "Normal" view, else its own mesh.
+    fileprivate func textureWireframe(_ painting: PaintingMode?) -> Set<ScenePath> {
+        guard let painting, let texture = painting.texture, texture.wireframe else { return [] }
+        if let shown = texture.preview?[texture.ownerVolume] { return [shown] }
+        guard let owner = objects.first(where: { $0.mesh == painting.mesh }) else { return [] }
+        if texture.ownerVolume == 0 { return Set(owner.instances.map { $0.inspection.mesh }) }
+        return (owner.parts.getOrNull(texture.ownerVolume - 1)?.mesh).map { [$0] } ?? []
+    }
+
+    /// render_adjust_texture_gizmo()'s handle while "Adjust placement" is on: the
+    /// active layer's anchor and placement, on the first model part of the copy
+    /// the tool paints (the copy's placement times the part's own).
+    fileprivate func textureAdjustView(_ painting: PaintingMode?, _ copy: SceneCopy?) -> TextureAdjustView? {
+        guard let painting, let texture = painting.texture, texture.adjustPlacement else { return nil }
+        guard let layer = texture.active, let anchor = layer.anchor else { return nil }
+        guard let owner = objects.first(where: { $0.mesh == painting.mesh }) else { return nil }
+        guard let instance = owner.instances.getOrNull(copy.flatMap { $0.id.mesh == owner.mesh ? $0 : nil }?.id.instance ?? 0) else { return nil }
+        let placement = instance.inspection.placement
+        let world: Transform3
+        if texture.ownerVolume == 0 {
+            world = placement
+        } else {
+            guard let part = owner.parts.getOrNull(texture.ownerVolume - 1) else { return nil }
+            world = placement * part.placement
+        }
+        let settings = layer.settings
+        return TextureAdjustView(
+            world: world,
+            plane: anchor.plane,
+            u: anchor.u,
+            v: anchor.v,
+            normal: anchor.normal,
+            handleHalf: texture.handleHalf,
+            tileSize: settings.tileSize,
+            rotation: settings.rotation,
+            offsetU: settings.offsetU,
+            offsetV: settings.offsetV,
+            aspect: layer.aspect
+        )
+    }
+
+    /// GLGizmoTextureDisplacement's drawings on its first model part
+    /// (render_painter_gizmo()): the View row's Fast, Checker or Distortion from
+    /// the engine's file, with the active layer as its controls show it; the
+    /// islands selected in the UV editor, with an island gesture in the pane
+    /// moving their texture in the fast view; and the seams of an Unwrap layer
+    /// with the start of a seam path, over everything while they are being
+    /// marked or "Wireframe" is on.
+    fileprivate func textureViewOf(_ painting: PaintingMode?) -> TextureView? {
+        guard let painting, let texture = painting.texture else { return nil }
+        guard let owner = objects.first(where: { $0.mesh == painting.mesh }) else { return nil }
+        let keys: Set<String>
+        if texture.ownerVolume == 0 {
+            keys = Set(owner.instances.map { $0.inspection.mesh.value })
+        } else {
+            guard let mesh = owner.parts.getOrNull(texture.ownerVolume - 1)?.mesh.value else { return nil }
+            keys = [mesh]
+        }
+        guard let settings = texture.active?.settings else { return nil }
+        let editor = texture.unwrapLayer ? texture.uvEditor : nil
+        let drag = editor?.drag
+        let pane = editor?.pane
+        let dragged: Set<Int> = if let drag, let pane {
+            textureUvMoveSet(pane, drag.island, drag.selection, drag.rotation == 0.0 && drag.scale == 1.0)
+        } else {
+            []
+        }
+        let islandDelta: [Float]? = if let drag, let pane { textureUvDragDelta(pane, settings, drag) } else { nil }
+        return TextureView(
+            volumeKeys: keys,
+            view: texture.shadedView != nil ? texture.viewFile : nil,
+            depth: settings.depth,
+            tileSize: settings.tileSize,
+            rotation: settings.rotation,
+            offsetU: settings.offsetU,
+            offsetV: settings.offsetV,
+            invert: settings.invert,
+            midlevel: settings.midlevel,
+            tile: settings.tile,
+            mirroredRepeat: settings.tileMethod == .mirroredRepeat,
+            inObject: texture.uvInObject,
+            seams: texture.unwrapLayer ? texture.uvSeams : nil,
+            ring: editor.flatMap { $0.markSeams && $0.seamPath ? $0.ring : nil },
+            seamsOnTop: texture.wireframe || editor?.markSeams == true,
+            islands: editor?.highlight,
+            // The fast view moves the dragged island's relief with it (island_delta); only its own triangles move
+            // while it turns or scales, the selection with it while it moves.
+            draggedIslands: texture.shadedView == .fast ? dragged : [],
+            islandDelta: islandDelta
+        )
+    }
+}
+
+extension Array where Element == PlateObject {
+    /// render_painter_gizmo()'s show_paint_overlay: the Fast view shows the paint
+    /// of its own layer in its relief, Checker and Distortion show no paint on
+    /// the part at all.
+    fileprivate func withTextureView(_ painting: PaintingMode?) -> [PlateObject] {
+        guard let painting, let texture = painting.texture else { return self }
+        guard let kind = texture.shadedView, texture.viewFile != nil else { return self }
+        return map { plateObject in
+            if plateObject.mesh != painting.mesh { return plateObject }
+            let kept = plateObject.paintedMeshes.filter { mesh in
+                switch kind {
+                case .fast: mesh.kind != .textureDisplacement
+                default: mesh.volume != texture.ownerVolume
+                }
+            }
+            return kept.count == plateObject.paintedMeshes.count ? plateObject : plateObject.withPainted(plateObject.painted, kept)
+        }
+    }
+
+    /// GLGizmoTextureDisplacement::render_preview_mesh(): the painted parts of the
+    /// object drawn as Bake would leave them, in every copy, without the paint;
+    /// with a colouring layer, each triangle in the colour it prints in
+    /// (group_preview_by_color()).
+    /// render_subdivide_preview(): while the subdivision's preview is shown, the
+    /// first model part is drawn subdivided with its wireframe, the paint kept.
+    fileprivate func withTexturePreview(_ painting: PaintingMode?) -> [PlateObject] {
+        guard let painting, let texture = painting.texture else { return self }
+        func withOwnMesh(_ plateObject: PlateObject, _ mesh: ScenePath) -> PlateObject {
+            var shown = plateObject
+            for copy in plateObject.instances.indices {
+                var instance = shown.instances[copy]
+                instance.inspection.mesh = mesh
+                shown = shown.withInstance(copy, instance)
+            }
+            return shown
+        }
+        if let subdivision = texture.subdivision {
+            guard let mesh = subdivision.mesh else { return self }
+            return map { plateObject in
+                if plateObject.mesh != painting.mesh { return plateObject }
+                if subdivision.volume == 0 { return withOwnMesh(plateObject, mesh) }
+                return plateObject.withParts(plateObject.parts.enumerated().map { index, part in
+                    if index + 1 != subdivision.volume { return part }
+                    var part = part
+                    part.mesh = mesh
+                    return part
+                })
+            }
+        }
+        guard let preview = texture.preview, !preview.isEmpty else { return self }
+        return map { plateObject in
+            if plateObject.mesh != painting.mesh { return plateObject }
+            let shown = preview[0].map { withOwnMesh(plateObject, $0) } ?? plateObject
+            let parts = shown.parts.enumerated().map { index, part in
+                guard let mesh = preview[index + 1] else { return part }
+                var part = part
+                part.mesh = mesh
+                return part
+            }
+            let colors = texture.previewColors.map { run in
+                PaintedMesh(state: 0, mesh: run.mesh, kind: .color, volume: run.volume, color: run.color)
+            }
+            return shown.withParts(parts).withPainted(shown.painted, colors)
         }
     }
 }

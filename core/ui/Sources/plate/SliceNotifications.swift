@@ -27,7 +27,7 @@ public struct ProvideOrcaNotificationLabels<Content: View>: View {
 }
 
 /// SlicingProgressNotification's completed state: the complete icon and
-/// "Slice ok." in bold, for three seconds (get_duration()) after every slice
+/// "Slice complete" in bold, for three seconds (get_duration()) after every slice
 /// that went through (`completions` counts them), with its close button. A
 /// slice that finished before the canvas showed is not announced again. It
 /// stays composed while a slice runs (`sliceRunning`), when the progress takes
@@ -50,7 +50,7 @@ public struct SliceCompletedNotification<Tips: View>: View {
         SliceEndedNotification(count: completions, sliceRunning: sliceRunning, tips: tips) {
             HStack(alignment: .center, spacing: 0) {
                 OrcaIconView(.notificationSlicingComplete, size: 24)
-                OrcaNotificationText(catalog.translate("Slice ok."), emphasized: true)
+                OrcaNotificationText(catalog.translate("Slice complete"), emphasized: true)
                     .padding(.leading, 6)
             }
         }
@@ -239,7 +239,7 @@ public struct SeqPrintInfoNotification: View {
 
     public var body: some View {
         OrcaNotification(onClose: onClose) {
-            OrcaNotificationText(catalog.translate("Print By Object: \nSuggest to use auto-arrange to avoid collisions when printing."))
+            OrcaNotificationText(catalog.translate("Print By Object:\nWe suggest using auto-arrange to avoid collisions when printing."))
         }
     }
 }
@@ -338,8 +338,8 @@ public struct UpdatedItemsInfoNotification: View {
     }
 }
 
-/// NotificationType::PresetUpdateAvailable: "Configuration can update now.",
-/// whose "Detail." opens MsgUpdateConfig (`onDetail`) and closes it. It stays
+/// NotificationType::PresetUpdateAvailable: "A new configuration is available. Update now?",
+/// whose "More" opens MsgUpdateConfig (`onDetail`) and closes it. It stays
 /// until then or its close button.
 public struct ProfileUpdateAvailableNotification: View {
     private let onDetail: () -> Void
@@ -353,8 +353,8 @@ public struct ProfileUpdateAvailableNotification: View {
 
     public var body: some View {
         OrcaNotification(onClose: onClose) {
-            OrcaNotificationText(catalog.translate("Configuration can update now."))
-            OrcaNotificationLink(catalog.translate("Detail."), onClick: onDetail)
+            OrcaNotificationText(catalog.translate("A new configuration is available. Update now?"))
+            OrcaNotificationLink(catalog.translate("More"), onClick: onDetail)
         }
     }
 }
@@ -376,7 +376,7 @@ public struct ProfileUpdateFinishedNotification: View {
 
     public var body: some View {
         OrcaNotification(onClose: onClose) {
-            OrcaNotificationText(catalog.translate("Configuration package: ") + vendor + catalog.translate(" updated to ") + version)
+            OrcaNotificationText(catalog.format(OrcaText(msgid: "Configuration package: %1% updated to %2%", args: [vendor, version])))
         }
     }
 }

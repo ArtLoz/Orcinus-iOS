@@ -27,7 +27,7 @@
       "ios": [
         "core/ui/Sources/shortcuts/AppleKeyboardShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "toKeyPress() — для UIPress/UIKey (по HID usage) и SwiftUI.KeyPress, в core/ui. Ctrl — ⌘ или Control. systemShortcutGroups — список iPadOS (зажатая ⌘) и строка меню как UIMenu из UIKeyCommand: Ctrl показан как ⌘, кроме Ctrl+Tab; сочетание перечислено один раз, строки с клавишами системного меню Edit (⌘X/C/V/A/Z) и уже занятыми раньше опущены; системные меню Format и Find убраны, потому что держали ⌘I, ⌘G, ⇧⌘G. Возможная ошибка Kotlin: Meta не учитывается, Meta+буква действует как буква. Список iPadOS на экране не проверен (iPad не запускался)."
     },
     "app/src/main/java/app/orcinus/shadow/MainActivity.kt": {
@@ -36,7 +36,7 @@
       "ios": [
         "app/Sources/OrcinusApplication.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "iOS: приложение работает на жизненном цикле UIKit (UIApplicationMain), а не SwiftUI App: только объект приложения видит каждую клавишу раньше полей и view (sendEvent ↔ dispatchKeyEvent), а SwiftUI App свой класс приложения заменить не даёт. OrcinusScene (делегат сцены окна) — MainActivity: свой KeyboardShortcuts, окно с UIHostingController, фаза сцены в environment. buildMenu ↔ onProvideKeyboardShortcuts. Пока окно показывает лист или алерт, нажатия ему не передаются (у Android диалог — своё окно). Окно, оставшееся от сборки на SwiftUI App, перехватывается при подключении сцены. onSliceRequested (разрешение на уведомления) — n/a: нарезку в фоне держит SlicingBackgroundTask. Нет: заставки на время старта ядра, открытых документов (M9, придут через делегат сцены), смены языка пересозданием (на iOS язык приложения меняет система)."
     },
     "app/src/main/java/app/orcinus/shadow/NetworkWorkService.kt": {
@@ -81,7 +81,7 @@
         "app/Sources/AppContainer.swift",
         "app/Sources/di/AppNetwork.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Все члены в порядке Kotlin, со всеми фабриками view model. Принтеры и сеть, которые Kotlin строит на месте, — в di/AppNetwork.swift (NetworkPrintHost). iOS: telemetry, slicingBackgroundTask, appLanguage (AppleAppLanguage)."
     },
     "app/src/main/java/app/orcinus/shadow/di/AppDeviceInformation.kt": {
@@ -117,7 +117,7 @@
         "app/Sources/ui/OrcinusApp.swift",
         "app/Sources/ui/Workspace.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Перенесено на 04a01730, с горячими клавишами (WorkspaceShortcuts, ProjectShortcuts, covered). Нет: перетаскивания файлов на окно (M9). AppShellViewModel отдаёт рабочей области не весь PlateState, а ShellPlate — поля, которые она читает. Компактная выдвижная панель на iOS не держит сайдбар закрытым, поэтому createPrinterPending открывает и её. Диалоги выбора файлов рабочей области стоят на отдельном фоновом view: .fileImporter на предке не даёт показать importer потомка. Имя показанной вкладки уходит в Telemetry.screen из Workspace."
     },
     "app/src/main/java/app/orcinus/shadow/ui/PageOverlayScene.kt": {
@@ -129,13 +129,21 @@
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "note": "NavigationStack держит рабочую область живой под открытыми страницами."
     },
+    "app/src/main/java/app/orcinus/shadow/ui/SpeedDial.kt": {
+      "module": "app",
+      "status": "done",
+      "ios": [
+        "app/Sources/ui/SpeedDial.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "app/src/main/java/app/orcinus/shadow/ui/WorkspaceShortcuts.kt": {
       "module": "app",
       "status": "done",
       "ios": [
         "app/Sources/ui/WorkspaceShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Проверено в симуляторе iPhone аппаратными клавишами (KeyboardShortcutsUITests): ?, Ctrl+Tab, ⌘P, ⌘R, ввод в поле поиска."
     },
     "app/src/main/res/values-ca/strings.xml": {
@@ -366,7 +374,7 @@
       "ios": [
         "core/designsystem/Sources/component/Canvas.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Подсказки инструментов (tooltip, LocalCanvasToolbarVertical) и курсор «рука» — n/a на iOS. Ошибка Kotlin (перенесено): вертикальная панель меряет разделитель как size × 12, и вертикальная черта seperator.svg рисуется коротким штрихом. Рябь (7e6e2101): инструменты холста и круглые кнопки — круг; «More», ссылка уведомления и Cancel прогресса — форма control."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/ComponentPreviews.kt": {
@@ -398,7 +406,7 @@
       "ios": [
         "core/designsystem/Sources/component/Inputs.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Interaction.kt": {
       "module": "core/designsystem",
@@ -415,7 +423,7 @@
       "ios": [
         "core/designsystem/Sources/component/Legend.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "OrcaSheetHandle просит у листа системный индикатор. Для правки в Android: OrcaLegendItem (Role.Checkbox) и OrcaChoiceChips (Role.RadioButton) — clickable без состояния, TalkBack не скажет, какая линия показана и какой чип выбран."
     },
     "core/designsystem/src/main/kotlin/app/orcinus/shadow/core/designsystem/component/Menus.kt": {
@@ -579,7 +587,7 @@
       "ios": [
         "core/model/Sources/AppConfig.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ArchiveModels.kt": {
       "module": "core/model",
@@ -595,7 +603,7 @@
       "ios": [
         "core/model/Sources/BrimEarsModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/CameraView.kt": {
       "module": "core/model",
@@ -605,6 +613,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/CenterOfMass.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/CenterOfMass.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/CloudHosts.kt": {
       "module": "core/model",
       "status": "done",
@@ -613,6 +629,38 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ColorDecompose.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ColorDecompose.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ColorDifference.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ColorDifference.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ColorPicker.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ColorPicker.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ColorPickerPalettes.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ColorPickerPalettes.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/EmbossModels.kt": {
       "module": "core/model",
       "status": "done",
@@ -620,6 +668,22 @@
         "core/model/Sources/EmbossModels.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ExclusionVolumes.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ExclusionVolumes.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/FilamentColorCodes.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/FilamentColorCodes.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/FlashforgeSend.kt": {
       "module": "core/model",
@@ -637,13 +701,37 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/GradientCurve.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/GradientCurve.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/Imex.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/Imex.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ImexModes.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/ImexModes.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/KeyboardShortcuts.kt": {
       "module": "core/model",
       "status": "done",
       "ios": [
         "core/model/Sources/KeyboardShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/LayerEditingModels.kt": {
       "module": "core/model",
@@ -677,21 +765,13 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
-    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/ObjColors.kt": {
-      "module": "core/model",
-      "status": "done",
-      "ios": [
-        "core/model/Sources/ObjColors.swift"
-      ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
-    },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PartPlates.kt": {
       "module": "core/model",
       "status": "done",
       "ios": [
         "core/model/Sources/PartPlates.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PlateModels.kt": {
       "module": "core/model",
@@ -699,7 +779,7 @@
       "ios": [
         "core/model/Sources/PlateModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "PlateInstance": "done",
         "VolumeType": "done",
@@ -797,7 +877,15 @@
       "ios": [
         "core/model/Sources/PresetModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PrimitiveSize.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/PrimitiveSize.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/PrintHostJobs.kt": {
       "module": "core/model",
@@ -829,8 +917,16 @@
       "ios": [
         "core/model/Sources/SceneModels.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Для правки в Android: KDoc PlateValidationMessage стоит над PlateNoticeKind (перенесён как есть, отдельным блоком)."
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SectionView.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/SectionView.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SelectionModels.kt": {
       "module": "core/model",
@@ -846,7 +942,7 @@
       "ios": [
         "core/model/Sources/SettingsModels.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SlicingModels.kt": {
       "module": "core/model",
@@ -854,8 +950,32 @@
       "ios": [
         "core/model/Sources/SlicingModels.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Для правки в Android: лишние KDoc перед PlacedInstance, SimplifyConfig и SlicedPlates сливаются в Swift со следующим комментарием."
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/SpeedDial.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/SpeedDial.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TextureDisplacement.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/TextureDisplacement.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TextureImport.kt": {
+      "module": "core/model",
+      "status": "done",
+      "ios": [
+        "core/model/Sources/TextureImport.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/model/src/main/kotlin/app/orcinus/shadow/core/model/TransformMath.kt": {
       "module": "core/model",
@@ -919,6 +1039,30 @@
         "core/ui/Sources/ToolpathsExport.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/color/ColorPickerDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/color/ColorPickerDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/color/ColorSampler.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/color/ColorSampler.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/color/FilamentPickerDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/color/FilamentPickerDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/navigation/OverlayPage.kt": {
       "module": "core/ui",
@@ -1002,8 +1146,24 @@
       "ios": [
         "core/ui/Sources/plate/CanvasViewMenu.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/CenterOfMassDetails.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/CenterOfMassDetails.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ColorDecomposeDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ColorDecomposeDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/DailyTips.kt": {
       "module": "core/ui",
@@ -1011,8 +1171,16 @@
       "ios": [
         "core/ui/Sources/plate/DailyTips.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ImexMode.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/ImexMode.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/LoadProgressDialog.kt": {
       "module": "core/ui",
@@ -1038,13 +1206,13 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
-    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ObjColorDialog.kt": {
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ObjFolderDialog.kt": {
       "module": "core/ui",
       "status": "done",
       "ios": [
-        "core/ui/Sources/plate/ObjColorDialog.swift"
+        "core/ui/Sources/plate/ObjFolderDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ObjectMenu.kt": {
       "module": "core/ui",
@@ -1052,7 +1220,7 @@
       "ios": [
         "core/ui/Sources/plate/ObjectMenu.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: objectMenuState сравнивает рамку копии с печатной областью без начала текущего стола (plateOrigins), так что на столах после первого «Center» судится по первому столу, а Flush Options не появляется."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PartMenu.kt": {
@@ -1061,7 +1229,7 @@
       "ios": [
         "core/ui/Sources/plate/PartMenu.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PartPlateMenu.kt": {
       "module": "core/ui",
@@ -1085,7 +1253,7 @@
       "ios": [
         "core/ui/Sources/plate/PlateSettingsSheet.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "04a01730: на orcaSheet — колонка Kotlin (заголовок, настройки, Cancel и OK под ними) вместо листа с панелью навигации."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PlateStrip.kt": {
@@ -1096,6 +1264,14 @@
       ],
       "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
       "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/PrimitiveSizeDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/PrimitiveSizeDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProfileUpdateDialog.kt": {
       "module": "core/ui",
@@ -1111,7 +1287,7 @@
       "ios": [
         "core/ui/Sources/plate/ProjectDialogs.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": ""
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/ProjectDropSheet.kt": {
@@ -1128,7 +1304,7 @@
       "ios": [
         "core/ui/Sources/plate/SelectionMenu.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/SliceButton.kt": {
       "module": "core/ui",
@@ -1144,7 +1320,7 @@
       "ios": [
         "core/ui/Sources/plate/SliceNotifications.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/StepMeshDialog.kt": {
       "module": "core/ui",
@@ -1152,8 +1328,16 @@
       "ios": [
         "core/ui/Sources/plate/StepMeshDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: «NaN» в поле отклонения роняет (NaN / slider).roundToInt()."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/TextureImportDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/plate/TextureImportDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/VolumeNames.kt": {
       "module": "core/ui",
@@ -1161,7 +1345,7 @@
       "ios": [
         "core/ui/Sources/plate/VolumeNames.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/plate/VolumesMenu.kt": {
       "module": "core/ui",
@@ -1169,7 +1353,7 @@
       "ios": [
         "core/ui/Sources/plate/VolumesMenu.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/preset/ChoiceListSheet.kt": {
       "module": "core/ui",
@@ -1243,7 +1427,7 @@
       "ios": [
         "core/ui/Sources/settings/EditGcodeDialog.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/ExportConfigsDialog.kt": {
       "module": "core/ui",
@@ -1251,7 +1435,15 @@
       "ios": [
         "core/ui/Sources/settings/ExportConfigsDialog.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/ExtruderSyncDialog.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/ExtruderSyncDialog.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FlashforgeSendPage.kt": {
       "module": "core/ui",
@@ -1259,7 +1451,7 @@
       "ios": [
         "core/ui/Sources/settings/FlashforgeSendPage.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: без назначенного слота комбо выбирает элемент 0, а подпись элемента 0 в списке — «—», так что первый подходящий слот читается как «—» и выглядит выбранным."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/FullCompareDialog.kt": {
@@ -1291,6 +1483,14 @@
         "core/ui/Sources/settings/GcodePlaceholderTree.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/ImexModesEditor.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/settings/ImexModesEditor.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/PresetBundleDialog.kt": {
       "module": "core/ui",
@@ -1355,7 +1555,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsDialogs.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибки Kotlin перенесены: состояние SavePresetDialog не привязано к пресету (в цепочке ProjectPresetChangesDialog второй открывается с именем первого; исправление — key(next.kind)); showTooltip закрывает более новый диалог, если текст подсказки пришёл после открытия другой."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsPages.kt": {
@@ -1364,7 +1564,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsPages.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "MultilineTextField в Kotlin берёт для текста не-кода FontFamily.Default (системный), а не шрифт темы — вероятно, ошибка Kotlin; перенесено."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsSearch.kt": {
@@ -1390,7 +1590,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsTabPages.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/SettingsView.kt": {
       "module": "core/ui",
@@ -1398,7 +1598,7 @@
       "ios": [
         "core/ui/Sources/settings/SettingsView.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/settings/UnsavedChangesDialog.kt": {
       "module": "core/ui",
@@ -1406,7 +1606,7 @@
       "ios": [
         "core/ui/Sources/settings/UnsavedChangesDialog.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/shortcuts/KeyboardShortcuts.kt": {
       "module": "core/ui",
@@ -1414,7 +1614,7 @@
       "ios": [
         "core/ui/Sources/shortcuts/KeyboardShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "iOS: LocalKeyboardShortcuts — значение окружения keyboardShortcuts; фокус холста — фокус SwiftUI, текстовое поле сначала отпускается. ShortcutTarget — класс (нужна идентичность для remove)."
     },
     "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/shortcuts/KeyboardShortcutsDialog.kt": {
@@ -1423,8 +1623,16 @@
       "ios": [
         "core/ui/Sources/shortcuts/KeyboardShortcutsDialog.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Compose Dialog → dialogSheet; заголовок и Close — в навигационной панели; DialogWidth/Height/Margin — n/a. Сочетания пишутся как в модели («Ctrl+…»), список iPadOS показывает ⌘. Esc и размер листа на iPad не проверены."
+    },
+    "core/ui/src/main/kotlin/app/orcinus/shadow/core/ui/speeddial/SpeedDialSheet.kt": {
+      "module": "core/ui",
+      "status": "done",
+      "ios": [
+        "core/ui/Sources/speeddial/SpeedDialSheet.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "core/ui/src/main/res/values-ca/strings.xml": {
       "module": "core/ui",
@@ -1432,7 +1640,7 @@
       "ios": [
         "core/ui/Resources/ca.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-cs/strings.xml": {
@@ -1441,7 +1649,7 @@
       "ios": [
         "core/ui/Resources/cs.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-de/strings.xml": {
@@ -1450,7 +1658,7 @@
       "ios": [
         "core/ui/Resources/de.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-es/strings.xml": {
@@ -1459,7 +1667,7 @@
       "ios": [
         "core/ui/Resources/es.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-fr/strings.xml": {
@@ -1468,7 +1676,7 @@
       "ios": [
         "core/ui/Resources/fr.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-hu/strings.xml": {
@@ -1477,7 +1685,7 @@
       "ios": [
         "core/ui/Resources/hu.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-it/strings.xml": {
@@ -1486,7 +1694,7 @@
       "ios": [
         "core/ui/Resources/it.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ja/strings.xml": {
@@ -1495,7 +1703,7 @@
       "ios": [
         "core/ui/Resources/ja.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ko/strings.xml": {
@@ -1504,7 +1712,7 @@
       "ios": [
         "core/ui/Resources/ko.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-lt/strings.xml": {
@@ -1513,7 +1721,7 @@
       "ios": [
         "core/ui/Resources/lt.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-nl/strings.xml": {
@@ -1522,7 +1730,7 @@
       "ios": [
         "core/ui/Resources/nl.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-pl/strings.xml": {
@@ -1531,7 +1739,7 @@
       "ios": [
         "core/ui/Resources/pl.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-pt-rBR/strings.xml": {
@@ -1540,7 +1748,7 @@
       "ios": [
         "core/ui/Resources/pt-BR.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-ru/strings.xml": {
@@ -1549,7 +1757,7 @@
       "ios": [
         "core/ui/Resources/ru.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-sv/strings.xml": {
@@ -1558,7 +1766,7 @@
       "ios": [
         "core/ui/Resources/sv.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-th/strings.xml": {
@@ -1567,7 +1775,7 @@
       "ios": [
         "core/ui/Resources/th.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-tr/strings.xml": {
@@ -1576,7 +1784,7 @@
       "ios": [
         "core/ui/Resources/tr.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-uk/strings.xml": {
@@ -1585,7 +1793,7 @@
       "ios": [
         "core/ui/Resources/uk.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-vi/strings.xml": {
@@ -1594,7 +1802,7 @@
       "ios": [
         "core/ui/Resources/vi.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-zh-rCN/strings.xml": {
@@ -1603,7 +1811,7 @@
       "ios": [
         "core/ui/Resources/zh-Hans.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values-zh-rTW/strings.xml": {
@@ -1612,7 +1820,7 @@
       "ios": [
         "core/ui/Resources/zh-Hant.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/main/res/values/strings.xml": {
@@ -1621,7 +1829,7 @@
       "ios": [
         "core/ui/Resources/en.lproj/Localizable.strings"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "scripts/generate-strings.py"
     },
     "core/ui/src/test/kotlin/app/orcinus/shadow/core/ui/orca/OrcaCatalogTest.kt": {
@@ -1882,13 +2090,21 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/BeltPurgeTowerUpdates.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/BeltPurgeTowerUpdates.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/BrimEars.kt": {
       "module": "domain/src",
       "status": "done",
       "ios": [
         "domain/Sources/plate/BrimEars.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Calibration.kt": {
       "module": "domain/src",
@@ -1896,8 +2112,16 @@
       "ios": [
         "domain/Sources/plate/Calibration.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: importing остаётся выставленным после неудачи."
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/CenterOfMassUpdates.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/CenterOfMassUpdates.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Clipboard.kt": {
       "module": "domain/src",
@@ -1954,7 +2178,7 @@
       "ios": [
         "domain/Sources/plate/FilamentRenumbering.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/FindValidationSettingUseCase.kt": {
       "module": "domain/src",
@@ -1972,6 +2196,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
       "note": "Ошибки Kotlin перенесены: гонка UndoStackMemoryLimit, KDoc не у того объявления. reducedNoisySnapshots в Kotlin ищет снимок по ссылке (===), в Swift — по значению."
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/Imex.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/Imex.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LayerGcodes.kt": {
       "module": "domain/src",
@@ -1995,7 +2227,7 @@
       "ios": [
         "domain/Sources/plate/LoadGcode.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/LoadVolumes.kt": {
       "module": "domain/src",
@@ -2029,16 +2261,23 @@
       "ios": [
         "domain/Sources/plate/MeshFiles.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
-    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjColors.kt": {
-      "module": "domain/src",
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/MixedFilamentEditing.kt": {
+      "module": "domain",
       "status": "done",
       "ios": [
-        "domain/Sources/plate/ObjColors.swift"
+        "domain/Sources/plate/MixedFilamentEditing.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
-      "note": "Ошибки Kotlin перенесены: отменённый drawPreview() оставляет файлы ядра; исключение рендерера в drawPreview() не ловится внутри applicationScope.launch и роняет приложение (RenderThumbnails и SaveProject ловят). В Swift порт превью не бросает: AppContainer глотает ошибку (try?)."
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjCompanions.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/ObjCompanions.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectCopies.kt": {
       "module": "domain/src",
@@ -2054,7 +2293,7 @@
       "ios": [
         "domain/Sources/plate/ObjectEdits.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectListColumns.kt": {
       "module": "domain/src",
@@ -2062,7 +2301,7 @@
       "ios": [
         "domain/Sources/plate/ObjectListColumns.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectListSelection.kt": {
       "module": "domain/src",
@@ -2078,7 +2317,7 @@
       "ios": [
         "domain/Sources/plate/ObjectOrder.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ObjectTable.kt": {
       "module": "domain/src",
@@ -2094,7 +2333,7 @@
       "ios": [
         "domain/Sources/plate/OpenFiles.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/OverhangUpdates.kt": {
       "module": "domain/src",
@@ -2180,7 +2419,7 @@
         "domain/Sources/plate/PlateUseCases/SlicePlateUseCase.swift",
         "domain/Sources/plate/PlateUseCases/StartEngineUseCase.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "ObservePlateUseCase": "done",
         "StartEngineUseCase": "done",
@@ -2272,7 +2511,7 @@
       "ios": [
         "domain/Sources/plate/Plates.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PresetSettingsTabs.kt": {
       "module": "domain/src",
@@ -2280,8 +2519,16 @@
       "ios": [
         "domain/Sources/plate/PresetSettingsTabs.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: вопрос setBedShape теряет форму стола."
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PrimitiveSizePrompt.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/PrimitiveSizePrompt.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/PrintHostJobQueue.kt": {
       "module": "domain/src",
@@ -2329,7 +2576,7 @@
       "ios": [
         "domain/Sources/plate/Projects.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/RecentProjects.kt": {
       "module": "domain/src",
@@ -2346,7 +2593,15 @@
       "ios": [
         "domain/Sources/plate/ReloadFromDisk.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/SectionViewStore.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/SectionViewStore.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/SelectionMenu.kt": {
       "module": "domain/src",
@@ -2370,7 +2625,7 @@
       "ios": [
         "domain/Sources/plate/SliceAll.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/StepMesh.kt": {
       "module": "domain/src",
@@ -2388,6 +2643,22 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/TextureDisplacement.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/TextureDisplacement.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/TextureImport.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/TextureImport.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/VolumeMenu.kt": {
       "module": "domain/src",
       "status": "done",
@@ -2402,7 +2673,7 @@
       "ios": [
         "domain/Sources/plate/VolumeTypes.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/WipeTowerUpdates.kt": {
       "module": "domain/src",
@@ -2411,6 +2682,14 @@
         "domain/Sources/plate/WipeTowerUpdates.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/XrayViewStore.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/plate/XrayViewStore.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/plate/ZipDirectory.kt": {
       "module": "domain/src",
@@ -2434,7 +2713,15 @@
       "ios": [
         "domain/Sources/preferences/AppPreferences.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/ColorPickerPreferences.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/preferences/ColorPickerPreferences.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/RecentSendChoicesUseCase.kt": {
       "module": "domain/src",
@@ -2444,13 +2731,21 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "domain/src/main/kotlin/app/orcinus/shadow/domain/preferences/SpeedDialPreferences.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Sources/preferences/SpeedDialPreferences.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "domain/src/main/kotlin/app/orcinus/shadow/domain/shortcuts/KeyboardShortcuts.kt": {
       "module": "domain/src",
       "status": "done",
       "ios": [
         "domain/Sources/shortcuts/KeyboardShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/ModelImportAndInspectionUseCasesTest.kt": {
       "module": "domain/src",
@@ -2458,7 +2753,7 @@
       "ios": [
         "domain/Tests/ModelImportAndInspectionUseCasesTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 7,
         "swift": 7
@@ -2512,16 +2807,28 @@
         "swift": 4
       }
     },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ColorMixingTest.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/ColorMixingTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 5,
+        "swift": 5
+      }
+    },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/FilamentRenumberingTest.kt": {
       "module": "domain/src",
       "status": "done",
       "ios": [
         "domain/Tests/plate/FilamentRenumberingTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
-        "kotlin": 3,
-        "swift": 3
+        "kotlin": 4,
+        "swift": 4
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/GizmoStacksTest.kt": {
@@ -2530,7 +2837,7 @@
       "ios": [
         "domain/Tests/plate/GizmoStacksTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 4,
         "swift": 4
@@ -2543,7 +2850,19 @@
       "ios": [
         "domain/Tests/plate/LoadGcodeTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 4,
+        "swift": 4
+      }
+    },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/MixedFilamentEditingTest.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/MixedFilamentEditingTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 4,
         "swift": 4
@@ -2561,16 +2880,16 @@
         "swift": 2
       }
     },
-    "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjColorsTest.kt": {
-      "module": "domain/src",
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjCompanionsTest.kt": {
+      "module": "domain",
       "status": "done",
       "ios": [
-        "domain/Tests/plate/ObjColorsTests.swift"
+        "domain/Tests/plate/ObjCompanionsTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
-        "kotlin": 2,
-        "swift": 2
+        "kotlin": 6,
+        "swift": 6
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ObjectListTest.kt": {
@@ -2620,10 +2939,10 @@
         "domain/Tests/plate/PlateUseCasesTests+Part2b.swift",
         "domain/Tests/plate/PlateUseCasesTests+Part3.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
-        "kotlin": 185,
-        "swift": 185
+        "kotlin": 188,
+        "swift": 188
       },
       "note": "Где Kotlin на Unconfined продолжает работу внутри вызова, тест Swift ждёт (scope.idle(), state.first, waitUntil). Слабый тест Kotlin: в «the undo stack lets its oldest snapshots go…» шаг «However large the last snapshot to undo is, it stays» оставляет снимок 100 байт при пределе 250 и проходит без охраны release() — сообщить в Android."
     },
@@ -2633,10 +2952,10 @@
       "ios": [
         "domain/Tests/plate/PlatesTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
-        "kotlin": 14,
-        "swift": 14
+        "kotlin": 17,
+        "swift": 17
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PresetSettingsTabsTest.kt": {
@@ -2645,10 +2964,10 @@
       "ios": [
         "domain/Tests/plate/PresetSettingsTabsTests.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
-        "kotlin": 25,
-        "swift": 25
+        "kotlin": 27,
+        "swift": 27
       }
     },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/PrintHostJobQueueTest.kt": {
@@ -2699,6 +3018,18 @@
         "swift": 5
       }
     },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/TextureMappingTest.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Tests/plate/TextureMappingTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 6,
+        "swift": 6
+      }
+    },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/plate/ZipDirectoryTest.kt": {
       "module": "domain/src",
       "status": "done",
@@ -2712,13 +3043,37 @@
       },
       "note": "Проверка, что ZipInputStream JVM отвергает архив, опущена: в Foundation нет потокового чтения ZIP. Чтение ZipDirectory перенесено."
     },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/preferences/ColorPickerTest.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Tests/preferences/ColorPickerTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 7,
+        "swift": 7
+      }
+    },
+    "domain/src/test/kotlin/app/orcinus/shadow/domain/preferences/SpeedDialTest.kt": {
+      "module": "domain",
+      "status": "done",
+      "ios": [
+        "domain/Tests/preferences/SpeedDialTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 10,
+        "swift": 10
+      }
+    },
     "domain/src/test/kotlin/app/orcinus/shadow/domain/shortcuts/KeyboardShortcutsTest.kt": {
       "module": "domain/src",
       "status": "done",
       "ios": [
         "domain/Tests/shortcuts/KeyboardShortcutsTests.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 8,
         "swift": 8
@@ -2762,7 +3117,7 @@
       "ios": [
         "feature/about/Sources/TroubleshootScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Сведения о системе — по-iOS: версия iOS, модель, тип пакета, память (домен тоже). Текст troubleshoot_info_pack — про отчёты о сбоях iOS, на всех 22 языках (strings-ios)."
     },
     "feature/about/src/main/kotlin/app/orcinus/shadow/feature/about/TroubleshootViewModel.kt": {
@@ -3507,7 +3862,7 @@
       "ios": [
         "feature/preferences/Sources/PreferenceItems.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Замечание к Kotlin: у drc_bits диапазон 8..30, а подсказка говорит «0 = lossless compression» — ноль выставить нельзя."
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/PreferencesScreen.kt": {
@@ -3516,7 +3871,7 @@
       "ios": [
         "feature/preferences/Sources/PreferencesScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preferences/src/main/kotlin/app/orcinus/shadow/feature/preferences/PreferencesViewModel.kt": {
       "module": "feature/preferences",
@@ -3745,7 +4100,7 @@
       "ios": [
         "feature/prepare/Sources/AssemblyViewPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/BrimEarsPanel.kt": {
       "module": "feature/prepare",
@@ -3753,7 +4108,7 @@
       "ios": [
         "feature/prepare/Sources/BrimEarsPanel.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/CutPanel.kt": {
@@ -3762,7 +4117,7 @@
       "ios": [
         "feature/prepare/Sources/CutPanel.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/LayerEditingPanel.kt": {
       "module": "feature/prepare",
@@ -3778,7 +4133,7 @@
       "ios": [
         "feature/prepare/Sources/MeasurePanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/MeshBooleanPanel.kt": {
       "module": "feature/prepare",
@@ -3786,7 +4141,7 @@
       "ios": [
         "feature/prepare/Sources/MeshBooleanPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PlateJobNotifications.kt": {
       "module": "feature/prepare",
@@ -3794,7 +4149,7 @@
       "ios": [
         "feature/prepare/Sources/PlateJobNotifications.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareScreen.kt": {
       "module": "feature/prepare",
@@ -3802,7 +4157,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareScreen.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "PrepareRoute": "done",
         "PaintingActions": "done",
@@ -3879,7 +4234,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "iOS: страница живёт под другими вкладками, поэтому prepareEntry получил visible: обработчик клавиш включён, только пока вкладка показана, и холст снова берёт фокус при возврате."
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareUiState.kt": {
@@ -3889,7 +4244,7 @@
         "feature/prepare/Sources/PrepareUiState.swift",
         "feature/prepare/Sources/PrepareUiState+Cut.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/PrepareViewModel.kt": {
       "module": "feature/prepare",
@@ -3897,7 +4252,7 @@
       "ios": [
         "feature/prepare/Sources/PrepareViewModel.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "PrepareViewModel": "done",
         "MeasureChange": "done",
@@ -4293,7 +4648,7 @@
       "ios": [
         "feature/prepare/Sources/SimplifyPanel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/SvgPanel.kt": {
       "module": "feature/prepare",
@@ -4311,6 +4666,22 @@
       ],
       "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Kotlin: ряд Alignment окна текста требует 392 dp (440 с кнопкой отката) — шире окна телефона, Compose сжимает последние кнопки до наложения; в Swift шесть кнопок сужаются поровну. Поворот без угла показывает «-0.00 °» (Math.toDegrees(-0.0)) — перенесено. KDoc typefaceOf обещает null для незагружаемого шрифта, а Android берёт шрифт по умолчанию."
+    },
+    "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/TextureDisplacementPanel.kt": {
+      "module": "feature/prepare",
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/TextureDisplacementPanel.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/TextureUvEditorPane.kt": {
+      "module": "feature/prepare",
+      "status": "done",
+      "ios": [
+        "feature/prepare/Sources/TextureUvEditorPane.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/prepare/src/main/kotlin/app/orcinus/shadow/feature/prepare/navigation/PrepareNavigation.kt": {
       "module": "feature/prepare",
@@ -4531,7 +4902,7 @@
       "ios": [
         "feature/preview/Sources/AllPlatesStats.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/GcodeWindow.kt": {
       "module": "feature/preview",
@@ -4547,7 +4918,7 @@
       "ios": [
         "feature/preview/Sources/LayerGcodeMenu.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/LegendFormat.kt": {
       "module": "feature/preview",
@@ -4563,7 +4934,7 @@
       "ios": [
         "feature/preview/Sources/PreviewScreen.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "04a01730: холст стоит на одном месте, лист действий печати добавляется только без легенды сбоку — 3D-вид и состояние слайдера переживают смену класса окна (в Kotlin холст пересоздаётся). rememberSaveable — обычный @State."
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewShortcuts.kt": {
@@ -4572,7 +4943,7 @@
       "ios": [
         "feature/preview/Sources/PreviewShortcuts.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/PreviewViewModel.kt": {
       "module": "feature/preview",
@@ -4580,7 +4951,7 @@
       "ios": [
         "feature/preview/Sources/PreviewViewModel.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolPosition.kt": {
       "module": "feature/preview",
@@ -4588,7 +4959,7 @@
       "ios": [
         "feature/preview/Sources/ToolPosition.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin: segmentAt() меряет палец по всей ширине графика, а сегменты нарисованы внутри отступа 4 dp и полосы уровней 10 dp — у левого края подсвечивается не тот сегмент."
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolpathsControls.kt": {
@@ -4597,7 +4968,7 @@
       "ios": [
         "feature/preview/Sources/ToolpathsControls.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/ToolpathsLegend.kt": {
       "module": "feature/preview",
@@ -4605,7 +4976,7 @@
       "ios": [
         "feature/preview/Sources/ToolpathsLegend.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/preview/src/main/kotlin/app/orcinus/shadow/feature/preview/navigation/PreviewNavigation.kt": {
       "module": "feature/preview",
@@ -4883,7 +5254,7 @@
       "ios": [
         "feature/settings/Sources/PresetSettingsScreen.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Страница филамента прячет системную «Назад» и рисует свою (BackHandler Kotlin: проверка температур перед закрытием); у процесса и принтера — системная."
     },
     "feature/settings/src/main/kotlin/app/orcinus/shadow/feature/settings/navigation/SettingsNavigation.kt": {
@@ -5356,8 +5727,16 @@
       "ios": [
         "feature/sidebar/Sources/Calibration.swift"
       ],
-      "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Сообщения OrcaSlicer расходятся с проверками (перенесено как есть): у температуры «Supported range: 170℃ - 500℃» без перевода при пределах 155–500; сообщения RangeTest («start > 0 / step >= 0 / end > start + step») не совпадают с accepts; у Input Shaping «0 < damping <= 1», а проверка принимает 0 и отвергает 1. На 04a01730: окна калибровок — orcaSheet шириной medium, заголовок и OK в содержимом. Замечание к Kotlin: KDoc FILAMENT_TYPES оказался над CALIBRATION_DIALOG_WIDTH."
+    },
+    "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ExtruderCards.kt": {
+      "module": "feature/sidebar",
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Sources/ExtruderCards.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/FlushVolumesSheet.kt": {
       "module": "feature/sidebar",
@@ -5368,13 +5747,29 @@
       "android_commit": "04a01730a0848afdc189881007b777e018eec3b4",
       "note": "Ошибки Kotlin (перенесено как есть): replaced() меняет только существующие элементы, поэтому ввод в ячейку за matrix.count (показана «0») или в множитель при пустом multipliers («1.00») теряется — скрыто, пока ядро присылает полные массивы; введённое «NaN» проходит coerceIn и доходит до onApply. На 04a01730: orcaSheet шириной по таблице; содержимое в ScrollView (лист iOS высотой с detent)."
     },
+    "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/GradientCurveEditor.kt": {
+      "module": "feature/sidebar",
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Sources/GradientCurveEditor.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/MixedFilaments.kt": {
+      "module": "feature/sidebar",
+      "status": "done",
+      "ios": [
+        "feature/sidebar/Sources/MixedFilaments.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ObjectList.kt": {
       "module": "feature/sidebar",
       "status": "done",
       "ios": [
         "feature/sidebar/Sources/ObjectList.swift"
       ],
-      "android_commit": "b638cd4392401960ad1d6c709a25fa81b72f83ca",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Рябь (7e6e2101) — OrcaClickableButtonStyle (.clickable(in:), .iconClickable) и indication(); круг расходится из середины, а не от пальца: стиль кнопки не знает, где палец."
     },
     "feature/sidebar/src/main/kotlin/app/orcinus/shadow/feature/sidebar/ObjectListSearch.kt": {
@@ -5393,7 +5788,7 @@
         "feature/sidebar/Sources/PlateSidebar.swift",
         "core/ui/Sources/compose/DocumentLaunchers.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "SidebarUiState": "done",
         "SidebarViewModel": "done",
@@ -5718,7 +6113,7 @@
       "ios": [
         "network/printhost/Sources/Flashforge.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "network/printhost/src/main/kotlin/app/orcinus/shadow/network/printhost/HostErrors.kt": {
       "module": "network/printhost",
@@ -5827,7 +6222,7 @@
       "ios": [
         "network/printhost/Tests/FlashforgeTests.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 5,
         "swift": 5
@@ -5891,7 +6286,7 @@
         "engine/bridge/toolpaths_viewer.hpp",
         "engine/bridge/toolpaths_viewer.cpp"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Логика без JNI перенесена вызов в вызов в engine/bridge/toolpaths_viewer.cpp; заменить общим C++, когда Android вынесет её из JNI."
     },
     "render/gcode/src/main/cpp/toolpaths_file.hpp": {
@@ -5900,7 +6295,7 @@
       "ios": [
         "upstream/android/render/gcode/src/main/cpp/toolpaths_file.hpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/gcode/src/main/cpp/toolpaths_obj.hpp": {
       "module": "render/gcode",
@@ -5924,7 +6319,7 @@
       "ios": [
         "slicing/native/Sources/NativeBridge/NativeToolpaths.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ручки Kotlin (Long, 0 — нет) — объекты NativeToolpathsData и NativeToolpathsViewer, которые освобождают своё в deinit."
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsLayer.kt": {
@@ -5933,7 +6328,7 @@
       "ios": [
         "render/gcode/Sources/ToolpathsLayer.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsMemory.kt": {
       "module": "render/gcode",
@@ -5941,7 +6336,7 @@
       "ios": [
         "render/gcode/Sources/ToolpathsMemory.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/gcode/src/main/kotlin/app/orcinus/shadow/render/gcode/ToolpathsModels.kt": {
       "module": "render/gcode",
@@ -5949,7 +6344,7 @@
       "ios": [
         "render/gcode/Sources/ToolpathsModels.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/build.gradle.kts": {
       "module": "render/scene",
@@ -6016,7 +6411,7 @@
       "ios": [
         "render/scene/Sources/AssemblyView.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/BrimEarsGizmo.kt": {
       "module": "render/scene",
@@ -6026,6 +6421,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/CenterOfMass.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/CenterOfMass.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/CutGizmo.kt": {
       "module": "render/scene",
       "status": "done",
@@ -6034,14 +6437,30 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ExclusionVolumes.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ExclusionVolumes.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/Gizmos.kt": {
       "module": "render/scene",
       "status": "done",
       "ios": [
         "render/scene/Sources/Gizmos.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Расхождения Kotlin с Orca перенесены: dragAngle π/2, округление, допуск 2π."
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ImexCarriages.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/ImexCarriages.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/LayerHeightBar.kt": {
       "module": "render/scene",
@@ -6090,7 +6509,7 @@
       "ios": [
         "render/scene/Sources/MeshData.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/MeshTree.kt": {
       "module": "render/scene",
@@ -6162,7 +6581,7 @@
       "ios": [
         "render/scene/Sources/PlateLayer.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateNavigator.kt": {
       "module": "render/scene",
@@ -6178,7 +6597,7 @@
       "ios": [
         "render/scene/Sources/PlateRenderer.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/PlateShells.kt": {
       "module": "render/scene",
@@ -6196,7 +6615,7 @@
         "render/scene/Sources/PlateViewController.swift",
         "render/scene/Sources/PlateViewModels.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "VolumeScaleFrame": "done",
         "PlateView": "done",
@@ -6235,7 +6654,7 @@
       "ios": [
         "render/scene/Sources/SceneData.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/SelectionBox.kt": {
       "module": "render/scene",
@@ -6277,13 +6696,45 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TextureAdjustGizmo.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/TextureAdjustGizmo.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TexturePreview.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/TexturePreview.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TextureViewFiles.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/TextureViewFiles.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/TextureViewLayer.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Sources/TextureViewLayer.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ThumbnailRenderer.kt": {
       "module": "render/scene",
       "status": "done",
       "ios": [
         "render/scene/Sources/ThumbnailRenderer.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Ошибка Kotlin перенесена: картинки top и pick обрезают объекты выше печатаемой высоты минус 100 мм (матрица вида копируется до applyProjection); KDoc не у тех объявлений."
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/ViewNavigator.kt": {
@@ -6300,7 +6751,7 @@
       "ios": [
         "render/scene/Sources/gl/GlResources.swift"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "render/scene/src/main/kotlin/app/orcinus/shadow/render/scene/math/Geometry.kt": {
       "module": "render/scene",
@@ -6475,6 +6926,18 @@
         "swift": 4
       }
     },
+    "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/TextureAdjustGizmoTest.kt": {
+      "module": "render/scene",
+      "status": "done",
+      "ios": [
+        "render/scene/Tests/TextureAdjustGizmoTests.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "tests": {
+        "kotlin": 4,
+        "swift": 4
+      }
+    },
     "render/scene/src/test/kotlin/app/orcinus/shadow/render/scene/ViewNavigatorTest.kt": {
       "module": "render/scene",
       "status": "done",
@@ -6512,7 +6975,7 @@
       "ios": [
         "slicing/api/Sources/BrimEarsEditor.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/EmbossEditor.kt": {
       "module": "slicing/api",
@@ -6552,7 +7015,15 @@
       "ios": [
         "slicing/api/Sources/SlicerEngine.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
+    "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/TextureDisplacementEditor.kt": {
+      "module": "slicing/api",
+      "status": "done",
+      "ios": [
+        "slicing/api/Sources/TextureDisplacementEditor.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "slicing/api/src/main/kotlin/app/orcinus/shadow/slicing/api/Troubleshooting.kt": {
       "module": "slicing/api",
@@ -6575,7 +7046,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/CMakeLists.txt"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/android_log_sink.cpp": {
@@ -6604,13 +7075,22 @@
       "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
+    "slicing/native/src/main/cpp/belt.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/belt.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
     "slicing/native/src/main/cpp/brim_ears.cpp": {
       "module": "slicing/native",
       "status": "shared",
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/brim_ears.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/calibration.cpp": {
@@ -6619,8 +7099,26 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/calibration.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
+    },
+    "slicing/native/src/main/cpp/center_of_mass.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/center_of_mass.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
+    "slicing/native/src/main/cpp/color_decompose.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/color_decompose.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
     },
     "slicing/native/src/main/cpp/color_space.cpp": {
       "module": "slicing/native",
@@ -6628,7 +7126,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/color_space.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/config_manipulation.cpp": {
@@ -6673,7 +7171,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/cut.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/emboss.cpp": {
@@ -6682,7 +7180,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/emboss.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/engine_context.cpp": {
@@ -6700,8 +7198,26 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/engine_context.hpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
+    },
+    "slicing/native/src/main/cpp/exclusion_volumes.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/exclusion_volumes.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
+    "slicing/native/src/main/cpp/filament_color_codes.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/filament_color_codes.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
     },
     "slicing/native/src/main/cpp/flush_volumes.cpp": {
       "module": "slicing/native",
@@ -6718,8 +7234,17 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/gcode_files.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
+    },
+    "slicing/native/src/main/cpp/imex.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/imex.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
     },
     "slicing/native/src/main/cpp/layer_editing.cpp": {
       "module": "slicing/native",
@@ -6739,6 +7264,24 @@
       "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
+    "slicing/native/src/main/cpp/mixed_filaments.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/mixed_filaments.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
+    "slicing/native/src/main/cpp/mixed_filaments.hpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/mixed_filaments.hpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
     "slicing/native/src/main/cpp/nanosvg.cpp": {
       "module": "slicing/native",
       "status": "shared",
@@ -6755,31 +7298,13 @@
       "android_commit": null,
       "note": "JNI: на iOS мост генерируется (scripts/generate-native-bridge.py)"
     },
-    "slicing/native/src/main/cpp/obj_colors.cpp": {
-      "module": "slicing/native",
-      "status": "shared",
-      "ios": [
-        "upstream/android/slicing/native/src/main/cpp/obj_colors.cpp"
-      ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "Общий C++: приходит через scripts/update-android.sh"
-    },
-    "slicing/native/src/main/cpp/obj_colors.hpp": {
-      "module": "slicing/native",
-      "status": "shared",
-      "ios": [
-        "upstream/android/slicing/native/src/main/cpp/obj_colors.hpp"
-      ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
-      "note": "Общий C++: приходит через scripts/update-android.sh"
-    },
     "slicing/native/src/main/cpp/orca_engine_adapter.cpp": {
       "module": "slicing/native",
       "status": "shared",
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/orca_engine_adapter.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/orca_engine_adapter.hpp": {
@@ -6788,7 +7313,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/orca_engine_adapter.hpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/painting.cpp": {
@@ -6797,7 +7322,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/painting.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/preset_bundles.cpp": {
@@ -6824,7 +7349,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/presets.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/profile_updates.cpp": {
@@ -6887,7 +7412,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_fields.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_fields.hpp": {
@@ -6905,7 +7430,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tab.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_tab.hpp": {
@@ -6914,7 +7439,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tab.hpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/settings_tabs.cpp": {
@@ -6923,7 +7448,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/settings_tabs.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/setup_catalog.cpp": {
@@ -7040,7 +7565,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_printer.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/cpp/tab_printer.hpp": {
@@ -7049,8 +7574,35 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/tab_printer.hpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
+    },
+    "slicing/native/src/main/cpp/texture_displacement.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/texture_displacement.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
+    "slicing/native/src/main/cpp/texture_import.cpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/texture_import.cpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
+    },
+    "slicing/native/src/main/cpp/texture_import.hpp": {
+      "module": "slicing/native",
+      "status": "shared",
+      "ios": [
+        "upstream/android/slicing/native/src/main/cpp/texture_import.hpp"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
+      "note": "Общий C++: собирается в OrcaEngine.framework (engine/CMakeLists.txt)"
     },
     "slicing/native/src/main/cpp/translations.cpp": {
       "module": "slicing/native",
@@ -7076,7 +7628,7 @@
       "ios": [
         "upstream/android/slicing/native/src/main/cpp/wipe_tower.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeBindings.kt": {
@@ -7086,7 +7638,7 @@
         "slicing/native/Sources/NativeBridge/Generated/NativeCalls.swift",
         "slicing/native/Sources/NativeBridge/Generated/NativeTypes.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Генерируется из заголовка фасада: scripts/generate-native-bridge.py (все функции и структуры)."
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeMeasureMapping.kt": {
@@ -7103,7 +7655,7 @@
       "ios": [
         "slicing/native/Sources/SlicingNative/NativeSettingsMapping.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c"
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "slicing/native/src/main/kotlin/app/orcinus/shadow/slicing/nativebridge/NativeSlicerEngine.kt": {
       "module": "slicing/native",
@@ -7123,7 +7675,7 @@
         "slicing/native/Sources/SlicingNative/NativeMapping.swift",
         "slicing/native/Sources/SlicingNative/NativePlateMapping.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "declarations": {
         "NativeSlicerEngine": "done",
         "status": "done",
@@ -7361,7 +7913,7 @@
       "ios": [
         "upstream/android/slicing/native/src/test/cpp/orca_engine_adapter_tests.cpp"
       ],
-      "android_commit": "7b3a1fe15a367b219992abd088888e6f21e1b691",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Общий C++: приходит через scripts/update-android.sh"
     },
     "slicing/native/src/test/cpp/orca_engine_slice.cpp": {
@@ -7390,7 +7942,7 @@
       "ios": [
         "slicing/native/Tests/SlicingNativeTests/TabPortTests.swift"
       ],
-      "android_commit": "d32c5168944a7a0fa4ca82d442a01cd49c32996c",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "tests": {
         "kotlin": 3,
         "swift": 3
@@ -7424,6 +7976,13 @@
       "android_commit": null,
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/BeltPurgeTowerParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/BrimEarsParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
@@ -7439,6 +7998,20 @@
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/CalibrationPrinterParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ColorDecomposeResultParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ColorDecompositionParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
@@ -7550,6 +8123,48 @@
       "android_commit": null,
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ExtruderCardParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ExtruderSyncCellParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ExtruderSyncParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ExtruderSyncRowParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/FilamentColorCodeParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/FilamentColorCodesParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/FilamentPresetsParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
@@ -7634,6 +8249,13 @@
       "android_commit": null,
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ImexWarningsParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/InspectionParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
@@ -7704,6 +8326,34 @@
       "android_commit": null,
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/MixedFilamentParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/MixedFilamentPreviewParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/MixedFilamentRecommendationParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/MixedFilamentSlotParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ModelLoadParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
@@ -7726,6 +8376,13 @@
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ModelSourceParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/ObjectMassesParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
@@ -7817,6 +8474,13 @@
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/PresetBundlesParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/PresetChangeAnswerParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
@@ -8033,6 +8697,13 @@
       "android_commit": null,
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/StandardRecipeParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/SvgPreviewParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
@@ -8055,6 +8726,90 @@
       "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
     },
     "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextStylesParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureDisplacementPreviewParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureDisplacementStateParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureFilamentParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureImportParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureImportQuestionParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureJobParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureLayerEditParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureLayerSettingsParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureLayerStateParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureLibraryEntryParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TexturePaintingParcel.aidl": {
+      "module": "slicing/service",
+      "status": "n/a",
+      "ios": [],
+      "android_commit": null,
+      "note": "На iOS второго процесса нет: его работу делает EngineThread в SlicingNative"
+    },
+    "slicing/service/src/main/aidl/app/orcinus/shadow/slicing/service/TextureStackOptionsParcel.aidl": {
       "module": "slicing/service",
       "status": "n/a",
       "ios": [],
@@ -8301,7 +9056,7 @@
         "storage/apple/Sources/AppArchiveFiles.swift",
         "storage/apple/Sources/ZipArchive.swift"
       ],
-      "android_commit": "823f9356612b0f2e9c91509b3635da48a90b361d",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Для правки в Android: оба метода делят одну копию cache/archive.zip — два архива одновременно мешают друг другу. ZIP читает свой ZipArchive.swift, как ZipFile Android 14+."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppBedFiles.kt": {
@@ -8374,6 +9129,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppModelCompanions.kt": {
+      "module": "storage/android",
+      "status": "done",
+      "ios": [
+        "storage/apple/Sources/AppModelCompanions.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppModelSources.kt": {
       "module": "storage/android",
       "status": "done",
@@ -8407,7 +9170,7 @@
       "ios": [
         "storage/apple/Sources/AppProjectInfoFiles.swift"
       ],
-      "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915",
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec",
       "note": "Для правки в Android: import() — name.replace(extension, \"\") убирает расширение везде в имени; исключения записи info.json и обложек не ловятся; поиск имени документа не защищён. Обложки — ImageIO."
     },
     "storage/android/src/main/kotlin/app/orcinus/shadow/storage/android/AppSceneFiles.kt": {
@@ -8515,6 +9278,14 @@
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
     },
+    "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ModelCompanions.kt": {
+      "module": "storage/api",
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ModelCompanions.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
+    },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ModelFileImporter.kt": {
       "module": "storage/api",
       "status": "done",
@@ -8530,6 +9301,14 @@
         "storage/api/Sources/ModelSources.swift"
       ],
       "android_commit": "557d1db6d77c9a1915e002771b54fb3956099915"
+    },
+    "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/ObjCompanions.kt": {
+      "module": "storage/api",
+      "status": "done",
+      "ios": [
+        "storage/api/Sources/ObjCompanions.swift"
+      ],
+      "android_commit": "9b333f979ef1521506eda025f0edd431d20d85ec"
     },
     "storage/api/src/main/kotlin/app/orcinus/shadow/storage/api/PlateCache.kt": {
       "module": "storage/api",

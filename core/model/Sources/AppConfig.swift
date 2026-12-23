@@ -67,16 +67,42 @@ public struct CanvasPreferences: Hashable, Sendable {
     public var phong: Bool
     /// opengl_phong_ssao: the realistic view darkens the frame's hollows (screen-space ambient occlusion).
     public var ssao: Bool
-    /// opengl_phong_smooth_normals: the realistic view shades the meshes with smooth normals.
+    /// opengl_phong_smooth_normals: the meshes are shaded with smooth normals (GLModel::init_from()).
     public var smoothNormals: Bool
-    /// opengl_phong_basic_plate_shadows: the realistic view casts the objects' shadows on the plate.
-    public var shadows: Bool
+    /// opengl_realistic_shadows: the shadows of the realistic view.
+    public var shadows: ShadowMode
+    /// opengl_realistic_preview: the Preview page shows the realistic view too, not just the Prepare page.
+    public var realisticPreview: Bool
+    /// opengl_realistic_gloss: the realistic view gives the toolpaths a glossy highlight.
+    public var realisticGloss: Bool
     /// show_axes: the coordinate axes at the origin of the plates (Bed3D::render_axes()).
     public var axes: Bool
     /// show_plate_gridlines: the plates' grids.
     public var gridlines: Bool
     /// show_gcode_window: the preview's G-code window, which the legend's button toggles.
     public var gcodeWindow: Bool
+    /// preview_default_view_type: the view type the preview opens with, "auto", "last" or a view type's name.
+    public var previewDefaultViewType: String
+    /// preview_last_view_type: the view type picked last in the legend, which "last" opens with.
+    public var previewLastViewType: String
+    /// preview_dim_previous_layers: the layers below the slider's top one are darkened.
+    public var dimPreviousLayers: Bool
+    /// preview_dim_previous_layers_brightness: how bright they stay, in percent (0..99).
+    public var dimPreviousLayersBrightness: Int
+    /// preview_translucent_filaments: the toolpaths of a partly transparent filament are see-through.
+    public var translucentFilaments: Bool
+    /// show_imex_toolhead_boxes: the preview shows the IDEX/IQEX toolhead boxes
+    /// around each active nozzle (the View menu's "Show IDEX/IQEX Toolhead");
+    /// on unless it is "false".
+    public var imexToolheadBoxes: Bool
+    /// show_collision_volumes: the plates show every collision volume of the
+    /// printer at its full height, on an empty bed too (the View menu's "Show
+    /// all collision volumes"); off by default (AppConfig::set_defaults()).
+    public var collisionVolumes: Bool
+    /// show_center_of_mass: the canvases mark the centers of mass of the
+    /// plates, the objects and the parts of an assembly (the canvas menu's
+    /// "Center of mass"); off by default (AppConfig::set_defaults()).
+    public var centerOfMass: Bool
 
     public init(
         orbitSpeed: Double = 1.0,
@@ -100,10 +126,20 @@ public struct CanvasPreferences: Hashable, Sendable {
         phong: Bool = true,
         ssao: Bool = false,
         smoothNormals: Bool = false,
-        shadows: Bool = false,
+        shadows: ShadowMode = .off,
+        realisticPreview: Bool = false,
+        realisticGloss: Bool = true,
         axes: Bool = true,
         gridlines: Bool = true,
-        gcodeWindow: Bool = true
+        gcodeWindow: Bool = true,
+        previewDefaultViewType: String = "auto",
+        previewLastViewType: String = "",
+        dimPreviousLayers: Bool = false,
+        dimPreviousLayersBrightness: Int = 40,
+        translucentFilaments: Bool = true,
+        imexToolheadBoxes: Bool = true,
+        collisionVolumes: Bool = false,
+        centerOfMass: Bool = false
     ) {
         self.orbitSpeed = orbitSpeed
         self.antialiasingSamples = antialiasingSamples
@@ -127,10 +163,39 @@ public struct CanvasPreferences: Hashable, Sendable {
         self.ssao = ssao
         self.smoothNormals = smoothNormals
         self.shadows = shadows
+        self.realisticPreview = realisticPreview
+        self.realisticGloss = realisticGloss
         self.axes = axes
         self.gridlines = gridlines
         self.gcodeWindow = gcodeWindow
+        self.previewDefaultViewType = previewDefaultViewType
+        self.previewLastViewType = previewLastViewType
+        self.dimPreviousLayers = dimPreviousLayers
+        self.dimPreviousLayersBrightness = dimPreviousLayersBrightness
+        self.translucentFilaments = translucentFilaments
+        self.imexToolheadBoxes = imexToolheadBoxes
+        self.collisionVolumes = collisionVolumes
+        self.centerOfMass = centerOfMass
     }
+}
+
+/// GLCanvas3D::EShadowMode: the values of opengl_realistic_shadows, no shadows,
+/// a light fixed in the world, or a light turning with the camera.
+public enum ShadowMode: Hashable, Sendable, CaseIterable {
+    case off
+    case `static`
+    case orbit
+
+    public var value: String {
+        switch self {
+        case .off: "off"
+        case .static: "static"
+        case .orbit: "orbit"
+        }
+    }
+
+    /// GLCanvas3D::_shadow_mode(): Off for any other value.
+    public static func of(_ value: String?) -> ShadowMode { allCases.first { $0.value == value } ?? .off }
 }
 
 /// GizmoObjectManipulation's conversions, with which the canvas shows imperial units.
@@ -162,6 +227,11 @@ public enum AppConfigKeys {
     public static let rememberPrinterConfig = "remember_printer_config"
     public static let autoCalculateFlush = "auto_calculate_flush"
     public static let autoArrange = "auto_arrange"
+    /// "Show options when adding a primitive": PrimitiveSizeDialog asks for the size of a shape before it is added.
+    public static let enablePrimitiveSizeDialog = "enable_primitive_size_dialog"
+    /// The printer tab's "Pre-slice warnings": the slice button warns first of a
+    /// parallel IDEX/IQEX mode's concerns unless it is "false" (no AppConfig default).
+    public static let imexPreSliceWarnings = "imex_pre_slice_warnings"
     public static let enableHighLowTempMixedPrinting = "enable_high_low_temp_mixed_printing"
     public static let autoSliceAfterChange = "auto_slice_after_change"
     public static let autoSliceChangeDelaySeconds = "auto_slice_change_delay_seconds"
@@ -176,7 +246,18 @@ public enum AppConfigKeys {
     public static let showLabels = "show_labels"
     public static let showAxes = "show_axes"
     public static let showPlateGridlines = "show_plate_gridlines"
+    /// The View menu's "Show IDEX/IQEX Toolhead": the preview's toolhead boxes, on unless "false" (no AppConfig default).
+    public static let showImexToolheadBoxes = "show_imex_toolhead_boxes"
+    /// The View menu's "Show all collision volumes" (Plater::are_collision_volumes_shown()).
+    public static let showCollisionVolumes = "show_collision_volumes"
+    /// The canvas menu's "Center of mass" (GUI_App::show_center_of_mass()).
+    public static let showCenterOfMass = "show_center_of_mass"
     public static let showGcodeWindow = "show_gcode_window"
+    public static let previewDefaultViewType = "preview_default_view_type"
+    public static let previewLastViewType = "preview_last_view_type"
+    public static let previewDimPreviousLayers = "preview_dim_previous_layers"
+    public static let previewDimPreviousLayersBrightness = "preview_dim_previous_layers_brightness"
+    public static let previewTranslucentFilaments = "preview_translucent_filaments"
 
     /// DailyTipsPanel's expanded state (AppConfig::set_defaults(): false).
     public static let showHints = "show_hints"
@@ -190,7 +271,12 @@ public enum AppConfigKeys {
     public static let openglShowFpsOverlay = "opengl_show_fps_overlay"
     public static let openglRealisticMode = "opengl_realistic_mode"
     public static let openglRealisticPhong = "opengl_realistic_phong"
-    public static let openglPhongBasicPlateShadows = "opengl_phong_basic_plate_shadows"
+
+    /// ShadowMode's value; AppConfig::set_defaults() gives it "orbit" where
+    /// opengl_phong_basic_plate_shadows, which it replaces, was on, "off" otherwise.
+    public static let openglRealisticShadows = "opengl_realistic_shadows"
+    public static let openglRealisticPreview = "opengl_realistic_preview"
+    public static let openglRealisticGloss = "opengl_realistic_gloss"
     public static let openglPhongSsao = "opengl_phong_ssao"
     public static let openglPhongSmoothNormals = "opengl_phong_smooth_normals"
     public static let developerMode = "developer_mode"
@@ -214,6 +300,9 @@ public enum AppConfigKeys {
     /// The "Edit Process Settings" tip of ObjectList::switch_to_object_process() turned off; empty while it shows.
     public static let doNotShowObjectProcessTips = "do_not_show_object_process_tips"
 
+    /// confirm_create_decompose_missing_components()'s "Don't show again": "1" once the tip is turned off.
+    public static let notShowColorDecomposeMissingComponentTip = "not_show_color_decompose_missing_component_tip"
+
     /// "Optimize filaments area height for...": the filament count up to which
     /// the sidebar's filament list leaves out its counter (AppConfig's default "10").
     public static let filamentsAreaPreferredCount = "filaments_area_preferred_count"
@@ -229,6 +318,13 @@ public enum AppConfigKeys {
 
     /// "Update built-in presets automatically.": the system profiles' updates are checked (AppConfig's default "true").
     public static let syncSystemPreset = "sync_system_preset"
+
+    /// "Open the Speed Dial from the keyboard": Space opens the Speed Dial;
+    /// GUI_App::on_init_inner() writes "true" while it is empty.
+    public static let enableSpeedDial = "enable_speed_dial"
+
+    /// SETTING_SPEED_DIAL_RECENT_COUNT, "Recent actions": the recents the Speed Dial shows (SpeedDialModel.recentCount()).
+    public static let speedDialRecentCount = "speed_dial_recent_count"
 
     /// StepMeshDialog's values, which its OK writes (the desktop app's spelling).
     public static let isSplitCompound = "is_split_compound"
@@ -252,6 +348,11 @@ public enum AppConfigKeys {
         rememberPrinterConfig,
         autoCalculateFlush,
         autoArrange,
+        enablePrimitiveSizeDialog,
+        imexPreSliceWarnings,
+        showImexToolheadBoxes,
+        showCollisionVolumes,
+        showCenterOfMass,
         enableHighLowTempMixedPrinting,
         autoSliceAfterChange,
         autoSliceChangeDelaySeconds,
@@ -267,6 +368,11 @@ public enum AppConfigKeys {
         showAxes,
         showPlateGridlines,
         showGcodeWindow,
+        previewDefaultViewType,
+        previewLastViewType,
+        previewDimPreviousLayers,
+        previewDimPreviousLayersBrightness,
+        previewTranslucentFilaments,
         useFreeCamera,
         openglAntialiasingSamples,
         openglFxaaEnabled,
@@ -274,7 +380,9 @@ public enum AppConfigKeys {
         openglShowFpsOverlay,
         openglRealisticMode,
         openglRealisticPhong,
-        openglPhongBasicPlateShadows,
+        openglRealisticShadows,
+        openglRealisticPreview,
+        openglRealisticGloss,
         openglPhongSsao,
         openglPhongSmoothNormals,
         developerMode,
@@ -291,8 +399,11 @@ public enum AppConfigKeys {
         stealthMode,
         showSplashScreen,
         syncSystemPreset,
+        enableSpeedDial,
+        speedDialRecentCount,
         doNotShowModifierTips,
         doNotShowObjectProcessTips,
+        notShowColorDecomposeMissingComponentTip,
         filamentsAreaPreferredCount,
         defaultPage,
         maxRecentCount,

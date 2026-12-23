@@ -38,7 +38,7 @@ import Testing
         let uploader = PrintHostUploader(http: http, console: RecordingConsole())
         let printer = printer(host: "http://192.168.1.31/", extra: ["flashforge_serial_number": "SNMOMC9900001", "printhost_apikey": "1234"])
         let mapping = FlashforgeMapping(toolId: 0, slotId: 2, materialName: "PLA", toolMaterialColor: "#FF0000", slotMaterialColor: "#FE0000")
-        let options = FlashforgeOptions(levelingBeforePrint: true, timeLapseVideo: false, useMaterialStation: true, mappings: [mapping])
+        let options = FlashforgeOptions(levelingBeforePrint: true, timeLapseVideo: false, useMaterialStation: true, mappings: [mapping], flowCalibration: true)
 
         let outcome = await uploader.upload(printer: printer, gcode: try gcode(10), name: "plate.gcode", startPrint: true, options: PrintOptions(flashforge: options))
 
@@ -52,6 +52,7 @@ import Testing
         #expect(request.headers["fileSize"] == "10")
         #expect(request.headers["printNow"] == "true")
         #expect(request.headers["levelingBeforePrint"] == "true")
+        #expect(request.headers["flowCalibration"] == "true")
         #expect(request.headers["timeLapseVideo"] == "false")
         #expect(request.headers["useMatlStation"] == "true")
         #expect(request.headers["gcodeToolCnt"] == "1")

@@ -29,6 +29,16 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     public let statistics: ToolpathsStatistics
     /// What the page keeps from the G-code before, and keeps for the next one.
     private let memory: ToolpathsMemory
+    /// The preview's preferences when the G-code was loaded. Guarded by requests.
+    private var display: ToolpathsDisplay
+    /// A belt G-code shows its designed (upright) view, else its raw machine-frame G-code.
+    private let designed: Bool
+    /// GCodeViewer::is_belt_view(): the belt view of a belt G-code; nil for any other.
+    public let belt: ToolpathsBelt?
+    /// GCodeViewer's masses of the center of mass markers (m_plate_mass,
+    /// m_object_masses, m_support_masses, m_body_masses), in the toolpaths'
+    /// frame; the plate's alone for a G-code file the app opened.
+    public let masses: [PrintedMass]
 
     private var viewer: NativeToolpathsViewer?
 
@@ -53,10 +63,13 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     private var appliedTimeMode: ToolpathsTimeMode?
     private var appliedLayerRange: (first: Int, second: Int)?
     private var appliedVisibleMoves: (first: Int, second: Int)?
+    private var appliedDisplay: ToolpathsDisplay?
+    private var clippingPlane: ClippingPlane?
 
     // The view the last frame was drawn from, and the frame of the whole print once the view keeps still.
     private var drawnView: [Float]?
     private var drawnProjection: [Float]?
+    private var drawnClippingPlane: ClippingPlane?
     /// iOS: Handler(Looper.getMainLooper()) with its Runnable settle, which a
     /// work item on the main queue stands for; removeCallbacks() cancels it.
     /// The work item posted last, under its own lock: Handler takes posts from any thread.
@@ -102,12 +115,26 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     /// What the viewer shows, once it has drawn.
     public let view = StateFlow<ToolpathsView?>(nil)
 
-    private init(path: ScenePath, data: NativeToolpathsData, bounds: LayerBounds, statistics: ToolpathsStatistics, memory: ToolpathsMemory) {
+    private init(
+        path: ScenePath,
+        data: NativeToolpathsData,
+        bounds: LayerBounds,
+        statistics: ToolpathsStatistics,
+        memory: ToolpathsMemory,
+        display: ToolpathsDisplay,
+        designed: Bool,
+        belt: ToolpathsBelt?,
+        masses: [PrintedMass] = []
+    ) {
         self.path = path
         self.data = data
         self.bounds = bounds
         self.statistics = statistics
         self.memory = memory
+        self.display = display
+        self.designed = designed
+        self.belt = belt
+        self.masses = masses
         viewType = memory.viewType ?? .featureType
         timeMode = memory.timeMode
         roleVisibility = memory.roleVisibility
@@ -155,6 +182,13 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         }
     }
 
+    /// The preview's preferences, which the Preferences dialog applies at once
+    /// to the loaded preview; the view type it opens with waits for the next
+    /// G-code.
+    public func setDisplay(_ display: ToolpathsDisplay) {
+        request { self.display = display }
+    }
+
     /// The legend's toggle of a feature type.
     public func setRoleVisible(_ role: ToolpathsRole, _ visible: Bool) {
         request { roleVisibility[role] = visible }
@@ -163,6 +197,17 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     /// The legend's toggle of a move option.
     public func setOptionVisible(_ option: ToolpathsOption, _ visible: Bool) {
         request { optionVisibility[option] = visible }
+    }
+
+    /// GCodeViewer::set_clipping_plane() of the canvas's section view, nil for
+    /// none: a uniform of the shaders, so it waits for no [applyRequests].
+    public func setClippingPlane(_ plane: ClippingPlane?) {
+        let listener = requests.withLock { () -> (@Sendable () -> Void)? in
+            if plane == clippingPlane { return nil }
+            clippingPlane = plane
+            return onChanged
+        }
+        listener?()
     }
 
     private func request(_ change: () -> Void) {
@@ -194,15 +239,34 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         lock.withLock { destroyViewer() }
     }
 
-    public func draw(_ view: [Float], _ projection: [Float]) {
+    /// [prepare] readied the frame [draw] draws next, and whether it moves.
+    private var prepared = false
+    private var moving = false
+
+    /// The plane the viewer clips with (a, b, c, d), as setClippingPlane() last gave it.
+    private var appliedClippingPlane: [Float] = [0, 0, 0, 1]
+
+    /// The segments drawn at most, 0 for all, as setSegmentBudget() last gave it; the shadow casters are the same.
+    private var segmentBudget = 0
+
+    /// GCodeViewer::m_paths_bounding_box of the loaded G-code, min x, y, z then max x, y, z.
+    private var pathsBounds: [Float]?
+
+    /// The viewer's state after the requests last applied, which the shadow casters are told from.
+    private var applied: NativeToolpathsSnapshot?
+
+    public func prepare(_ view: [Float], _ projection: [Float]) {
         lock.withLock {
+            prepared = true
             if viewer == nil {
-                if data == nil { data = try? NativeToolpaths.read(path: path.value) }
+                if data == nil { data = try? NativeToolpaths.read(path: path.value, designed: designed) }
                 guard let data else { return }
                 guard let created = NativeToolpathsViewer() else { return }
                 viewer = created
                 created.load(data)
                 self.data = nil
+                // GCodeViewer::load_as_gcode(): the box of the extrusions, found once.
+                pathsBounds = created.pathsBoundingBox()
                 requests.withLock { dirty = true }
             }
             guard let viewer else { return }
@@ -211,16 +275,33 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
                 dirty = false
                 return wasDirty
             } && applyRequests()
-            // While the camera moves, or the layers or the moves shown do, a print of
-            // millions of segments draws one in so many, MOVING_SEGMENTS at most,
-            // which a phone's GPU turns smoothly, where it draws the whole print a
-            // frame a second.
-            let moving = held.load(ordering: .sequentiallyConsistent) || rangesMoved
+            // GCodeViewer::set_clipping_plane(): the normal flipped to match
+            // ClippingPlane::distance(), so the side it points to, the camera's, is
+            // cut away; none clips nothing.
+            let plane = requests.withLock { clippingPlane }
+            appliedClippingPlane = plane.map { [-Float($0.normal.x), -Float($0.normal.y), -Float($0.normal.z), Float($0.offset)] } ?? [0, 0, 0, 1]
+            viewer.setClippingPlane(appliedClippingPlane)
+            // While the camera moves, or the layers, the moves shown or the section do,
+            // a print of millions of segments draws one in so many, MOVING_SEGMENTS at
+            // most, which a phone's GPU turns smoothly, where it draws the whole print
+            // a frame a second.
+            moving = held.load(ordering: .sequentiallyConsistent) || rangesMoved || plane != drawnClippingPlane
                 || !contentEquals(view, drawnView) || !contentEquals(projection, drawnProjection)
             drawnView = view
             drawnProjection = projection
-            viewer.setSegmentBudget(moving ? ToolpathsLayer.movingSegments : 0)
+            drawnClippingPlane = plane
+            segmentBudget = moving ? ToolpathsLayer.movingSegments : 0
+            viewer.setSegmentBudget(segmentBudget)
+        }
+    }
+
+    public func draw(_ view: [Float], _ projection: [Float]) {
+        lock.withLock {
+            if !prepared { prepare(view, projection) }
+            prepared = false
+            guard let viewer else { return }
             viewer.render(view: view, projection: projection)
+            translucentLeft = viewer.hasTranslucent
             drawnInPart.store(moving, ordering: .sequentiallyConsistent)
             // While a finger holds the view the whole print waits for it to let go;
             // a change without one, as of the layer slider or the mouse wheel, for
@@ -229,6 +310,59 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
                 removeSettle()
                 postSettle(after: ToolpathsLayer.settleMillis)
             }
+        }
+    }
+
+    /// GCodeViewer::has_data(), and what the toolpaths it has cast for GLCanvas3D::_render_shadows().
+    public func shadowCasters() -> LayerShadowCasters? {
+        lock.withLock {
+            guard let state = applied, let bounds = pathsBounds, let viewer, !state.roles.isEmpty else { return nil }
+            return LayerShadowCasters(
+                pathsBounds: LayerBounds(
+                    min: Vector3(x: Double(bounds[0]), y: Double(bounds[1]), z: Double(bounds[2])),
+                    max: Vector3(x: Double(bounds[3]), y: Double(bounds[4]), z: Double(bounds[5]))
+                ),
+                layerZs: state.layersZs,
+                layersRange: state.layersRange.map { Int($0) },
+                signature: viewer.shadowCastersSignature(pathsBounds: bounds, clippingPlane: appliedClippingPlane, budget: segmentBudget),
+                beltView: belt != nil
+            )
+        }
+    }
+
+    public func drawShadowCasters(_ lightView: [Float], _ lightProjection: [Float], _ lightPosition: [Float]) {
+        lock.withLock { viewer?.renderShadowCasters(view: lightView, projection: lightProjection, lightPosition: lightPosition) }
+    }
+
+    public func setShadowMap(_ textureUnit: Int, _ lightViewProjection: [Float], _ intensity: Float, _ texelSize: Float) {
+        lock.withLock {
+            viewer?.setShadowMap(textureUnit: textureUnit, lightViewProjection: lightViewProjection, intensity: intensity, texelSize: texelSize)
+        }
+    }
+
+    public func setTone(_ exposure: Float, _ saturation: Float) {
+        lock.withLock { viewer?.setTone(exposure: exposure, saturation: saturation) }
+    }
+
+    public func setLightTopDir(_ direction: [Float]) {
+        lock.withLock { viewer?.setLightTopDir(direction) }
+    }
+
+    public func setGloss(_ gloss: Bool) {
+        lock.withLock { viewer?.setGloss(gloss) }
+    }
+
+    /// The last [draw] left out the toolpaths of translucent filaments, which
+    /// [drawTranslucent] draws: Kotlin's hasTranslucent, renamed beside the method.
+    private var translucentLeft = false
+
+    public func hasTranslucent() -> Bool {
+        lock.withLock { translucentLeft }
+    }
+
+    public func drawTranslucent(_ view: [Float], _ projection: [Float]) {
+        lock.withLock {
+            if translucentLeft { viewer?.renderTranslucent(view: view, projection: projection) }
         }
     }
 
@@ -246,22 +380,24 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         var rangesMoved = false
         if !loaded {
             loaded = true
-            let first = viewer.snapshot()
-            // GCodeViewer::load(): a print of several filaments shows in their
-            // colours (ColorPrint) and a print of one by the feature type, once
-            // the count of filaments changes; within the same count the user's
-            // view type stays.
+            let first = self.snapshot(viewer)
+            // GCodeViewer::load(): the view type the preview opens with.
             requests.withLock {
                 memory.lock.withLock {
-                    let count = first.usedExtruders.count > 1 ? 2 : 1
-                    if memory.lastExtruderCountDefaultApplied != count {
-                        viewType = count == 2 ? .colorPrint : .featureType
-                        memory.lastExtruderCountDefaultApplied = count
-                    }
+                    applyDefaultViewType(first.usedExtruders.count > 1)
                     // update_layers_slider(): the span stays at its heights while the top height does.
                     if layerRange == nil { layerRange = spanAfterReload(memory.span, first.layersZs) }
                 }
             }
+        }
+        let shownDisplay = requests.withLock { display }
+        if appliedDisplay != shownDisplay {
+            viewer.setDisplay(
+                translucent: shownDisplay.translucentFilaments,
+                dim: shownDisplay.dimPreviousLayers,
+                brightness: 0.01 * Float(shownDisplay.dimBrightness)
+            )
+            appliedDisplay = shownDisplay
         }
         let (type, mode) = requests.withLock { (viewType, timeMode) }
         if appliedViewType != type {
@@ -272,7 +408,7 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             viewer.setTimeMode(mode.ordinal)
             appliedTimeMode = mode
         }
-        var snapshot = viewer.snapshot()
+        var snapshot = self.snapshot(viewer)
         let requested = requests.withLock { () -> Requested in
             if resetVisible {
                 resetVisible = false
@@ -310,17 +446,49 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             rangesMoved = rangesMoved || !samePair(moves, appliedVisibleMoves)
             appliedVisibleMoves = moves
         }
-        snapshot = viewer.snapshot()
+        snapshot = self.snapshot(viewer)
+        applied = snapshot
         remember(snapshot)
         // GCodeViewer::render(): m_show_marker stays on from the first time the
         // visible moves end before the last, until the G-code is loaded again.
         markerShown = markerShown || !snapshot.atEnd
         // The widget keeps the data it was last given (set_actual_speed_data()).
         if let profile = snapshot.actualSpeedProfile() { speedProfile = profile }
-        var shown = snapshot.toView(markerShown)
+        var shown = snapshot.toView(markerShown, shownDisplay.translucentFilaments)
         shown.speedProfile = speedProfile
         view.update { $0 = shown }
         return rangesMoved
+    }
+
+    /// The viewer's state; a belt G-code's layers are told by their print Z
+    /// (GCodeViewer::get_layers_zs() returns m_belt_layer_zs), which the slider
+    /// labels and the codes on the layers use, while there is one per layer.
+    private func snapshot(_ viewer: NativeToolpathsViewer) -> NativeToolpathsSnapshot {
+        var snapshot = viewer.snapshot()
+        if let zs = belt?.layerZs, !zs.isEmpty, zs.count == snapshot.layersZs.count { snapshot.layersZs = zs }
+        return snapshot
+    }
+
+    /// GCodeViewer::apply_default_view_type(), with the requests and the memory
+    /// locked: a fixed view type, the one picked last ("last"), or Filament for
+    /// a print of several filaments and Line Type for one ("auto"); applied only
+    /// when it changes, so a view type picked by hand survives a reslice.
+    private func applyDefaultViewType(_ multiMaterial: Bool) {
+        let preference = display.defaultViewType
+        var key = preference
+        let type: ToolpathsViewType
+        if preference == "last" {
+            type = viewTypeOfConfigName(display.lastViewType) ?? .featureType
+        } else if let fixed = viewTypeOfConfigName(preference) {
+            type = fixed
+        } else {
+            // "auto", or an unknown value written by a newer version.
+            key = multiMaterial ? "auto_multi_material" : "auto_single_material"
+            type = multiMaterial ? .colorPrint : .featureType
+        }
+        if memory.appliedDefaultViewTypeKey == key { return }
+        memory.appliedDefaultViewTypeKey = key
+        viewType = type
     }
 
     /// What the next G-code starts from: the viewer's settings and the slider's span now.
@@ -356,6 +524,11 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
         appliedTimeMode = nil
         appliedLayerRange = nil
         appliedVisibleMoves = nil
+        appliedDisplay = nil
+        applied = nil
+        pathsBounds = nil
+        prepared = false
+        translucentLeft = false
         requests.withLock { dirty = true }
     }
 
@@ -367,10 +540,17 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
 
     /// Reads the toolpaths the engine wrote to [path], which start from what
     /// [memory] kept of the G-code before; null when the file cannot be read.
-    public static func load(_ path: ScenePath, _ memory: ToolpathsMemory = ToolpathsMemory()) async -> ToolpathsLayer? {
+    /// A belt G-code shows its designed view while [designed], else its raw
+    /// machine-frame G-code (the View menu's "Show raw G-code (belt only)").
+    public static func load(
+        _ path: ScenePath,
+        _ memory: ToolpathsMemory = ToolpathsMemory(),
+        display: ToolpathsDisplay = ToolpathsDisplay(),
+        designed: Bool = true
+    ) async -> ToolpathsLayer? {
         // The read finishes even when the caller is cancelled, so the data is freed here, not lost.
         let layer = await Task.detached { () -> ToolpathsLayer? in
-            guard let data = try? NativeToolpaths.read(path: path.value) else { return nil }
+            guard let data = try? NativeToolpaths.read(path: path.value, designed: designed) else { return nil }
             let box = data.bounds
             return ToolpathsLayer(
                 path: path,
@@ -380,7 +560,18 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
                     max: Vector3(x: Double(box[3]), y: Double(box[4]), z: Double(box[5]))
                 ),
                 statistics: data.statistics.toStatistics(),
-                memory: memory
+                memory: memory,
+                display: display,
+                designed: designed,
+                belt: data.belt.map { belt in
+                    ToolpathsBelt(
+                        angle: belt.angle,
+                        designedShown: designed && belt.designed,
+                        nozzleAxis: Vector3(x: Double(belt.nozzleAxis[0]), y: Double(belt.nozzleAxis[1]), z: Double(belt.nozzleAxis[2])),
+                        layerZs: belt.layerZs
+                    )
+                },
+                masses: data.masses?.toMasses() ?? []
             )
         }.value
         // Kotlin's ensureActive(): a cancelled load frees what it read.
@@ -388,6 +579,7 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             layer?.release()
             return nil
         }
+        if let layer { memory.lock.withLock { memory.beltViewShown = layer.belt != nil } }
         return layer
     }
 }
@@ -402,6 +594,34 @@ private func contentEquals(_ a: [Float], _ b: [Float]?) -> Bool {
 private func samePair(_ a: (first: Int, second: Int), _ b: (first: Int, second: Int)?) -> Bool {
     guard let b else { return false }
     return a.first == b.first && a.second == b.second
+}
+
+private extension NativeToolpathsMasses {
+    func toMasses() -> [PrintedMass] {
+        var layer = 0
+        return kinds.indices.map { index in
+            let box = index * 6
+            let count = Int(layerCounts[index])
+            let printedUpToLayer = (0..<count).map { offset -> MassSum in
+                let at = (layer + offset) * 11
+                return MassSum(
+                    mass: sums[at],
+                    volume: sums[at + 1],
+                    moment: Vector3(x: sums[at + 2], y: sums[at + 3], z: sums[at + 4]),
+                    second: Vector3(x: sums[at + 5], y: sums[at + 6], z: sums[at + 7]),
+                    cross: Vector3(x: sums[at + 8], y: sums[at + 9], z: sums[at + 10])
+                )
+            }
+            layer += count
+            return PrintedMass(
+                kind: CenterOfMassKind.allCases[Int(kinds[index])],
+                printedUpToLayer: printedUpToLayer,
+                boxMin: boxDefined[index] ? Vector3(x: boxes[box], y: boxes[box + 1], z: boxes[box + 2]) : nil,
+                boxMax: boxDefined[index] ? Vector3(x: boxes[box + 3], y: boxes[box + 4], z: boxes[box + 5]) : nil,
+                assembly: assembly[index]
+            )
+        }
+    }
 }
 
 private extension NativeToolpathsStatistics {
@@ -451,7 +671,7 @@ private extension NativeToolpathsStatistics {
 }
 
 private extension NativeToolpathsSnapshot {
-    func toView(_ markerShown: Bool) -> ToolpathsView {
+    func toView(_ markerShown: Bool, _ translucentFilaments: Bool) -> ToolpathsView {
         // GCodeViewer::render_legend()'s append_range(): highest value first.
         let range: [RangeLegend] = if rangeValues.isEmpty || rangePalette.isEmpty {
             []
@@ -484,7 +704,8 @@ private extension NativeToolpathsSnapshot {
             range: range,
             moves: moves.map { Int($0) },
             lastVisibleMove: lastVisibleMove,
-            toolColors: toolColors.map { Int($0) },
+            // GCodeViewer::shown_filament_color(): opaque unless the filaments are drawn translucent.
+            toolColors: toolColors.map { translucentFilaments ? Int(UInt32(bitPattern: $0)) : Int(UInt32(bitPattern: $0)) | opaque },
             usedExtruders: usedExtruders.map { Int($0) },
             currentLine: Int(currentLine),
             marker: markerShown && markerPosition.count == 3
@@ -537,6 +758,9 @@ private extension NativeToolpathsSnapshot {
         )
     }
 }
+
+/// The alpha of an opaque ARGB colour.
+private let opaque = 0xFF00_0000
 
 private let vertexValueCount = 15
 private let vertexKindCount = 6

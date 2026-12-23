@@ -183,7 +183,7 @@ private func objectNode(_ plateObject: PlateObject, _ catalog: OrcaCatalog) -> O
         for at in 0...plateObject.parts.count {
             guard let part = plateObject.volumeAt(at) else { continue }
             if plateObject.isCut && part.cutInfo.connector { continue }
-            children.append(ObjectListNode(target: .part(ObjectListTarget.Part(id: ObjectPartId(mesh: mesh, index: at))), name: plateObject.volumeName(at: at)))
+            children.append(ObjectListNode(target: .part(ObjectListTarget.Part(id: ObjectPartId(mesh: mesh, index: at))), name: plateObject.volumeName(at: at, catalog: catalog)))
         }
     }
     if !plateObject.layerRanges.isEmpty {
@@ -377,8 +377,7 @@ private struct ObjectSearchBar: View {
         .frame(maxWidth: .infinity)
         .background(colors.buttonBackground, in: shape)
         .overlay(shape.strokeBorder(search.active ? colors.accent : Color.clear, lineWidth: 1))
-        .contentShape(Rectangle())
-        .onTapGesture { focused = true }
+        .editsFieldOnTap($focused)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         // onFocusChanged { if (it.isFocused) search.open() else search.dismiss() }

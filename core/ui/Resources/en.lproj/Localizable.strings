@@ -81,3 +81,6 @@
 "plate_locked" = "Plate locked";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimize";
+"obj_folder_title" = "Material and texture files";
+"obj_folder_message" = "%1$@ names files kept next to it: %2$@. iOS let the app read only the file you picked. Choose the folder it is in to load them too.";
+"obj_folder_choose" = "Choose folder";

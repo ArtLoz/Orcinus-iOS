@@ -149,6 +149,7 @@ struct PrepareRoute: View {
             svgActions: svgActions,
             measureActions: measureActions,
             brimEarsActions: brimEarsActions,
+            textureActions: textureActions,
             meshBooleanActions: meshBooleanActions,
             assemblyActions: AssemblyActions(
                 toggle: { viewModel.toggleAssembly() },
@@ -159,6 +160,13 @@ struct PrepareRoute: View {
             assemblyViewActions: assemblyViewActions,
             canvas: canvas,
             onSetCanvas: { viewModel.setCanvasOption($0, $1) },
+            sectionActions: SectionViewActions(
+                setRatio: { viewModel.setSectionRatio($0) },
+                toggle: { viewModel.toggleSection() },
+                alignToCamera: { viewModel.alignSectionToCamera() }
+            ),
+            onSectionAim: { viewModel.sectionAimed($0) },
+            onToggleXray: { viewModel.toggleXray() },
             onSetMoveObjectCoordinates: { viewModel.setMoveObjectCoordinates($0) },
             onTranslateInObject: { viewModel.translateInObject($0, $1) },
             onPlaceVolume: { viewModel.placeVolume($0, $1, $2) },
@@ -287,8 +295,6 @@ struct PrepareRoute: View {
             enableFuzzySkin: { viewModel.enablePaintedFuzzySkin() },
             clear: { viewModel.clearPainting() },
             close: { viewModel.closePainting() },
-            setSection: { viewModel.setPaintingSection($0) },
-            resetSectionDirection: { viewModel.resetPaintingSectionDirection() },
             sectionPlane: { viewModel.setPaintingSectionPlane($0, $1) },
             setHorizontalOnly: { viewModel.setHorizontalOnly($0) },
             setEdgeDetection: { viewModel.setEdgeDetection($0) },
@@ -396,6 +402,7 @@ struct PrepareRoute: View {
                 copyProcessSettings: { viewModel.copyVolumeProcessSettings($0) },
                 pasteProcessSettings: { viewModel.pasteVolumeProcessSettings($0) },
                 changeType: { viewModel.setVolumeType($0, $1) },
+                setPreciseSeamType: { viewModel.setPreciseSeamType($0, $1) },
                 reloadFromDisk: { viewModel.reloadVolumeFromDisk($0) },
                 replace: { index, volume in
                     if let copy = viewModel.copyOf(index), viewModel.toolsClosedForReplace() {
@@ -420,6 +427,7 @@ struct PrepareRoute: View {
                     },
                     pasteProcessSettings: { viewModel.pasteSelectedProcessSettings() },
                     changeType: { viewModel.setSelectedVolumesType($0) },
+                    setPreciseSeamType: { viewModel.setSelectedPreciseSeamType($0) },
                     setFilament: { viewModel.setSelectedFilament($0) }
                 )
             },
@@ -459,7 +467,10 @@ struct PrepareRoute: View {
             orient: { viewModel.orientPlate($0) },
             arrange: { viewModel.arrangePlate($0) },
             settings: { viewModel.setPlateSettings($0, $1) },
-            cancelSettings: { viewModel.cancelPlateSettings() }
+            cancelSettings: { viewModel.cancelPlateSettings() },
+            imexMode: { viewModel.setPlateImexMode($0) },
+            cycleImexMode: { viewModel.cycleImexMode($0) },
+            imexHeadFilament: { viewModel.setImexHeadFilament($0, $1) }
         )
     }
 
@@ -606,8 +617,6 @@ struct PrepareRoute: View {
             setVisible: { viewModel.setAssemblyVisible($0) },
             fillColor: { viewModel.fillColor($0) },
             place: { viewModel.placeObjectInAssembly($0, $1, $2) },
-            setSectionPosition: { viewModel.setSectionPosition($0) },
-            resetSectionDirection: { viewModel.resetSectionDirection() },
             sectionPlane: { viewModel.setSectionPlane($0, $1) },
             setPartSelection: { viewModel.setAssemblyPartSelection($0) },
             selectVolume: { viewModel.selectAssemblyVolume($0, $1) }
@@ -632,15 +641,82 @@ struct PrepareRoute: View {
             toggle: { viewModel.toggleBrimEars() },
             close: { viewModel.closeBrimEars() },
             touch: { viewModel.brimEarsTouch($0) },
-            setDiameter: { viewModel.setBrimEarDiameter($0) },
-            typeDiameter: { viewModel.typeBrimEarDiameter($0) },
+            setRadius: { viewModel.setBrimEarRadius($0) },
+            typeRadius: { viewModel.typeBrimEarRadius($0) },
             setMaxAngle: { viewModel.setBrimEarMaxAngle($0) },
             setDetectionRadius: { viewModel.setBrimEarDetectionRadius($0) },
             generate: { viewModel.generateBrimEars() },
             removeSelected: { viewModel.removeSelectedBrimEars() },
             removeAll: { viewModel.removeAllBrimEars() },
-            setPainted: { viewModel.setPaintedBrim() },
-            setSection: { viewModel.setBrimEarsSection($0) }
+            setPainted: { viewModel.setPaintedBrim() }
+        )
+    }
+
+    /// The texture tool's actions; the UV editor's thumbnail picks a texture for the active layer.
+    private var textureActions: TextureActions {
+        TextureActions(
+            pick: { viewModel.pickTexture($0) },
+            choose: { viewModel.textureChosen($0) },
+            import: { viewModel.importTexture($0) },
+            removeUserTexture: { viewModel.removeUserTexture($0) },
+            select: { viewModel.selectTextureLayer($0) },
+            remove: { viewModel.removeTextureLayer($0) },
+            move: { viewModel.moveTextureLayer($0, $1) },
+            setLayer: { viewModel.setTextureLayer($0, $1) },
+            commitLayer: { viewModel.commitTextureLayer($0) },
+            setQuality: { viewModel.setTextureQuality($0, $1, $2) },
+            commitQuality: { viewModel.commitTextureQuality() },
+            togglePreview: { viewModel.toggleTexturePreview() },
+            bake: { viewModel.bakeTexture() },
+            stop: { viewModel.stopTexture() },
+            setPro: { viewModel.setTexturePro($0) },
+            selectWholeModel: { viewModel.selectWholeTextureModel() },
+            setOptions: { viewModel.setTextureOptions($0, $1) },
+            commitOptions: { viewModel.commitTextureOptions() },
+            setMesh: { viewModel.setTextureMesh($0, $1) },
+            commitMesh: { viewModel.commitTextureMesh() },
+            toggleSubdivision: { viewModel.toggleSubdivisionPreview() },
+            subdivide: { viewModel.subdivideTexture() },
+            remesh: { viewModel.remeshTexture() },
+            smooth: { viewModel.smoothTextureMesh() },
+            setMapping: { viewModel.setTextureMapping($0, $1) },
+            captureView: { viewModel.captureTextureView($0) },
+            setProjectOnlyVisible: { viewModel.setTextureProjectOnlyVisible($0, $1) },
+            toggleFrame: { viewModel.toggleTextureFrame() },
+            setFrame: { viewModel.setTextureFrame($0) },
+            applyFrame: { viewModel.applyTextureFrame($0) },
+            clearFrame: { viewModel.clearTextureFrame() },
+            openAdjust: { viewModel.openTextureAdjust($0) },
+            setAdjust: { viewModel.setTextureAdjust($0, $1) },
+            commitAdjust: { viewModel.commitTextureAdjust() },
+            closeAdjust: { viewModel.closeTextureAdjust() },
+            saveAdjust: { viewModel.saveTextureAdjust() },
+            moveTo: { viewModel.moveTextureLayerTo($0, $1) },
+            setAutoUpdate: { viewModel.setTextureAutoUpdate($0) },
+            toggleWireframe: { viewModel.toggleTextureWireframe() },
+            toggleAdjustPlacement: { viewModel.toggleTextureAdjust() },
+            adjustPlacement: { viewModel.adjustTexture($0) },
+            endStroke: { viewModel.endTextureStroke() },
+            setView: { viewModel.setTextureView($0) },
+            openUvEditor: { viewModel.openTextureUvEditor() },
+            uv: textureUvActions
+        )
+    }
+
+    private var textureUvActions: TextureUvActions {
+        TextureUvActions(
+            close: { viewModel.closeTextureUvEditor() },
+            expand: { viewModel.expandTextureUvEditor() },
+            command: { viewModel.textureUvCommand($0, $1) },
+            setBackground: { viewModel.setTextureUvBackground($0) },
+            setSelectMode: { viewModel.setTextureUvSelectMode($0) },
+            setMarkSeams: { viewModel.setTextureUvMarkSeams($0) },
+            setSeamPath: { viewModel.setTextureUvSeamPath($0) },
+            toggleSnap: { viewModel.toggleTextureUvSnap() },
+            select: { viewModel.selectTextureIslands($0, $1) },
+            drag: { viewModel.dragTextureIslands($0, $1) },
+            editVertices: { viewModel.editTextureUvVertices($0, $1) },
+            pickTexture: { if let slot = viewModel.state.painting?.texture?.activeSlot { viewModel.pickTexture(slot) } }
         )
     }
 
@@ -696,9 +772,7 @@ final class PaintingActions: @unchecked Sendable {
     /// "Erase all".
     let clear: () -> Void
     let close: () -> Void
-    /// "Section view", "Reset direction", and the plane the 3D view placed for it.
-    let setSection: (Double) -> Void
-    let resetSectionDirection: () -> Void
+    /// The plane the 3D view placed the tool's clipper at, following the canvas section view.
     let sectionPlane: (_ normal: Vector3, _ offset: Double) -> Void
     /// The colour tool's "Horizontal", "Edge detection" and the height range's height.
     let setHorizontalOnly: (Bool) -> Void
@@ -723,8 +797,6 @@ final class PaintingActions: @unchecked Sendable {
         enableFuzzySkin: @escaping () -> Void,
         clear: @escaping () -> Void,
         close: @escaping () -> Void,
-        setSection: @escaping (Double) -> Void = { _ in },
-        resetSectionDirection: @escaping () -> Void = {},
         sectionPlane: @escaping (_ normal: Vector3, _ offset: Double) -> Void = { _, _ in },
         setHorizontalOnly: @escaping (Bool) -> Void = { _ in },
         setEdgeDetection: @escaping (Bool) -> Void = { _ in },
@@ -746,8 +818,6 @@ final class PaintingActions: @unchecked Sendable {
         self.enableFuzzySkin = enableFuzzySkin
         self.clear = clear
         self.close = close
-        self.setSection = setSection
-        self.resetSectionDirection = resetSectionDirection
         self.sectionPlane = sectionPlane
         self.setHorizontalOnly = setHorizontalOnly
         self.setEdgeDetection = setEdgeDetection
@@ -811,12 +881,18 @@ struct PrepareScreen: View {
     private let svgActions: SvgActions
     private let measureActions: MeasureActions
     private let brimEarsActions: BrimEarsActions
+    private let textureActions: TextureActions
     private let meshBooleanActions: MeshBooleanActions
     private let assemblyActions: AssemblyActions
     private let assemblyViewActions: AssemblyViewActions
     private let canvas: CanvasPreferences
     /// An item of the canvas's View menu, which OrcaSlicer.conf keeps.
     private let onSetCanvas: (_ key: String, _ value: String) -> Void
+    /// The canvas section view's button and window, and the direction the 3D view aimed it along.
+    private let sectionActions: SectionViewActions
+    private let onSectionAim: (Vector3) -> Void
+    /// The canvas menu's "X-Ray" (Plater::toggle_show_xray()).
+    private let onToggleXray: () -> Void
     /// The move window's coordinates, and its "Translate(Relative)" in object coordinates.
     private let onSetMoveObjectCoordinates: (Bool) -> Void
     private let onTranslateInObject: (_ axis: Int, _ value: Double) -> Void
@@ -861,6 +937,8 @@ struct PrepareScreen: View {
     @State private var renamingVolume: (volume: ObjectPartId, name: String)?
     // Plater::select_plate_by_hover_id(), action 5: the plate is selected, then its settings open.
     @State private var customizingPlate: Int?
+    // Plater::on_imex_ghost_click(): the physical head of the ghost a finger tapped.
+    @State private var tappedGhost: Int?
     // GLCanvas3D::handle_sidebar_focus_event(): the field of the move, rotate or scale window being edited, by its row and axis.
     @State private var sidebarField: (field: SidebarField, axis: Int)?
     // A tool's window keeps folded while the engine rewrites the volume it works on,
@@ -919,11 +997,15 @@ struct PrepareScreen: View {
         svgActions: SvgActions = SvgActions.none,
         measureActions: MeasureActions = MeasureActions.none,
         brimEarsActions: BrimEarsActions = BrimEarsActions.none,
+        textureActions: TextureActions = TextureActions.none,
         meshBooleanActions: MeshBooleanActions = MeshBooleanActions.none,
         assemblyActions: AssemblyActions = AssemblyActions.none,
         assemblyViewActions: AssemblyViewActions = AssemblyViewActions.none,
         canvas: CanvasPreferences = CanvasPreferences(),
         onSetCanvas: @escaping (_ key: String, _ value: String) -> Void = { _, _ in },
+        sectionActions: SectionViewActions = SectionViewActions.none,
+        onSectionAim: @escaping (Vector3) -> Void = { _ in },
+        onToggleXray: @escaping () -> Void = {},
         onSetMoveObjectCoordinates: @escaping (Bool) -> Void = { _ in },
         onTranslateInObject: @escaping (_ axis: Int, _ value: Double) -> Void = { _, _ in },
         onPlaceVolume: @escaping (_ index: Int, _ change: Transform3, _ manipulation: VolumeManipulation) -> Void = { _, _, _ in },
@@ -977,11 +1059,15 @@ struct PrepareScreen: View {
         self.svgActions = svgActions
         self.measureActions = measureActions
         self.brimEarsActions = brimEarsActions
+        self.textureActions = textureActions
         self.meshBooleanActions = meshBooleanActions
         self.assemblyActions = assemblyActions
         self.assemblyViewActions = assemblyViewActions
         self.canvas = canvas
         self.onSetCanvas = onSetCanvas
+        self.sectionActions = sectionActions
+        self.onSectionAim = onSectionAim
+        self.onToggleXray = onToggleXray
         self.onSetMoveObjectCoordinates = onSetMoveObjectCoordinates
         self.onTranslateInObject = onTranslateInObject
         self.onPlaceVolume = onPlaceVolume
@@ -1017,6 +1103,8 @@ struct PrepareScreen: View {
             }
             controls(defaultText)
         }
+        // iOS: the center of mass details stand over the page's controls, as Compose's Popup does.
+        .centerOfMassDetailsHost()
         .shortcutCanvas(shortcutCanvas)
         // LaunchedEffect(canvas) { canvas.requestFocus() } of a page composed as it shows:
         // iOS keeps the page under the other tabs, and the canvas takes the focus as its tab shows again.
@@ -1075,6 +1163,9 @@ struct PrepareScreen: View {
             spiralOn: state.spiralVaseMode,
             i3: state.printerI3,
             onlyLayerSequence: sequencesOnly,
+            imexModes: state.imexModes,
+            imexMode: state.plateImexMode,
+            onImexMode: plateActions.imexMode,
             onDismiss: { name in
                 customizingPlate = nil
                 plateActions.cancelSettings()
@@ -1085,6 +1176,19 @@ struct PrepareScreen: View {
                 plateActions.settings(choice, agreed)
                 if let index = customized { plateActions.rename(index, name) }
             }
+        )
+        // _render_imex_ghost_tooltip()'s self-heal: a ghost that is gone takes its tooltip with it.
+        .onChange(of: tappedGhost.map { state.imexGhostTooltips[$0] == nil } == true, initial: true) { _, gone in
+            if gone { tappedGhost = nil }
+        }
+        .imexGhostSheet(
+            tooltip: tappedGhost.flatMap { state.imexGhostTooltips[$0] },
+            enabled: state.canEditPlate,
+            onPick: { [tappedGhost] slot in
+                self.tappedGhost = nil
+                if let head = tappedGhost, let tooltip = state.imexGhostTooltips[head] { plateActions.imexHeadFilament(tooltip.head, slot) }
+            },
+            onDismiss: { tappedGhost = nil }
         )
         .partShapeSheet(
             type: addingPart?.type,
@@ -1173,7 +1277,9 @@ struct PrepareScreen: View {
             meshBoolean: meshBooleanActions,
             simplify: simplifyActions,
             setCanvas: onSetCanvas,
-            askClone: { cloning = $0 }
+            askClone: { cloning = $0 },
+            section: sectionActions,
+            askPlateName: { renamingPlate = $0 }
         )
     }
 
@@ -1209,6 +1315,11 @@ struct PrepareScreen: View {
                 )
             },
             onPaint: paintingActions.paint,
+            // The texture tool's view follows a stroke once it ends, and its "Adjust placement" handle.
+            onPaintEnd: textureActions.endStroke,
+            textureAdjust: state.textureAdjust,
+            onTextureAdjust: textureActions.adjustPlacement,
+            textureView: state.textureView,
             cut: state.cut.flatMap { mode in mode.plane.map { plane in cutView(mode, plane) } },
             onCutPlane: cutActions.setPlane,
             onFlipCutPlane: cutActions.flip,
@@ -1245,6 +1356,7 @@ struct PrepareScreen: View {
             currentPlate: state.currentPlate,
             onSelectPlate: plateActions.select,
             plateNames: state.plateNames.map { $0.ifEmpty(untitled) },
+            plateImexModes: state.plateImexModes,
             orbitSpeed: canvas.orbitSpeed,
             freeCamera: canvas.freeCamera,
             zoomToFingers: canvas.zoomToMouse,
@@ -1264,15 +1376,19 @@ struct PrepareScreen: View {
                 axes: canvas.axes,
                 gridlines: canvas.gridlines,
                 outline: canvas.outline,
-                phong: canvas.realistic && canvas.phong,
-                shadows: canvas.realistic && canvas.shadows,
-                ssao: canvas.realistic && canvas.ssao
+                // GLCanvas3D::_is_realistic_view_enabled(): Prepare follows the umbrella toggle alone.
+                realistic: canvas.realistic,
+                phong: canvas.phong,
+                shadows: canvas.shadows,
+                ssao: canvas.ssao,
+                gloss: canvas.realisticGloss,
+                xray: state.xray
             ),
             onPerspectiveChange: { onSetCanvas(AppConfigKeys.usePerspectiveCamera, String($0)) },
             camera: viewCamera,
             overhangNormalZ: canvas.overhang ? state.overhangNormalZ : nil,
             labels: canvas.labels ? objectLabels(state, catalog) : [:],
-            smoothNormals: canvas.realistic && canvas.smoothNormals,
+            smoothNormals: canvas.smoothNormals,
             // _render_sequential_clearance(): with no gizmo open, or the move, rotation or scale gizmo.
             clearance: clearanceShown(state) ? state.clearance : nil,
             layerRangeHint: state.layerRangeHint,
@@ -1284,6 +1400,14 @@ struct PrepareScreen: View {
             calibrationLogo: true,
             selectionCoordinates: state.selectionCoordinates,
             gizmoRunning: state.toolOpen,
+            // GLCanvas3D::_render_imex_ghosts() of the current plate, whose tap is the ghost's click.
+            imexGhosts: state.assemblyView == nil ? state.imexGhosts : nil,
+            // PartPlate::render_exclusion_volume_previews(), whole with Plater::are_collision_volumes_shown().
+            exclusion: exclusion,
+            onImexGhostTap: { head in tappedGhost = head },
+            // GLCanvas3D::CenterOfMass while "Center of mass" is on; a tap on a marker shows its details.
+            centerOfMass: canvas.centerOfMass ? state.centerOfMass : nil,
+            centerOfMassDetails: { details, close in AnyView(CenterOfMassDetailsPanel(details: details, onClose: close)) },
             layerEditing: state.layerEditing?.view(),
             // SurfaceDrag: the text the tool is open on follows a finger over its object.
             textDrag: state.text.flatMap { $0.busy ? nil : embossDragOf($0.volume, $0.described, keepUp: true, state.sceneCopies) }
@@ -1325,8 +1449,6 @@ struct PrepareScreen: View {
                 AssemblyView(
                     explosionRatio: $0.explosionRatio,
                     hidden: $0.hidden,
-                    sectionPosition: $0.sectionPosition,
-                    sectionResets: $0.sectionResets,
                     section: $0.section,
                     partSelection: $0.partSelection
                 )
@@ -1334,6 +1456,8 @@ struct PrepareScreen: View {
             onAssemblySelection: { assemblySelection = $0 },
             onPlaceInAssembly: assemblyViewActions.place,
             onAssemblySection: assemblyViewActions.sectionPlane,
+            canvasSection: state.canvasSection,
+            onSectionAim: onSectionAim,
             selectedVolume: state.selectedVolume?.mesh.value,
             highlightedVolumes: state.highlightedVolumes,
             selectedVolumeSphere: state.volumeSphere,
@@ -1345,6 +1469,12 @@ struct PrepareScreen: View {
             onPress: { shortcutCanvas.requestFocus() },
             onToolWheel: { wheel in toolWheel(wheel, state, shortcutActions) }
         )
+        // TextureProjectorFrame: the texture tool's projection frame, over the 3D view.
+        .overlay {
+            if let texture = state.painting?.texture, let frame = texture.frame {
+                TextureProjectionFrameOverlay(frame: frame, image: texture.active?.image?.value, onFrame: textureActions.setFrame)
+            }
+        }
         // The canvas runs under the system bars, and under the keyboard.
         .ignoresSafeArea(edges: [.bottom, .horizontal])
         .orcaContextMenu(
@@ -1394,6 +1524,12 @@ struct PrepareScreen: View {
             }
             return true
         }
+    }
+
+    private var exclusion: PlateExclusion {
+        var exclusion = state.exclusion
+        exclusion.showAll = canvas.collisionVolumes
+        return exclusion
     }
 
     private func cutView(_ mode: CutMode, _ plane: Transform3) -> CutView {
@@ -1518,6 +1654,7 @@ struct PrepareScreen: View {
         // has them all in one row.
         let toolColumn = layout.wide && tall && state.assemblyView == nil
         ZStack(alignment: .topLeading) {
+            if let texture = state.painting?.texture { uvEditorPane(texture).zIndex(2) }
             // OrcaSlicer's 3D navigator and canvas toolbar (the View menu and the zoom button) of its
             // bottom-left corner; a phone keeps them in the top right corner under the toolbar, as
             // mobile CAD apps place their view cube, clear of the plates, Undo and the slice button.
@@ -1539,7 +1676,11 @@ struct PrepareScreen: View {
                         if key == AppConfigKeys.usePerspectiveCamera { viewCamera.applyFreeCameraCorrection() }
                     },
                     onZoom: { viewCamera.zoomToFit() },
-                    assembly: state.assemblyView != nil
+                    assembly: state.assemblyView != nil,
+                    section: state.section,
+                    sectionActions: sectionActions,
+                    xray: state.xray,
+                    onToggleXray: onToggleXray
                 )
             }
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(controlsSpace)).maxY } action: { navigatorBottom = $0 }
@@ -1623,6 +1764,25 @@ struct PrepareScreen: View {
         }
         .coordinateSpace(.named(controlsSpace))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The texture tool's UV editor (Plater's "uv_editor" pane): over the lower
+    /// part of the view, or all of it under the toolbar and the sidebar button
+    /// ([topControlsBottom]), while it is open on a layer mapped with Unwrap;
+    /// the tool's window gives it the room meanwhile.
+    @ViewBuilder
+    private func uvEditorPane(_ texture: TextureToolMode) -> some View {
+        if let editor = texture.uvEditor, texture.unwrapLayer {
+            GeometryReader { room in
+                TextureUvEditorPane(texture: texture, actions: textureActions.uv)
+                    .textureLibrarySheet(slot: texture.picking, library: texture.library, actions: textureActions)
+                    .frame(
+                        width: room.size.width,
+                        height: editor.expanded ? max(room.size.height - topControlsBottom - CanvasMargin, 0) : room.size.height * uvEditorHeight
+                    )
+                    .frame(width: room.size.width, height: room.size.height, alignment: .bottom)
+            }
+        }
     }
 
     /// val gizmoTools: @Composable () -> Unit
@@ -1727,6 +1887,10 @@ struct PrepareScreen: View {
             SeamPaintingPanel(painting: painting, actions: paintingActions)
         } else if let painting = state.painting, painting.kind == .fuzzySkin {
             FuzzySkinPaintingPanel(painting: painting, actions: paintingActions)
+        } else if let painting = state.painting, painting.kind == .textureDisplacement {
+            if painting.texture.map({ $0.uvEditor != nil && $0.unwrapLayer }) != true {
+                TextureDisplacementPanel(painting: painting, actions: textureActions, paintingActions: paintingActions, camera: { viewCamera.matrices() })
+            }
         } else if let text = state.text {
             TextPanel(
                 mode: text,
@@ -1827,10 +1991,29 @@ struct PrepareScreen: View {
                             }
                         )
                     }
-                    // BBLTopbar's Undo and Redo, which a phone keeps under the thumb over the plate.
-                    OrcaCanvasToolbar {
-                        OrcaCanvasTool(.topbarUndo, contentDescription: catalog.translate("Undo"), onClick: onUndo, enabled: state.canUndo)
-                        OrcaCanvasTool(.topbarRedo, contentDescription: catalog.translate("Redo"), onClick: onRedo, enabled: state.canRedo)
+                    HStack(alignment: .center, spacing: 8) {
+                        // BBLTopbar's Undo and Redo, which a phone keeps under the thumb over the plate.
+                        OrcaCanvasToolbar {
+                            OrcaCanvasTool(.topbarUndo, contentDescription: catalog.translate("Undo"), onClick: onUndo, enabled: state.canUndo)
+                            OrcaCanvasTool(.topbarRedo, contentDescription: catalog.translate("Redo"), onClick: onRedo, enabled: state.canRedo)
+                        }
+                        // PartPlate's IDEX/IQEX mode icon of the current plate, while the printer is
+                        // one (is_imex): it shows the mode the plate prints in, which its icon follows.
+                        if !state.imexModes.isEmpty && state.assemblyView == nil {
+                            let effective = state.plateImexModes.getOrNull(state.currentPlate) ?? Imex.primary
+                            OrcaCanvasToolbar {
+                                ImexModeTool(
+                                    kind: state.imexModes.first { $0.name == effective }?.kind ?? .primary,
+                                    mode: state.plateImexMode,
+                                    conflict: state.imexConflict,
+                                    enabled: state.canEditPlate,
+                                    onCycle: { plateActions.cycleImexMode(state.currentPlate) }
+                                )
+                            }
+                            // iOS: SwiftUI gave the icon of a toolbar that comes with its printer the
+                            // frame of the whole page, which VoiceOver touches the middle of.
+                            .accessibilityElement(children: .contain)
+                        }
                     }
                 }
                 // Measured before the notifications, as a Row measures what has no weight first.
@@ -2019,6 +2202,8 @@ final class PreparePartMenuActions: @unchecked Sendable {
     let copyProcessSettings: (ObjectPartId) -> Void
     let pasteProcessSettings: (ObjectPartId) -> Void
     let changeType: (ObjectPartId, VolumeType) -> Void
+    /// "Precise Seam Type" of a Precise Seam modifier: the subtype as picked.
+    let setPreciseSeamType: (ObjectPartId, VolumeType) -> Void
     let reloadFromDisk: (ObjectPartId) -> Void
     /// Opens the document picker for the volume's new mesh.
     let replace: (_ index: Int, _ volume: Int) -> Void
@@ -2038,6 +2223,7 @@ final class PreparePartMenuActions: @unchecked Sendable {
         copyProcessSettings: @escaping (ObjectPartId) -> Void,
         pasteProcessSettings: @escaping (ObjectPartId) -> Void,
         changeType: @escaping (ObjectPartId, VolumeType) -> Void,
+        setPreciseSeamType: @escaping (ObjectPartId, VolumeType) -> Void,
         reloadFromDisk: @escaping (ObjectPartId) -> Void,
         replace: @escaping (_ index: Int, _ volume: Int) -> Void,
         setFilament: @escaping (ObjectPartId, _ filament: Int) -> Void
@@ -2054,6 +2240,7 @@ final class PreparePartMenuActions: @unchecked Sendable {
         self.copyProcessSettings = copyProcessSettings
         self.pasteProcessSettings = pasteProcessSettings
         self.changeType = changeType
+        self.setPreciseSeamType = setPreciseSeamType
         self.reloadFromDisk = reloadFromDisk
         self.replace = replace
         self.setFilament = setFilament
@@ -2074,6 +2261,12 @@ final class PlateActions: @unchecked Sendable {
     let settings: (PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void
     /// PlateSettingsDialog closed without OK.
     let cancelSettings: () -> Void
+    /// The current plate's IDEX/IQEX mode set (PartPlate::set_imex_mode()).
+    let imexMode: (String) -> Void
+    /// A tap on the IDEX/IQEX mode icon of the plate at an index: its next mode.
+    let cycleImexMode: (_ index: Int) -> Void
+    /// IMEXFilamentPickerPopover's choice: the current plate's physical head prints the filament slot (from 1).
+    let imexHeadFilament: (_ head: Int, _ slot: Int) -> Void
 
     init(
         select: @escaping (_ index: Int) -> Void,
@@ -2085,7 +2278,10 @@ final class PlateActions: @unchecked Sendable {
         orient: @escaping (_ index: Int) -> Void,
         arrange: @escaping (_ index: Int) -> Void,
         settings: @escaping (PlateSettingsChoice, _ vaseSettingsAgreed: Bool) -> Void,
-        cancelSettings: @escaping () -> Void
+        cancelSettings: @escaping () -> Void,
+        imexMode: @escaping (String) -> Void = { _ in },
+        cycleImexMode: @escaping (_ index: Int) -> Void = { _ in },
+        imexHeadFilament: @escaping (_ head: Int, _ slot: Int) -> Void = { _, _ in }
     ) {
         self.select = select
         self.add = add
@@ -2097,6 +2293,9 @@ final class PlateActions: @unchecked Sendable {
         self.arrange = arrange
         self.settings = settings
         self.cancelSettings = cancelSettings
+        self.imexMode = imexMode
+        self.cycleImexMode = cycleImexMode
+        self.imexHeadFilament = imexHeadFilament
     }
 
     static let none = PlateActions(
@@ -2174,7 +2373,7 @@ private struct PlateContextMenu: OrcaMenuComponent {
     @OrcaMenuBuilder var elements: [OrcaMenuElement] {
         OrcaMenuItem(catalog.translate("Paste"), onClick: onPaste, enabled: state.canPasteOnPlate)
         // MainFrame::can_delete_all(): objects on the plates.
-        OrcaMenuItem(catalog.translate("Delete all"), onClick: actions.deleteAll, enabled: state.canEditPlate && !state.sceneCopies.isEmpty)
+        OrcaMenuItem(catalog.translate("Delete All"), onClick: actions.deleteAll, enabled: state.canEditPlate && !state.sceneCopies.isEmpty)
         OrcaMenuItem(catalog.translate("Duplicate Current Plate"), onClick: actions.duplicatePlate, enabled: state.canAddPlate)
         OrcaMenuSeparator()
         AddObjectItems(
@@ -2186,7 +2385,7 @@ private struct PlateContextMenu: OrcaMenuComponent {
             addSvg: onAddSvg,
             catalog: catalog
         )
-        OrcaMenuItem(catalog.translate("Import Zip Archive") + "...", onClick: actions.importZip, enabled: state.canEditPlate)
+        OrcaMenuItem(catalog.translate("Import ZIP Archive") + "...", onClick: actions.importZip, enabled: state.canEditPlate)
         OrcaMenuSeparator()
         // Plater::is_view3D_shown(): the assembly view has no labels.
         let shown = state.assemblyView == nil
@@ -2310,7 +2509,7 @@ private struct ObjectContextMenu: OrcaMenuComponent {
         }
         if let part, let volume, let partMenu {
             let at = volume.index
-            let volumeName = copy.plateObject.volumeName(at: at)
+            let volumeName = copy.plateObject.volumeName(at: at, catalog: catalog)
             PartMenuItems(
                 state: partMenu,
                 actions: PartMenuActions(
@@ -2331,6 +2530,7 @@ private struct ObjectContextMenu: OrcaMenuComponent {
                     copyProcessSettings: { part.copyProcessSettings(volume) },
                     pasteProcessSettings: { part.pasteProcessSettings(volume) },
                     changeType: { part.changeType(volume, $0) },
+                    setPreciseSeamType: { part.setPreciseSeamType(volume, $0) },
                     reloadFromDisk: { part.reloadFromDisk(volume) },
                     replace: { part.replace(index, at) },
                     setFilament: { part.setFilament(volume, $0) },
@@ -2514,8 +2714,10 @@ private struct Notifications: View {
                 OrcaNotificationText(
                     catalog.format(
                         OrcaText(
-                            msgid: "Filament count exceeds the maximum number that painting tool supports. Only the first %1% filaments will be available in painting tool.",
-                            args: [String(mmuExtrudersLimit)]
+                            msgid: "Filament count exceeds the maximum number that painting tool supports. Only the first %1% filament will be available in painting tool.",
+                            args: [String(mmuExtrudersLimit)],
+                            msgidPlural: "Filament count exceeds the maximum number that painting tool supports. Only the first %1% filaments will be available in painting tool.",
+                            count: Int64(mmuExtrudersLimit)
                         )
                     )
                 )
@@ -2677,7 +2879,7 @@ private struct ObjectInfoNotification: View {
     @ViewBuilder
     private func singleNotification(_ info: ObjectInfo.Single, _ close: @escaping () -> Void) -> some View {
         let koef = imperial ? ImperialUnits.mmToIn : 1.0
-        let name = info.part.map { info.plateObject.volumeName(at: $0) } ?? info.plateObject.displayName()
+        let name = info.part.map { info.plateObject.volumeName(at: $0, catalog: catalog) } ?? info.plateObject.displayName()
         let text = catalog.format([
             OrcaText(msgid: info.part != nil ? "Part name: %1%\n" : "Object name: %1%\n", args: [name]),
             OrcaText(
@@ -2894,6 +3096,7 @@ private struct GizmoTools: View {
     let onToggleBrimEars: () -> Void
     let onToggleMeshBoolean: () -> Void
     let onToggleAssembly: () -> Void
+    @Environment(\.orcaCatalog) private var catalog
 
     private func gizmo(_ icon: OrcaIconName, _ name: String, _ gizmo: PlateGizmo?) -> OrcaCanvasTool {
         OrcaCanvasTool(
@@ -2952,6 +3155,14 @@ private struct GizmoTools: View {
             onClick: { onTogglePainting(.fuzzySkin) },
             enabled: state.canPaintFacets,
             selected: state.painting?.kind == .fuzzySkin
+        )
+        // GLGizmoTextureDisplacement: painted texture layers baked into relief.
+        OrcaCanvasTool(
+            .toolbarTextureDisplacement,
+            contentDescription: catalog.translate("Texture displacement"),
+            onClick: { onTogglePainting(.textureDisplacement) },
+            enabled: state.canPaintFacets,
+            selected: state.painting?.kind == .textureDisplacement
         )
         // GLGizmoMmuSegmentation: the object is painted with the filaments of the plate;
         // on_is_selectable(): the toolbar has it with more than one filament.
@@ -3094,11 +3305,10 @@ private struct PaintingPanel: View {
                     text: localizedFixed(painting.gapArea, 2, locale),
                     onChange: { actions.setGapArea(Double($0)) }
                 )
-                OrcaButton(catalog.translate("Perform"), onClick: actions.fillGaps, size: .compact)
+                OrcaButton(catalog.translate("Apply"), onClick: actions.fillGaps, size: .compact)
             case .fill:
                 EmptyView()
             }
-            PaintingSection(painting: painting, actions: actions)
             OrcaButton(catalog.translate("Erase all"), onClick: actions.clear, size: .compact, enabled: painting.painted)
                 .padding(.top, 4)
         }
@@ -3189,29 +3399,6 @@ private struct FilamentRemap: View {
     }
 }
 
-/// The painting tools' "Section view": its slider from 0 to 1, with "Reset
-/// direction" in place of the caption while it clips.
-private struct PaintingSection: View {
-    let painting: PaintingMode
-    let actions: PaintingActions
-    @Environment(\.orcaCatalog) private var catalog
-    @Environment(\.textLocale) private var locale
-
-    var body: some View {
-        if painting.sectionPosition > 0.0 {
-            OrcaButton(catalog.translate("Reset direction"), onClick: actions.resetSectionDirection, size: .compact)
-                .padding(.top, 4)
-        }
-        PaintingSlider(
-            label: catalog.translate("Section view"),
-            value: Float(painting.sectionPosition),
-            range: 0...1,
-            text: localizedFixed(painting.sectionPosition, 2, locale),
-            onChange: { actions.setSection(Double($0)) }
-        )
-    }
-}
-
 /// GLGizmoFdmSupports' window while it is open: whether the finger enforces or
 /// blocks supports or takes them off (the left and right mouse buttons and
 /// Shift of the desktop, as buttons a thumb reaches), the tool — circle,
@@ -3257,7 +3444,7 @@ private struct SupportPaintingPanel: View {
                     text: localizedFixed(painting.gapArea, 2, locale),
                     onChange: { actions.setGapArea(Double($0)) }
                 )
-                OrcaButton(catalog.translate("Perform"), onClick: actions.fillGaps, size: .compact)
+                OrcaButton(catalog.translate("Apply"), onClick: actions.fillGaps, size: .compact)
             } else if painting.tool == .fill {
                 PaintingSlider(
                     label: catalog.translate("Smart fill angle"),
@@ -3280,13 +3467,12 @@ private struct SupportPaintingPanel: View {
                 PaintingCheck(text: catalog.translate("On highlighted overhangs only"), checked: painting.overhangsOnly, onChange: actions.setOverhangsOnly)
             }
             PaintingSlider(
-                label: catalog.translate("Highlight overhang areas"),
+                label: catalog.translate("Highlight overhangs"),
                 value: Float(painting.highlightAngle),
                 range: 0...90,
                 text: localizedFixed(painting.highlightAngle, 0, locale),
                 onChange: { actions.setHighlightAngle(Double($0)) }
             )
-            PaintingSection(painting: painting, actions: actions)
             OrcaButton(catalog.translate("Erase all"), onClick: actions.clear, size: .compact, enabled: painting.painted)
                 .padding(.top, 4)
         }
@@ -3333,7 +3519,6 @@ private struct SeamPaintingPanel: View {
                 onChange: { actions.setRadius(Double($0)) }
             )
             PaintingCheck(text: catalog.translate("Vertical"), checked: painting.verticalOnly, onChange: actions.setVerticalOnly)
-            PaintingSection(painting: painting, actions: actions)
             OrcaButton(catalog.translate("Erase all"), onClick: actions.clear, size: .compact, enabled: painting.painted)
                 .padding(.top, 4)
         }
@@ -3396,7 +3581,6 @@ private struct FuzzySkinPaintingPanel: View {
                     onChange: { actions.setRadius(Double($0)) }
                 )
             }
-            PaintingSection(painting: painting, actions: actions)
             OrcaButton(catalog.translate("Erase all"), onClick: actions.clear, size: .compact, enabled: painting.painted)
                 .padding(.top, 4)
             if painting.fuzzySkinDisabled {
@@ -3446,29 +3630,49 @@ extension EnvironmentValues {
 /// The window of a painting tool: its title with "Done", and its controls,
 /// which fold away into the title row so the finger reaches the model under
 /// them; the desktop window stands beside the model instead.
-struct PaintingPanelFrame<Content: View>: View {
+/// [folded] are the tool's main actions, which stay in the title row while the
+/// controls are folded away, so painting and then using them needs no unfolding.
+struct PaintingPanelFrame<Folded: View, Content: View>: View {
     private let title: String
     private let done: String
     private let onDone: () -> Void
+    private let folded: Folded?
     private let content: Content
     @Environment(\.toolWindowFolds) private var folds
     @State private var ownExpanded = true
     @Environment(\.orcaTheme) private var theme
 
-    init(title: String, done: String, onDone: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(
+        title: String,
+        done: String,
+        onDone: @escaping () -> Void,
+        @ViewBuilder folded: () -> Folded,
+        @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.done = done
         self.onDone = onDone
+        self.folded = folded()
+        self.content = content()
+    }
+
+    init(title: String, done: String, onDone: @escaping () -> Void, @ViewBuilder content: () -> Content) where Folded == EmptyView {
+        self.title = title
+        self.done = done
+        self.onDone = onDone
+        folded = nil
         self.content = content()
     }
 
     var body: some View {
         let expanded = folds.map { $0.wrappedValue[title] != true } ?? ownExpanded
         OrcaGizmoPanel {
-            HStack(alignment: .center, spacing: 0) {
+            HStack(alignment: .center, spacing: 4) {
                 Text(title)
                     .foregroundStyle(theme.colors.onCanvasPanel)
                     .font(theme.typography.head14)
+                    .lineLimit(!expanded && folded != nil ? 1 : nil)
+                    .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // weight(1f): measured after the buttons, which keep their width.
                     .layoutPriority(-1)
@@ -3481,6 +3685,7 @@ struct PaintingPanelFrame<Content: View>: View {
                     tint: theme.colors.onCanvasPanel
                 )
                 .rotationEffect(.degrees(expanded ? 180 : 0))
+                if !expanded, let folded { folded }
                 OrcaButton(done, onClick: onDone, size: .compact)
             }
             if expanded {
@@ -3494,6 +3699,9 @@ struct PaintingPanelFrame<Content: View>: View {
 
 /// How much of the screen's height a tool's window takes at most before it scrolls.
 private let toolWindowHeight: CGFloat = 0.6
+
+/// How much of the view the texture tool's UV editor takes below the model until it is expanded.
+private let uvEditorHeight: CGFloat = 0.55
 
 /// A painting tool's choices, the chosen one filled, wrapping onto more rows as the window needs.
 struct PaintingChoices<T: Equatable>: View {
@@ -3610,10 +3818,10 @@ private struct MoveGizmoPanel: View {
     var body: some View {
         // do_render_move_window(): "World coordinates" and, for a single copy, "Object coordinates".
         let modes = canObjectCoordinates ? [false, true] : [false]
-        let world = catalog.translate("World coordinates")
-        let objectCs = catalog.translate("Object coordinates")
+        let world = catalog.translate("World")
+        let objectCs = catalog.translate("Object")
         // The captions' column is as wide as both captions need, as the window measures them.
-        let translate = catalog.translate("Translate(Relative)")
+        let translate = catalog.translate("Relative")
         // A group's "Position" starts at zero and moves it by what is typed.
         let positionCaption = PrepareStrings.gizmoPosition
         let labelWidth = max(PositionLabelWidth, widestWord)
@@ -3913,7 +4121,7 @@ private struct ScaleGizmoPanel: View {
         OrcaGizmoPanel {
             if state.scaleCoordinates == nil && state.canMoveObjectCoordinates {
                 // do_render_scale_input_window() of a single copy: "World coordinates" or "Object coordinates".
-                let labels = [catalog.translate("World coordinates"), catalog.translate("Object coordinates")]
+                let labels = [catalog.translate("World"), catalog.translate("Object")]
                 OrcaComboBox(
                     items: [false, true],
                     selected: state.moveObjectCoordinates,
@@ -3925,9 +4133,9 @@ private struct ScaleGizmoPanel: View {
             if let coordinates = state.scaleCoordinates {
                 // do_render_scale_input_window(): the coordinates a volume scales in.
                 let labels: [CoordinateSystem: String] = [
-                    .world: catalog.translate("World coordinates"),
-                    .instance: catalog.translate("Object coordinates"),
-                    .local: catalog.translate("Part coordinates"),
+                    .world: catalog.translate("World"),
+                    .instance: catalog.translate("Object"),
+                    .local: catalog.translate("Part"),
                 ]
                 OrcaComboBox(
                     items: CoordinateSystem.allCases,
@@ -4084,7 +4292,8 @@ struct PositionField: View {
     private let onFocusChange: (Bool) -> Void
     /// The ImGui format the field shows the value in.
     private let format: String
-    @State private var text: String
+    /// remember(shown) { mutableStateOf(shown) }: what was typed over the value `shown`, nothing once the field shows another.
+    @State private var edited: (shown: String, text: String)?
     @State private var focused = false
     @FocusState private var focus: Bool
     @Environment(\.orcaTheme) private var theme
@@ -4099,13 +4308,12 @@ struct PositionField: View {
         self.onValue = onValue
         self.onFocusChange = onFocusChange
         self.format = format
-        _text = State(initialValue: imguiFormat(format, value))
     }
 
     var body: some View {
         let shown = imguiFormat(format, value)
         // The small font of OrcaSlicer's gizmo windows keeps -9999.99 visible.
-        OrcaTextField(text, onValueChange: { text = $0 }, textStyle: theme.typography.body12)
+        OrcaTextField(text(shown), onValueChange: { edited = (shown, $0) }, textStyle: theme.typography.body12)
             .orcaNumberKeyboard(.numbersAndPunctuation)
             .submitLabel(.done)
             .onSubmit {
@@ -4114,23 +4322,26 @@ struct PositionField: View {
             }
             .focused($focus)
             .onChange(of: focus) {
-                if !focus && text != shown { apply(shown) }
+                if !focus && text(shown) != shown { apply(shown) }
                 if focus != focused {
                     focused = focus
                     onFocusChange(focus)
                 }
             }
-            // remember(shown) { mutableStateOf(shown) }
-            .onChange(of: shown) { text = shown }
             // DisposableEffect(Unit) { onDispose { … } }
             .onDisappear { if focused { onFocusChange(false) } }
     }
 
+    private func text(_ shown: String) -> String {
+        if let edited, edited.shown == shown { edited.text } else { shown }
+    }
+
     private func apply(_ shown: String) {
+        let text = text(shown)
         if let parsed = text.replacingOccurrences(of: ",", with: ".").toDoubleOrNull(), parsed.isFinite, text != shown {
             onValue(parsed)
         }
-        text = shown
+        edited = nil
     }
 }
 
@@ -4379,7 +4590,7 @@ private func brimEarsViewOf(_ state: PrepareUiState, _ mode: BrimEarsMode) -> Br
             }
             return BrimEarView(center: world(point.position), radius: point.radius, state: shown)
         },
-        hover: mode.hover.map { point in BrimEarView(center: world(point), radius: (mode.headDiameter ?? 0.0) / 2, state: .hover) },
+        hover: mode.hover.map { point in BrimEarView(center: world(point), radius: mode.headRadius ?? 0.0, state: .hover) },
         section: state.paintSection
     )
 }

@@ -81,3 +81,6 @@
 "plate_locked" = "Plattan är låst";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimera";
+"obj_folder_title" = "Material- och texturfiler";
+"obj_folder_message" = "%1$@ använder filer som ligger bredvid: %2$@. iOS gav appen bara den valda filen. Välj mappen den ligger i för att läsa in dem också.";
+"obj_folder_choose" = "Välj mapp";

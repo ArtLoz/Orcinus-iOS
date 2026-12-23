@@ -62,6 +62,25 @@ extension PlateUseCasesTests {
         #expect(state.partPlates().map { $0.result != nil } == [true, false, true])
     }
 
+    /// iOS only: Android keeps the plate's old G-code (Android bug 13).
+    @Test func aLayerCommandChangedSinceTheSliceSlicesThePlateAgain() async throws {
+        let repository = FakeRepository(readyState(Self.cube))
+        slicePlate(FakeEngine(), repository)()
+        #expect(repository.state.value.result != nil)
+        #expect(!repository.state.value.sliceEnabled)
+
+        let pause = LayerGcode(printZ: 2.0, type: .pausePrint, extruder: 1)
+        repository.update { $0.layerGcodes = [pause] }
+        #expect(repository.state.value.sliceEnabled)
+        let engine = FakeEngine()
+        SliceAllPlatesUseCase(slicePlate: slicePlate(engine, repository), repository: repository, applicationScope: scope)()
+        _ = try await repository.state.first { !$0.slicingAll }
+
+        #expect(engine.request?.layerGcodes == [pause])
+        #expect(repository.state.value.result?.layerGcodes == [pause])
+        #expect(!repository.state.value.sliceEnabled)
+    }
+
     @Test func aCalibrationStartsAProjectOfItsOwnAndThePlateSlicesWithTheTestUntilAFileIsLoaded() async throws {
         let repository = FakeRepository(readyState())
         let inspector = FakeInspector()
@@ -1214,6 +1233,104 @@ extension PlateUseCasesTests {
         await scope.idle()
         #expect(preferences[AppConfigKeys.saveProjectChoise] == "no")
         #expect(asking.state.value.objects.isEmpty)
+    }
+
+    @Test func aNewProjectKeepsOnlyTheTickedPresetChangesAndAProjectThatLoadsSavesThePresetsWithoutTheUntickedOnes() async throws {
+        let ready = readyState(Self.cube)
+        let changed = copy(ready) { $0.history = PlateHistory(undo: [ready.snapshot()]) }
+        func change(_ id: String) -> PresetChange {
+            PresetChange(
+                id: id,
+                category: [OrcaText(msgid: "Quality")],
+                group: [OrcaText(msgid: "Layer height")],
+                label: [OrcaText(msgid: id)],
+                oldValue: [],
+                newValue: []
+            )
+        }
+        let dirty = DirtyPreset(
+            kind: .print, name: "My process", canOverwrite: true, saveName: "", saveNameCopySuffix: false,
+            changes: [change("layer_height"), change("wall_loops")]
+        )
+        let unticked: LinkedHashMap<PresetKind, [String]> = [.print: ["wall_loops"]]
+        // Kotlin's `object : PresetManager by FakePresetManager()`, which keeps what it was asked with.
+        final class Keeping: PresetManagerBy, @unchecked Sendable {
+            private let dirty: DirtyPreset
+            var keptChanges: LinkedHashMap<PresetKind, [String]>?
+
+            init(_ base: any PresetManager, _ dirty: DirtyPreset) {
+                self.dirty = dirty
+                super.init(base)
+            }
+
+            override func dirtyPresets() async -> DirtyPresetsOutcome { .success(DirtyPresetsOutcome.Success(presets: [dirty])) }
+
+            override func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome {
+                keptChanges = kept
+                return .success(PresetsOutcome.Success(presets: PlateUseCasesTests.presets))
+            }
+        }
+        // Kotlin's `object : PresetSettingsEditor by NoSettingsEditor`.
+        final class Saving: NoSettingsEditor, @unchecked Sendable {
+            var saved: [Pair<String, [String]>] = []
+
+            override func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool, unticked: [String]) async -> PresetSettingsOutcome {
+                saved.append(Pair(name, unticked))
+                return .failure(PresetSettingsOutcome.Failure(message: "not used"))
+            }
+        }
+        let presetManager = Keeping(FakePresetManager(), dirty)
+        let editor = Saving()
+        func lifecycle(_ repository: FakeRepository) -> ProjectLifecycleUseCase {
+            ProjectLifecycleUseCase(
+                repository: repository,
+                saveProject: SaveProjectUseCase(
+                    inspector: FakeInspector(), thumbnails: { _, _, _, _, _, _, _ in [] }, sceneFiles: FakeSceneFiles(), documents: FakeDocuments(),
+                    repository: repository, applicationScope: scope
+                ) { _, _ in nil },
+                presetManager: presetManager,
+                settingsEditor: editor,
+                platePresets: { _, _ in },
+                applicationScope: scope,
+                preferences: preferences((AppConfigKeys.saveProjectChoise, "no"))
+            )
+        }
+        func prompt(_ repository: FakeRepository) throws -> ProjectPrompt.PresetChanges {
+            guard case .presetChanges(let prompt) = repository.state.value.projectPrompt else {
+                return try #require(nil as ProjectPrompt.PresetChanges?)
+            }
+            return prompt
+        }
+
+        // check_and_keep_current_preset_changes(): Transfer keeps the ticked changes for the new project.
+        let creating = FakeRepository(changed)
+        do {
+            let lifecycle = lifecycle(creating)
+            lifecycle.newProject()
+            let prompt = try prompt(creating)
+            #expect(prompt.caption == OrcaText(msgid: "Creating a new project"))
+            #expect(prompt.transfer)
+            lifecycle.answerPresetChanges(.transfer(PresetChangesAnswer.Transfer(unticked: unticked)))
+        }
+        // The new project goes on with the answer, where Kotlin's Unconfined resumes it within answerPresetChanges().
+        await scope.idle()
+        #expect(presetManager.keptChanges == unticked)
+        #expect(creating.state.value.objects.isEmpty)
+
+        // check_and_save_current_preset_changes(): Save reverts the unticked changes, then saves.
+        let loading = FakeRepository(changed)
+        nonisolated(unsafe) var confirmed: Bool?
+        do {
+            let lifecycle = lifecycle(loading)
+            scope.launch { confirmed = await lifecycle.confirm(newProject: false) }
+            let prompt = try prompt(loading)
+            #expect(prompt.caption == OrcaText(msgid: "Load project"))
+            #expect(!prompt.transfer)
+            lifecycle.answerPresetChanges(.save(PresetChangesAnswer.Save(names: [:], unticked: unticked)))
+        }
+        await scope.idle()
+        #expect(confirmed == true)
+        #expect(editor.saved == [Pair("My process", ["wall_loops"])])
     }
 
     @Test func otherPresetsStarAProjectOnlyOnceItHasAFileAndAChangeOfThemAsksForASave() throws {

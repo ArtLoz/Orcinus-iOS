@@ -612,7 +612,7 @@ final class PlateScenarios: PlateScenarioCase {
             showStepOptions(launchPrepare())
         }
         var app = launchOpening([step])
-        let title = app.navigationBars["Step file import parameters"]
+        let title = app.navigationBars["STEP file import parameters"]
         expect(title, 30, "The STEP file opens the import window first")
         for text in ["Smaller linear and angular deflections result in higher-quality transformations but increase the processing time.",
                      "Linear Deflection: ", "Angle Deflection: ", "Split compound and compsolid into multiple objects", "Don't show again", "Wiki Guide"] {
@@ -820,7 +820,7 @@ final class PlateScenarios: PlateScenarioCase {
         // STEP: one object with a part.
         tool(app, "Add model")
         pickOnDevice(app, ["two-boxes.step"])
-        let step = app.navigationBars["Step file import parameters"]
+        let step = app.navigationBars["STEP file import parameters"]
         if step.waitForExistence(timeout: 30) { step.buttons["OK"].tap() }
         expect(app.staticTexts["Size: 40 x 20 x 25 mm"], 60, "The two bodies are one object")
         let stepRows = listRows(app, "two-boxes.step")
@@ -910,7 +910,7 @@ final class PlateScenarios: PlateScenarioCase {
 
         // The process's print sequence: by object.
         let sequence = processOption(app, tab: "Others", option: "Print sequence")
-        let control = app.buttons.allElementsBoundByIndex.first { abs($0.frame.midY - sequence.frame.midY) < 14 && $0.frame.minX > sequence.frame.maxX - 4 }
+        let control = choice(of: sequence, app)
         let combo = try XCTUnwrap(control, "Print sequence has its choice")
         attach("90-sequence", combo.label)
         combo.tap()
@@ -949,7 +949,7 @@ final class PlateScenarios: PlateScenarioCase {
 
         // The print sequence by layer again.
         let again = processOption(app, tab: "Others", option: "Print sequence")
-        app.buttons.allElementsBoundByIndex.first { abs($0.frame.midY - again.frame.midY) < 14 && $0.frame.minX > again.frame.maxX - 4 }?.tap()
+        choice(of: again, app)?.tap()
         app.buttons["By layer"].firstMatch.tap()
         closeSidebar(app)
     }
@@ -1278,9 +1278,15 @@ class PlateScenarioCase: XCTestCase {
         let label = app.buttons[option].firstMatch
         if let tab {
             let page = app.buttons[tab].firstMatch
-            for _ in 0..<10 where !(page.exists && page.isHittable) {
+            for _ in 0..<10 where !(page.exists && page.frame.midY < window.frame.height * 0.9) {
                 window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
                     .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+            }
+            // The last tabs of a phone's strip lie past the sidebar's edge.
+            for _ in 0..<3 where !page.isHittable {
+                let strip = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 0, dy: page.frame.midY))
+                strip.withOffset(CGVector(dx: window.frame.width * 0.6, dy: 0))
+                    .press(forDuration: 0.05, thenDragTo: strip.withOffset(CGVector(dx: window.frame.width * 0.2, dy: 0)))
             }
             page.tap()
             Thread.sleep(forTimeInterval: 0.5)
@@ -1292,6 +1298,15 @@ class PlateScenarioCase: XCTestCase {
         if !(label.exists && label.isHittable) { snapshot("option-\(option)-missing") }
         XCTAssertTrue(label.exists, "The process has \(option)")
         return label
+    }
+
+    /// The combo box of a setting: the button of its row next to its label, not one of the canvas beside the sidebar.
+    @MainActor
+    func choice(of label: XCUIElement, _ app: XCUIApplication) -> XCUIElement? {
+        let row = label.frame
+        return app.buttons.allElementsBoundByIndex
+            .filter { abs($0.frame.midY - row.midY) < 14 && $0.frame.minX > row.maxX - 4 }
+            .min { $0.frame.minX < $1.frame.minX }
     }
 
     /// The Files app's location of the device: "On My iPhone" or "On My iPad".
@@ -1335,6 +1350,7 @@ class PlateScenarioCase: XCTestCase {
             return app.cells.matching(NSPredicate(format: "identifier BEGINSWITH %@ OR identifier BEGINSWITH %@", "\(stem),", "\(name),")).firstMatch
         }
         for (name, cell) in zip(names, cells) {
+            if !cell.waitForExistence(timeout: 5) { app.scrollPicker(to: cell) }
             expect(cell, 10, "\(onMyDeviceName) has \(name)")
         }
         // A picker of several documents selects each with a touch, and opens them with Open.
@@ -1496,7 +1512,7 @@ class PlateScenarioCase: XCTestCase {
 
     @MainActor
     func snapshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -1570,7 +1586,7 @@ struct PlateScreen {
 
     @MainActor
     static func capture(_ app: XCUIApplication) -> PlateScreen {
-        let image = XCUIScreen.main.screenshot().image
+        let image = XCUIScreen.main.drawnScreenshot().image
         let canvasElement = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH '3D view of the plate'")).firstMatch
         return PlateScreen(image, window: app.windows.firstMatch.frame, canvas: canvasElement.exists ? canvasElement.frame : app.windows.firstMatch.frame)
     }
@@ -1749,8 +1765,8 @@ struct PlateGcode {
         return PlateGcode(url: newest, lines: text.split(separator: "\n"))
     }
 
-    /// How many layers Orca's ";LAYER_CHANGE" comments count.
-    var layers: Int { lines.filter { $0.hasPrefix(";LAYER_CHANGE") }.count }
+    /// How many layers Orca's ";LAYER_CHANGE" comments count, or Bambu Lab's "; CHANGE_LAYER".
+    var layers: Int { lines.filter { $0.hasPrefix(";LAYER_CHANGE") || $0.hasPrefix("; CHANGE_LAYER") }.count }
 
     /// The bounds of the extruding moves from the layer `first` on (1 is the first layer), in millimetres.
     func extrusionBounds(fromLayer first: Int) -> CGRect {

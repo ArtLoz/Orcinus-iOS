@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s dùng các tệp nằm cạnh nó: %2$s. iOS chỉ cho ứng dụng đọc tệp bạn đã chọn. Hãy chọn thư mục chứa tệp đó để tải cả các tệp này.</string>
+</resources>

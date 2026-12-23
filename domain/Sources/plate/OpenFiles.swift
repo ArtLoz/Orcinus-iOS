@@ -95,6 +95,39 @@ public final class OpenFilesUseCase: Sendable {
     /// "Import Zip Archive": load_files() of the archive the user picked.
     public func importZip(_ reference: ExternalDocumentReference) { open([reference]) }
 
+    /// Plater::add_model() of the documents the user picked. The desktop app's
+    /// file dialog offers no ZIP archive there (FT_MODEL), but the phone's
+    /// document picker cannot leave them out: an archive picked is previewed
+    /// as "Import Zip Archive" previews it, and the other files load as
+    /// add_model() loads them.
+    public func addModels(_ references: [ExternalDocumentReference]) {
+        if references.isEmpty { return }
+        applicationScope.launch { [self] in
+            var named: [(ExternalDocumentReference, String)] = []
+            for reference in references { named.append((reference, await name(reference))) }
+            let zips = named.filter { $0.1.lowercased().hasSuffix(Self.zip) }
+            let files = named.filter { !$0.1.lowercased().hasSuffix(Self.zip) }
+            if zips.isEmpty {
+                addModelToPlate(references)
+                return
+            }
+            // MainFrame::can_add_models(): no model joins a G-code file or an exported file the preview shows.
+            if repository.state.value.previewOnly != nil {
+                notice(AddModelToPlateUseCase.cannotAddModels)
+                return
+            }
+            // Waiting for the plate throws once the task is cancelled, as Kotlin's first() does, which ends the batch.
+            try? await opening.withLock {
+                for (zip, zipName) in zips { try await previewArchive(zip, zipName) }
+                if !files.isEmpty {
+                    try await awaitIdle()
+                    addModelToPlate(files.map { $0.0 })
+                    try await awaitIdle()
+                }
+            }
+        }
+    }
+
     /// PlaterDropTarget::OnDropFiles(): files dropped on the 3D view are one
     /// SVG alone, which emboss_svg() places where it was dropped rather than
     /// load_files() loading it.
@@ -166,7 +199,7 @@ public final class OpenFilesUseCase: Sendable {
     // The patterns are computed rather than stored as in Kotlin: Regex is not Sendable.
 
     /// pattern_drop and pattern_gcode_drop of Plater::load_files().
-    private static var modelFiles: Regex<(Substring, Substring)> { #/.*[.](stp|step|stl|oltp|obj|amf|3mf|svg|zip|drc)/#.ignoresCase() }
+    private static var modelFiles: Regex<(Substring, Substring)> { #/.*[.](stp|step|stl|oltp|obj|amf|3mf|svg|zip|drc|glb|gltf|fbx)/#.ignoresCase() }
     private static var gcodeFiles: Regex<(Substring, Substring)> { #/.*[.](gcode|g)/#.ignoresCase() }
 
     /// FileArchiveDialog's pattern_drop.
@@ -178,6 +211,6 @@ public final class OpenFilesUseCase: Sendable {
     private static let gcodeLoadingId = "gcode_loading"
     private static let archiveErrorId = "archive_error"
     private static let gcodeLoading = OrcaText(msgid: "G-code loading")
-    private static let onlyOneGcode = OrcaText(msgid: "Only one G-code file can be opened at the same time.")
-    private static let gcodeWithModels = OrcaText(msgid: "G-code files cannot be loaded with models together!")
+    private static let onlyOneGcode = OrcaText(msgid: "Only one G-code file can be opened at a time.")
+    private static let gcodeWithModels = OrcaText(msgid: "G-code files and models cannot be loaded together!")
 }

@@ -101,43 +101,54 @@ struct TemperatureCalibrationSheet: ViewModifier {
     let isPresented: Bool
     let onDismiss: () -> Void
     let onStart: (CalibrationParams) -> Void
+    let belt: Bool
 
-    init(isPresented: Bool, onDismiss: @escaping () -> Void, onStart: @escaping (CalibrationParams) -> Void) {
+    init(isPresented: Bool, onDismiss: @escaping () -> Void, onStart: @escaping (CalibrationParams) -> Void, belt: Bool = false) {
         self.isPresented = isPresented
         self.onDismiss = onDismiss
         self.onStart = onStart
+        self.belt = belt
     }
 
     func body(content: Content) -> some View {
         content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) {
-            TemperatureCalibrationContent(onStart: onStart)
+            TemperatureCalibrationContent(onStart: onStart, belt: belt)
         }
     }
 }
 
 extension View {
     /// TemperatureCalibrationSheet while `isPresented`.
-    func temperatureCalibrationSheet(isPresented: Bool, onDismiss: @escaping () -> Void, onStart: @escaping (CalibrationParams) -> Void) -> some View {
-        modifier(TemperatureCalibrationSheet(isPresented: isPresented, onDismiss: onDismiss, onStart: onStart))
+    func temperatureCalibrationSheet(
+        isPresented: Bool,
+        onDismiss: @escaping () -> Void,
+        onStart: @escaping (CalibrationParams) -> Void,
+        belt: Bool = false
+    ) -> some View {
+        modifier(TemperatureCalibrationSheet(isPresented: isPresented, onDismiss: onDismiss, onStart: onStart, belt: belt))
     }
 }
 
 private struct TemperatureCalibrationContent: View {
     let onStart: (CalibrationParams) -> Void
+    let belt: Bool
     @State private var type: Int
     @State private var start: String
     @State private var end: String
+    @State private var model: Int
     @State private var message: String?
     @Environment(\.orcaCatalog) private var catalog
     @Environment(\.orcaTheme) private var theme
     @Environment(\.openURL) private var openURL
 
-    init(onStart: @escaping (CalibrationParams) -> Void) {
+    init(onStart: @escaping (CalibrationParams) -> Void, belt: Bool) {
         self.onStart = onStart
+        self.belt = belt
         let kept = CalibrationDialogs.temperature
         _type = State(initialValue: kept.type)
         _start = State(initialValue: kept.start)
         _end = State(initialValue: kept.end)
+        _model = State(initialValue: kept.model)
     }
 
     /// validate_text() of a field that loses focus.
@@ -160,7 +171,8 @@ private struct TemperatureCalibrationContent: View {
         let first = start.toLongOrNull().flatMap { $0 >= 0 ? $0 : nil }
         let last = end.toLongOrNull().flatMap { $0 >= 0 ? $0 : nil }
         if let first, let last, !(first > 500 || last < 155 || last > first - 5) {
-            onStart(CalibrationParams(mode: .tempTower, start: Double(first), end: Double(last)))
+            // test_model: the picker's choice, the Standard model where it is hidden.
+            onStart(CalibrationParams(mode: .tempTower, start: Double(first), end: Double(last), testModel: belt ? model : 0))
         } else {
             message = catalog.translate("Please input valid values:\nStart temp: <= 500\nEnd temp: >= 155\nStart temp >= End temp + 5")
         }
@@ -186,6 +198,17 @@ private struct TemperatureCalibrationContent: View {
                         end = String(filamentTypes[index].end)
                     }
                 )
+                // m_model_box: the belt temperature tower's model, shown on belt printers alone.
+                if belt {
+                    Text(catalog.translate("Test model"))
+                        .foregroundStyle(colors.textLabel)
+                        .font(theme.typography.body14)
+                    OrcaChoiceChips(
+                        [catalog.translate("Standard", context: "Test model"), catalog.translate("Overhang", context: "Test model")],
+                        selected: model,
+                        onSelect: { model = $0 }
+                    )
+                }
                 Text(catalog.translate("Settings"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
@@ -205,7 +228,7 @@ private struct TemperatureCalibrationContent: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
-        .onDisappear { CalibrationDialogs.temperature = TemperatureFigures(type: type, start: start, end: end) }
+        .onDisappear { CalibrationDialogs.temperature = TemperatureFigures(type: type, start: start, end: end, model: model) }
     }
 }
 
@@ -449,7 +472,7 @@ private func firmwareNote(_ printer: CalibrationPrinter, _ fallback: String, _ c
     let note = switch printer.gcodeFlavor {
     case flavorMarlin, flavorMarlinLegacy: "Marlin version => 2.1.2\nFixed-Time motion not yet implemented."
     case flavorKlipper: "Klipper version => 0.9.0"
-    case flavorReprap: "RepRap firmware version => 3.4.0\nCheck your firmware documentation for supported shaper types."
+    case flavorReprap: "RepRapFirmware version => 3.4.0\nCheck your firmware documentation for supported shaper types."
     default: fallback
     }
     return catalog.translate(note)
@@ -534,7 +557,6 @@ private struct InputShapingFrequencyContent: View {
     var body: some View {
         let reprap = printer.gcodeFlavor == flavorReprap
         let hz = catalog.translate("Hz")
-        let startEnd = catalog.translate("Start / End")
         TestSheet(title: catalog.translate("Input shaping Frequency test"), guide: inputShapingGuide, onOk: ok) {
             Choices(catalog.translate("Test model"), shapingModels.map { catalog.translate($0) }, model) { model = $0 }
             Choices(catalog.translate("Input shaper type"), printer.shaperTypes, type) { type = $0 }
@@ -543,10 +565,10 @@ private struct InputShapingFrequencyContent: View {
             if reprap {
                 RangeFields(catalog.translate("Frequency (Start / End): "), startX, endX, hz, { startX = $0 }, { endX = $0 })
                 // The fields' tooltip.
-                Note(catalog.translate("RepRap firmware uses the same frequency range for both axes."))
+                Note(catalog.translate("RepRapFirmware uses the same frequency range for both axes."))
             } else {
-                RangeFields("X \(startEnd): ", startX, endX, hz, { startX = $0 }, { endX = $0 })
-                RangeFields("Y \(startEnd): ", startY, endY, hz, { startY = $0 }, { endY = $0 })
+                RangeFields(catalog.translate("X Start / End: "), startX, endX, hz, { startX = $0 }, { endX = $0 })
+                RangeFields(catalog.translate("Y Start / End: "), startY, endY, hz, { startY = $0 }, { endY = $0 })
             }
             NumberField(catalog.translate("Damp: "), damping, nil) { damping = $0 }
             Note(catalog.translate("Recommended: Set Damp to 0.\nThis will use the printer's default or saved value."))
@@ -637,11 +659,11 @@ private struct InputShapingDampingContent: View {
             if reprap {
                 NumberField(catalog.translate("Frequency: "), frequencyX, hz) { frequencyX = $0 }
                 // The field's tooltip.
-                Note(catalog.translate("RepRap firmware uses the same frequency for both axes."))
+                Note(catalog.translate("RepRapFirmware uses the same frequency for both axes."))
             } else {
-                RangeFields(catalog.translate("Frequency") + " X / Y: ", frequencyX, frequencyY, hz, { frequencyX = $0 }, { frequencyY = $0 })
+                RangeFields(catalog.translate("Frequency X / Y: "), frequencyX, frequencyY, hz, { frequencyX = $0 }, { frequencyY = $0 })
             }
-            RangeFields(catalog.translate("Damp") + " " + catalog.translate("Start / End") + ": ", dampingStart, dampingEnd, nil, { dampingStart = $0 }, { dampingEnd = $0 })
+            RangeFields(catalog.translate("Damp (Start / End): "), dampingStart, dampingEnd, nil, { dampingStart = $0 }, { dampingEnd = $0 })
             Note(catalog.translate("Note: Use previously calculated frequencies."))
         }
         .modifier(CalibrationMessage(text: message) { message = nil })
@@ -1091,11 +1113,13 @@ struct TemperatureFigures: Hashable, Sendable {
     var type: Int
     var start: String
     var end: String
+    var model: Int
 
-    init(type: Int = 0, start: String = "230", end: String = "190") {
+    init(type: Int = 0, start: String = "230", end: String = "190", model: Int = 0) {
         self.type = type
         self.start = start
         self.end = end
+        self.model = model
     }
 }
 
@@ -1157,7 +1181,8 @@ private let paPattern = 2
 /// and its step, whether the lines print their numbers, and for the pattern
 /// its accelerations and speeds. OK wants a start of 0 or more, a step of at
 /// least 0.001 and an end past the start by a step, and accelerations above
-/// the speeds.
+/// the speeds. A [belt] printer (is_belt_printer_selected()) keeps to the PA
+/// Tower: PA Line and PA Pattern are not validated on belts yet.
 ///
 /// iOS: shown while `isPresented`.
 struct PressureAdvanceSheet: ViewModifier {
@@ -1166,24 +1191,27 @@ struct PressureAdvanceSheet: ViewModifier {
     let onChoice: (PressureAdvanceChoice) -> Void
     let onDismiss: () -> Void
     let onStart: (CalibrationParams) -> Void
+    let belt: Bool
 
     init(
         isPresented: Bool,
         choice: PressureAdvanceChoice,
         onChoice: @escaping (PressureAdvanceChoice) -> Void,
         onDismiss: @escaping () -> Void,
-        onStart: @escaping (CalibrationParams) -> Void
+        onStart: @escaping (CalibrationParams) -> Void,
+        belt: Bool = false
     ) {
         self.isPresented = isPresented
         self.choice = choice
         self.onChoice = onChoice
         self.onDismiss = onDismiss
         self.onStart = onStart
+        self.belt = belt
     }
 
     func body(content: Content) -> some View {
         content.orcaSheet(isPresented: isPresented, onDismissRequest: onDismiss, dialogWidth: calibrationDialogWidth, skipPartiallyExpanded: true) {
-            PressureAdvanceContent(choice: choice, onChoice: onChoice, onStart: onStart)
+            PressureAdvanceContent(choice: choice, onChoice: onChoice, onStart: onStart, belt: belt)
         }
     }
 }
@@ -1195,9 +1223,10 @@ extension View {
         choice: PressureAdvanceChoice,
         onChoice: @escaping (PressureAdvanceChoice) -> Void,
         onDismiss: @escaping () -> Void,
-        onStart: @escaping (CalibrationParams) -> Void
+        onStart: @escaping (CalibrationParams) -> Void,
+        belt: Bool = false
     ) -> some View {
-        modifier(PressureAdvanceSheet(isPresented: isPresented, choice: choice, onChoice: onChoice, onDismiss: onDismiss, onStart: onStart))
+        modifier(PressureAdvanceSheet(isPresented: isPresented, choice: choice, onChoice: onChoice, onDismiss: onDismiss, onStart: onStart, belt: belt))
     }
 }
 
@@ -1205,6 +1234,7 @@ private struct PressureAdvanceContent: View {
     let choice: PressureAdvanceChoice
     let onChoice: (PressureAdvanceChoice) -> Void
     let onStart: (CalibrationParams) -> Void
+    let belt: Bool
     @State private var start = "0"
     @State private var end: String
     @State private var step: String
@@ -1217,10 +1247,11 @@ private struct PressureAdvanceContent: View {
     @Environment(\.orcaTheme) private var theme
     @Environment(\.openURL) private var openURL
 
-    init(choice: PressureAdvanceChoice, onChoice: @escaping (PressureAdvanceChoice) -> Void, onStart: @escaping (CalibrationParams) -> Void) {
+    init(choice: PressureAdvanceChoice, onChoice: @escaping (PressureAdvanceChoice) -> Void, onStart: @escaping (CalibrationParams) -> Void, belt: Bool) {
         self.choice = choice
         self.onChoice = onChoice
         self.onStart = onStart
+        self.belt = belt
         _end = State(initialValue: Self.endOf(choice))
         _step = State(initialValue: Self.stepOf(choice))
         _printNumbers = State(initialValue: choice.method != paTower)
@@ -1257,6 +1288,11 @@ private struct PressureAdvanceContent: View {
         // ParseStringValues(): the numbers of the comma-separated list above zero.
         let accels = Compose.positives(accelerations)
         let speedList = Compose.positives(speeds)
+        // on_start()'s backstop in case the selection slipped past the guards.
+        if belt, choice.method != paTower {
+            message = catalog.translate("PA Line and PA Pattern tests are not enabled yet on belt printers.\nPlease use the PA Tower method instead.")
+            return
+        }
         guard let first, let last, let by, !(first < 0 || by < 10 * calibEpsilon || last < first + by) else {
             message = catalog.translate("Please input valid values:\nStart PA: >= 0.0\nEnd PA: > Start PA\nPA step: >= 0.001")
             return
@@ -1311,10 +1347,13 @@ private struct PressureAdvanceContent: View {
                     selected: choice.method,
                     onSelect: { index in
                         var next = choice
-                        next.method = index
+                        // on_method_changed(): only the PA Tower method is enabled on belt printers so far.
+                        next.method = belt ? paTower : index
                         choose(next)
                     }
                 )
+                // SetRadioTooltip() of PA Line and PA Pattern, as a note under the methods.
+                if belt { Note(catalog.translate("Not enabled yet on belt printers — use the PA Tower method instead.")) }
                 Text(catalog.translate("Settings"))
                     .foregroundStyle(colors.textLabel)
                     .font(theme.typography.body14)
@@ -1354,6 +1393,14 @@ private struct PressureAdvanceContent: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .dialogAlert("", value: message, actions: { _ in Button(catalog.translate("OK")) { message = nil } }, message: { Text($0) })
+        // on_show(): a belt printer starts from the PA Tower, whatever the dialog was left at.
+        .onChange(of: belt, initial: true) {
+            if belt, choice.method != paTower {
+                var next = choice
+                next.method = paTower
+                choose(next)
+            }
+        }
         .onDisappear {
             CalibrationDialogs.accelerations = accelerations
             CalibrationDialogs.speeds = speeds

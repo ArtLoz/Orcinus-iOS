@@ -43,7 +43,7 @@ public final class ThumbnailRenderer: Sendable {
         picture: PlatePicture,
         fileFor: @escaping @Sendable (ThumbnailSize) -> ScenePath,
         /// The volumes the 3D view draws are the ones the thumbnails are drawn
-        /// with: with smooth normals in the realistic view with "Smooth normals"
+        /// with: with smooth normals with "Smooth normals"
         /// (GLModel::init_from(its)).
         smoothNormals: Bool = false
     ) async throws -> [ThumbnailImage] {

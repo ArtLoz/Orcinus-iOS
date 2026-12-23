@@ -9,6 +9,8 @@ extension OrcaIcon {
         "canvas_zoom",
         "check_half",
         "checked",
+        "canvas_section",
+        "canvas_section_active",
         "check_half_disabled",
         "check_off",
         "check_off_disabled",
@@ -36,12 +38,14 @@ extension OrcaIcon {
         "menu_edit_preset",
         "add_filament",
         "delete_filament",
+        "delete_all_filaments",
         "menu_filament",
         "sidebutton_dropdown",
         "calib_sf",
         "param_archimedeanchords",
         "param_monotonic",
         "compare",
+        "extruder_sync",
         "equal",
         "not_equal",
         "question",
@@ -79,6 +83,16 @@ extension OrcaIcon {
         "menu_obj_svg",
         "revert_btn",
         "copy_menu",
+        "texture_displacement_add",
+        "texture_displacement_add_negative",
+        "texture_displacement_brush",
+        "texture_displacement_face",
+        "texture_displacement_connected_area",
+        "texture_displacement_erase_all",
+        "texture_displacement_select_all",
+        "texture_displacement_move_up",
+        "texture_displacement_move_down",
+        "texture_displacement_real_preview",
         "assemble_return",
         "im_code",
         "im_fold",
@@ -160,6 +174,10 @@ extension OrcaIcon {
         "plate_move_front",
         "plate_name_edit",
         "plate_settings_changed",
+        "plate_imex_normal_mode",
+        "plate_imex_copy_mode",
+        "plate_imex_mirror_mode",
+        "plate_imex_custom_mode",
         "plate_settings",
         "printer",
         "process",
@@ -194,6 +212,7 @@ extension OrcaIcon {
         "toolbar_seam",
         "toolbar_support",
         "toolbar_text",
+        "toolbar_texture_displacement",
         "toolbar_variable_layer_height",
         "undo",
         "topbar_undo",
@@ -229,8 +248,34 @@ extension OrcaIcon {
         "menu_add_modifier",
         "menu_support_blocker",
         "menu_support_enforcer",
+        "menu_precise_seam_center",
+        "menu_precise_seam_left",
+        "menu_precise_seam_right",
+        "menu_precise_seam_enforced",
+        "menu_precise_seam_blocked",
+        "menu_precise_seam_neutral",
         "pellets",
         "tips_arrow",
+        "ams_4_tray",
+        "ams_1_tray",
+        "media_play",
+        "menu_open",
+        "menu_save",
+        "param_temperature",
+        "param_volumetric_speed",
+        "param_flow_ratio_and_pressure_advance",
+        "param_resonance_avoidance",
+        "menu_obj_cube",
+        "menu_obj_cylinder",
+        "menu_obj_sphere",
+        "menu_obj_cone",
+        "menu_obj_disc",
+        "menu_obj_torus",
+        "menu_copy",
+        "go_next_plate",
+        "info",
+        "link_wiki_img",
+        "action_default",
     ]
 }
 
@@ -243,6 +288,8 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case canvasZoom = "canvas_zoom"
     case checkHalf = "check_half"
     case checked = "checked"
+    case canvasSection = "canvas_section"
+    case canvasSectionActive = "canvas_section_active"
     case checkHalfDisabled = "check_half_disabled"
     case checkOff = "check_off"
     case checkOffDisabled = "check_off_disabled"
@@ -270,12 +317,14 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case menuEditPreset = "menu_edit_preset"
     case addFilament = "add_filament"
     case deleteFilament = "delete_filament"
+    case deleteAllFilaments = "delete_all_filaments"
     case menuFilament = "menu_filament"
     case sidebuttonDropdown = "sidebutton_dropdown"
     case calibSf = "calib_sf"
     case paramArchimedeanchords = "param_archimedeanchords"
     case paramMonotonic = "param_monotonic"
     case compare = "compare"
+    case extruderSync = "extruder_sync"
     case equal = "equal"
     case notEqual = "not_equal"
     case question = "question"
@@ -313,6 +362,16 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case menuObjSvg = "menu_obj_svg"
     case revertBtn = "revert_btn"
     case copyMenu = "copy_menu"
+    case textureDisplacementAdd = "texture_displacement_add"
+    case textureDisplacementAddNegative = "texture_displacement_add_negative"
+    case textureDisplacementBrush = "texture_displacement_brush"
+    case textureDisplacementFace = "texture_displacement_face"
+    case textureDisplacementConnectedArea = "texture_displacement_connected_area"
+    case textureDisplacementEraseAll = "texture_displacement_erase_all"
+    case textureDisplacementSelectAll = "texture_displacement_select_all"
+    case textureDisplacementMoveUp = "texture_displacement_move_up"
+    case textureDisplacementMoveDown = "texture_displacement_move_down"
+    case textureDisplacementRealPreview = "texture_displacement_real_preview"
     case assembleReturn = "assemble_return"
     case imCode = "im_code"
     case imFold = "im_fold"
@@ -394,6 +453,10 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case plateMoveFront = "plate_move_front"
     case plateNameEdit = "plate_name_edit"
     case plateSettingsChanged = "plate_settings_changed"
+    case plateImexNormalMode = "plate_imex_normal_mode"
+    case plateImexCopyMode = "plate_imex_copy_mode"
+    case plateImexMirrorMode = "plate_imex_mirror_mode"
+    case plateImexCustomMode = "plate_imex_custom_mode"
     case plateSettings = "plate_settings"
     case printer = "printer"
     case process = "process"
@@ -428,6 +491,7 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case toolbarSeam = "toolbar_seam"
     case toolbarSupport = "toolbar_support"
     case toolbarText = "toolbar_text"
+    case toolbarTextureDisplacement = "toolbar_texture_displacement"
     case toolbarVariableLayerHeight = "toolbar_variable_layer_height"
     case undo = "undo"
     case topbarUndo = "topbar_undo"
@@ -463,8 +527,34 @@ public enum OrcaIconName: String, CaseIterable, Sendable {
     case menuAddModifier = "menu_add_modifier"
     case menuSupportBlocker = "menu_support_blocker"
     case menuSupportEnforcer = "menu_support_enforcer"
+    case menuPreciseSeamCenter = "menu_precise_seam_center"
+    case menuPreciseSeamLeft = "menu_precise_seam_left"
+    case menuPreciseSeamRight = "menu_precise_seam_right"
+    case menuPreciseSeamEnforced = "menu_precise_seam_enforced"
+    case menuPreciseSeamBlocked = "menu_precise_seam_blocked"
+    case menuPreciseSeamNeutral = "menu_precise_seam_neutral"
     case pellets = "pellets"
     case tipsArrow = "tips_arrow"
+    case ams4Tray = "ams_4_tray"
+    case ams1Tray = "ams_1_tray"
+    case mediaPlay = "media_play"
+    case menuOpen = "menu_open"
+    case menuSave = "menu_save"
+    case paramTemperature = "param_temperature"
+    case paramVolumetricSpeed = "param_volumetric_speed"
+    case paramFlowRatioAndPressureAdvance = "param_flow_ratio_and_pressure_advance"
+    case paramResonanceAvoidance = "param_resonance_avoidance"
+    case menuObjCube = "menu_obj_cube"
+    case menuObjCylinder = "menu_obj_cylinder"
+    case menuObjSphere = "menu_obj_sphere"
+    case menuObjCone = "menu_obj_cone"
+    case menuObjDisc = "menu_obj_disc"
+    case menuObjTorus = "menu_obj_torus"
+    case menuCopy = "menu_copy"
+    case goNextPlate = "go_next_plate"
+    case info = "info"
+    case linkWikiImg = "link_wiki_img"
+    case actionDefault = "action_default"
 }
 
 /// A picture of OrcaSlicer the app shows at its size, as the Android version's

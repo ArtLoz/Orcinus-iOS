@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s 使用了它旁邊的檔案：%2$s。iOS 只向應用程式提供了所選的檔案。請選擇它所在的資料夾，以便一併載入這些檔案。</string>
+</resources>

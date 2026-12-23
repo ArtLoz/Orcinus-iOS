@@ -174,14 +174,14 @@ public struct SelectionMenuItems: OrcaMenuComponent {
 
     @OrcaMenuBuilder public var elements: [OrcaMenuElement] {
         ClipboardItems(enabled: state.enabled, canPaste: state.canPaste, cut: actions.cut, copy: actions.copy, paste: actions.paste, catalog: catalog)
-        if let onClone { OrcaMenuItem(catalog.translate("Clone selected"), onClick: onClone, enabled: state.enabled) }
+        if let onClone { OrcaMenuItem(catalog.translate("Clone Selected"), onClick: onClone, enabled: state.enabled) }
         OrcaMenuSeparator()
         // append_menu_item_merge_to_multipart_object() only while it can merge.
         if state.canAssemble { OrcaMenuItem(catalog.translate("Assemble"), onClick: { actions.edit(.assemble) }, enabled: state.enabled) }
         OrcaMenuItem(catalog.translate("Center"), onClick: actions.center, enabled: state.canCenter)
         OrcaMenuItem(catalog.translate("Drop"), onClick: actions.drop, enabled: state.canDrop)
         // append_menu_item_fix_through_cgal(): FIX_THROUGH_CGAL_ALWAYS.
-        OrcaMenuItem(catalog.translate("Fix model"), onClick: { actions.edit(.fix) }, enabled: state.enabled)
+        OrcaMenuItem(catalog.translate("Fix Model"), onClick: { actions.edit(.fix) }, enabled: state.enabled)
         OrcaMenuItem(CoreUIStrings.objectMenuDelete, onClick: actions.delete, enabled: state.enabled)
         OrcaMenuSeparator()
         OrcaMenuCheckItem(

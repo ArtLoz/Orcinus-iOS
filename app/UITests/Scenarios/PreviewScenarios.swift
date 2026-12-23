@@ -111,7 +111,8 @@ final class PreviewScenarios: M7ScenarioCase {
         steps.shot("127-2-properties")
         let profile = steps.app.buttons.matching(NSPredicate(format: "label == 'Show'")).allElementsBoundByIndex.last
         if let profile, profile.isEnabled {
-            profile.tap()
+            // By its place: the window stands over the canvas's buttons, and the touch must be the window's.
+            steps.touch(profile)
             XCTAssertTrue(steps.app.staticTexts["Position (mm)"].waitForExistence(timeout: 5), "The profile's table")
             XCTAssertTrue(steps.app.staticTexts["Speed (mm/s)"].exists)
             steps.shot("127-3-actual-speed-profile")

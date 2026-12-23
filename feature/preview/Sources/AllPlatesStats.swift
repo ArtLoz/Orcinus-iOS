@@ -211,7 +211,7 @@ internal struct AllPlatesStatsPanel: View {
                 row
                 ScrollView(.horizontal, showsIndicators: false) { row }
             }
-            Text(catalog.translate("Total Estimation"))
+            Text(catalog.translate("Total estimation"))
                 .foregroundStyle(colors.onCanvasPanel)
                 // Body14 in bold is Head14.
                 .font(theme.typography.head14)

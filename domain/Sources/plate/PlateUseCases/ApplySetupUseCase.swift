@@ -39,17 +39,17 @@ public final class ApplySetupUseCase: Sendable {
     private let platePresets: PlatePresets
     private let repository: any PlateRepository
     private let applicationScope: AppScope
-    /// check_and_keep_current_preset_changes() of the wizard: true to keep the
-    /// presets' unsaved changes, false when they were saved, discarded or none,
-    /// null for Cancel.
-    private let keepPresetChanges: @Sendable () async -> Bool?
+    /// check_and_keep_current_preset_changes() of the wizard: whether the
+    /// presets keep their unsaved changes, but for the unticked ones; null for
+    /// Cancel.
+    private let keepPresetChanges: @Sendable () async -> KeptPresetChanges?
 
     public init(
         presetManager: any PresetManager,
         platePresets: PlatePresets,
         repository: any PlateRepository,
         applicationScope: AppScope,
-        keepPresetChanges: @escaping @Sendable () async -> Bool? = { false }
+        keepPresetChanges: @escaping @Sendable () async -> KeptPresetChanges? = { KeptPresetChanges.none }
     ) {
         self.presetManager = presetManager
         self.platePresets = platePresets
@@ -64,14 +64,14 @@ public final class ApplySetupUseCase: Sendable {
     public func callAsFunction(_ models: [String], _ filaments: [String]) async -> PresetsOutcome? {
         // GuideFrame::apply_config(): the wizard that changes the installed
         // printers or filaments asks about the presets' unsaved changes first.
-        let keep: Bool
+        var kept = KeptPresetChanges.none
         if await presetManager.setupChangesInstallation(models: models, filaments: filaments) {
-            guard let kept = await keepPresetChanges() else { return nil }
-            keep = kept
-        } else {
-            keep = false
+            guard let answered = await keepPresetChanges() else { return nil }
+            kept = answered
         }
-        return await change { await self.presetManager.applySetup(models: models, filaments: filaments, keepChanges: keep) }
+        return await change { [kept] in
+            await self.presetManager.applySetup(models: models, filaments: filaments, keepChanges: kept.keep, unticked: kept.unticked)
+        }
     }
 
     /// OrcaSlicer's default printer and filament, when no printer is installed.

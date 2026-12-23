@@ -18,11 +18,11 @@ func nativeStepMesh(_ options: StepMeshOptions?) -> NativeStepMeshChoice {
     return native
 }
 
-/// ObjColorDialog's answer as the bridge passes it: not chosen and no
-/// filaments for none.
-func nativeObjColor(_ choice: ObjColorChoice?) -> NativeObjColorChoice {
-    var native = NativeObjColorChoice()
-    native.chosen = choice != nil
+/// TextureImportDialog's answer as the bridge passes it (TextureImportAnswer in
+/// orca_engine_adapter.hpp): none for a file not answered.
+func nativeTextureChoice(_ choice: TextureImportChoice?) -> NativeTextureImportChoice {
+    var native = NativeTextureImportChoice()
+    native.answer = choice.flatMap { NativeTextureImportAnswer(rawValue: Int64($0.answer.ordinal + 1)) } ?? NativeTextureImportAnswer.none
     native.clusterFilaments = (choice?.clusterFilaments ?? []).map { Int32($0) }
     return native
 }
@@ -133,6 +133,30 @@ extension NativeModelInspection {
     }
 }
 
+private extension NativeTextureImportQuestion {
+    /// TextureImportQuestion in orca_engine_adapter.hpp.
+    func toQuestion() -> TextureImportQuestion {
+        TextureImportQuestion(
+            filaments: filaments.map { entry in
+                TextureFilamentEntry(
+                    kind: TextureFilamentKind.allCases.getOrNull(Int(entry.kind.rawValue)) ?? .existingPhysical,
+                    projectIndex: Int(entry.projectIndex),
+                    color: entry.color,
+                    name: entry.name,
+                    type: entry.type,
+                    presetName: entry.presetName,
+                    mixedComponents: entry.mixedComponents.map { Int($0) },
+                    mixedRatios: entry.mixedRatios.map { Int($0) }
+                )
+            },
+            defaultPreset: defaultPreset,
+            originalMesh: originalMesh.isEmpty ? nil : ScenePath(originalMesh),
+            originalColors: originalColors.isEmpty ? nil : ScenePath(originalColors),
+            originalTexture: originalTexture.isEmpty ? nil : ScenePath(originalTexture)
+        )
+    }
+}
+
 extension NativeImportedModels {
     /// ImportedModels in orca_engine_adapter.hpp.
     func toOutcome() -> ModelLoadOutcome {
@@ -157,17 +181,8 @@ extension NativeImportedModels {
                 file: Int(stepFile)
             ))
         }
-        if objColors {
-            return .objColors(.init(
-                question: ObjColorQuestion(
-                    lostMaterialName: objColor.lostMaterialName,
-                    someFaceNoColor: objColor.someFaceNoColor,
-                    clusterColors: objColor.clusterColors,
-                    recommended: Int(objColor.recommended)
-                ),
-                notices: shown,
-                file: Int(objColorFile)
-            ))
+        if texture {
+            return .texture(.init(question: textureQuestion.toQuestion(), notices: shown, file: Int(textureFile)))
         }
         let projectPlates = plates.map { $0.toProjectPlate() }
         return .success(.init(
@@ -186,7 +201,9 @@ extension NativeImportedModels {
             calibration: calibration.mode == .none ? nil : calibration.toParams(),
             plateCount: Int(plateCount),
             splitToObjects: splitToObjects,
-            failed: failed
+            failed: failed,
+            layerGcodes: layerGcodes.map { $0.toLayerGcode() },
+            mixedFilaments: mixedFilaments.map { $0.toMix() }
         ))
     }
 }

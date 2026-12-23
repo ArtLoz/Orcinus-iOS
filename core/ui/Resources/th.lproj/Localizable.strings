@@ -81,3 +81,6 @@
 "plate_locked" = "ฐานพิมพ์ถูกล็อค";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "ย่อ";
+"obj_folder_title" = "ไฟล์วัสดุและเท็กซ์เจอร์";
+"obj_folder_message" = "%1$@ ใช้ไฟล์ที่อยู่ข้างกัน: %2$@ iOS ให้แอปอ่านได้เฉพาะไฟล์ที่เลือกเท่านั้น เลือกโฟลเดอร์ที่ไฟล์นั้นอยู่เพื่อโหลดไฟล์เหล่านี้ด้วย";
+"obj_folder_choose" = "เลือกโฟลเดอร์";

@@ -113,9 +113,9 @@ final class ToolScenarios: ToolScenarioCase {
         XCTAssertEqual(shadeAfter, shadeBefore, accuracy: 15, "The bar is drawn as before the wizard")
     }
 
-    /// Row 106. The Move window's "World coordinates" / "Object coordinates"
+    /// Row 106. The Move window's "World" / "Object"
     /// (do_render_move_window()): a copy turned a quarter about Z, moved 10 mm
-    /// along its own X in object coordinates ("Translate(Relative)", fields at
+    /// along its own X in object coordinates ("Relative", fields at
     /// 0), moves along world Y; world coordinates show the position again, and
     /// a copy newly selected starts in world coordinates.
     @MainActor
@@ -136,12 +136,12 @@ final class ToolScenarios: ToolScenarioCase {
         tapToolbarButton("Move")
         let caption = app.staticTexts["Position"].firstMatch
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "The Move window shows the position")
-        XCTAssertTrue(app.buttons["World coordinates"].firstMatch.exists, "A copy starts in world coordinates")
+        XCTAssertTrue(app.buttons["World"].firstMatch.exists, "A copy starts in world coordinates")
         let start = fieldValues(caption)
         snapshot("106-1-world")
 
-        chooseCoordinates("World coordinates", "Object coordinates")
-        let translate = app.staticTexts["Translate(Relative)"].firstMatch
+        chooseCoordinates("World", "Object")
+        let translate = app.staticTexts["Relative"].firstMatch
         XCTAssertTrue(translate.waitForExistence(timeout: 5), "Object coordinates translate by what is typed")
         XCTAssertEqual(fieldValues(translate), [0, 0, 0], "The fields start at 0")
         settle()
@@ -151,7 +151,7 @@ final class ToolScenarios: ToolScenarioCase {
         snapshot("106-3-moved-along-its-x")
         XCTAssertEqual(fieldValues(translate), [0, 0, 0], "The fields stay at 0")
 
-        chooseCoordinates("Object coordinates", "World coordinates")
+        chooseCoordinates("Object", "World")
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
         let moved = fieldValues(caption)
         attachText("106-positions", "\(start) → \(moved)")
@@ -160,14 +160,14 @@ final class ToolScenarios: ToolScenarioCase {
         XCTAssertEqual(moved[2], start[2], accuracy: 0.02)
 
         // Another copy selected starts in world coordinates (change_cs_by_selection()).
-        chooseCoordinates("World coordinates", "Object coordinates")
+        chooseCoordinates("World", "Object")
         XCTAssertTrue(translate.waitForExistence(timeout: 5))
         tapButton("Done")
         tapToolbarButton("Add instance")
         settle(2)
         tapToolbarButton("Move")
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "The new copy shows its position")
-        XCTAssertTrue(app.buttons["World coordinates"].firstMatch.exists, "The new copy starts in world coordinates")
+        XCTAssertTrue(app.buttons["World"].firstMatch.exists, "The new copy starts in world coordinates")
         snapshot("106-4-new-copy-world")
         tapButton("Done")
     }
@@ -185,7 +185,7 @@ final class ToolScenarios: ToolScenarioCase {
         tapToolbarButton("Move")
         let caption = app.staticTexts["Position"].firstMatch
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "The Move window shows the part's position")
-        XCTAssertTrue(app.buttons["Object coordinates"].firstMatch.exists, "A part starts in object coordinates")
+        XCTAssertTrue(app.buttons["Object"].firstMatch.exists, "A part starts in object coordinates")
         let start = fieldValues(caption)
         snapshot("107-1-part-move")
         typeReplacing(positionFields(caption)[0], String(format: "%.2f\n", start[0] + 15))
@@ -207,7 +207,7 @@ final class ToolScenarios: ToolScenarioCase {
         snapshot("107-3-part-dragged")
 
         // World coordinates: where the part is on the plate.
-        chooseCoordinates("Object coordinates", "World coordinates")
+        chooseCoordinates("Object", "World")
         XCTAssertTrue(caption.waitForExistence(timeout: 5))
         snapshot("107-4-part-world")
         tapButton("Done")
@@ -259,7 +259,7 @@ final class ToolScenarios: ToolScenarioCase {
         tapButton("Done")
     }
 
-    /// Row 109. A part's Scale window: "Part coordinates" by default with the
+    /// Row 109. A part's Scale window: "Part" by default with the
     /// world and object ones, 50 % halves the cylinder along every axis about
     /// its own origin, Reset gives 100 % back.
     @MainActor
@@ -272,15 +272,15 @@ final class ToolScenarios: ToolScenarioCase {
         tapToolbarButton("Scale")
         let ratio = app.staticTexts["Scale"].firstMatch
         XCTAssertTrue(ratio.waitForExistence(timeout: 5), "The Scale window opens on the part")
-        XCTAssertTrue(app.buttons["Part coordinates"].firstMatch.exists, "A part scales in its own coordinates at first")
-        let combo = app.buttons["Part coordinates"].firstMatch.frame
-        tapButton("Part coordinates")
-        for option in ["World coordinates", "Object coordinates"] {
+        XCTAssertTrue(app.buttons["Part"].firstMatch.exists, "A part scales in its own coordinates at first")
+        let combo = app.buttons["Part"].firstMatch.frame
+        tapButton("Part")
+        for option in ["World", "Object"] {
             XCTAssertTrue(app.buttons[option].firstMatch.waitForExistence(timeout: 5), "The window offers \(option)")
         }
         snapshot("109-1-coordinates")
         // The menu's own item, not the combo box under it.
-        app.buttons.matching(identifier: "Part coordinates").allElementsBoundByIndex.first { $0.frame != combo }.map { touch($0) }
+        app.buttons.matching(identifier: "Part").allElementsBoundByIndex.first { $0.frame != combo }.map { touch($0) }
         settle()
         typeReplacing(positionFields(ratio)[0], "50\n")
         settle(3)
@@ -290,10 +290,10 @@ final class ToolScenarios: ToolScenarioCase {
         for axis in 0..<3 { XCTAssertEqual(half[axis], size[axis] / 2, accuracy: 0.05, "Half the size along every axis") }
         XCTAssertEqual(fieldValues(ratio), [50, 50, 50], "The part's own scale")
         // World coordinates show 100 % (the scale is relative there).
-        chooseCoordinates("Part coordinates", "World coordinates")
+        chooseCoordinates("Part", "World")
         settle()
         XCTAssertEqual(fieldValues(ratio), [100, 100, 100], "World coordinates show 100 %")
-        chooseCoordinates("World coordinates", "Part coordinates")
+        chooseCoordinates("World", "Part")
         let reset = app.buttons["Reset scale"].firstMatch
         XCTAssertTrue(reset.waitForExistence(timeout: 5), "Reset shows while the part is scaled")
         touch(reset)
@@ -516,7 +516,7 @@ final class ToolScenarios: ToolScenarioCase {
         selectView("Top")
         tapToolbarButton("Brim Ears")
         XCTAssertTrue(app.staticTexts["Brim Ears"].firstMatch.waitForExistence(timeout: 10), "The Brim Ears window opens")
-        for label in ["Head diameter", "Max angle", "Detection radius", "Section view"] {
+        for label in ["Brim ear radius", "Max angle", "Detection radius"] {
             XCTAssertTrue(app.staticTexts[label].firstMatch.exists, "The window has \(label)")
         }
         let warning = app.staticTexts["Warning: The brim type is not set to \"painted\", the brim ears will not take effect!"]
@@ -663,7 +663,7 @@ final class ToolScenarios: ToolScenarioCase {
         }
         XCTAssertTrue(app.staticTexts["Return"].firstMatch.waitForExistence(timeout: 10) || app.buttons["Return"].firstMatch.exists, "The assembly view opens")
         XCTAssertTrue(app.staticTexts["Explosion Ratio"].firstMatch.waitForExistence(timeout: 5), "The explosion ratio")
-        XCTAssertTrue(app.staticTexts["Section View"].firstMatch.exists, "The section view")
+        XCTAssertTrue(app.buttons["Section view"].firstMatch.exists, "The section view")
         settle(2)
         snapshot("101-1-assembly-view")
         // A touch on the model selects it: the assembly's information shows.
@@ -706,6 +706,8 @@ final class ToolScenarios: ToolScenarioCase {
         selectAll()
         // From the top the cubes stand apart, their top faces in sight.
         selectView("Top")
+        // On a phone the names of the objects cover them.
+        setViewSwitches(["Labels": false])
         settle(2)
         let cubes = PlateScreen.capture(app).all(.object, in: canvasArea(), minimum: 40).prefix(2).map(\.bounds).sorted { $0.minX < $1.minX }
         XCTAssertEqual(cubes.count, 2, "Two cubes are drawn")

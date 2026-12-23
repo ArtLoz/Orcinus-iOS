@@ -15,6 +15,9 @@ public let wipeTowerIndex = -1
 /// Orca: the tower's preview is drawn half transparent (load_wipe_tower_preview).
 private let wipeTowerAlpha: Float = 0.66
 
+/// GLCanvas3D::reload_scene(): the belt purge prism's alpha.
+private let beltPurgeTowerAlpha: Float = 0.66
+
 /// The colour of a stripe whose filament the plate does not list.
 private let wipeTowerFallback = ColorRgba(red: 1, green: 1, blue: 1)
 
@@ -67,6 +70,42 @@ internal final class SceneBedLogo: @unchecked Sendable {
     }
 }
 
+/// A zone PartPlate::calc_imex_zones() lays on a plate in [mode]: its kind and
+/// its triangles at the plate's ground, x, y, z per vertex, as
+/// init_model_from_poly() builds them.
+internal final class SceneImexZone: @unchecked Sendable {
+    let mode: String
+    let kind: ImexZoneKind
+    let triangles: [Float]
+
+    init(mode: String, kind: ImexZoneKind, triangles: [Float]) {
+        self.mode = mode
+        self.kind = kind
+        self.triangles = triangles
+    }
+}
+
+/// PartPlate::update_exclusion_volume_preview_models() of a plate at its
+/// origin: the floors of the collision volumes from the bed
+/// (m_exclusion_volume_floor_triangles, a little over the plate), the ribbons
+/// of those above it (m_exclusion_volume_border_triangles, a little higher),
+/// every owned volume's border with its extruder
+/// (m_extruder_exclusion_volume_borders, higher still), as triangles, x, y, z
+/// per vertex; and the [volumes], whose prisms rise to the height a plate needs.
+internal final class SceneExclusionVolumes: @unchecked Sendable {
+    let floor: [Float]
+    let ribbons: [Float]
+    let owners: [(first: Int, second: [Float])]
+    let volumes: [ExclusionVolume]
+
+    init(floor: [Float], ribbons: [Float], owners: [(first: Int, second: [Float])], volumes: [ExclusionVolume]) {
+        self.floor = floor
+        self.ribbons = ribbons
+        self.owners = owners
+        self.volumes = volumes
+    }
+}
+
 /// The plate, loaded from the engine's description and files, ready for the GPU.
 internal final class SceneBed: @unchecked Sendable {
     /// Printable area triangles at the logo height: x, y, z, u, v per vertex, as init_model_from_poly() maps the texture.
@@ -88,6 +127,13 @@ internal final class SceneBed: @unchecked Sendable {
     let defaultBed: Bool
     /// The pictures of a Bambu Lab plate (PartPlate::render_logo()), which take the [texture]'s place.
     let logos: [SceneBedLogo]
+    /// The IDEX/IQEX zones of every mode a plate can print in, and the theme they are drawn in (imex_viz_theme).
+    let imexZones: [SceneImexZone]
+    let imexTheme: ImexVizTheme
+    /// The printer's toolhead collision volumes, which every plate shows; null for none.
+    let exclusionVolumes: SceneExclusionVolumes?
+    /// Bed3D::render_gravity_arrow(): the way the layers lean on a tilted plate; null for a level one.
+    let gravityUp: Vec3?
 
     /// Bed3D::update_model_offset(): the model's origin at the plate centre, below the texture.
     let modelOffset: Vec3
@@ -113,7 +159,11 @@ internal final class SceneBed: @unchecked Sendable {
         circle: PlateCircle? = nil,
         printableArea: [Point2] = [],
         defaultBed: Bool = false,
-        logos: [SceneBedLogo] = []
+        logos: [SceneBedLogo] = [],
+        imexZones: [SceneImexZone] = [],
+        imexTheme: ImexVizTheme = .standard,
+        exclusionVolumes: SceneExclusionVolumes? = nil,
+        gravityUp: Vec3? = nil
     ) {
         self.plateTriangles = plateTriangles
         self.excludeTriangles = excludeTriangles
@@ -127,6 +177,10 @@ internal final class SceneBed: @unchecked Sendable {
         self.printableArea = printableArea
         self.defaultBed = defaultBed
         self.logos = logos
+        self.imexZones = imexZones
+        self.imexTheme = imexTheme
+        self.exclusionVolumes = exclusionVolumes
+        self.gravityUp = gravityUp
         let modelOffset = Vec3(x: buildVolume.center().x, y: buildVolume.center().y, z: Double(bedModelZ))
         self.modelOffset = modelOffset
         let plateBox = Box3(min: Vec3(x: buildVolume.min.x, y: buildVolume.min.y, z: 0.0), max: Vec3(x: buildVolume.max.x, y: buildVolume.max.y, z: 0.0))
@@ -236,6 +290,21 @@ internal final class SceneObject: @unchecked Sendable {
         SceneObject(
             index: index, key: key, mesh: mesh, world: world, color: color, sphereCenter: objectSphereCenter, sphereRadius: sphereRadius,
             autoDrop: autoDrop, printable: printable, transparent: transparent, overlay: overlay, wireframe: wireframe,
+            partlyInside: partlyInside, paintedByTool: paintedByTool, modifier: modifier,
+            explosion: explosion, hidden: hidden, paintedOn: paintedOn
+        )
+    }
+
+    /// GLCanvas3D::reload_scene()'s auto-generated belt purge prism
+    /// (belt_purge_tower_object): a real sliced object, drawn semi-transparent
+    /// in its filament's colour (force_transparent) so it reads as a purge tower
+    /// rather than a solid part.
+    func asBeltPurgeTower() -> SceneObject {
+        var purgeColor = color
+        purgeColor.alpha = beltPurgeTowerAlpha
+        return SceneObject(
+            index: index, key: key, mesh: mesh, world: world, color: purgeColor, sphereCenter: objectSphereCenter, sphereRadius: sphereRadius,
+            autoDrop: autoDrop, printable: printable, transparent: true, overlay: overlay, wireframe: wireframe,
             partlyInside: partlyInside, paintedByTool: paintedByTool, modifier: modifier,
             explosion: explosion, hidden: hidden, paintedOn: paintedOn
         )
@@ -431,7 +500,6 @@ private let rayEpsilon = 1e-12
 /// How OrcaSlicer colours a volume for rendering (3DScene.cpp).
 internal enum VolumeColors {
     private static let fullyTransparentMaterialThreshold: Float = 0.1
-    private static let fullTransparentModifiedToFixAlpha: Float = 0.3
     private static let fullBlackThreshold: Float = 0.2
 
     /// GLVolume::MODEL_HIDDEN_COL, which the assembly view's "Hide" draws a volume in.
@@ -446,6 +514,16 @@ internal enum VolumeColors {
     private static let supportEnforcer = ColorRgba(red: 0.3, green: 0.3, blue: 1, alpha: 0.4)
     private static let supportBlocker = ColorRgba(red: 1, green: 0.3, blue: 0.3, alpha: 0.4)
 
+    // Precise Seam modifier colors. Center, Left and Right are deliberately close shades of one orange:
+    // all three are strong modifiers, and distinct hues per mode would turn the scene into a rainbow.
+    // The object list icons tell the modes apart.
+    private static let preciseSeamCenter = ColorRgba(red: 1.0, green: 0.627, blue: 0.082, alpha: 0.6) // FFA015 - orange
+    private static let preciseSeamLeft = ColorRgba(red: 1.0, green: 0.753, blue: 0.0, alpha: 0.6) // FFC000 - golden
+    private static let preciseSeamRight = ColorRgba(red: 1.0, green: 0.514, blue: 0.0, alpha: 0.6) // FF8300 - dark orange
+    private static let preciseSeamEnforced = ColorRgba(red: 0.412, green: 0.820, blue: 0.412, alpha: 0.6) // 69D169 - green
+    private static let preciseSeamNeutral = ColorRgba(red: 0.655, green: 0.655, blue: 0.655, alpha: 0.6) // A7A7A7 - gray
+    private static let preciseSeamBlocked = ColorRgba(red: 0.820, green: 0.412, blue: 0.412, alpha: 0.6) // D16969 - red
+
     /// color_from_model_volume(): a part prints in the filament's colour, the others in their own.
     static func of(_ type: VolumeType, _ color: ColorRgba) -> ColorRgba {
         switch type {
@@ -454,6 +532,12 @@ internal enum VolumeColors {
         case .modifier: modelModifier
         case .supportBlocker: supportBlocker
         case .supportEnforcer: supportEnforcer
+        case .preciseSeamCenter: preciseSeamCenter
+        case .preciseSeamLeft: preciseSeamLeft
+        case .preciseSeamRight: preciseSeamRight
+        case .preciseSeamEnforced: preciseSeamEnforced
+        case .preciseSeamNeutral: preciseSeamNeutral
+        case .preciseSeamBlocked: preciseSeamBlocked
         }
     }
 
@@ -466,15 +550,24 @@ internal enum VolumeColors {
         return selected ? brighten(base) : base
     }
 
-    /// adjust_color_for_rendering(): fully transparent becomes faint white, black becomes dark grey.
+    /// adjust_color_for_rendering(): a clear colour keeps its hue, at the least
+    /// opacity that still shows it; black is lifted so that the shading shows,
+    /// the more the more translucent, as a dark translucent surface shows
+    /// nothing through itself.
     static func adjustForRendering(_ color: ColorRgba) -> ColorRgba {
-        if color.alpha < fullyTransparentMaterialThreshold {
-            ColorRgba(red: 1, green: 1, blue: 1, alpha: fullTransparentModifiedToFixAlpha)
-        } else if color.red < fullBlackThreshold && color.green < fullBlackThreshold && color.blue < fullBlackThreshold {
-            ColorRgba(red: fullBlackThreshold, green: fullBlackThreshold, blue: fullBlackThreshold, alpha: color.alpha)
-        } else {
-            color
+        let alpha = max(color.alpha, fullyTransparentMaterialThreshold)
+        if color.red < fullBlackThreshold && color.green < fullBlackThreshold && color.blue < fullBlackThreshold {
+            let grey = fullBlackThreshold + 0.3 * (1 - alpha)
+            return ColorRgba(red: grey, green: grey, blue: grey, alpha: alpha)
         }
+        return ColorRgba(red: color.red, green: color.green, blue: color.blue, alpha: alpha)
+    }
+
+    /// GLVolumeCollection::render()'s translucent_filament: a visible model
+    /// part whose filament colour is partly transparent, which the transparent
+    /// pass draws as its print would show, in premultiplied colour.
+    static func translucentFilament(_ sceneObject: SceneObject) -> Bool {
+        !sceneObject.hidden && !sceneObject.modifier && !sceneObject.overlay && sceneObject.color.alpha < 1
     }
 
     /// GLVolume::brighten_color(): lightness raised by 0.25 in HSL.
@@ -600,7 +693,26 @@ internal enum SceneLoader {
                     logoImages[logo.texture.value] = .some(image)
                 }
                 return image.map { SceneBedLogo(kind: logo.kind, bedType: logo.bedType, image: $0, triangles: texturedTriangles(triangles)) }
-            }
+            },
+            imexZones: geometry.imexZones.map { zone in SceneImexZone(mode: zone.mode, kind: zone.kind, triangles: flatPoints(zone.triangles, groundZ)) },
+            imexTheme: geometry.imexTheme,
+            exclusionVolumes: exclusionVolumes(geometry.exclusionVolumes),
+            gravityUp: geometry.gravityUp.map { Vec3(x: $0.x, y: $0.y, z: $0.z) }
+        )
+    }
+
+    /// The printer's collision volumes as the plates draw them, null for none.
+    ///
+    /// iOS: Kotlin's expression in loadBed(), which the compiler takes too long to check there.
+    private static func exclusionVolumes(_ volumes: [ExclusionVolume]) -> SceneExclusionVolumes? {
+        if volumes.isEmpty { return nil }
+        // init_model_from_polygons() of the floor regions at GROUND_Z + 0.01, the
+        // border regions at GROUND_Z + 0.018, and the nozzles' borders at GROUND_Z + 0.026.
+        return SceneExclusionVolumes(
+            floor: flatPoints(volumes.filter(\.floor).flatMap(\.cap), groundZ + 0.01),
+            ribbons: flatPoints(volumes.flatMap(\.ribbon), groundZ + 0.018),
+            owners: volumes.filter { !$0.ownerBorder.isEmpty }.map { (first: $0.extruder, second: flatPoints($0.ownerBorder, groundZ + 0.026)) },
+            volumes: volumes
         )
     }
 

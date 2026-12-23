@@ -171,6 +171,8 @@ class Facade:
                     members.append(member)
             raw_structs.append((struct, members))
             return
+        if re.match(r'struct \w+$', statement):
+            return  # A forward declaration: the structure itself comes later.
         m = re.match(r'using (\w+)\s*=\s*(.+)$', statement, re.S)
         if m:
             self.aliases[m.group(1)] = ' '.join(m.group(2).split())
@@ -227,9 +229,18 @@ class Facade:
         if not m:
             raise SystemExit(f'Unknown parameter: {text}')
         type_text = m.group(1).replace('const ', '').strip()
+        type_ = self.parse_type(type_text, [])
         if m.group(2) == '&' and not m.group(1).startswith('const '):
-            raise SystemExit(f'Mutable reference parameter: {text}')
-        return {'name': m.group(3), 'type': self.parse_type(type_text, []), 'default': default}
+            # What the function writes besides its result, an inout String in Swift.
+            if type_text != 'std::string' or default is not None:
+                raise SystemExit(f'Mutable reference parameter: {text}')
+            return {'name': m.group(3), 'type': type_, 'default': None, 'out': True}
+        if m.group(2) == '*':
+            # A value that may be missing: nullptr is nil in Swift.
+            if not m.group(1).startswith('const '):
+                raise SystemExit(f'Mutable pointer parameter: {text}')
+            return {'name': m.group(3), 'type': Type('optional', args=[type_]), 'default': default, 'pointer': True}
+        return {'name': m.group(3), 'type': type_, 'default': default}
 
     def parse_type(self, text, scope):
         text = text.replace('const ', '').replace('&', '').strip()
@@ -243,12 +254,12 @@ class Facade:
             if m.group(1) == 'array':
                 return Type('array', args=[self.parse_type(args[0], scope)], size=int(args[1]))
             return Type(m.group(1), args=[self.parse_type(arg, scope) for arg in args])
+        alias = self.aliases.get(text, text)
+        m = re.match(r'std::function<(.+?)\((.*)\)>$', alias)
+        if m:
+            params = [self.parse_type(re.sub(r'\s+\w+$', '', p), scope) for p in split_top(m.group(2), ',')]
+            return Type('function', name=text, args=[self.parse_type(m.group(1), scope)] + params)
         if text in self.aliases:
-            alias = self.aliases[text]
-            m = re.match(r'std::function<(.+?)\((.*)\)>$', alias)
-            if m:
-                params = [self.parse_type(re.sub(r'\s+\w+$', '', p), scope) for p in split_top(m.group(2), ',')]
-                return Type('function', name=text, args=[self.parse_type(m.group(1), scope)] + params)
             return self.parse_type(alias, scope)
         for depth in range(len(scope), -1, -1):
             qualified = '::'.join(scope[:depth] + [text])
@@ -287,7 +298,8 @@ def cxx(type_):
     if type_.kind == 'array':
         return f'std::array<{cxx(type_.args[0])}, {type_.size}>'
     if type_.kind == 'function':
-        return 'orca::' + type_.name
+        # By its name in the facade, or spelled out where the header does.
+        return type_.name if type_.name.startswith('std::function<') else 'orca::' + type_.name
     return f'std::{type_.kind}<' + ', '.join(cxx(arg) for arg in type_.args) + '>'
 
 
@@ -301,6 +313,13 @@ def mangle(type_):
     if type_.kind == 'array':
         return f'Array{type_.size}_{mangle(type_.args[0])}'
     return type_.kind.capitalize() + '_' + '_'.join(mangle(arg) for arg in type_.args)
+
+
+def callback_name(type_):
+    """The bridge's name for the C function a callback of the type arrives as."""
+    if type_.name.startswith('std::function<'):
+        return 'Function_' + '_'.join(mangle(arg) for arg in type_.args) + '_function'
+    return f'{type_.name}_function'
 
 
 def is_size(type_):
@@ -565,8 +584,8 @@ class Generator:
         for param in function.params:
             type_, name = param['type'], param['name']
             if type_.kind == 'function':
-                params.append(f'{type_.name}_function {name}, void* {name}_context')
-                self.helpers[f'{type_.name}_function'] = f'using {type_.name}_function = {self.callback_c_type(type_)};'
+                params.append(f'{callback_name(type_)} {name}, void* {name}_context')
+                self.helpers[callback_name(type_)] = f'using {callback_name(type_)} = {self.callback_c_type(type_)};'
                 result, cparams = type_.args[0], type_.args[1:]
                 lambda_params = ', '.join(
                     ('const std::string&' if p.kind == 'primitive' and p.name == 'std::string' else cxx(p)) + f' arg{i}'
@@ -576,9 +595,15 @@ class Generator:
                                            for i, p in enumerate(cparams)])
                 ret = '' if result.kind == 'void' else 'return '
                 prelude.append(
-                    f'    const orca::{type_.name} {name}_callback = {name} == nullptr ? orca::{type_.name}() : '
-                    f'orca::{type_.name}([{name}, {name}_context]({lambda_params}) {{ {ret}{name}({call_args}); }});')
+                    f'    const {cxx(type_)} {name}_callback = {name} == nullptr ? {cxx(type_)}() : '
+                    f'{cxx(type_)}([{name}, {name}_context]({lambda_params}) {{ {ret}{name}({call_args}); }});')
                 arguments.append(f'{name}_callback')
+            elif param.get('out'):
+                params.append(f'{cxx(type_)}& {name}')
+                arguments.append(name)
+            elif param.get('pointer'):
+                params.append(f'const {cxx(type_)}& {name}')
+                arguments.append(f'{name} ? &*{name} : nullptr')
             else:
                 spelled = cxx(type_)
                 params.append(f'const {spelled}& {name}' if type_.kind not in ('primitive', 'enum') or type_.name == 'std::string' else f'{spelled} {name}')
@@ -593,7 +618,7 @@ class Generator:
 
     def swift_call(self, function):
         self.depth = 0
-        params, arguments, prelude = [], [], []
+        params, arguments, prelude, written = [], [], [], []
         for param in function.params:
             type_, name = param['type'], swift_name(camel(param['name']))
             if type_.kind == 'function':
@@ -619,6 +644,12 @@ class Generator:
                     f'        let {function_name}: ({c_type})? = {box} == nil ? nil : {{ {", ".join(c_args)} in '
                     f'Unmanaged<CallbackBox<{closure}>>.fromOpaque(context!).takeUnretainedValue().call({", ".join(converted)}) }}')
                 arguments += [function_name, f'{box}?.toOpaque()']
+            elif param.get('out'):
+                variable = f'{camel(param["name"])}Written'
+                params.append(f'{name}: inout {swift_type(type_)}')
+                prelude.append(f'        var {variable} = {self.to_cxx(type_, name)}')
+                arguments.append(f'&{variable}')
+                written.append(f'        {name} = {self.from_cxx(type_, variable)}')
             else:
                 params.append(f'{name}: {swift_type(type_)}{self.swift_default(param)}')
                 arguments.append(self.to_cxx(type_, name))
@@ -627,6 +658,7 @@ class Generator:
         lines = [f'    public static func {swift_name(camel(function.name))}({", ".join(params)}) throws(NativeEngineError){returns} {{']
         lines += prelude
         lines.append(f'        let outcome = orcinus.bridge.{function.name}({", ".join(arguments)})')
+        lines += written
         lines.append('        if outcome.failed { throw NativeEngineError(String(outcome.error)) }')
         if result.kind != 'void':
             self.depth = 0

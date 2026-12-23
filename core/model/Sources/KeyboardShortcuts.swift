@@ -12,6 +12,9 @@ public enum ShortcutKey: Hashable, Sendable, CaseIterable {
     /// The characters '+', '-' and '?', wherever the keyboard has them.
     case plus, minus, questionMark
 
+    /// WXK_SPACE, which opens the Speed Dial (Shortcut::SpeedDial).
+    case space
+
     /// The digit of a digit key, null for any other.
     public var digit: Int? {
         (ShortcutKey.digit0.ordinal...ShortcutKey.digit9.ordinal).contains(ordinal) ? ordinal - ShortcutKey.digit0.ordinal : nil
@@ -208,6 +211,79 @@ public enum ShortcutAction: Hashable, Sendable {
     /// IMSlider::show_go_to_layer()
     case goToLayer
 
+    /// Shortcut::ToggleBeltRawGcode: GCodeViewer::toggle_belt_show_designed() of a belt G-code.
+    case toggleBeltRawGcode
+
+    // Shortcut::SpeedDial, and the commands of the Speed Dial's catalog (NativeCommands.cpp) that
+    // run what a menu, a toolbar or a tool's window of the page shown runs. A page that cannot
+    // do one says why through KeyboardShortcuts.report(), as the command's AppActionRunResult.
+    /// Space: GUI_App::open_speed_dial().
+    case openSpeedDial
+
+    /// obj_mirror_x, _y and _z: Plater::mirror() of the selection.
+    case mirrorSelection(MirrorSelection)
+
+    /// obj_split_objects and obj_split_parts: Plater::split_object() and split_volume().
+    case splitSelection(SplitSelection)
+
+    /// obj_center: Plater::center_selection().
+    case centerSelection
+
+    /// obj_drop: Plater::drop_selection().
+    case dropSelection
+
+    /// add_primitive_*: ObjectList::load_generic_subobject() of the shape named by its msgid ("Cube").
+    case addPrimitive(AddPrimitive)
+
+    /// add_primitive_text and add_primitive_svg: MenuFactory::add_text_volume() and add_svg_volume() of a new object.
+    case addText
+    case addSvg
+
+    /// add_handy_*: MenuFactory::load_handy_model().
+    case addHandyModel(AddHandyModel)
+
+    /// plate_add, plate_duplicate, plate_delete, plate_rename and plate_toggle_lock, of the current plate.
+    case addPlate
+    case duplicatePlate
+    case deletePlate
+    case renamePlate
+    case togglePlateLock
+
+    /// plate_goto: Plater::select_plate() of the plate at [index], kept within the plates.
+    case selectPlate(SelectPlate)
+
+    /// view_fit_bed: GLCanvas3D::zoom_to_bed().
+    case fitBedToView
+
+    /// view_toggle_perspective: Camera::select_next_type().
+    case togglePerspective
+
+    /// go_to_layer: the layer slider's upper thumb at [percent] of its range (NativeCommands' go_to_layer()).
+    case goToLayerPercent(GoToLayerPercent)
+
+    /// calib_*: MainFrame::run_calibration(), the Calibration menu's dialog of [kind].
+    case calibrate(Calibrate)
+
+    /// export_gcode, export_all_sliced_file, export_stl, export_stl_multi, export_drc_*, export_3mf and export_toolpaths_obj.
+    case exportGcode
+    case exportAllSlicedFiles
+    case exportMeshes(ExportMeshes)
+    case exportGeneric3mf
+    case exportToolpaths
+
+    /// export_config: MainFrame::export_config(), the Export Preset Bundle dialog.
+    case exportPresetBundle
+
+    /// import_zip_archive and import_configs: Plater::import_zip_archive() and MainFrame::load_config_file().
+    case importZipArchive
+    case importConfigs
+
+    /// preset_bundle: GUI_App::open_presetbundledialog().
+    case openPresetBundles
+
+    /// help_tip_of_the_day: DailyTipsWindow::open().
+    case showTipOfTheDay
+
     public struct SwitchTab: Hashable, Sendable {
         public var forward: Bool
 
@@ -309,6 +385,72 @@ public enum ShortcutAction: Hashable, Sendable {
             self.end = end
         }
     }
+
+    public struct MirrorSelection: Hashable, Sendable {
+        public var axis: Axis
+
+        public init(axis: Axis) {
+            self.axis = axis
+        }
+    }
+
+    public struct SplitSelection: Hashable, Sendable {
+        public var toObjects: Bool
+
+        public init(toObjects: Bool) {
+            self.toObjects = toObjects
+        }
+    }
+
+    public struct AddPrimitive: Hashable, Sendable {
+        public var shape: String
+
+        public init(shape: String) {
+            self.shape = shape
+        }
+    }
+
+    public struct AddHandyModel: Hashable, Sendable {
+        public var model: HandyModel
+
+        public init(model: HandyModel) {
+            self.model = model
+        }
+    }
+
+    public struct SelectPlate: Hashable, Sendable {
+        public var index: Int
+
+        public init(index: Int) {
+            self.index = index
+        }
+    }
+
+    public struct GoToLayerPercent: Hashable, Sendable {
+        public var percent: Double
+
+        public init(percent: Double) {
+            self.percent = percent
+        }
+    }
+
+    public struct Calibrate: Hashable, Sendable {
+        public var kind: CalibrationKind
+
+        public init(kind: CalibrationKind) {
+            self.kind = kind
+        }
+    }
+
+    public struct ExportMeshes: Hashable, Sendable {
+        public var format: MeshFormat
+        public var multi: Bool
+
+        public init(format: MeshFormat, multi: Bool) {
+            self.format = format
+            self.multi = multi
+        }
+    }
 }
 
 /// How a row of the shortcuts list names its keys.
@@ -407,6 +549,10 @@ public enum OrcaKeyboardShortcuts {
                 row(combo(.tab, ctrl: true), "Switch table page"),
                 row(combo(.delete), "Delete selected"),
                 row(combo(.questionMark), "Show keyboard shortcuts list"),
+                // The Speed Dial section: Shortcut::SpeedDial, and the keys the dial takes while it is open.
+                row(combo(.space), "Open the Speed Dial"),
+                row("1-9, 0", "Run favorite 1 to 10", alt),
+                row(combo(.b, ctrl: true), "Pin or unpin the selected action"),
             ]
         ),
         ShortcutGroup(
@@ -500,6 +646,7 @@ public enum OrcaKeyboardShortcuts {
                 row(combo(.right), "Horizontal slider - Move active thumb Right"),
                 row(combo(.l), "On/Off one layer mode of the vertical slider"),
                 row(combo(.c), "On/Off G-code window"),
+                row(combo(.b), "Show raw G-code (belt only)"),
                 row(combo(.tab), "Switch between Prepare/Preview"),
                 row("Any arrow", "Move slider 5x faster", shift),
                 row("Mouse wheel", "Move slider 5x faster", shift),
@@ -547,6 +694,7 @@ public enum OrcaKeyboardShortcuts {
         case .pageDown: return "Page Down"
         case .plus: return "+"
         case .minus: return "-"
+        case .space: return "Space"
         default: return "?"
         }
     }

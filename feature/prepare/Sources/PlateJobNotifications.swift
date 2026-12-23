@@ -26,7 +26,7 @@ struct PlateJobNotification: View {
         let status = switch progress.job {
         // ArrangeJob::process(): the name follows "Arranging" directly.
         case .arrange: catalog.translate("Arranging") + name
-        case .orient: name.isEmpty ? catalog.translate("Orienting...") : catalog.translate("Orienting") + " " + name
+        case .orient: name.isEmpty ? catalog.translate("Orienting...") : catalog.format(OrcaText(msgid: "Orienting %1%", args: [name]))
         case .fillBed: name.isEmpty ? catalog.translate("Filling") : catalog.translate("Filling") + " " + name
         }
         OrcaProgressNotification(

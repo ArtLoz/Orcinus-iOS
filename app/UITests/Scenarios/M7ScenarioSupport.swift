@@ -51,7 +51,7 @@ final class M7Steps {
     /// A screenshot of the step, once the sheets and menus have settled.
     func shot(_ name: String) {
         Thread.sleep(forTimeInterval: 0.6)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         test.add(attachment)
@@ -501,7 +501,7 @@ final class M7Steps {
         closeSidebar()
         if !app.buttons["Prepare"].isSelected { app.buttons["Prepare"].tap() }
         waitIdle()
-        app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        app.typeKey(UITestRun.idleKey, modifierFlags: [])
         app.typeKey(String(filament), modifierFlags: [])
         Thread.sleep(forTimeInterval: 1)
         waitIdle()
@@ -684,6 +684,17 @@ final class M7Steps {
     func setUpperLayer(_ layer: Int) {
         let slider = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Layer slider'")).firstMatch
         func upper() -> Int? { layerRange()?.split(separator: "–").last.flatMap { Int($0) } }
+        // A busy simulator tells the slider's value late: the value that stays.
+        func settled() -> Int? {
+            var last = upper()
+            for _ in 0..<10 {
+                Thread.sleep(forTimeInterval: 0.6)
+                let now = upper()
+                if now == last { break }
+                last = now
+            }
+            return last
+        }
         guard slider.exists, let top = upper(), top > 1 else {
             XCTFail("The layer slider shows a range")
             return
@@ -693,9 +704,8 @@ final class M7Steps {
         let y = { (at: Int) in frame.maxY - CGFloat(at - 1) / CGFloat(top - 1) * frame.height }
         origin.withOffset(CGVector(dx: frame.midX, dy: min(y(top) + 4, frame.maxY)))
             .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: y(layer))))
-        Thread.sleep(forTimeInterval: 0.5)
         for _ in 0..<top {
-            guard let shown = upper(), shown != layer else { break }
+            guard let shown = settled(), shown != layer else { break }
             app.buttons[shown > layer ? "Layer down" : "Layer up"].tap()
         }
         XCTAssertEqual(upper(), layer, "The top layer shown")
@@ -842,6 +852,7 @@ final class M7Steps {
             if browse.exists { browse.tap() }
             let place = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
             if place.waitForExistence(timeout: 10) { place.tap() }
+            if !cell.waitForExistence(timeout: 5) { app.scrollPicker(to: cell) }
         }
         XCTAssertTrue(cell.waitForExistence(timeout: 20), "The picker lists \(name)")
         shot("picker-open-\(stem)")

@@ -55,12 +55,19 @@ public struct PlateViewOptions: Hashable, Sendable {
     public var axes: Bool
     public var gridlines: Bool
     public var outline: Bool
-    /// The realistic view with Phong shading (opengl_realistic_mode and opengl_realistic_phong).
+    /// GLCanvas3D::_is_realistic_view_enabled(): opengl_realistic_mode, which
+    /// the Preview page takes with opengl_realistic_preview alone.
+    public var realistic: Bool
+    /// opengl_realistic_phong: the realistic view's volumes take the phong shader.
     public var phong: Bool
-    /// The realistic view with shadows on the plate (opengl_phong_basic_plate_shadows), which the preview has not.
-    public var shadows: Bool
-    /// The realistic view's SSAO pass (opengl_phong_ssao).
+    /// opengl_realistic_shadows: the realistic view's shadows, none in the assembly view.
+    public var shadows: ShadowMode
+    /// opengl_phong_ssao: the realistic view's SSAO pass.
     public var ssao: Bool
+    /// opengl_realistic_gloss: the realistic view's glossy toolpaths.
+    public var gloss: Bool
+    /// Plater::is_show_xray(): the canvas menu's "X-Ray", which draws the volumes see-through.
+    public var xray: Bool
 
     public init(
         perspective: Bool = true,
@@ -68,18 +75,24 @@ public struct PlateViewOptions: Hashable, Sendable {
         axes: Bool = true,
         gridlines: Bool = true,
         outline: Bool = false,
-        phong: Bool = false,
-        shadows: Bool = false,
-        ssao: Bool = false
+        realistic: Bool = false,
+        phong: Bool = true,
+        shadows: ShadowMode = .off,
+        ssao: Bool = false,
+        gloss: Bool = true,
+        xray: Bool = false
     ) {
         self.perspective = perspective
         self.autoPerspective = autoPerspective
         self.axes = axes
         self.gridlines = gridlines
         self.outline = outline
+        self.realistic = realistic
         self.phong = phong
         self.shadows = shadows
         self.ssao = ssao
+        self.gloss = gloss
+        self.xray = xray
     }
 }
 
@@ -144,26 +157,51 @@ public struct PaintingView: Hashable, Sendable {
 
 /// A painting tool's or the brim ears tool's "Section view" (ObjectClipper):
 /// how far its plane has gone through the copy, 0 to 1, 0 clipping nothing;
-/// how many times "Reset direction" was pressed; the point the plane passes at
+/// the canvas section's normal, which it faces along; the point the plane passes at
 /// 0.5 and how far it goes either side ([center] and [radius]: the copy's
 /// offset and the radius of its box); the cut the engine made, null for none;
 /// and whether the plane is level, coming down from the top
 /// (set_position_by_ratio()'s vertical_normal), rather than facing the camera.
 public struct PaintSectionView: Hashable, Sendable {
     public var position: Double
-    public var resets: Int
+    /// The canvas section's normal, null until the view aimed it.
+    public var normal: Vector3?
     public var center: Vector3
     public var radius: Double
     public var cut: ScenePath?
     public var level: Bool
 
-    public init(position: Double, resets: Int, center: Vector3, radius: Double, cut: ScenePath?, level: Bool = false) {
+    public init(position: Double, normal: Vector3?, center: Vector3, radius: Double, cut: ScenePath?, level: Bool = false) {
         self.position = position
-        self.resets = resets
+        self.normal = normal
         self.center = center
         self.radius = radius
         self.cut = cut
         self.level = level
+    }
+}
+
+/// The canvas section view (GLCanvas3D::SectionView) as the 3D view draws it:
+/// [ratio] 0 to 1, [normal] null until the view aims it, [aims] counting "Set
+/// viewing angle", whether it is the [assembly] view's own, [plane] where the
+/// page placed it over the plate's objects (the assembly view places its own
+/// over the spread volumes) and null while it clips nothing, and [cut] the
+/// engine's cut faces of the objects.
+public struct CanvasSectionView: Hashable, Sendable {
+    public var ratio: Double
+    public var normal: Vector3?
+    public var aims: Int
+    public var assembly: Bool
+    public var plane: ClippingPlane?
+    public var cut: ScenePath?
+
+    public init(ratio: Double, normal: Vector3?, aims: Int, assembly: Bool = false, plane: ClippingPlane? = nil, cut: ScenePath? = nil) {
+        self.ratio = ratio
+        self.normal = normal
+        self.aims = aims
+        self.assembly = assembly
+        self.plane = plane
+        self.cut = cut
     }
 }
 

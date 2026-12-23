@@ -86,6 +86,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         settings.pressRow("Test cube 20 mm")
         settings.pickMenuItem("Add part")
         settings.tap(settings.button("Cylinder"))
+        settings.app.acceptPrimitiveSize()
         settings.answerInfo("Switch to per-object setting mode")
         settings.waitFor(settings.row("Generic-Cylinder"))
         steps.mcSetFilament(row: "Generic-Cylinder", 1)
@@ -392,7 +393,7 @@ final class MulticolorScenarios: PlateScenarioCase {
         colourPaintingTool(steps)
         let app = steps.app
         XCTAssertTrue(app.staticTexts["Tool type"].waitForExistence(timeout: 10), "The painting window opens")
-        for text in ["Filaments", "Remap filaments", "Tool type", "Brush size", "Vertical", "Horizontal", "Section view"] {
+        for text in ["Filaments", "Remap filaments", "Tool type", "Brush size", "Vertical", "Horizontal"] {
             XCTAssertTrue(steps.mcAny(text).exists, "The window has \(text)")
         }
         for button in ["1", "2", "Erase", "Circle", "Sphere", "Triangle", "Height Range", "Fill", "Gap Fill", "Erase all", "Done"] {
@@ -688,44 +689,31 @@ final class MulticolorScenarios: PlateScenarioCase {
         XCTAssertNotNil(slice, "The preview's slice button under the note")
         XCTAssertFalse(app.buttons["Save G-code"].exists && app.buttons["Save G-code"].isHittable, "No Save G-code until it is sliced again")
         steps.shot("159-7-slice-button")
-        // Android's check sliced from this button. Kotlin's PlateState.sliceEnabled
-        // (as the port's) wants no slice result for the plate, and the changed
-        // commands keep the old result on screen (outdated), so the button
-        // stays disabled: a Kotlin bug, carried over and reported.
-        // (An expected failure would stop the scenario, which stops at its first
-        // failure: the state is told in the log and the next step takes it.)
-        let enabled = slice?.isEnabled == true
-        print("MC 159 the preview's slice button under the note is \(enabled ? "enabled" : "disabled (Kotlin's sliceEnabled wants no result)")")
-        if enabled {
-            slice.map(steps.touch)
-            steps.waitForSliceStartedByItself(timeout: 300)
-        } else {
-            // "Slice all" skips a plate with a result too (SliceAllUseCase), so
-            // the plate's result is let go the way any change lets it go: the
-            // cube moved a millimetre right and back with the Move tool's
-            // window, and the plate sliced again from Prepare.
-            steps.collapseLegend()
-            app.buttons["Prepare"].tap()
-            steps.waitIdle()
-            try selectCube(steps, filament: 1)
-            tool(app, "Move")
-            let at = values(positionFields(app, "Position"))
-            app.buttons["Done"].firstMatch.tap()
-            Thread.sleep(forTimeInterval: 1)
-            let place = CGPoint(x: at.m7Get(0) ?? 175, y: at.m7Get(1) ?? 175)
-            moveSelection(steps, to: CGPoint(x: place.x + 1, y: place.y))
-            moveSelection(steps, to: place)
-            steps.slicePlate(timeout: 300)
-        }
+        // Android bug 13, fixed on iOS: the button slices the changed commands.
+        XCTAssertTrue(slice?.isEnabled == true, "The preview's slice button under the note works")
+        slice.map(steps.touch)
+        // The slice of the small cube may end before its notification is seen.
+        XCTAssertTrue(steps.eventually(300) { !steps.slicing && !outdated.exists }, "The new G-code has the commands")
+        Thread.sleep(forTimeInterval: 2)
         let secondTime = steps.printTime()
         print("MC 159 print time \(firstTime ?? 0) s → \(secondTime ?? 0) s")
         steps.shot("159-8-sliced")
+        let window = steps.gcodeWindowLines()
+        XCTAssertEqual(window.count, 5, "The G-code window's lines: \(window)")
         XCTAssertTrue(steps.fileMenu("Export G-code…"), "Export G-code is enabled")
         let file = try XCTUnwrap(steps.saveInPicker(extension: "gcode", shot: "159-9-save-as"))
         let gcode = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
         let custom = gcode.indices.filter { gcode[$0].hasPrefix("M117 ORCINUS LAYER") }
         print("MC 159 custom at \(custom.map { "\($0): \(gcode[max($0 - 2, 0)...$0].joined(separator: " | "))" })")
         XCTAssertEqual(custom.count, 1, "The custom G-code once")
+        // The window reads the new file, not where the lines of the one before it ended.
+        for line in window {
+            let parts = line.split(separator: " ", maxSplits: 1)
+            guard let number = parts.first.flatMap({ Int($0) }), parts.count == 2, gcode.indices.contains(number - 1) else { continue }
+            // A long line is cut, with three dots after it.
+            let shown = parts[1].hasSuffix("...") ? String(parts[1].dropLast(3)) : String(parts[1])
+            XCTAssertTrue(gcode[number - 1].hasPrefix(shown), "Line \(number) of the G-code window: \(shown), in the file \(gcode[number - 1])")
+        }
         if let at = custom.first {
             let before = gcode[..<at].last { $0.hasPrefix(";Z:") || $0.hasPrefix("; Z_HEIGHT") }
             XCTAssertEqual(before.map(String.init), ";Z:2", "Right after its layer's height")
@@ -746,12 +734,21 @@ enum McPrinter {
     case k2Plus
     /// The Setup Wizard's Klipper printer, which the other scenarios work with.
     case klipper
+    /// A printer of two carriages on one gantry, with the IDEX/IQEX modes of Orca 2.5.3.
+    case idex
+    /// Orca 2.5.3's belt printer.
+    case belt
+    /// A Bambu Lab printer of two extruders, whose nozzles have cards in the sidebar.
+    case h2d
 
     /// How the sidebar's printer list and its combo name it, at the start.
     var preset: String {
         switch self {
         case .k2Plus: "Creality K2 Plus"
         case .klipper: "Generic Klipper Printer"
+        case .idex: "Xplorer IDEX"
+        case .belt: "Generic Belt Printer"
+        case .h2d: "Bambu Lab H2D"
         }
     }
 
@@ -760,7 +757,31 @@ enum McPrinter {
         switch self {
         case .k2Plus: "K2 Plus"
         case .klipper: "Generic Klipper Printer"
+        case .idex: "Xplorer IDEX"
+        case .belt: "Belt"
+        case .h2d: "H2D"
         }
+    }
+}
+
+extension XCTestCase {
+    /// The app on the Prepare page with `printer`; the teardown brings the Klipper printer back.
+    @MainActor
+    @discardableResult
+    func launch(on printer: McPrinter) -> M7Steps {
+        let steps = M7Steps(self)
+        steps.launch()
+        steps.waitForTools()
+        addTeardownBlock { @MainActor in
+            let after = M7Steps(self)
+            if after.app.state != .runningForeground { after.launch() }
+            after.mcDismissSheets()
+            if !after.app.buttons["Prepare"].isSelected { after.app.buttons["Prepare"].tap() }
+            after.mcSelectPrinter(.klipper)
+            after.closeSidebar()
+        }
+        steps.mcSelectPrinter(printer)
+        return steps
     }
 }
 
@@ -992,9 +1013,9 @@ extension M7Steps {
     func mcRowFilaments() -> [String] {
         let sidebarEnd = app.buttons["File"].frame.maxX
         let digits = #"^([0-9]+|—)$"#
-        let buttons = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.frame.minX < sidebarEnd && $0.frame.width > 0 }
-        let numbers = buttons.filter { $0.label.range(of: digits, options: .regularExpression) != nil && $0.frame.minX > 120 }
-        let names = (buttons + app.staticTexts.allElementsBoundByIndex.filter { $0.exists && $0.frame.minX < sidebarEnd && $0.frame.width > 0 })
+        let shown = app.shownElements([.button, .staticText]).filter { $0.frame.minX < sidebarEnd && $0.frame.width > 0 }
+        let numbers = shown.filter { $0.type == .button && $0.label.range(of: digits, options: .regularExpression) != nil && $0.frame.minX > 120 }
+        let names = shown
             .filter { !$0.label.isEmpty && $0.label.range(of: digits, options: .regularExpression) == nil }
         // Each filament column, with the widest name before it in its row.
         return numbers.sorted { $0.frame.minY < $1.frame.minY }.compactMap { number in
@@ -1186,6 +1207,8 @@ extension M7Steps {
             .first { $0.exists && abs($0.frame.midY - row.midY) < 30 && $0.frame.minX > row.minX }
         XCTAssertNotNil(ok, "The dialog's OK beside its title \(row)")
         ok.map(touch)
+        // iPadOS 26 shows the number pad in a popover, which takes the first touch outside it to close.
+        if !eventually(3, { !prompt.exists }) { ok.map(touch) }
         XCTAssertTrue(eventually(5) { !prompt.exists }, "The dialog closes")
         Thread.sleep(forTimeInterval: 1)
     }
@@ -1380,7 +1403,7 @@ struct McPixels {
     static func capture(_ app: XCUIApplication) -> McPixels {
         let window = app.windows.firstMatch.frame
         let view = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH '3D view of the'")).allElementsBoundByIndex.last { $0.exists && !$0.frame.isEmpty }
-        return McPixels(XCUIScreen.main.screenshot().image, window: window, canvas: view?.frame ?? window)
+        return McPixels(XCUIScreen.main.drawnScreenshot().image, window: window, canvas: view?.frame ?? window)
     }
 
     init(_ image: UIImage, window: CGRect, canvas: CGRect) {

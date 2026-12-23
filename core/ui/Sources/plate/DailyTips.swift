@@ -195,7 +195,7 @@ private struct HintText: View {
                 .padding(.top, 2)
         }
         if !hint.documentationLink.isEmpty {
-            let line = catalog.translate("For more information, please check out Wiki")
+            let line = catalog.translate("For more information, please check out our Wiki")
             let wiki = catalog.translate("Wiki")
             // The line up to "Wiki", whole where the translation has no "Wiki" in it,
             // and "Wiki" as its link, which wraps with the line.

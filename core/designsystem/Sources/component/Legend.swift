@@ -179,6 +179,7 @@ public struct OrcaLegendItem: View {
     private let visible: Bool?
     private let onToggle: (() -> Void)?
     @Environment(\.orcaTheme) private var theme
+    @Environment(\.self) private var environment
 
     public init(
         color: Color,
@@ -212,11 +213,17 @@ public struct OrcaLegendItem: View {
     private var line: some View {
         let colors = theme.colors
         let shown = visible != false
+        // color.copy(alpha = color.alpha * 0.3f), and color.copy(alpha = 0.3f) in the bar.
         let swatch = shown ? color : color.opacity(0.3)
+        var faded = color.resolve(in: environment)
+        let alpha = faded.opacity
+        faded.opacity = 0.3
+        let bar = shown ? color : Color(faded)
         return HStack(spacing: 0) {
             Circle()
                 .fill(swatch)
                 .frame(width: 14, height: 14)
+                .background { if alpha > 0 && alpha < 1 { Checkerboard().clipShape(Circle()) } }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(theme.typography.body14)
@@ -229,7 +236,7 @@ public struct OrcaLegendItem: View {
                         .overlay(alignment: .leading) {
                             GeometryReader { proxy in
                                 Capsule(style: .circular)
-                                    .fill(swatch)
+                                    .fill(bar)
                                     .frame(width: proxy.size.width * CGFloat(min(max(share, 0), 1)), height: 3)
                             }
                         }
@@ -273,6 +280,26 @@ public struct OrcaLegendItem: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+/// add_swatch() of GCodeViewer.cpp: a translucent filament's swatch goes over
+/// the checkerboard of the sidebar's clear swatch, four squares a side, white
+/// and light grey.
+private struct Checkerboard: View {
+    var body: some View {
+        Canvas { context, size in
+            let cell = CGSize(width: size.width / 4, height: size.height / 4)
+            for i in 0..<4 {
+                for j in 0..<4 {
+                    let square = CGRect(origin: CGPoint(x: CGFloat(i) * cell.width, y: CGFloat(j) * cell.height), size: cell)
+                    context.fill(Path(square), with: .color((i + j) % 2 == 0 ? .white : checkerGrey))
+                }
+            }
+        }
+    }
+}
+
+/// IM_COL32(217, 217, 217, 255) of add_swatch().
+private let checkerGrey = Color(0xFFD9_D9D9)
 
 /// A colour range step by step, as the desktop legend lists it: each step's
 /// colour beside its value, in the given order. The swatches stand one on

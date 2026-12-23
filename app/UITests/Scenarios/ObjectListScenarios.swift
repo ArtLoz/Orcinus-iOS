@@ -182,6 +182,7 @@ final class ObjectListScenarios: XCTestCase {
         driver.m4PressRow("Test cube 20 mm")
         driver.m4PickMenuItem("Add part", snapshot: "122-02b-object-menu")
         driver.tap(driver.button("Torus"))
+        driver.app.acceptPrimitiveSize()
         driver.answerInfo("Switch to per-object setting mode to edit modifier settings.")
         let torus = driver.row("Generic-Torus")
         driver.waitFor(torus)
@@ -370,7 +371,7 @@ enum M4Colors {
 extension SettingsScenarioDriver {
     /// The screen's pixels, by window point.
     func m4Pixels() -> M4Screen {
-        M4Screen(XCUIScreen.main.screenshot().image, pointWidth: window.frame.width)
+        M4Screen(XCUIScreen.main.drawnScreenshot().image, pointWidth: window.frame.width)
     }
 
     /// The canvas the checks compare: right of a docked sidebar, between the

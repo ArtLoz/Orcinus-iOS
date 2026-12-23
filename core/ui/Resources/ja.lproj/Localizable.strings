@@ -81,3 +81,6 @@
 "plate_locked" = "プレートはロックされています";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "最小化";
+"obj_folder_title" = "マテリアルとテクスチャのファイル";
+"obj_folder_message" = "%1$@ は隣にあるファイルを使用しています: %2$@。iOS がアプリに渡したのは選択したファイルだけです。これらも読み込むには、そのファイルがあるフォルダーを選択してください。";
+"obj_folder_choose" = "フォルダーを選択";

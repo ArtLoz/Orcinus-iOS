@@ -53,10 +53,27 @@ public protocol PlateInspector: Sendable {
     /// edited presets of [profiles]; null when they cannot be selected.
     func overhangNormalZ(profiles: SlicingProfileSelection) async -> Float?
 
+    /// GLCanvas3D::CenterOfMass::model_markers(): what the canvas's center of
+    /// mass markers weigh of every object of [plate], in its order and in its
+    /// own coordinates, with the filament densities of [profiles]; null when
+    /// they cannot be read.
+    func objectMasses(plate: [PlacedModel], profiles: SlicingProfileSelection) async -> [ObjectMass]?
+
     /// Plater::priv::update_background_process(): [plate] applied to its print
     /// and validated, as the desktop app does after every change; null when it
     /// cannot be read.
     func validatePlate(plate: [PlacedModel], profiles: SlicingProfileSelection, plateSettings: ModelSettings) async -> PlateValidation?
+
+    /// Plater.cpp's collect_imex_warnings() before the slice button slices: of
+    /// the plates at [plates], among the plates whose own settings
+    /// [plateSettings] are and whose objects stand in [plate], what a parallel
+    /// IDEX/IQEX mode warns of; one list per plate asked for, empty for none.
+    func imexPreSliceWarnings(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: [ModelSettings],
+        plates: [Int]
+    ) async -> [[String]]
 
     /// Loads [model], writes its mesh to [mesh], and places it as OrcaSlicer
     /// places an object added to the plate that already holds [plate].
@@ -91,8 +108,8 @@ public protocol PlateInspector: Sendable {
         /// StepMeshDialog's answers for the STEP files that asked, by their place among [sources].
         stepMeshes: LinkedHashMap<Int, StepMeshOptions>,
         askMulti: Bool,
-        /// ObjColorDialog's answers for the OBJ files that asked, by their place among [sources].
-        objColors: LinkedHashMap<Int, ObjColorChoice>,
+        /// TextureImportDialog's answers for the files that asked, by their place among [sources].
+        textures: LinkedHashMap<Int, TextureImportChoice>,
         /// The load's percent and the name of the file it reads ("Loading file: %s").
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void
     ) async -> ModelLoadOutcome
@@ -254,16 +271,14 @@ public protocol PlateInspector: Sendable {
     /// the [volumes] (ModelObject::volumes) of the object at [index] that came
     /// from a file of its name or are named after it; the engine writes the
     /// object anew, named after [prefix], when one changed, and names the
-    /// volumes the file had nothing for (ModelLoadOutcome.Success.failed). An
-    /// OBJ file with colours waits for ObjColorDialog until [objColor] answers it.
+    /// volumes the file had nothing for (ModelLoadOutcome.Success.failed).
     func reloadVolumes(
         plate: [PlacedModel],
         index: Int,
         volumes: [Int],
         source: ModelPath,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath,
-        objColor: ObjColorChoice?
+        prefix: ScenePath
     ) async -> ModelLoadOutcome
 
     /// ObjectList::load_modifier() of one file: [source] joins the object at
@@ -293,27 +308,36 @@ public protocol PlateInspector: Sendable {
     /// The STEP file kept for the dialog is let go.
     func releaseStepFile() async
 
-    /// ObjColorPanel::deal_algo(): the colours of the OBJ file [source] that
-    /// waits for ObjColorDialog, clustered into [count] ("#RRGGBB").
-    func objColorClusters(source: ModelPath, count: Int) async -> [String]
+    /// TextureImportDialog::start_computation(): the textured mesh of the file
+    /// [source] that waits for the dialog, painted as [request] asks, its
+    /// meshes written into files whose names start with [prefix]; [progress] is
+    /// told the percentage done, on any thread.
+    func texturePainting(
+        source: ModelPath,
+        request: TexturePaintingRequest,
+        prefix: ScenePath,
+        progress: @escaping @Sendable (_ percent: Int) -> Void
+    ) async -> TexturePaintingOutcome
 
-    /// The colours kept for ObjColorDialog are let go.
-    func releaseObjColors() async
+    /// The computation that runs stops at its next check; it returns at once, from any thread.
+    func cancelTexturePainting()
 
-    /// ObjColorPanel::deal_thumbnail(): the OBJ file [source] that waits for
-    /// ObjColorDialog, painted as [choice] says, as one object with one copy
-    /// whose meshes are written into files whose names start with [prefix].
-    func objColorPreview(source: ModelPath, choice: ObjColorChoice, prefix: ScenePath) async -> ModelLoadOutcome
+    /// The textured meshes kept for TextureImportDialog are let go.
+    func releaseTextures() async
 
     /// ObjectList::load_shape_object(): a [shape] of create_mesh() joins [plate]
     /// as an object named [name], in the empty cell nearest to the centre of
-    /// the plate. The engine writes its meshes named after [prefix].
+    /// the plate. The engine writes its meshes named after [prefix]. [size] holds
+    /// the dimensions PrimitiveSizeDialog asks for, in primitive_size_fields()
+    /// order; empty, or not one finite value above zero per field, gives the
+    /// default size.
     func addPrimitive(
         plate: [PlacedModel],
         shape: String,
         name: String,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath
+        prefix: ScenePath,
+        size: [Double]
     ) async -> ModelLoadOutcome
 
     /// One of OrcaSlicer's handy models, the [file] under resources/handy_models; null when it is not there.
@@ -459,6 +483,22 @@ public protocol PlateInspector: Sendable {
         plateSettings: ModelSettings
     ) async -> WipeTowerOutcome
 
+    /// Plater::priv::ensure_belt_purge_tower(), which update_background_process()
+    /// runs on every change: the auto-generated belt purge prisms of a belt
+    /// printer, one per plate whose parts print with more than one filament, kept
+    /// in sync with the presets, [plateSettings] and what stands on the plates.
+    /// [signatures] are the inputs the prisms were last made from, as the last
+    /// call answered them (empty at first); a prism whose inputs did not change
+    /// stays where it stands. The engine writes the new prisms' meshes named
+    /// after [prefix].
+    func ensureBeltPurgeTower(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: ModelSettings,
+        signatures: [Int64],
+        prefix: ScenePath
+    ) async -> BeltPurgeTowerOutcome
+
     /// The flushing volumes of the plate (WipingDialog): the matrix the project
     /// carries in [plateSettings] as flush_volumes_matrix and flush_multiplier,
     /// beside the volumes OrcaSlicer works out from the filament colours.
@@ -517,6 +557,16 @@ public protocol PlateInspector: Sendable {
         outputPrefix: ScenePath
     ) async -> PaintingOutcome
 
+    /// Sidebar::add_custom_filament() with mixed filaments: a physical filament
+    /// goes in before them, and what the object is painted with from
+    /// [firstFilament] (from 1) on moves up one, as their slots do.
+    func shiftPaintedFilaments(
+        plateObject: PlacedModel,
+        firstFilament: Int,
+        profiles: SlicingProfileSelection,
+        outputPrefix: ScenePath
+    ) async -> PaintingOutcome
+
     /// One touch of a finger on the model being painted.
     func paint(stroke: PaintStroke, meshPrefix: ScenePath) async -> PaintingOutcome
 
@@ -547,6 +597,16 @@ public protocol PlateInspector: Sendable {
         plateObject: PlacedModel,
         profiles: SlicingProfileSelection,
         placement: Transform3,
+        plane: ClippingPlane,
+        meshPath: ScenePath
+    ) async -> ScenePath?
+
+    /// GLCanvas3D::_render_section_view_caps() of the canvas's section view:
+    /// every model part of every copy of [plate] cut by [plane], kept above
+    /// the plate, written to [meshPath]; null while the plane meets nothing.
+    func sectionViewCut(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
         plane: ClippingPlane,
         meshPath: ScenePath
     ) async -> ScenePath?
@@ -601,13 +661,14 @@ public protocol PlateInspector: Sendable {
     /// ObjectList::load_generic_subobject(): one of OrcaSlicer's shapes joins
     /// [plateObject] as a part, a negative volume, a modifier, or a support
     /// blocker or enforcer. The engine writes the part's mesh to [mesh] and
-    /// reports where it stands in the object.
+    /// reports where it stands in the object. [size] is as addPrimitive() takes it.
     func addPart(
         plateObject: PlacedModel,
         shape: String,
         type: VolumeType,
         profiles: SlicingProfileSelection,
-        mesh: ScenePath
+        mesh: ScenePath,
+        size: [Double]
     ) async -> ModelInspectionOutcome
 
     /// The faces [plateObject], with its parts, can lie on with the instance transformation [placement].
@@ -636,8 +697,19 @@ public extension PlateInspector {
 
     func overhangNormalZ(profiles: SlicingProfileSelection) async -> Float? { nil }
 
+    func objectMasses(plate: [PlacedModel], profiles: SlicingProfileSelection) async -> [ObjectMass]? { nil }
+
     func validatePlate(plate: [PlacedModel], profiles: SlicingProfileSelection, plateSettings: ModelSettings) async -> PlateValidation? {
         nil
+    }
+
+    func imexPreSliceWarnings(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: [ModelSettings],
+        plates: [Int]
+    ) async -> [[String]] {
+        plates.map { _ in [] }
     }
 
     func load(
@@ -650,12 +722,12 @@ public extension PlateInspector {
         chosen: Bool = false,
         stepMeshes: LinkedHashMap<Int, StepMeshOptions> = [:],
         askMulti: Bool = false,
-        objColors: LinkedHashMap<Int, ObjColorChoice> = [:],
+        textures: LinkedHashMap<Int, TextureImportChoice> = [:],
         progress: @escaping @Sendable (_ percent: Int, _ file: String) -> Void = { _, _ in }
     ) async -> ModelLoadOutcome {
         await self.load(
             sources: sources, profiles: profiles, plate: plate, prefix: prefix, answers: answers, load: load, chosen: chosen,
-            stepMeshes: stepMeshes, askMulti: askMulti, objColors: objColors, progress: progress
+            stepMeshes: stepMeshes, askMulti: askMulti, textures: textures, progress: progress
         )
     }
 
@@ -771,24 +843,9 @@ public extension PlateInspector {
         volumes: [Int],
         source: ModelPath,
         profiles: SlicingProfileSelection,
-        prefix: ScenePath,
-        objColor: ObjColorChoice?
-    ) async -> ModelLoadOutcome {
-        .failure(ModelLoadOutcome.Failure(message: "Reloading volumes from a file is not supported"))
-    }
-
-    // Kotlin's default: objColor = null.
-    func reloadVolumes(
-        plate: [PlacedModel],
-        index: Int,
-        volumes: [Int],
-        source: ModelPath,
-        profiles: SlicingProfileSelection,
         prefix: ScenePath
     ) async -> ModelLoadOutcome {
-        await self.reloadVolumes(
-            plate: plate, index: index, volumes: volumes, source: source, profiles: profiles, prefix: prefix, objColor: nil
-        )
+        .failure(ModelLoadOutcome.Failure(message: "Reloading volumes from a file is not supported"))
     }
 
     func loadVolume(
@@ -819,12 +876,33 @@ public extension PlateInspector {
         )
     }
 
-    func objColorClusters(source: ModelPath, count: Int) async -> [String] { [] }
+    func texturePainting(
+        source: ModelPath,
+        request: TexturePaintingRequest,
+        prefix: ScenePath,
+        progress: @escaping @Sendable (_ percent: Int) -> Void
+    ) async -> TexturePaintingOutcome {
+        .failed
+    }
 
-    func releaseObjColors() async {}
+    // Kotlin's default: progress = {}.
+    func texturePainting(source: ModelPath, request: TexturePaintingRequest, prefix: ScenePath) async -> TexturePaintingOutcome {
+        await self.texturePainting(source: source, request: request, prefix: prefix, progress: { _ in })
+    }
 
-    func objColorPreview(source: ModelPath, choice: ObjColorChoice, prefix: ScenePath) async -> ModelLoadOutcome {
-        .failure(ModelLoadOutcome.Failure(message: "The OBJ colour thumbnail is not supported"))
+    func cancelTexturePainting() {}
+
+    func releaseTextures() async {}
+
+    func addPrimitive(
+        plate: [PlacedModel],
+        shape: String,
+        name: String,
+        profiles: SlicingProfileSelection,
+        prefix: ScenePath,
+        size: [Double] = []
+    ) async -> ModelLoadOutcome {
+        await self.addPrimitive(plate: plate, shape: shape, name: name, profiles: profiles, prefix: prefix, size: size)
     }
 
     func edit(
@@ -907,6 +985,25 @@ public extension PlateInspector {
         .failure(PaintingOutcome.Failure(message: "Renumbering painted filaments is not supported"))
     }
 
+    func shiftPaintedFilaments(
+        plateObject: PlacedModel,
+        firstFilament: Int,
+        profiles: SlicingProfileSelection,
+        outputPrefix: ScenePath
+    ) async -> PaintingOutcome {
+        .failure(PaintingOutcome.Failure(message: "Shifting painted filaments is not supported"))
+    }
+
+    func ensureBeltPurgeTower(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plateSettings: ModelSettings,
+        signatures: [Int64],
+        prefix: ScenePath
+    ) async -> BeltPurgeTowerOutcome {
+        .failure(BeltPurgeTowerOutcome.Failure(message: "Not supported"))
+    }
+
     func assemblySection(
         plate: [PlacedModel],
         profiles: SlicingProfileSelection,
@@ -928,6 +1025,15 @@ public extension PlateInspector {
         nil
     }
 
+    func sectionViewCut(
+        plate: [PlacedModel],
+        profiles: SlicingProfileSelection,
+        plane: ClippingPlane,
+        meshPath: ScenePath
+    ) async -> ScenePath? {
+        nil
+    }
+
     func remapPainting(remap: [Int], meshPrefix: ScenePath) async -> PaintingOutcome {
         .failure(PaintingOutcome.Failure(message: "Remapping filaments is not supported"))
     }
@@ -943,6 +1049,17 @@ public extension PlateInspector {
     }
 
     func cancelPlacement(job: Int64) {}
+
+    func addPart(
+        plateObject: PlacedModel,
+        shape: String,
+        type: VolumeType,
+        profiles: SlicingProfileSelection,
+        mesh: ScenePath,
+        size: [Double] = []
+    ) async -> ModelInspectionOutcome {
+        await self.addPart(plateObject: plateObject, shape: shape, type: type, profiles: profiles, mesh: mesh, size: size)
+    }
 
     func describeVolume(
         plateObject: PlacedModel,
@@ -1008,7 +1125,7 @@ public protocol PresetManager: Sendable {
     /// Tab::select_preset() asks about the unsaved changes of the edited
     /// preset, then of the presets that depend on it; [answers] are what the
     /// user answered so far, in that order.
-    func selectPreset(choice: PresetChoice, answers: [PresetChangeAction]) async -> PresetsOutcome
+    func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer]) async -> PresetsOutcome
 
     /// GUI_App::has_current_preset_changes(): the presets of the process,
     /// filament and printer tabs that have unsaved changes.
@@ -1021,8 +1138,23 @@ public protocol PresetManager: Sendable {
     /// [value], one of curr_bed_type's, which OrcaSlicer remembers for the printer.
     func selectBedType(value: String) async -> PresetsOutcome
 
-    /// A new project: the presets the project before brought go (reset_project_embedded_presets).
-    func resetProjectPresets() async -> PresetsOutcome
+    /// combo_flow of a sidebar extruder card (TabPrinter::set_extruder_volume_type()):
+    /// [extruder], -1 for the card of a printer that is not a dual one, takes
+    /// the nozzle volume type [volumeType] (NozzleVolumeType), which OrcaSlicer
+    /// remembers for the printer.
+    func selectNozzleVolumeType(extruder: Int, volumeType: Int) async -> PresetsOutcome
+
+    /// AMSCountPopupWindow::SetAMSCount(): the AMS of four slots [ams4] and of
+    /// one slot [ams1] installed on [extruder], which the filament grouping plans with.
+    func setExtruderAmsCount(extruder: Int, ams4: Int, ams1: Int) async -> PresetsOutcome
+
+    /// A new project: the presets the project before brought go
+    /// (reset_project_embedded_presets). With [kept], the Transfer of
+    /// GUI_App::check_and_keep_current_preset_changes(): every preset with
+    /// unsaved changes first keeps those whose box was ticked, all but the ids
+    /// [kept] holds for its kind (get_selected_options(type)), and the presets
+    /// left selected take them (apply_keeped_preset_modifications()).
+    func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome
 
     /// GUI_App::update_saved_preset_from_current_preset(): a saved or new
     /// project has the edited presets, which no longer count as unsaved
@@ -1073,8 +1205,10 @@ public protocol PresetManager: Sendable {
     /// Its OK: a preset of the filament for [printer], copied from [preset].
     func addFilamentPreset(filamentId: String, printer: String, preset: String, answers: LinkedHashMap<String, Bool>) async -> PresetCreationOutcome
 
-    /// Sidebar::add_custom_filament(): another filament joins the plate, with [color] ("#RRGGBB") or the palette's next one.
-    func addFilament(color: String?) async -> PresetsOutcome
+    /// Sidebar::add_custom_filament(): another filament joins the plate, with
+    /// [color] ("#RRGGBB") or the palette's next one, and the preset [preset]
+    /// when it names one (TextureImportDialog's new filaments).
+    func addFilament(color: String?, preset: String?) async -> PresetsOutcome
 
     /// Sidebar::delete_filament(): the filament at [index] leaves it; the first one stays.
     func removeFilament(index: Int) async -> PresetsOutcome
@@ -1082,8 +1216,34 @@ public protocol PresetManager: Sendable {
     /// The preset of the filament at [index].
     func selectFilament(index: Int, name: ProfileId, action: PresetChangeAction) async -> PresetsOutcome
 
-    /// The colour the sidebar shows for the filament at [index].
-    func setFilamentColor(index: Int, color: String) async -> PresetsOutcome
+    /// PlaterPresetComboBox::sync_colour_config() after the colour picker's OK:
+    /// the filament at [index] takes [colors] ("#RRGGBB", or "#RRGGBBAA" with
+    /// transparency; the first is its filament_colour), fading when [gradient].
+    func setFilamentColor(index: Int, colors: [String], gradient: Bool) async -> PresetsOutcome
+
+    /// Sidebar::add_mixed_filament() after MixedFilamentDialog's OK: the mix joins the plate as its last filament.
+    func addMixedFilament(mix: MixedFilament) async -> PresetsOutcome
+
+    /// Sidebar::edit_mixed_filament() after the dialog's OK: the mixed filament at [slot] takes the mix.
+    func editMixedFilament(slot: Int, mix: MixedFilament) async -> PresetsOutcome
+
+    /// MixedFilamentDialog's preview, OK state and recommendations for the mix; null when the engine cannot tell.
+    func previewMixedFilament(mix: MixedFilament) async -> MixedFilamentPreview?
+
+    /// ColorDecomposeDialog of the filament at [slot] (Sidebar::decompose_filament_color()),
+    /// or of [target] with no source filament ([slot] -1, TextureImportDialog's
+    /// "Decompose Color"): the results of its modes for [preferredType], empty
+    /// for the type the dialog opens with; null when the engine cannot tell.
+    func decomposeColor(slot: Int, target: String, preferredType: String) async -> ColorDecomposition?
+
+    /// PlaterPresetComboBox's clr_picker: what FilamentPickerDialog offers for
+    /// the filament at [index], Bambu Lab's official colours of its preset.
+    func filamentColorCodes(index: Int) async -> FilamentColorCodesOutcome
+
+    /// TextureImportDialog::apply_auto_standard_mix(): lookup_standard_recipe()
+    /// of each of [colors] in [mode] (CMYW or RYBW) for PLA Basic, null for a
+    /// colour without one; null when the engine cannot tell.
+    func standardRecipes(colors: [String], mode: ColorDecomposeMode) async -> [StandardRecipe?]?
 
     /// ParamsDialog closing (Sidebar::finish_param_edit()): the filament tab edits no slot any more.
     func finishFilamentEdit() async
@@ -1099,8 +1259,15 @@ public protocol PresetManager: Sendable {
 
     /// The Setup Wizard's Finish: installs the printer models with the ids
     /// [models], each with all its nozzle diameters, and the [filaments] in place
-    /// of the installed ones, and selects the printer it added first.
-    func applySetup(models: [String], filaments: [String], keepChanges: Bool) async -> PresetsOutcome
+    /// of the installed ones, and selects the printer it added first. With
+    /// [keepChanges], the presets it leaves selected take the unsaved changes
+    /// but for the ones left unticked, [unticked] by preset kind.
+    func applySetup(
+        models: [String],
+        filaments: [String],
+        keepChanges: Bool,
+        unticked: LinkedHashMap<PresetKind, [String]>
+    ) async -> PresetsOutcome
 
     /// GuideFrame::apply_config()'s check_unsaved_preset_changes: the wizard
     /// installs other printers or filaments than the app has, after which the
@@ -1116,7 +1283,7 @@ public protocol PresetManager: Sendable {
 // has both takes its default body here and its default arguments as an
 // overload without that parameter: one Swift method cannot be both.
 public extension PresetManager {
-    func selectPreset(choice: PresetChoice, answers: [PresetChangeAction] = []) async -> PresetsOutcome {
+    func selectPreset(choice: PresetChoice, answers: [PresetChangeAnswer] = []) async -> PresetsOutcome {
         await self.selectPreset(choice: choice, answers: answers)
     }
 
@@ -1126,7 +1293,14 @@ public extension PresetManager {
 
     func selectBedType(value: String) async -> PresetsOutcome { await presets() }
 
-    func resetProjectPresets() async -> PresetsOutcome { await presets() }
+    func selectNozzleVolumeType(extruder: Int, volumeType: Int) async -> PresetsOutcome { await presets() }
+
+    func setExtruderAmsCount(extruder: Int, ams4: Int, ams1: Int) async -> PresetsOutcome { await presets() }
+
+    func resetProjectPresets(kept: LinkedHashMap<PresetKind, [String]>?) async -> PresetsOutcome { await presets() }
+
+    // Kotlin's default: kept = null.
+    func resetProjectPresets() async -> PresetsOutcome { await self.resetProjectPresets(kept: nil) }
 
     func updateSavedPresets() async {}
 
@@ -1172,9 +1346,40 @@ public extension PresetManager {
         await self.addFilamentPreset(filamentId: filamentId, printer: printer, preset: preset, answers: [:])
     }
 
-    func addFilament(color: String? = nil) async -> PresetsOutcome {
-        await self.addFilament(color: color)
+    func addFilament(color: String? = nil, preset: String? = nil) async -> PresetsOutcome {
+        await self.addFilament(color: color, preset: preset)
     }
+
+    func addMixedFilament(mix: MixedFilament) async -> PresetsOutcome {
+        .failure(PresetsOutcome.Failure(message: "Mixed filaments are not supported"))
+    }
+
+    func editMixedFilament(slot: Int, mix: MixedFilament) async -> PresetsOutcome {
+        .failure(PresetsOutcome.Failure(message: "Mixed filaments are not supported"))
+    }
+
+    func previewMixedFilament(mix: MixedFilament) async -> MixedFilamentPreview? { nil }
+
+    func decomposeColor(slot: Int, target: String, preferredType: String) async -> ColorDecomposition? { nil }
+
+    // Kotlin's defaults: target = "", preferredType = "".
+    func decomposeColor(slot: Int, target: String) async -> ColorDecomposition? {
+        await self.decomposeColor(slot: slot, target: target, preferredType: "")
+    }
+
+    func decomposeColor(slot: Int, preferredType: String) async -> ColorDecomposition? {
+        await self.decomposeColor(slot: slot, target: "", preferredType: preferredType)
+    }
+
+    func decomposeColor(slot: Int) async -> ColorDecomposition? {
+        await self.decomposeColor(slot: slot, target: "", preferredType: "")
+    }
+
+    func filamentColorCodes(index: Int) async -> FilamentColorCodesOutcome {
+        .failure(FilamentColorCodesOutcome.Failure(message: "The official colours are not supported"))
+    }
+
+    func standardRecipes(colors: [String], mode: ColorDecomposeMode) async -> [StandardRecipe?]? { nil }
 
     func selectFilament(index: Int, name: ProfileId, action: PresetChangeAction = PresetChangeAction.ask) async -> PresetsOutcome {
         await self.selectFilament(index: index, name: name, action: action)
@@ -1184,8 +1389,13 @@ public extension PresetManager {
 
     func takeConfigCorrupted() async -> Bool { false }
 
-    func applySetup(models: [String], filaments: [String], keepChanges: Bool = false) async -> PresetsOutcome {
-        await self.applySetup(models: models, filaments: filaments, keepChanges: keepChanges)
+    func applySetup(
+        models: [String],
+        filaments: [String],
+        keepChanges: Bool = false,
+        unticked: LinkedHashMap<PresetKind, [String]> = [:]
+    ) async -> PresetsOutcome {
+        await self.applySetup(models: models, filaments: filaments, keepChanges: keepChanges, unticked: unticked)
     }
 
     func setupChangesInstallation(models: [String], filaments: [String]) async -> Bool { false }
@@ -1321,6 +1531,19 @@ public protocol PresetSettingsEditor: Sendable {
         answers: LinkedHashMap<String, Bool>
     ) async -> PresetSettingsOutcome
 
+    /// IMEXModesCtrl::on_change of the printer tab's "Modes": the IDEX/IQEX
+    /// mode table as the editor holds it, one entry of [names], [tools] and
+    /// [gcodes] per row, becomes the edited printer's imex_mode_names,
+    /// imex_mode_active_tools and imex_mode_gcodes.
+    func setImexModes(
+        kind: PresetKind,
+        page: String,
+        names: [String],
+        tools: [String],
+        gcodes: [String],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome
+
     /// BedShapeDialog: the printable area of the edited printer, as its dialog shows it.
     func bedShape() async -> BedShapeOutcome
 
@@ -1352,6 +1575,19 @@ public protocol PresetSettingsEditor: Sendable {
         model: ModelSettingsRequest
     ) async -> PresetSettingsOutcome
 
+    /// Tab::m_extruder_sync's button: what Tab::sync_excluder()'s dialog offers
+    /// to copy on [page], from the switch's selection to the other extruders
+    /// (or a filament's other nozzle variants).
+    func extruderSync(kind: PresetKind, page: String) async -> ExtruderSyncOutcome
+
+    /// The dialog's Yes: the values of the ticked boxes, [copies], take the source's.
+    func syncExtruders(
+        kind: PresetKind,
+        page: String,
+        copies: [ExtruderCopy],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome
+
     /// The tooltip of the setting [id]'s field, with the parent preset's value and the range; empty when unknown.
     func settingTooltip(kind: PresetKind, id: String) async -> [OrcaText]
 
@@ -1360,8 +1596,16 @@ public protocol PresetSettingsEditor: Sendable {
 
     /// Saves the edited preset as [name] and selects it: a new preset as a user
     /// preset, or inside the project with [saveToProject]; [detach] cuts it from
-    /// its parent (SavePresetDialog's "Detach from parent").
-    func savePreset(kind: PresetKind, name: String, detach: Bool, saveToProject: Bool) async -> PresetSettingsOutcome
+    /// its parent (SavePresetDialog's "Detach from parent"). The changes
+    /// UnsavedChangesDialog's Save left unticked, [unticked], go back to the
+    /// saved values first.
+    func savePreset(
+        kind: PresetKind,
+        name: String,
+        detach: Bool,
+        saveToProject: Bool,
+        unticked: [String]
+    ) async -> PresetSettingsOutcome
 
     /// Tab::validate_filament_temperature_pairs() of the edited filament preset,
     /// before its save dialog and as its page closes; null when there is
@@ -1477,8 +1721,48 @@ public extension PresetSettingsEditor {
         await self.setSettingsVariant(kind: kind, page: page, variant: variant, answers: answers, model: model)
     }
 
-    func savePreset(kind: PresetKind, name: String, detach: Bool = false, saveToProject: Bool = false) async -> PresetSettingsOutcome {
-        await self.savePreset(kind: kind, name: name, detach: detach, saveToProject: saveToProject)
+    func setImexModes(
+        kind: PresetKind,
+        page: String,
+        names: [String],
+        tools: [String],
+        gcodes: [String],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome {
+        .failure(PresetSettingsOutcome.Failure(message: "The IDEX/IQEX modes cannot be edited"))
+    }
+
+    // Kotlin's default: answers = emptyMap().
+    func setImexModes(kind: PresetKind, page: String, names: [String], tools: [String], gcodes: [String]) async -> PresetSettingsOutcome {
+        await self.setImexModes(kind: kind, page: page, names: names, tools: tools, gcodes: gcodes, answers: [:])
+    }
+
+    func extruderSync(kind: PresetKind, page: String) async -> ExtruderSyncOutcome {
+        .failure(ExtruderSyncOutcome.Failure(message: "Copying between extruders is not supported"))
+    }
+
+    func syncExtruders(
+        kind: PresetKind,
+        page: String,
+        copies: [ExtruderCopy],
+        answers: LinkedHashMap<String, Bool>
+    ) async -> PresetSettingsOutcome {
+        .failure(PresetSettingsOutcome.Failure(message: "Copying between extruders is not supported"))
+    }
+
+    // Kotlin's default: answers = emptyMap().
+    func syncExtruders(kind: PresetKind, page: String, copies: [ExtruderCopy]) async -> PresetSettingsOutcome {
+        await self.syncExtruders(kind: kind, page: page, copies: copies, answers: [:])
+    }
+
+    func savePreset(
+        kind: PresetKind,
+        name: String,
+        detach: Bool = false,
+        saveToProject: Bool = false,
+        unticked: [String] = []
+    ) async -> PresetSettingsOutcome {
+        await self.savePreset(kind: kind, name: name, detach: detach, saveToProject: saveToProject, unticked: unticked)
     }
 
     func filamentTemperatureWarning() async -> FilamentTemperatureWarning? { nil }

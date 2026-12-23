@@ -68,6 +68,11 @@ public struct Presets: Hashable, Sendable {
     public var tabFilaments: [PresetListItem]
     /// project_config's filament_colour: the colour of every filament of the plate, "#RRGGBB".
     public var filamentColors: [String]
+    /// project_config's filament_multi_colour as it is: the colours of every
+    /// filament, space separated ("#RRGGBB" or "#RRGGBBAA").
+    public var filamentMultiColors: [String]
+    /// project_config's filament_colour_type as it is: "0" where a filament's colours fade, "1" where they stand apart.
+    public var filamentColorTypes: [String]
     /// filament_type of every filament of the plate ("PLA", "PETG" ...), in the same order.
     public var filamentTypes: [String]
     /// DynamicPrintConfig::get_filament_type()'s displayed type of every filament ("Sup.PLA" for a support PLA).
@@ -104,6 +109,25 @@ public struct Presets: Hashable, Sendable {
     public var extruderCount: Int
     /// pellet_modded_printer: the printer prints pellets, which the filament section is titled after.
     public var pelletPrinter: Bool
+    /// PresetBundle::num_physical_filaments(): the filaments of the plate that
+    /// are real ones come first, as many as this; the mixed ones follow.
+    public var physicalFilaments: Int
+    /// The mixed filaments of the plate, as the sidebar lists them.
+    public var mixedFilaments: [MixedFilamentSlot]
+    /// An IDEX/IQEX printer (is_imex): the modes a plate can be set to, in the
+    /// order the plate's mode icon cycles them, Primary first; empty for
+    /// another printer.
+    public var imexModes: [ImexModeChoice]
+    /// imex_parallel_mode of the process preset, which a plate on Primary prints in.
+    public var imexProcessMode: String
+    /// effective_physical_extruder_map() of an IDEX/IQEX printer: the physical
+    /// head of every nozzle slot, which a head's filament is resolved with
+    /// (resolve_filament_for_head()); empty for another printer.
+    public var imexPhysicalExtruderMap: [Int]
+    /// Sidebar::priv::layout_printer(): the left and right cards of a Bambu Lab
+    /// printer with two extruders, extruder 0 left; the one card of another
+    /// printer whose nozzle has flow variants; none otherwise.
+    public var extruderCards: [ExtruderCard]
 
     public init(
         selection: SlicingProfileSelection,
@@ -114,6 +138,8 @@ public struct Presets: Hashable, Sendable {
         tabPrinters: [PresetListItem] = [],
         tabFilaments: [PresetListItem] = [],
         filamentColors: [String] = [],
+        filamentMultiColors: [String] = [],
+        filamentColorTypes: [String] = [],
         filamentTypes: [String] = [],
         filamentDisplayTypes: [String] = [],
         nozzleDiameters: [String],
@@ -129,7 +155,13 @@ public struct Presets: Hashable, Sendable {
         printerCover: String = "",
         nozzleType: String = "",
         extruderCount: Int = 1,
-        pelletPrinter: Bool = false
+        pelletPrinter: Bool = false,
+        physicalFilaments: Int = 0,
+        mixedFilaments: [MixedFilamentSlot] = [],
+        imexModes: [ImexModeChoice] = [],
+        imexProcessMode: String = "",
+        imexPhysicalExtruderMap: [Int] = [],
+        extruderCards: [ExtruderCard] = []
     ) {
         self.selection = selection
         self.setupRequired = setupRequired
@@ -139,6 +171,8 @@ public struct Presets: Hashable, Sendable {
         self.tabPrinters = tabPrinters
         self.tabFilaments = tabFilaments
         self.filamentColors = filamentColors
+        self.filamentMultiColors = filamentMultiColors
+        self.filamentColorTypes = filamentColorTypes
         self.filamentTypes = filamentTypes
         self.filamentDisplayTypes = filamentDisplayTypes
         self.nozzleDiameters = nozzleDiameters
@@ -155,7 +189,194 @@ public struct Presets: Hashable, Sendable {
         self.nozzleType = nozzleType
         self.extruderCount = extruderCount
         self.pelletPrinter = pelletPrinter
+        self.physicalFilaments = physicalFilaments
+        self.mixedFilaments = mixedFilaments
+        self.imexModes = imexModes
+        self.imexProcessMode = imexProcessMode
+        self.imexPhysicalExtruderMap = imexPhysicalExtruderMap
+        self.extruderCards = extruderCards
     }
+}
+
+/// An ExtruderGroup of the sidebar's printer section, as Sidebar::update_presets()
+/// fills it for the selected printer.
+public struct ExtruderCard: Hashable, Sendable {
+    /// The extruder its combo boxes edit; -1 for the card of a printer that is not a dual one.
+    public var extruder: Int
+    /// Its title, an OrcaSlicer msgid: "Left Nozzle", "Right Nozzle", "Main Nozzle", "Nozzle" ...
+    public var title: String
+    /// combo_diameter of a dual card: the printer variants of the model with the extruder's own nozzle.
+    public var diameters: [String]
+    /// The one it selects, "" for none.
+    public var diameter: String
+    /// combo_flow: the nozzle volume types the extruder offers.
+    public var flowTypes: [NozzleFlowType]
+    /// The NozzleVolumeType project_config's nozzle_volume_type selects, -1 for none.
+    public var flowType: Int
+    /// The card shows combo_flow: the printer has flow variants.
+    public var flowShown: Bool
+    /// The AMS of four slots and of one slot installed on a dual card's extruder (AMSCountPopupWindow).
+    public var ams4: Int
+    public var ams1: Int
+
+    public init(
+        extruder: Int,
+        title: String,
+        diameters: [String] = [],
+        diameter: String = "",
+        flowTypes: [NozzleFlowType] = [],
+        flowType: Int = -1,
+        flowShown: Bool = false,
+        ams4: Int = 0,
+        ams1: Int = 0
+    ) {
+        self.extruder = extruder
+        self.title = title
+        self.diameters = diameters
+        self.diameter = diameter
+        self.flowTypes = flowTypes
+        self.flowType = flowType
+        self.flowShown = flowShown
+        self.ams4 = ams4
+        self.ams1 = ams1
+    }
+}
+
+/// A nozzle volume type of combo_flow: its NozzleVolumeType value and label (an msgid).
+public struct NozzleFlowType: Hashable, Sendable {
+    public var value: Int
+    public var label: String
+
+    public init(value: Int, label: String) {
+        self.value = value
+        self.label = label
+    }
+}
+
+/// A point of a mixed filament's gradient curve (GradientAnchor of
+/// FilamentMixer.hpp): [x] the height from 0 to 1, [y] the first component's
+/// share, between 0.1 and 0.9, and the tangents a user bent it to, NaN for the
+/// ones the curve derives.
+public struct GradientPoint: Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var tangentIn: Double
+    public var tangentOut: Double
+
+    public init(x: Double, y: Double, tangentIn: Double = .nan, tangentOut: Double = .nan) {
+        self.x = x
+        self.y = y
+        self.tangentIn = tangentIn
+        self.tangentOut = tangentOut
+    }
+
+    // iOS: as Kotlin's data class compares its Doubles, with which a point
+    // without tangents equals itself.
+    public static func == (a: GradientPoint, b: GradientPoint) -> Bool { a.bits == b.bits }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(bits) }
+
+    private var bits: [UInt64] { [x, y, tangentIn, tangentOut].map(kotlinBits) }
+}
+
+/// MixedFilamentResult of OrcaSlicer's MixedFilamentDialog: two or three
+/// physical filaments printed in alternating sublayers.
+public struct MixedFilament: Hashable, Sendable {
+    /// The physical filaments, numbered from 1; 0 for a component not chosen yet.
+    public var components: [Int]
+    /// The share of each, in percent, summing to 100.
+    public var ratios: [Int]
+    /// A blend that changes with the height (two components only).
+    public var gradient: Bool
+    /// 0: from the first component's 90 % at the bottom to 10 % at the top; 1: the other way.
+    public var gradientDirection: Int
+    /// The gradient runs over each part's own height rather than the plate's.
+    public var perPartGradient: Bool
+    /// A custom curve of the first component's share over the height; empty for the straight line.
+    public var gradientCurve: [GradientPoint]
+
+    public init(
+        components: [Int],
+        ratios: [Int],
+        gradient: Bool = false,
+        gradientDirection: Int = 0,
+        perPartGradient: Bool = false,
+        gradientCurve: [GradientPoint] = []
+    ) {
+        self.components = components
+        self.ratios = ratios
+        self.gradient = gradient
+        self.gradientDirection = gradientDirection
+        self.perPartGradient = perPartGradient
+        self.gradientCurve = gradientCurve
+    }
+}
+
+/// A mixed filament of the plate, as Sidebar::update_mixed_filament_list() shows it.
+public struct MixedFilamentSlot: Hashable, Sendable {
+    /// Its slot among all filaments of the plate, from 0.
+    public var slot: Int
+    public var mix: MixedFilament
+    /// A component was deleted or is of another type than the others.
+    public var broken: Bool
+    /// The colours of a gradient from the bottom up; empty for one blend.
+    public var ramp: [String]
+
+    public init(slot: Int, mix: MixedFilament, broken: Bool = false, ramp: [String] = []) {
+        self.slot = slot
+        self.mix = mix
+        self.broken = broken
+        self.ramp = ramp
+    }
+}
+
+/// A blend MixedFilamentDialog's "Mixing Recommendations" offer.
+public struct MixedFilamentRecommendation: Hashable, Sendable {
+    public var components: [Int]
+    public var ratios: [Int]
+    public var color: String
+    /// The components' names joined by " + ".
+    public var names: String
+
+    public init(components: [Int], ratios: [Int], color: String, names: String) {
+        self.components = components
+        self.ratios = ratios
+        self.color = color
+        self.names = names
+    }
+}
+
+/// What MixedFilamentDialog shows for a mix as it is edited.
+public struct MixedFilamentPreview: Hashable, Sendable {
+    /// The blended colour, "#RRGGBB".
+    public var color: String
+    /// A two-colour gradient's colours from the bottom up.
+    public var ramp: [String]
+    /// A component is not chosen yet: OK waits for it.
+    public var hasUnselected: Bool
+    /// With components of several types, the components ([mismatchedSlots]) of each type.
+    public var mismatchedTypes: [String]
+    public var mismatchedSlots: [[Int]]
+    public var recommendations: [MixedFilamentRecommendation]
+
+    public init(
+        color: String,
+        ramp: [String] = [],
+        hasUnselected: Bool = false,
+        mismatchedTypes: [String] = [],
+        mismatchedSlots: [[Int]] = [],
+        recommendations: [MixedFilamentRecommendation] = []
+    ) {
+        self.color = color
+        self.ramp = ramp
+        self.hasUnselected = hasUnselected
+        self.mismatchedTypes = mismatchedTypes
+        self.mismatchedSlots = mismatchedSlots
+        self.recommendations = recommendations
+    }
+
+    /// update_ok_button_state()
+    public var canConfirm: Bool { !hasUnselected && mismatchedTypes.count <= 1 }
 }
 
 /// A plate type: curr_bed_type's [value] and OrcaSlicer's [label] for it.
@@ -232,7 +453,7 @@ public enum PresetsOutcome: Hashable, Sendable {
     /// Nothing was selected: the edited preset of [kind], [presetName], has
     /// unsaved changes. The app asks what happens to them and selects again
     /// with the answers to this question and the ones before it
-    /// ([PresetChangeAction]).
+    /// ([PresetChangeAnswer]).
     case unsavedChanges(UnsavedChanges)
     public struct UnsavedChanges: Hashable, Sendable {
         public var presets: Presets
@@ -246,9 +467,10 @@ public enum PresetsOutcome: Hashable, Sendable {
         public var saveCanOverwrite: Bool
         public var presetName: String
         /// The preset depends on the printer that is left for one of other
-        /// extruder variants: Transfer warns "Use Modified Value" and leaves
-        /// the values of the variants behind.
-        public var transferDropsVariants: Bool
+        /// extruder variants: the ids of the changes Transfer leaves behind,
+        /// the values of the variants. It warns "Use Modified Value" when one
+        /// of them is ticked.
+        public var transferDropped: [String]
         /// Cancel goes on with the selection: the preset depends on the selected one, which keeps it.
         public var cancelSelects: Bool
 
@@ -261,7 +483,7 @@ public enum PresetsOutcome: Hashable, Sendable {
             saveNameCopySuffix: Bool,
             saveCanOverwrite: Bool = false,
             presetName: String = "",
-            transferDropsVariants: Bool = false,
+            transferDropped: [String] = [],
             cancelSelects: Bool = false
         ) {
             self.presets = presets
@@ -272,7 +494,7 @@ public enum PresetsOutcome: Hashable, Sendable {
             self.saveNameCopySuffix = saveNameCopySuffix
             self.saveCanOverwrite = saveCanOverwrite
             self.presetName = presetName
-            self.transferDropsVariants = transferDropsVariants
+            self.transferDropped = transferDropped
             self.cancelSelects = cancelSelects
         }
     }
@@ -316,6 +538,19 @@ public enum PresetChoice: Hashable, Sendable {
 
         public init(diameter: String) {
             self.diameter = diameter
+        }
+    }
+
+    /// The diameters the left and right cards of a Bambu Lab printer with two
+    /// extruders show (Sidebar::priv::switch_diameter(false)): equal ones
+    /// select the printer of that variant, different ones go into the edited
+    /// printer's nozzle_diameter as an unsaved change.
+    case extruderDiameters(ExtruderDiameters)
+    public struct ExtruderDiameters: Hashable, Sendable {
+        public var diameters: [String]
+
+        public init(diameters: [String]) {
+            self.diameters = diameters
         }
     }
 

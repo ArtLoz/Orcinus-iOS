@@ -62,6 +62,7 @@ func nativeObject(_ object: PlacedModel) -> NativePlateObject {
 func nativePart(_ part: ObjectPart) -> NativeObjectPart {
     var native = NativeObjectPart()
     native.shape = part.shape
+    native.size = part.shapeSize
     native.modelPath = part.source?.value ?? ""
     native.name = part.name
     native.type = NativeVolumeType(rawValue: Int64(part.type.ordinal)) ?? .part

@@ -273,7 +273,7 @@ struct CutPanel: View {
         let koef = displayKoef(imperial)
         let size = mode.buildVolume.map { Vector3(x: $0.x * koef, y: $0.y * koef, z: $0.z * koef) }
         HStack(alignment: .center, spacing: 0) {
-            Text(catalog.translate("Build Volume"))
+            Text(catalog.translate("Size"))
                 .foregroundStyle(colors.onCanvasPanel)
                 .font(theme.typography.body12)
                 // Modifier.weight(1f): what the row leaves, as Compose measures a weighted child last.

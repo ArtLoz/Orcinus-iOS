@@ -116,10 +116,13 @@ private struct ShortcutRows: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 ForEach(group.rows.indices, id: \.self) { index in
                     let row = group.rows[index]
+                    // _(shortcut): the keys as a whole, which a catalogue translates when it names them alone ("Del", "Esc"),
+                    // or as KeyChord names a key, under the "Keyboard Shortcut" context (L_CONTEXT("Space", ...)).
+                    let keys = appleShortcutLabel(row.keys)
+                    let translated = catalog.translate(keys)
                     HStack(alignment: .center, spacing: 20) {
-                        // _(shortcut): the keys as a whole, which a catalogue translates when it names them alone ("Del", "Esc").
                         // iOS: as OrcaSlicer writes them on a Mac, with ⌘ for Ctrl (appleShortcutLabel()).
-                        Text(catalog.translate(appleShortcutLabel(row.keys)))
+                        Text(translated != keys ? translated : catalog.translate(keys, context: keyContext))
                             .foregroundStyle(colors.text)
                             // Body13 in bold is Head13.
                             .font(theme.typography.head13)
@@ -141,4 +144,7 @@ private struct ShortcutRows: View {
 /// Below this the pages' buttons stand above the page, as chips.
 private let sideBySideWidth: CGFloat = 560
 private let selectsWidth: CGFloat = 150
+/// KeyChord's context of the names of keys.
+private let keyContext = "Keyboard Shortcut"
+
 private let keysWidth: CGFloat = 150

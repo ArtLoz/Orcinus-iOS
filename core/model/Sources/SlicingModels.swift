@@ -586,7 +586,7 @@ public enum ModelLoadOutcome: Hashable, Sendable {
         case .success(let success): success.notices
         case .question(let question): question.notices
         case .stepMesh(let stepMesh): stepMesh.notices
-        case .objColors(let objColors): objColors.notices
+        case .texture(let texture): texture.notices
         case .failure(let failure): failure.notices
         case .cancelled(let cancelled): cancelled.notices
         }
@@ -619,6 +619,15 @@ public enum ModelLoadOutcome: Hashable, Sendable {
         /// Plater::priv::reload_from_disk(): the files or names of the volumes
         /// the file had nothing for (fail_list).
         public var failed: [String]
+        /// A calibration's load: the codes the test puts on the current plate's
+        /// layers (Model::plates_custom_gcodes), as the belt temperature provini
+        /// do; none for any other load.
+        public var layerGcodes: [LayerGcode]
+        /// The texture displacement bake: the mixes its colours print in that
+        /// the plate has no slot for yet (ensure_mixed_filament()), which join
+        /// it, in order, after its last filament before the object takes the
+        /// paint naming them.
+        public var mixedFilaments: [MixedFilament]
 
         public init(
             objects: [LoadedObject],
@@ -630,7 +639,9 @@ public enum ModelLoadOutcome: Hashable, Sendable {
             calibration: CalibrationParams? = nil,
             plateCount: Int = 0,
             splitToObjects: Bool = false,
-            failed: [String] = []
+            failed: [String] = [],
+            layerGcodes: [LayerGcode] = [],
+            mixedFilaments: [MixedFilament] = []
         ) {
             self.objects = objects
             self.notices = notices
@@ -642,6 +653,8 @@ public enum ModelLoadOutcome: Hashable, Sendable {
             self.plateCount = plateCount
             self.splitToObjects = splitToObjects
             self.failed = failed
+            self.layerGcodes = layerGcodes
+            self.mixedFilaments = mixedFilaments
         }
     }
 
@@ -680,17 +693,17 @@ public enum ModelLoadOutcome: Hashable, Sendable {
         }
     }
 
-    /// An OBJ file with colours waits for ObjColorDialog, which opens on
-    /// [question]; the load is requested again with the user's choice.
-    case objColors(ObjColors)
-    public struct ObjColors: Hashable, Sendable {
-        public var question: ObjColorQuestion
+    /// A file with a texture or colours waits for TextureImportDialog, which
+    /// opens on [question]; the load is requested again with the user's choice.
+    case texture(Texture)
+    public struct Texture: Hashable, Sendable {
+        public var question: TextureImportQuestion
         public var notices: [SettingsDialog]
-        /// The OBJ file, by its place among the files of the load.
+        /// The file, by its place among the files of the load.
         public var file: Int
 
         public init(
-            question: ObjColorQuestion,
+            question: TextureImportQuestion,
             notices: [SettingsDialog],
             file: Int = 0
         ) {
@@ -723,42 +736,6 @@ public enum ModelLoadOutcome: Hashable, Sendable {
         public init(notices: [SettingsDialog] = []) {
             self.notices = notices
         }
-    }
-}
-
-/// What ObjColorDialog opens on: the error it shows instead of its panel (the
-/// material the MTL file lacks, or faces without a colour), or the colours the
-/// file's are clustered into ("#RRGGBB") and their number, which it recommends.
-public struct ObjColorQuestion: Hashable, Sendable {
-    public var lostMaterialName: String
-    public var someFaceNoColor: Bool
-    public var clusterColors: [String]
-    public var recommended: Int
-
-    public init(
-        lostMaterialName: String = "",
-        someFaceNoColor: Bool = false,
-        clusterColors: [String] = [],
-        recommended: Int = 0
-    ) {
-        self.lostMaterialName = lostMaterialName
-        self.someFaceNoColor = someFaceNoColor
-        self.clusterColors = clusterColors
-        self.recommended = recommended
-    }
-
-    /// The dialog shows its error, and its OK loads the file without colours.
-    public var error: Bool { !lostMaterialName.isEmpty || someFaceNoColor }
-}
-
-/// ObjColorDialog's answer: its OK gives the filament (1-based, as its combo
-/// boxes number them) of every colour of the last clustering it showed; its
-/// Cancel gives none.
-public struct ObjColorChoice: Hashable, Sendable {
-    public var clusterFilaments: [Int]
-
-    public init(clusterFilaments: [Int] = []) {
-        self.clusterFilaments = clusterFilaments
     }
 }
 
@@ -1109,6 +1086,18 @@ public struct CalibrationParams: Hashable, Sendable {
     }
 }
 
+// Kotlin's Pair compares and hashes by value; a Swift tuple is not Hashable.
+/// The start and end temperatures of a belt provini tower ([CalibrationPrinter.beltTempTowers]).
+public struct BeltTempTower: Hashable, Sendable {
+    public var start: Int
+    public var end: Int
+
+    public init(start: Int, end: Int) {
+        self.start = start
+        self.end = end
+    }
+}
+
 /// What the dialogs of Input Shaping and Cornering read of the printer:
 /// gcode_flavor as the configuration writes it, whether Marlin 2 runs with a
 /// junction deviation (Plater::has_junction_deviation), and the input shapers
@@ -1117,15 +1106,28 @@ public struct CalibrationPrinter: Hashable, Sendable {
     public var gcodeFlavor: String
     public var junctionDeviation: Bool
     public var shaperTypes: [String]
+    /// is_belt_printer_selected() of calib_dlg.cpp: the PA dialog keeps to the
+    /// PA Tower and the temperature dialog shows its "Test model" picker.
+    public var beltPrinter: Bool
+    /// belt_calib_rotation_params() of Plater.cpp: a belt printer that slices tilted, which calib_pa() keeps to the PA Tower.
+    public var beltTilted: Bool
+    /// The start and end temperatures of the belt provini towers there are (belt_temp_tower_asset()).
+    public var beltTempTowers: [BeltTempTower]
 
     public init(
         gcodeFlavor: String,
         junctionDeviation: Bool,
-        shaperTypes: [String]
+        shaperTypes: [String],
+        beltPrinter: Bool = false,
+        beltTilted: Bool = false,
+        beltTempTowers: [BeltTempTower] = []
     ) {
         self.gcodeFlavor = gcodeFlavor
         self.junctionDeviation = junctionDeviation
         self.shaperTypes = shaperTypes
+        self.beltPrinter = beltPrinter
+        self.beltTilted = beltTilted
+        self.beltTempTowers = beltTempTowers
     }
 }
 

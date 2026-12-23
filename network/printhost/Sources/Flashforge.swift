@@ -144,7 +144,7 @@ final class Flashforge: Sendable {
             "fileSize": String(gcode.length()),
             "printNow": String(startPrint),
             "levelingBeforePrint": String(options.levelingBeforePrint),
-            "flowCalibration": "false",
+            "flowCalibration": String(options.flowCalibration),
             "firstLayerInspection": "false",
             "timeLapseVideo": String(options.timeLapseVideo),
             "useMatlStation": String(options.useMaterialStation),

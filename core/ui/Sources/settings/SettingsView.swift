@@ -60,6 +60,8 @@ public final class SettingsView: Sendable {
     /// in the mode, and ConfigManipulation did not hide the line.
     public func isVisible(_ line: SettingsLine) -> Bool {
         if line.separator { return true }
+        // TabPrinter's "Pre-slice warnings" line, whose placeholder option is comAdvanced.
+        if line.widget == .imexPreSliceWarnings { return settings.mode.ordinal >= SettingsMode.advanced.ordinal }
         if line.widget != SettingWidget.none && line.options.isEmpty { return true }
         guard let first = line.options.first.flatMap(definition) else { return false }
         return first.mode.ordinal <= settings.mode.ordinal && line.options.allSatisfy { states[$0.id]?.visible == true }

@@ -17,7 +17,7 @@ extension NativeSlicerEngine: BrimEarsEditor {
             }
             return .success(.init(setup: BrimEarsSetup(
                 detectionRadiusMax: ears.detectionRadiusMax,
-                defaultHeadDiameter: ears.defaultHeadDiameter,
+                defaultHeadRadius: ears.defaultHeadRadius,
                 painted: ears.painted
             )))
         }
@@ -36,13 +36,13 @@ extension NativeSlicerEngine: BrimEarsEditor {
         }
     }
 
-    public func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headDiameter: Double) async -> [BrimPoint] {
+    public func generateBrimEars(points: [BrimPoint], maxAngle: Double, detectionRadius: Double, headRadius: Double) async -> [BrimPoint] {
         await thread.perform {
             guard let generated = try? NativeBindings.generateBrimEars(
                 points: points.values(),
                 maxAngle: maxAngle,
                 detectionRadius: detectionRadius,
-                headDiameter: headDiameter
+                headRadius: headRadius
             ) else {
                 return points
             }

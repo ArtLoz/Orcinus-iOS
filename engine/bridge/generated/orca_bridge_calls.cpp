@@ -76,6 +76,11 @@ Outcome_double overhang_normal_z(const orca::ProfileSelection& profiles)
     return guarded<Outcome_double>([&] { return orca::overhang_normal_z(profiles); });
 }
 
+Outcome_ObjectMasses describe_object_masses(const std::vector<orca::PlateObject>& objects, const orca::ProfileSelection& profiles)
+{
+    return guarded<Outcome_ObjectMasses>([&] { return orca::describe_object_masses(objects, profiles); });
+}
+
 Outcome_PlateDescription describe_plate(const orca::ProfileSelection& profiles, const std::string& output_dir)
 {
     return guarded<Outcome_PlateDescription>([&] { return orca::describe_plate(profiles, output_dir); });
@@ -106,9 +111,9 @@ Outcome_InstancePlacement place_instance(const orca::PlateObject& object, std::s
     return guarded<Outcome_InstancePlacement>([&] { return orca::place_instance(object, instance, profiles, previous_placement, placement, auto_drop, manipulation, face_normal); });
 }
 
-Outcome_ModelInspection add_object_part(const orca::PlateObject& object, const std::string& shape, orca::VolumeType type, const orca::ProfileSelection& profiles, const std::string& mesh_path)
+Outcome_ModelInspection add_object_part(const orca::PlateObject& object, const std::string& shape, orca::VolumeType type, const orca::ProfileSelection& profiles, const std::string& mesh_path, const std::vector<double>& shape_size)
 {
-    return guarded<Outcome_ModelInspection>([&] { return orca::add_object_part(object, shape, type, profiles, mesh_path); });
+    return guarded<Outcome_ModelInspection>([&] { return orca::add_object_part(object, shape, type, profiles, mesh_path, shape_size); });
 }
 
 Outcome_PlateInspection place_objects(const std::vector<orca::PlateObject>& plate, const std::vector<bool>& selected, const orca::ProfileSelection& profiles, orca::PlateManipulation manipulation, const orca::ArrangeSettings& arrange_settings, int selected_instance, const std::vector<bool>& locked_plates, const std::vector<orca::ModelSettings>& plate_settings, PlateJobProgressFn_function progress, void* progress_context, std::int64_t job)
@@ -130,6 +135,11 @@ Outcome_WipeTowerState describe_wipe_tower(const std::vector<orca::PlateObject>&
 Outcome_PlateValidation validate_plate(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings)
 {
     return guarded<Outcome_PlateValidation>([&] { return orca::validate_plate(plate, profiles, plate_settings); });
+}
+
+Outcome_Vector_Vector_string imex_pre_slice_warnings(const std::vector<orca::PlateObject>& objects, const orca::ProfileSelection& profiles, const std::vector<orca::ModelSettings>& plate_settings, const std::vector<int>& plates)
+{
+    return guarded<Outcome_Vector_Vector_string>([&] { return orca::imex_pre_slice_warnings(objects, profiles, plate_settings, plates); });
 }
 
 Outcome_FlushVolumes describe_flush_volumes(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings)
@@ -202,14 +212,34 @@ Outcome_PaintingState renumber_painted_filaments(const orca::PlateObject& object
     return guarded<Outcome_PaintingState>([&] { return orca::renumber_painted_filaments(object, filament_count, deleted_filament, replace_filament, profiles, output_prefix); });
 }
 
+Outcome_PaintingState shift_painted_filaments(const orca::PlateObject& object, int first_filament, const orca::ProfileSelection& profiles, const std::string& output_prefix)
+{
+    return guarded<Outcome_PaintingState>([&] { return orca::shift_painted_filaments(object, first_filament, profiles, output_prefix); });
+}
+
 Outcome_PresetState describe_presets()
 {
     return guarded<Outcome_PresetState>([&] { return orca::describe_presets(); });
 }
 
+Outcome_PresetState select_nozzle_volume_type(int extruder, int volume_type)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::select_nozzle_volume_type(extruder, volume_type); });
+}
+
+Outcome_PresetState set_extruder_ams_count(int extruder, int ams4, int ams1)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::set_extruder_ams_count(extruder, ams4, ams1); });
+}
+
 Outcome_PresetState select_bed_type(const std::string& value)
 {
     return guarded<Outcome_PresetState>([&] { return orca::select_bed_type(value); });
+}
+
+Outcome_PresetState select_preset(orca::PresetChoice choice, const std::string& value, const std::vector<orca::PresetChangeAnswer>& answers)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::select_preset(choice, value, answers); });
 }
 
 Outcome_PresetState select_preset(orca::PresetChoice choice, const std::string& value, const std::vector<orca::PresetChangeAction>& answers)
@@ -232,9 +262,9 @@ Outcome_PresetState discard_preset_changes()
     return guarded<Outcome_PresetState>([&] { return orca::discard_preset_changes(); });
 }
 
-Outcome_PresetState reset_project_presets()
+Outcome_PresetState reset_project_presets(const std::optional<std::map<orca::PresetKind, std::vector<std::string>>>& kept)
 {
-    return guarded<Outcome_PresetState>([&] { return orca::reset_project_presets(); });
+    return guarded<Outcome_PresetState>([&] { return orca::reset_project_presets(kept ? &*kept : nullptr); });
 }
 
 Outcome_void update_saved_presets()
@@ -242,9 +272,14 @@ Outcome_void update_saved_presets()
     return guarded<Outcome_void>([&] { orca::update_saved_presets(); });
 }
 
-Outcome_PresetState add_filament(const std::string& color)
+Outcome_FilamentColorCodes filament_color_codes(std::int64_t filament_index)
 {
-    return guarded<Outcome_PresetState>([&] { return orca::add_filament(color); });
+    return guarded<Outcome_FilamentColorCodes>([&] { return orca::filament_color_codes(filament_index); });
+}
+
+Outcome_PresetState add_filament(const std::string& color, const std::string& preset_name)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::add_filament(color, preset_name); });
 }
 
 Outcome_PresetState remove_filament(std::int64_t index)
@@ -252,14 +287,39 @@ Outcome_PresetState remove_filament(std::int64_t index)
     return guarded<Outcome_PresetState>([&] { return orca::remove_filament(index); });
 }
 
+Outcome_PresetState add_mixed_filament(const orca::MixedFilament& mix)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::add_mixed_filament(mix); });
+}
+
+Outcome_PresetState edit_mixed_filament(std::int64_t slot, const orca::MixedFilament& mix)
+{
+    return guarded<Outcome_PresetState>([&] { return orca::edit_mixed_filament(slot, mix); });
+}
+
+Outcome_MixedFilamentPreview preview_mixed_filament(const orca::MixedFilament& mix)
+{
+    return guarded<Outcome_MixedFilamentPreview>([&] { return orca::preview_mixed_filament(mix); });
+}
+
+Outcome_ColorDecomposition decompose_color(std::int64_t slot, const std::string& target, const std::string& preferred_type)
+{
+    return guarded<Outcome_ColorDecomposition>([&] { return orca::decompose_color(slot, target, preferred_type); });
+}
+
+Outcome_Vector_StandardRecipe standard_recipes(const std::vector<std::string>& colors, orca::ColorDecomposeMode mode)
+{
+    return guarded<Outcome_Vector_StandardRecipe>([&] { return orca::standard_recipes(colors, mode); });
+}
+
 Outcome_PresetState select_filament(std::int64_t index, const std::string& name, orca::PresetChangeAction action)
 {
     return guarded<Outcome_PresetState>([&] { return orca::select_filament(index, name, action); });
 }
 
-Outcome_PresetState set_filament_color(std::int64_t index, const std::string& color)
+Outcome_PresetState set_filament_color(std::int64_t index, const std::vector<std::string>& colors, bool gradient)
 {
-    return guarded<Outcome_PresetState>([&] { return orca::set_filament_color(index, color); });
+    return guarded<Outcome_PresetState>([&] { return orca::set_filament_color(index, colors, gradient); });
 }
 
 Outcome_void finish_filament_edit()
@@ -287,9 +347,9 @@ Outcome_SetupFilaments describe_setup_filaments(const std::vector<std::string>& 
     return guarded<Outcome_SetupFilaments>([&] { return orca::describe_setup_filaments(models); });
 }
 
-Outcome_PresetState apply_setup(const std::vector<std::string>& models, const std::vector<std::string>& filaments, bool keep_changes)
+Outcome_PresetState apply_setup(const std::vector<std::string>& models, const std::vector<std::string>& filaments, bool keep_changes, const std::map<orca::PresetKind, std::vector<std::string>>& unselected)
 {
-    return guarded<Outcome_PresetState>([&] { return orca::apply_setup(models, filaments, keep_changes); });
+    return guarded<Outcome_PresetState>([&] { return orca::apply_setup(models, filaments, keep_changes, unselected); });
 }
 
 Outcome_bool setup_changes_installation(const std::vector<std::string>& models, const std::vector<std::string>& filaments)
@@ -352,14 +412,65 @@ Outcome_SettingDefinitions describe_setting_definitions(orca::PresetKind kind)
     return guarded<Outcome_SettingDefinitions>([&] { return orca::describe_setting_definitions(kind); });
 }
 
-Outcome_Vector_string obj_color_clusters(const std::string& path, int cluster_number)
+Outcome_TextureDisplacementState texture_displacement_state(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::string& output_prefix)
 {
-    return guarded<Outcome_Vector_string>([&] { return orca::obj_color_clusters(path, cluster_number); });
+    return guarded<Outcome_TextureDisplacementState>([&] { return orca::texture_displacement_state(object, profiles, output_prefix); });
 }
 
-Outcome_void release_obj_colors()
+Outcome_TextureDisplacementState edit_texture_displacement(const orca::PlateObject& object, const orca::TextureLayerEdit& edit, const orca::ProfileSelection& profiles, const std::string& output_prefix)
 {
-    return guarded<Outcome_void>([&] { orca::release_obj_colors(); });
+    return guarded<Outcome_TextureDisplacementState>([&] { return orca::edit_texture_displacement(object, edit, profiles, output_prefix); });
+}
+
+Outcome_TextureDisplacementPreview preview_texture_displacement(const orca::PlateObject& object, const orca::ProfileSelection& profiles, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context, const orca::TextureJob& job)
+{
+    const std::function<void(int)> progress_callback = progress == nullptr ? std::function<void(int)>() : std::function<void(int)>([progress, progress_context](int arg0) { progress(progress_context, arg0); });
+    const std::function<bool()> cancel_callback = cancel == nullptr ? std::function<bool()>() : std::function<bool()>([cancel, cancel_context]() { return cancel(cancel_context); });
+    return guarded<Outcome_TextureDisplacementPreview>([&] { return orca::preview_texture_displacement(object, profiles, output_prefix, progress_callback, cancel_callback, job); });
+}
+
+Outcome_ImportedModels bake_texture_displacement(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const orca::ProfileSelection& profiles, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context, const orca::TextureJob& job)
+{
+    const std::function<void(int)> progress_callback = progress == nullptr ? std::function<void(int)>() : std::function<void(int)>([progress, progress_context](int arg0) { progress(progress_context, arg0); });
+    const std::function<bool()> cancel_callback = cancel == nullptr ? std::function<bool()>() : std::function<bool()>([cancel, cancel_context]() { return cancel(cancel_context); });
+    return guarded<Outcome_ImportedModels>([&] { return orca::bake_texture_displacement(plate, object_index, profiles, output_prefix, progress_callback, cancel_callback, job); });
+}
+
+Outcome_void cancel_texture_displacement()
+{
+    return guarded<Outcome_void>([&] { orca::cancel_texture_displacement(); });
+}
+
+Outcome_Vector_TextureLibraryEntry texture_library()
+{
+    return guarded<Outcome_Vector_TextureLibraryEntry>([&] { return orca::texture_library(); });
+}
+
+Outcome_TextureLibraryEntry import_texture_to_library(const std::string& source, const std::string& name, std::string& error)
+{
+    return guarded<Outcome_TextureLibraryEntry>([&] { return orca::import_texture_to_library(source, name, error); });
+}
+
+Outcome_bool remove_user_texture(const std::string& path, std::string& error)
+{
+    return guarded<Outcome_bool>([&] { return orca::remove_user_texture(path, error); });
+}
+
+Outcome_TexturePainting texture_painting(const std::string& path, const orca::TexturePaintingRequest& request, const std::string& output_prefix, Function_void_int_function progress, void* progress_context, Function_bool_function cancel, void* cancel_context)
+{
+    const std::function<void(int)> progress_callback = progress == nullptr ? std::function<void(int)>() : std::function<void(int)>([progress, progress_context](int arg0) { progress(progress_context, arg0); });
+    const std::function<bool()> cancel_callback = cancel == nullptr ? std::function<bool()>() : std::function<bool()>([cancel, cancel_context]() { return cancel(cancel_context); });
+    return guarded<Outcome_TexturePainting>([&] { return orca::texture_painting(path, request, output_prefix, progress_callback, cancel_callback); });
+}
+
+Outcome_void cancel_texture_painting()
+{
+    return guarded<Outcome_void>([&] { orca::cancel_texture_painting(); });
+}
+
+Outcome_void release_textures()
+{
+    return guarded<Outcome_void>([&] { orca::release_textures(); });
 }
 
 Outcome_int64 step_triangle_count(const std::string& path, double linear_deflection, double angle_deflection)
@@ -420,6 +531,11 @@ Outcome_AssemblySection painting_section(const orca::PlateObject& object, const 
 Outcome_AssemblySection assembly_section(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const std::vector<double>& plane, double explosion_ratio, const std::string& mesh_path)
 {
     return guarded<Outcome_AssemblySection>([&] { return orca::assembly_section(plate, profiles, plane, explosion_ratio, mesh_path); });
+}
+
+Outcome_AssemblySection section_view_cut(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const std::vector<double>& plane, const std::string& mesh_path)
+{
+    return guarded<Outcome_AssemblySection>([&] { return orca::section_view_cut(plate, profiles, plane, mesh_path); });
 }
 
 Outcome_CutPlane describe_cut_plane(const std::vector<double>& plane, const std::vector<orca::CutConnectorData>& connectors, double snap_space, double snap_bulge, bool dovetail, const orca::CutGroove& groove, bool preview, const std::string& mesh_prefix, const std::vector<double>& parts_plane, const std::vector<int>& parts)
@@ -517,9 +633,9 @@ Outcome_BrimEarHit hit_brim_ears(const std::vector<double>& origin, const std::v
     return guarded<Outcome_BrimEarHit>([&] { return orca::hit_brim_ears(origin, direction, clipping_plane); });
 }
 
-Outcome_Vector_double generate_brim_ears(const std::vector<double>& points, double max_angle, double detection_radius, double head_diameter)
+Outcome_Vector_double generate_brim_ears(const std::vector<double>& points, double max_angle, double detection_radius, double head_radius)
 {
-    return guarded<Outcome_Vector_double>([&] { return orca::generate_brim_ears(points, max_angle, detection_radius, head_diameter); });
+    return guarded<Outcome_Vector_double>([&] { return orca::generate_brim_ears(points, max_angle, detection_radius, head_radius); });
 }
 
 Outcome_Vector_int check_brim_ears(const std::vector<double>& points)
@@ -647,14 +763,19 @@ Outcome_ImportedModels move_volume(const std::vector<orca::PlateObject>& plate, 
     return guarded<Outcome_ImportedModels>([&] { return orca::move_volume(plate, object_index, from, to, profiles, output_prefix); });
 }
 
-Outcome_ImportedModels reload_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const std::vector<int>& volume_indices, const std::string& source_path, const orca::ProfileSelection& profiles, const std::string& output_prefix, const orca::ObjColorChoice& obj_color)
+Outcome_ImportedModels reload_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, const std::vector<int>& volume_indices, const std::string& source_path, const orca::ProfileSelection& profiles, const std::string& output_prefix)
 {
-    return guarded<Outcome_ImportedModels>([&] { return orca::reload_volumes(plate, object_index, volume_indices, source_path, profiles, output_prefix, obj_color); });
+    return guarded<Outcome_ImportedModels>([&] { return orca::reload_volumes(plate, object_index, volume_indices, source_path, profiles, output_prefix); });
 }
 
-Outcome_ImportedModels add_primitive(const std::vector<orca::PlateObject>& plate, const std::string& shape, const std::string& name, const orca::ProfileSelection& profiles, const std::string& output_prefix)
+Outcome_ImportedModels add_primitive(const std::vector<orca::PlateObject>& plate, const std::string& shape, const std::string& name, const orca::ProfileSelection& profiles, const std::string& output_prefix, const std::vector<double>& size)
 {
-    return guarded<Outcome_ImportedModels>([&] { return orca::add_primitive(plate, shape, name, profiles, output_prefix); });
+    return guarded<Outcome_ImportedModels>([&] { return orca::add_primitive(plate, shape, name, profiles, output_prefix, size); });
+}
+
+Outcome_BeltPurgeTowers ensure_belt_purge_tower(const std::vector<orca::PlateObject>& plate, const orca::ProfileSelection& profiles, const orca::ModelSettings& plate_settings, const std::vector<std::int64_t>& signatures, const std::string& output_prefix)
+{
+    return guarded<Outcome_BeltPurgeTowers>([&] { return orca::ensure_belt_purge_tower(plate, profiles, plate_settings, signatures, output_prefix); });
 }
 
 Outcome_ImportedModels paste_volumes(const std::vector<orca::PlateObject>& plate, std::size_t object_index, std::size_t instance, const orca::PlateObject& source, const std::vector<int>& volumes, bool same_input_file, const orca::ProfileSelection& profiles, const std::string& output_prefix)
@@ -662,20 +783,15 @@ Outcome_ImportedModels paste_volumes(const std::vector<orca::PlateObject>& plate
     return guarded<Outcome_ImportedModels>([&] { return orca::paste_volumes(plate, object_index, instance, source, volumes, same_input_file, profiles, output_prefix); });
 }
 
-Outcome_ImportedModels import_model(const std::string& source_path, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const orca::StepMeshChoice& step_mesh, const orca::ObjColorChoice& obj_color)
+Outcome_ImportedModels import_model(const std::string& source_path, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const orca::StepMeshChoice& step_mesh, const orca::TextureImportChoice& texture)
 {
-    return guarded<Outcome_ImportedModels>([&] { return orca::import_model(source_path, profiles, plate, output_prefix, answers, load, chosen, step_mesh, obj_color); });
+    return guarded<Outcome_ImportedModels>([&] { return orca::import_model(source_path, profiles, plate, output_prefix, answers, load, chosen, step_mesh, texture); });
 }
 
-Outcome_ImportedModels import_models(const std::vector<std::string>& source_paths, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const std::vector<orca::StepMeshChoice>& step_meshes, bool ask_multi, const std::vector<orca::ObjColorChoice>& obj_colors, LoadProgressFn_function progress, void* progress_context)
+Outcome_ImportedModels import_models(const std::vector<std::string>& source_paths, const orca::ProfileSelection& profiles, const std::vector<orca::PlateObject>& plate, const std::string& output_prefix, const std::vector<std::pair<std::string, bool>>& answers, orca::ModelLoad load, bool chosen, const std::vector<orca::StepMeshChoice>& step_meshes, bool ask_multi, const std::vector<orca::TextureImportChoice>& textures, LoadProgressFn_function progress, void* progress_context)
 {
     const orca::LoadProgressFn progress_callback = progress == nullptr ? orca::LoadProgressFn() : orca::LoadProgressFn([progress, progress_context](int arg0, const std::string& arg1) { return progress(progress_context, arg0, arg1.c_str()); });
-    return guarded<Outcome_ImportedModels>([&] { return orca::import_models(source_paths, profiles, plate, output_prefix, answers, load, chosen, step_meshes, ask_multi, obj_colors, progress_callback); });
-}
-
-Outcome_ImportedModels obj_color_preview(const std::string& path, const orca::ObjColorChoice& choice, const std::string& output_prefix)
-{
-    return guarded<Outcome_ImportedModels>([&] { return orca::obj_color_preview(path, choice, output_prefix); });
+    return guarded<Outcome_ImportedModels>([&] { return orca::import_models(source_paths, profiles, plate, output_prefix, answers, load, chosen, step_meshes, ask_multi, textures, progress_callback); });
 }
 
 Outcome_PresetSettings describe_settings(orca::PresetKind kind, const std::string& page, const std::vector<std::pair<std::string, bool>>& answers, const orca::ModelSettingsRequest& model)
@@ -716,6 +832,11 @@ Outcome_PresetSettings set_compatible_presets(orca::PresetKind kind, const std::
 Outcome_PresetSettings set_ramming_parameters(orca::PresetKind kind, const std::string& page, const std::string& parameters, const std::vector<std::pair<std::string, bool>>& answers)
 {
     return guarded<Outcome_PresetSettings>([&] { return orca::set_ramming_parameters(kind, page, parameters, answers); });
+}
+
+Outcome_PresetSettings set_imex_modes(orca::PresetKind kind, const std::string& page, const std::vector<std::string>& names, const std::vector<std::string>& tools, const std::vector<std::string>& gcodes, const std::vector<std::pair<std::string, bool>>& answers)
+{
+    return guarded<Outcome_PresetSettings>([&] { return orca::set_imex_modes(kind, page, names, tools, gcodes, answers); });
 }
 
 Outcome_PresetNames compatible_preset_choices(orca::PresetKind kind, const std::string& key)
@@ -873,6 +994,16 @@ Outcome_PresetSettings set_settings_variant(orca::PresetKind kind, const std::st
     return guarded<Outcome_PresetSettings>([&] { return orca::set_settings_variant(kind, page, variant, answers, model); });
 }
 
+Outcome_ExtruderSync extruder_sync(orca::PresetKind kind, const std::string& page)
+{
+    return guarded<Outcome_ExtruderSync>([&] { return orca::extruder_sync(kind, page); });
+}
+
+Outcome_PresetSettings sync_extruders(orca::PresetKind kind, const std::string& page, const std::vector<orca::ExtruderCopy>& copies, const std::vector<std::pair<std::string, bool>>& answers)
+{
+    return guarded<Outcome_PresetSettings>([&] { return orca::sync_extruders(kind, page, copies, answers); });
+}
+
 Outcome_Vector_UiText setting_tooltip(orca::PresetKind kind, const std::string& id)
 {
     return guarded<Outcome_Vector_UiText>([&] { return orca::setting_tooltip(kind, id); });
@@ -883,9 +1014,9 @@ Outcome_PresetNameValidation check_preset_name(orca::PresetKind kind, const std:
     return guarded<Outcome_PresetNameValidation>([&] { return orca::check_preset_name(kind, name); });
 }
 
-Outcome_PresetSettings save_preset(orca::PresetKind kind, const std::string& name, bool detach, bool save_to_project)
+Outcome_PresetSettings save_preset(orca::PresetKind kind, const std::string& name, bool detach, bool save_to_project, const std::vector<std::string>& unselected)
 {
-    return guarded<Outcome_PresetSettings>([&] { return orca::save_preset(kind, name, detach, save_to_project); });
+    return guarded<Outcome_PresetSettings>([&] { return orca::save_preset(kind, name, detach, save_to_project, unselected); });
 }
 
 Outcome_PresetSettings delete_preset(orca::PresetKind kind, const std::vector<std::pair<std::string, bool>>& answers)

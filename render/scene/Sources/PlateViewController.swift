@@ -42,6 +42,49 @@ internal final class PlateViewController {
     private var measureRadius = 0.0
     let measureDimensions = StateFlow<MeasureDimensions?>(nil)
 
+    /// GLGizmoTextureDisplacement's "Adjust placement" handle, and the drag of it.
+    private var textureAdjust: TextureAdjustView?
+    private var textureAdjustDrag: TextureAdjustDrag?
+    var onTextureAdjust: (TextureAdjustTouch) -> Void = { _ in }
+    var onPaintEnd: () -> Void = {}
+
+    /// A finger pressed the texture's handle, which two fingers then pinch and twist.
+    var adjustsTexture: Bool { textureAdjustDrag != nil }
+
+    /// "Adjust placement" turns on, off, or the layer's placement changed.
+    func setTextureAdjust(_ view: TextureAdjustView?) {
+        if textureAdjust == view { return }
+        textureAdjust = view
+        if view == nil { textureAdjustDrag = nil }
+        invalidate()
+    }
+
+    /// on_mouse_adjust_texture()'s LeftDown: a press on an arrow or the panel
+    /// grabs it, from the offset and the planar point under the finger then;
+    /// elsewhere the finger turns the camera, as the gizmo leaves it the mouse.
+    private func pressTextureAdjust(_ view: TextureAdjustView, _ x: Float, _ y: Float, _ grabberRadius: Float) -> Bool {
+        guard let handle = TextureAdjustGizmo.pick(view, Double(x), Double(y), Double(grabberRadius), camera.project) else { return false }
+        let start = camera.mouseRay(Double(x), Double(y)).flatMap { TextureAdjustGizmo.planarAt(view, $0) }
+        textureAdjustDrag = TextureAdjustDrag(
+            handle: handle,
+            startOffsetU: view.offsetU,
+            startOffsetV: view.offsetV,
+            startPlanar: start,
+            touch: TextureAdjustTouch(offsetU: view.offsetU, offsetV: view.offsetV, tileSize: view.tileSize, rotation: view.rotation, finished: false)
+        )
+        invalidate()
+        return true
+    }
+
+    /// Two fingers on the texture's handle: [factor] apart and turned by [turn] radians on the screen.
+    func pinchTexture(_ factor: Double, _ turn: Double) {
+        guard let held = textureAdjustDrag else { return }
+        held.pinched = true
+        held.moved = true
+        held.touch = TextureAdjustGizmo.pinched(held.touch, factor, turn)
+        onTextureAdjust(held.touch)
+    }
+
     /// GLGizmoBrimEars open on the copy at [brimEarsIndex].
     private var brimEars: BrimEarsView?
     private var brimEarsIndex: Int?
@@ -194,16 +237,16 @@ internal final class PlateViewController {
     private var loaded: [SceneObject] = []
     private var volumeLeft = false
 
-    /// ModelObjectsClipper of the assembly view: the normal of its plane, kept
-    /// until "Reset direction" or until the view goes; the radius of the
-    /// volumes' box when they last changed; the plane, normal and offset; and
-    /// the cut the engine made of it.
-    private var sectionNormal: Vec3?
-    private var sectionRadius = 0.0
-    private var sectionKeys: Set<String> = []
+    /// The section view of the assembly view's canvas: its plane over the
+    /// spread volumes, normal and offset, and the cut the engine made of it.
     private var sectionPlane: (first: Vec3, second: Double)?
     private var sectionCut: [Float]?
     var onAssemblySection: (Vector3, Double) -> Void = { _, _ in }
+
+    /// The canvas section view as the page has it, and the cut faces of the plate's objects.
+    private var canvasSection: CanvasSectionView?
+    private var canvasSectionCut: [Float]?
+    var onSectionAim: (Vector3) -> Void = { _ in }
     private var assemblySelection: Vector3?
 
     var onSelectObject: (Int?) -> Void = { _ in }
@@ -454,6 +497,15 @@ internal final class PlateViewController {
         }
     }
 
+    /// The camera's matrices and viewport (GLGizmoTextureDisplacement's view projection).
+    func matrices() -> TextureCamera {
+        TextureCamera(
+            view: camera.viewMatrix.elements(),
+            projection: camera.projectionMatrix,
+            viewport: [0.0, 0.0, Double(camera.viewportWidth), Double(camera.viewportHeight)]
+        )
+    }
+
     /// Where the camera stands and looks, for the text tool's "Set text to face camera".
     func eye() -> CameraEye {
         let position = camera.position()
@@ -482,7 +534,7 @@ internal final class PlateViewController {
 
     /// Whether a finger holds an object or a grabber it can move, or paints a
     /// stroke that follows it, instead of orbiting the camera.
-    var moving: Bool { drag != nil || paintingStroke || measureRay != nil || brimRay != nil }
+    var moving: Bool { drag != nil || paintingStroke || measureRay != nil || brimRay != nil || textureAdjustDrag != nil }
 
     /// Whether a finger holds an object it has not moved yet, which a long press turns into its context menu.
     var holdsObject: Bool {
@@ -608,10 +660,10 @@ internal final class PlateViewController {
     /// plate joins them, the view frames them all
     /// (Plater::priv::on_action_add_plate: REQUIRES_ZOOM_TO_ALL_PLATE); when
     /// the view [follows] the current plate, another one turns it to that plate.
-    func setPlates(_ origins: [Point2], _ current: Int, _ follows: Bool, _ names: [String]) {
+    func setPlates(_ origins: [Point2], _ current: Int, _ follows: Bool, _ names: [String], _ imexModes: [String] = []) {
         let added = origins.count > plates.origins.count
         let moved = current != plates.current
-        plates = ScenePlates(origins: origins.map { Vec3(x: $0.x, y: $0.y, z: 0.0) }, current: current, names: names)
+        plates = ScenePlates(origins: origins.map { Vec3(x: $0.x, y: $0.y, z: 0.0) }, current: current, names: names, imexModes: imexModes)
         renderer.setPlates(plates)
         if let bed, framedBed === bed, camera.viewportWidth > 1 {
             if added {
@@ -629,9 +681,233 @@ internal final class PlateViewController {
         invalidate()
     }
 
-    func setToolMarker(_ mesh: MeshData?, _ position: Vec3?) {
-        renderer.setToolMarker(mesh, position)
+    func setToolMarker(_ mesh: MeshData?, _ position: Vec3?, _ imex: ImexMarkers? = nil, _ axis: Vec3? = nil) {
+        renderer.setToolMarker(mesh, position, imex, axis)
         invalidate()
+    }
+
+    /// The ghosts of the current plate's secondary IDEX/IQEX heads, which the scene draws and a tap picks.
+    private var imexGhosts: SceneImexGhosts?
+
+    /// A tap on a ghost: its physical head (Plater::on_imex_ghost_click()).
+    var onImexGhostTap: (Int) -> Void = { _ in }
+
+    /// The plates' collision volume previews. GLCanvas3D::on_mouse() clears the
+    /// intersections while a drag moves the copies
+    /// (PartPlate::clear_exclusion_volume_intersections()); they show again
+    /// with the next ones, worked out where the copies were left.
+    private var exclusion: PlateExclusion?
+    private var exclusionIntersectionsCleared = false
+
+    func setExclusion(_ value: PlateExclusion?) {
+        if value == exclusion { return }
+        if !sameList(value?.intersections, exclusion?.intersections) { exclusionIntersectionsCleared = false }
+        exclusion = value
+        renderer.setExclusion(shownExclusion())
+        invalidate()
+    }
+
+    private func shownExclusion() -> PlateExclusion? {
+        guard var shown = exclusion else { return nil }
+        if exclusionIntersectionsCleared && !shown.intersections.isEmpty { shown.intersections = [] }
+        return shown
+    }
+
+    private func clearExclusionIntersections() {
+        if exclusionIntersectionsCleared { return }
+        exclusionIntersectionsCleared = true
+        renderer.setExclusion(shownExclusion())
+    }
+
+    /// GLGizmoTextureDisplacement's view of the part it textures, and its file as it was read.
+    private var textureView: TextureView?
+    private var textureViewFile: LoadedTextureView?
+
+    func setTextureView(_ view: TextureView?) {
+        if view == textureView { return }
+        textureView = view
+        renderer.setTextureView(view, textureViewFile)
+        invalidate()
+    }
+
+    func setTextureViewFile(_ loaded: LoadedTextureView?) {
+        if loaded === textureViewFile { return }
+        textureViewFile = loaded
+        renderer.setTextureView(textureView, loaded)
+        invalidate()
+    }
+
+    func setImexGhosts(_ ghosts: SceneImexGhosts?) {
+        if ghosts === imexGhosts { return }
+        imexGhosts = ghosts
+        renderer.setImexGhosts(ghosts)
+        invalidate()
+    }
+
+    /// GLCanvas3D::_picking_pass_imex_ghosts() and the left up that follows it:
+    /// the ray under the finger against every ghost of the current plate's box
+    /// (transformed_bounding_box()), in the order the ghosts are baked, copy by
+    /// copy and head by head; the first hit is clicked. Whether one was.
+    func tapImexGhost(_ x: Float, _ y: Float) -> Bool {
+        guard let ghosts = imexGhosts else { return false }
+        if ghosts.heads.isEmpty { return false }
+        guard let ray = camera.mouseRay(Double(x), Double(y)) else { return false }
+        let direction = ray.b - ray.a
+        if direction.x == 0.0 && direction.y == 0.0 && direction.z == 0.0 { return false }
+        let origin = plates.currentOrigin
+        let copies = Dictionary(grouping: objects.filter(ghosts.ghosts), by: \.index).sorted { $0.key < $1.key }
+        for (_, volumes) in copies {
+            for head in ghosts.heads {
+                let box = volumes.map { volume in volume.mesh.bounds.transformed(head.world(origin, volume.world)) }.reduce { $0.merge($1) }
+                if rayHitsBox(ray.a, direction, box) {
+                    onImexGhostTap(head.head)
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    /// The copies the center of mass markers weigh (GLCanvas3D::CenterOfMass); null while they hide.
+    private var centerOfMassCopies: [SceneCopyMass]?
+
+    /// The preview's: the G-code's masses and the top layer shown; null while they hide.
+    private var gcodeCenterOfMass: GcodeCenterOfMass?
+
+    /// The markers as they stood the last time, and what they were worked out from.
+    private var massMarkers: [CenterOfMassMarkers] = []
+    private var massMarkersOf: MassMarkersSource?
+
+    /// iOS: Kotlin's List<Any> of what the markers were worked out from, whose lists it tells by
+    /// their identity: [objects] and [centerOfMassCopies] by how many times they changed.
+    private enum MassMarkersSource: Equatable {
+        case gcode(GcodeCenterOfMass)
+        case copies(objects: Int, copies: Int)
+    }
+
+    private var objectsVersion = 0
+    private var copiesVersion = 0
+
+    /// CenterOfMass::m_drawn: the markers drawn last, which a tap picks from, of
+    /// the finished print and, in the preview, of what is printed up to the top
+    /// layer shown; and m_picked, the one whose details show.
+    private var drawnMarkers: [CenterOfMassMarkers] = []
+    private var massPick: CenterOfMassPick?
+
+    /// The details of the picked marker and where their window stands beside it, while they show.
+    let centerOfMassShown = StateFlow<CenterOfMassShown?>(nil)
+
+    /// Where the details' window stands on the view, which takes no tap but lets a finger turn the view (details_contain()).
+    var centerOfMassDetailsBounds: CGRect?
+
+    func setCenterOfMass(_ copies: [SceneCopyMass]?, _ gcode: GcodeCenterOfMass?) {
+        if sameList(copies, centerOfMassCopies) && gcode == gcodeCenterOfMass { return }
+        centerOfMassCopies = copies
+        copiesVersion += 1
+        gcodeCenterOfMass = gcode
+        invalidate()
+    }
+
+    /// CenterOfMass::render(): the markers of the copies as they stand now,
+    /// none while a tool but the move, rotate, scale and lay on face ones works
+    /// on the surface a marker would cover, nor in the assembly view; the
+    /// section view cuts them away by their centers, as it does the toolpaths'
+    /// option markers.
+    private func drawnCenterOfMass() -> [CenterOfMassMarkers] {
+        let hidden = assembly != nil || painting || cut != nil || measure != nil || brimEars != nil || meshBoolean != nil || textDrag != nil
+        let copies = hidden ? nil : centerOfMassCopies
+        let sets: [CenterOfMassMarkers]
+        if let gcode = gcodeCenterOfMass {
+            if massMarkersOf != .gcode(gcode) {
+                massMarkers = CenterOfMass.gcodeMarkers(gcode)
+                massMarkersOf = .gcode(gcode)
+            }
+            sets = massMarkers
+        } else if let copies {
+            let of = MassMarkersSource.copies(objects: objectsVersion, copies: copiesVersion)
+            if massMarkersOf != of {
+                massMarkers = [CenterOfMass.modelMarkers(copies, objects)]
+                massMarkersOf = of
+            }
+            sets = massMarkers
+        } else {
+            sets = []
+        }
+        if let plane = canvasClippingPlane() {
+            let clips = plane.map { Double($0) }
+            drawnMarkers = sets.map { markers in
+                markers.map { ofKind in
+                    ofKind.filter { marker in
+                        let center = marker.center
+                        return !(clips[0] * center.x + clips[1] * center.y + clips[2] * center.z + clips[3] < 0.0)
+                    }
+                }
+            }
+        } else {
+            drawnMarkers = sets
+        }
+        return drawnMarkers
+    }
+
+    /// CenterOfMass::render_details(): the picked marker's details beside it,
+    /// gone with the markers or with what it stood for.
+    private func placeCenterOfMassDetails() {
+        guard let pick = massPick, let ofKind = drawnMarkers.getOrNull(pick.set)?.getOrNull(pick.kind.ordinal), ofKind.count == pick.count else {
+            massPick = nil
+            centerOfMassShown.update { $0 = nil }
+            return
+        }
+        let marker = ofKind[pick.index]
+        let shown = camera.project(marker.center).map { x, y in
+            CenterOfMassShown(
+                details: CenterOfMass.details(pick, marker, gcodeCenterOfMass),
+                x: Float(x + 2.0 * CenterOfMass.markerRadii[pick.kind.ordinal] * Double(density)),
+                y: Float(y)
+            )
+        }
+        centerOfMassShown.update { $0 = shown }
+    }
+
+    /// CenterOfMass::on_left_down(): the marker at the point of the view, in
+    /// the order they cover each other; a finger takes one [slop] pixels off
+    /// its disc when none holds the point. Null for none.
+    func centerOfMassAt(_ x: Float, _ y: Float, _ slop: Float) -> CenterOfMassPick? {
+        if drawnMarkers.allSatisfy({ set in set.allSatisfy(\.isEmpty) }) { return nil }
+        let right = camera.dirRight()
+        return CenterOfMass.pick(
+            drawnMarkers, Double(x), Double(y), Double(slop), right, { CenterOfMass.markerRadii[$0.ordinal] * pixel() }, camera.project
+        )
+    }
+
+    /// GLGizmosManager::on_mouse() takes a press before the canvas: a grabber of
+    /// the open move, rotate or scale gizmo, or a face of the lay on face tool,
+    /// under the point.
+    func gizmoAt(_ x: Float, _ y: Float, _ grabberRadius: Float) -> Bool {
+        if grabberAt(Double(x), Double(y), Double(grabberRadius)) != nil { return true }
+        if gizmo != .layOnFace || !editable { return false }
+        guard let target = objects.first(where: { $0.index == selectedIndex }) else { return false }
+        guard let ray = camera.mouseRay(Double(x), Double(y)) else { return false }
+        return layOnFace.faceAt(target.world, ray) != nil
+    }
+
+    /// The details of the marker a click picked show (m_picked).
+    func showCenterOfMass(_ pick: CenterOfMassPick) {
+        massPick = pick
+        invalidate()
+    }
+
+    /// CenterOfMass::hide_details(): whether they showed.
+    @discardableResult
+    func hideCenterOfMass() -> Bool {
+        if massPick == nil { return false }
+        massPick = nil
+        invalidate()
+        return true
+    }
+
+    /// details_contain(): the details' window covers the point.
+    func inCenterOfMassDetails(_ x: Float, _ y: Float) -> Bool {
+        massPick != nil && centerOfMassDetailsBounds?.contains(CGPoint(x: CGFloat(x), y: CGFloat(y))) == true
     }
 
     /// A finger or a mouse button down on the view, which [layer] is told of.
@@ -679,14 +955,7 @@ internal final class PlateViewController {
         objectsInAssembly = inAssembly
         plateObjects = inAssembly ? objects.map { $0.exploded((assembly?.explosionRatio ?? 1.0) - 1.0) } : objects
         showObjects(plateObjects + wipeTower)
-        // ModelObjectsClipper::on_update(): new meshes take the radius of the volumes' box.
-        if inAssembly {
-            let keys = Set(objects.map(\.key))
-            if keys != sectionKeys {
-                sectionKeys = keys
-                sectionRadius = objectsBox().map { 0.5 * $0.size().norm() } ?? 0.0
-            }
-        }
+        if inAssembly { placeAssemblySection() }
     }
 
     /// The cut of the assembly view's section the engine made, GL_TRIANGLES corners; null for none.
@@ -695,18 +964,52 @@ internal final class PlateViewController {
         invalidate()
     }
 
-    /// ModelObjectsClipper::set_position(): the plane at [position] of the
-    /// volumes' box along its normal, which [keepNormal] keeps and the camera
-    /// gives otherwise, through the box's centre now and as far as its radius
-    /// spread by the explosion ratio; told to the page while it clips.
-    private func setSectionPosition(_ position: Double, keepNormal: Bool) {
-        let normal = (keepNormal ? sectionNormal : nil) ?? -camera.dirForward()
-        let center = objectsBox()?.center() ?? Vec3.zero
-        let ratio = assembly?.explosionRatio ?? 1.0
-        sectionNormal = normal
-        let plane = (first: normal, second: normal.dot(center) + sectionRadius * ratio - position * 2.0 * sectionRadius * ratio)
+    /// The canvas section view as the page has it. The view aims it
+    /// (align_section_view_to_camera()): the first cut faces the camera, and
+    /// "Set viewing angle" ([CanvasSectionView.aims]) takes its direction anew.
+    func setCanvasSection(_ section: CanvasSectionView?) {
+        let previous = canvasSection
+        if previous == section { return }
+        canvasSection = section
+        let again = if let previous, let section { previous.assembly == section.assembly && previous.aims != section.aims } else { false }
+        if let section, (section.ratio > 0.0 && section.normal == nil) || again {
+            let forward = -camera.dirForward()
+            // iOS: SwiftUI updates the view here, where the page's state takes no change
+            // (see onAssemblySelection in invalidate()): the page hears of it on the main queue's next turn.
+            let aim = onSectionAim
+            DispatchQueue.main.async { aim(Vector3(x: forward.x, y: forward.y, z: forward.z)) }
+        }
+        if assembly != nil { placeAssemblySection() }
+        invalidate()
+    }
+
+    /// The plane the canvas section view clips at now, normal and offset; null while it clips nothing.
+    private func sectionViewPlane() -> (first: Vec3, second: Double)? {
+        if assembly != nil { return sectionPlane }
+        return canvasSection?.plane.map { (first: Vec3(x: $0.normal.x, y: $0.normal.y, z: $0.normal.z), second: $0.offset) }
+    }
+
+    func setCanvasSectionCut(_ cut: [Float]?) {
+        canvasSectionCut = cut
+        invalidate()
+    }
+
+    /// _get_section_view_plane() of the assembly view's canvas: the plane
+    /// sweeping the sphere of its spread volumes' box from the camera's side,
+    /// told to the page while it clips.
+    private func placeAssemblySection() {
+        guard assembly != nil, let section = canvasSection, section.assembly && section.ratio > 0.0,
+            let normal = section.normal, let box = objectsBox()
+        else {
+            sectionPlane = nil
+            return
+        }
+        let n = Vec3(x: normal.x, y: normal.y, z: normal.z)
+        let radius = 0.5 * box.size().norm()
+        let plane = (first: n, second: n.dot(box.center()) + radius - 2.0 * radius * section.ratio)
+        if samePair(plane, sectionPlane) { return }
         sectionPlane = plane
-        if position > 0.0 { onAssemblySection(Vector3(x: normal.x, y: normal.y, z: normal.z), plane.second) }
+        onAssemblySection(normal, plane.second)
     }
 
     /// Plater::priv::set_current_panel() between the 3D view and the assembly
@@ -733,22 +1036,14 @@ internal final class PlateViewController {
                 if let plateCameraView { camera.loadView(plateCameraView) }
                 zoomToVolumes = false
             }
-            // The clipper goes with the view (AssembleViewDataPool::update(0) releases it).
-            if view == nil {
-                sectionNormal = nil
-                sectionPlane = nil
-                sectionKeys = []
-            }
+            if view == nil { sectionPlane = nil }
             showObjects(plateObjects + wipeTower)
         } else if objectsInAssembly, let previous, let view, previous.explosionRatio != view.explosionRatio {
             plateObjects = plateObjects.map { $0.exploded(view.explosionRatio - previous.explosionRatio) }
             showObjects(plateObjects + wipeTower)
         }
-        if let view, previous?.sectionPosition != view.sectionPosition || previous?.sectionResets != view.sectionResets {
-            // "Section View" keeps the plane's normal, which the camera gives the
-            // first time; "Reset direction" takes the camera's anew.
-            let reset = previous != nil && previous?.sectionResets != view.sectionResets
-            if view.sectionPosition > 0.0 || sectionPlane != nil || reset { setSectionPosition(view.sectionPosition, keepNormal: !reset) }
+        if view != nil {
+            placeAssemblySection()
             invalidate()
         }
     }
@@ -866,7 +1161,8 @@ internal final class PlateViewController {
     /// meets the painted copy's model parts, past what the section clips and,
     /// but in the assembly view, what sinks under the plate; null off them.
     private func paintedHit(_ ray: Line3) -> Vec3? {
-        let plane = (paintSection?.position ?? 0.0) > 0.0 ? paintSectionPlane : nil
+        // get_raycaster_clipping_plane(): the tool's clipper, else (texture displacement) the section view's.
+        let plane = ((paintSection?.position ?? 0.0) > 0.0 ? paintSectionPlane : nil) ?? (paintSection == nil ? sectionViewPlane() : nil)
         let clipped = { (point: Vec3) -> Bool in
             guard let plane else { return false }
             return plane.first.dot(point) > plane.second
@@ -942,32 +1238,28 @@ internal final class PlateViewController {
     /// The painting tool's section (ObjectClipper): as the page has it, the
     /// normal its plane keeps, the plane itself (m_clp), and the cut.
     private var paintSection: PaintSectionView?
-    private var paintSectionNormal: Vec3?
     private var paintSectionPlane: (first: Vec3, second: Double)?
     private var paintSectionCut: [Float]?
     var onPaintSection: (Vector3, Double) -> Void = { _, _ in }
 
-    /// ObjectClipper::set_position_by_ratio(): the slider keeps the plane's
-    /// normal, which the camera gives the first time, and "Reset direction"
-    /// takes the camera's anew; the brim ears tool's plane is level
-    /// (vertical_normal); the tool closing lets the plane go (on_release()).
+    /// GLGizmosManager::update_section_view(): the tool's ObjectClipper at the
+    /// canvas section's ratio and normal (set_position_by_ratio()), over the
+    /// copy's box; the brim ears tool's plane is always level; the tool
+    /// closing lets the plane go (on_release()).
     func setPaintSection(_ section: PaintSectionView?) {
         let previous = paintSection
         if previous == section { return }
         paintSection = section
-        if section == nil {
-            paintSectionNormal = nil
-            paintSectionPlane = nil
-        } else if let section, previous?.position != section.position || previous?.resets != section.resets {
-            let reset = previous != nil && previous?.resets != section.resets
-            if section.position > 0.0 || paintSectionPlane != nil || reset {
-                let normal = section.level ? Vec3(x: 0.0, y: 0.0, z: 1.0) : (!reset ? paintSectionNormal : nil) ?? -camera.dirForward()
-                paintSectionNormal = normal
-                let center = Vec3(x: section.center.x, y: section.center.y, z: section.center.z)
-                let plane = (first: normal, second: normal.dot(center) + section.radius - section.position * 2.0 * section.radius)
+        let normal = section.flatMap { $0.level ? Vec3(x: 0.0, y: 0.0, z: 1.0) : $0.normal.map { Vec3(x: $0.x, y: $0.y, z: $0.z) } }
+        if let section, let normal, !(section.position <= 0.0) {
+            let center = Vec3(x: section.center.x, y: section.center.y, z: section.center.z)
+            let plane = (first: normal, second: normal.dot(center) + section.radius - section.position * 2.0 * section.radius)
+            if !samePair(plane, paintSectionPlane) {
                 paintSectionPlane = plane
                 onPaintSection(Vector3(x: normal.x, y: normal.y, z: normal.z), plane.second)
             }
+        } else {
+            paintSectionPlane = nil
         }
         invalidate()
     }
@@ -1163,6 +1455,8 @@ internal final class PlateViewController {
             onBrimEars(.explore(BrimEarsTouch.Explore(origin: ray.a.toVector(), direction: (ray.b - ray.a).toVector())))
             return true
         }
+        // GLGizmoTextureDisplacement::on_mouse() with "Adjust placement" on: the handle, never a stroke.
+        if let view = textureAdjust { return pressTextureAdjust(view, x, y, grabberRadius) }
         if painting {
             // GLGizmoPainterBase::gizmo_event(): a press on the painted object
             // starts a stroke there, and the engine finds the triangle under
@@ -1223,8 +1517,17 @@ internal final class PlateViewController {
             return true
         }
         guard let ray = camera.mouseRay(Double(x), Double(y)) else { return false }
+        // get_raycaster_clipping_plane(): what the section view cuts away is not picked.
+        let section = toolOwnsClipper() ? nil : sectionViewPlane()
         guard let picked = objects
-            .compactMap({ sceneObject in sceneObject.raycast(ray).map { (first: sceneObject, second: $0) } })
+            .compactMap({ sceneObject -> (first: SceneObject, second: Vec3)? in
+                let point = if let section {
+                    sceneObject.unproject(ray, sinkingLimit: false) { section.first.dot($0) > section.second }
+                } else {
+                    sceneObject.raycast(ray)
+                }
+                return point.map { (first: sceneObject, second: $0) }
+            })
             .min(by: { ($0.second - ray.a).norm() < ($1.second - ray.a).norm() })
         else { return false }
         let (volume, hit) = picked
@@ -1284,6 +1587,18 @@ internal final class PlateViewController {
     /// follows the finger in the horizontal plane through the touched point, or
     /// in the plane of the screen when the camera looks along the plate.
     func moveTo(_ x: Float, _ y: Float) {
+        if let held = textureAdjustDrag {
+            // on_mouse_adjust_texture()'s Dragging: the offset from the planar delta since the press.
+            guard let view = textureAdjust else { return }
+            if held.pinched { return }
+            guard let planar = camera.mouseRay(Double(x), Double(y)).flatMap({ TextureAdjustGizmo.planarAt(view, $0) }) else { return }
+            let (offsetU, offsetV) = TextureAdjustGizmo.offsetFor(view, held, planar)
+            held.moved = true
+            held.touch.offsetU = offsetU
+            held.touch.offsetV = offsetV
+            onTextureAdjust(held.touch)
+            return
+        }
         if brimRay != nil {
             if let ray = camera.mouseRay(Double(x), Double(y)) {
                 brimRay = ray
@@ -1520,10 +1835,22 @@ internal final class PlateViewController {
             onMeasure(cancelled ? .leave : measureTouch(ray, select: true))
             return
         }
+        if let held = textureAdjustDrag {
+            // LeftUp: the placement is kept, and the view rebuilt from it.
+            textureAdjustDrag = nil
+            if held.moved {
+                var touch = held.touch
+                touch.finished = true
+                onTextureAdjust(touch)
+            }
+            invalidate()
+            return
+        }
         if paintingStroke {
             paintingStroke = false
             clearPaintCursor()
             invalidate()
+            onPaintEnd()
             return
         }
         guard let drag else { return }
@@ -2514,10 +2841,31 @@ internal final class PlateViewController {
     /// with its normal turned, which hides what lies beyond it; none while the
     /// section is at 0.
     private func assemblyClippingPlane() -> [Float]? {
-        guard let position = assembly?.sectionPosition else { return nil }
-        guard let plane = position > 0.0 ? sectionPlane : nil else { return nil }
+        if assembly == nil { return nil }
+        guard let plane = sectionPlane else { return nil }
         let (normal, offset) = plane
         return [-Float(normal.x), -Float(normal.y), -Float(normal.z), Float(offset)]
+    }
+
+    /// _get_volumes_clipping_plane() without a tool's clipper: the canvas
+    /// section's plane turned, which hides the camera's side; the assembly
+    /// view's own while it shows.
+    private func canvasClippingPlane() -> [Float]? {
+        if assembly != nil { return assemblyClippingPlane() }
+        guard let plane = canvasSection?.plane else { return nil }
+        return [-Float(plane.normal.x), -Float(plane.normal.y), -Float(plane.normal.z), Float(plane.offset)]
+    }
+
+    /// GLGizmosManager::get_clipping_plane() has a value: the open tool keeps an
+    /// ObjectClipper (the painting tools but texture displacement, brim ears,
+    /// cut and mesh boolean), whose plane alone clips while it is open.
+    private func toolOwnsClipper() -> Bool { paintSection != nil || brimEars != nil || cut != nil || meshBoolean != nil }
+
+    /// The cut faces drawn with the clipping: the tool's own, else the section view's.
+    private func clippedCut() -> [Float]? {
+        if toolOwnsClipper() { return paintingClippingPlane() != nil ? paintSectionCut : nil }
+        if assembly != nil { return assemblyClippingPlane() != nil ? sectionCut : nil }
+        return canvasClippingPlane() != nil ? canvasSectionCut : nil
     }
 
     /// Selection::get_bounding_box(): every volume of the selected copies, or
@@ -2549,7 +2897,7 @@ internal final class PlateViewController {
     }
 
     /// GLCanvas3D::zoom_to_bed(): the current plate's build volume at z = 0 (DefaultCameraZoomToBedMarginFactor).
-    private func zoomToBed() {
+    func zoomToBed() {
         camera.sceneBox = sceneBox()
         if let box = currentPlateBox() { camera.zoomToBox(box, Self.zoomToBedMarginFactor) }
         invalidate()
@@ -2967,6 +3315,8 @@ internal final class PlateViewController {
                 return stripe.withWorld(transform * stripe.world)
             }
         } else {
+            // GLCanvas3D::on_mouse() of a drag: the copies leave the intersections behind.
+            clearExclusionIntersections()
             let previous = plateObjects.first { $0.index == sceneObject.index && $0.key == sceneObject.key }
             let transform = previous.map { sceneObject.world * $0.world.inverse() }
             plateObjects = plateObjects.map { volume in
@@ -3025,6 +3375,7 @@ internal final class PlateViewController {
             shown = objects.filter { $0.index == cutIndex }
         }
         self.objects = shown
+        objectsVersion += 1
         renderer.setObjects(shown)
         invalidate()
     }
@@ -3079,6 +3430,10 @@ internal final class PlateViewController {
         placeLabels()
         let dimensions = measure.flatMap { open in RenderScene.measureDimensions(open, camera.project, density, pixel()) }
         measureDimensions.update { $0 = dimensions }
+        // CenterOfMass::render() and render_details().
+        let drawnMasses = drawnCenterOfMass()
+        let printing = gcodeCenterOfMass.map { $0.topLayer + 1 < $0.layerCount } == true
+        placeCenterOfMassDetails()
         // iOS: the arguments Swift cannot take in Kotlin's order, which their
         // values do not depend on, come first, in that order.
         // _render_sequential_clearance(): not while a gizmo's grabber is dragged.
@@ -3092,8 +3447,8 @@ internal final class PlateViewController {
             let normal = gizmo.clippingNormal(lookingForward(gizmo))
             return [-Float(normal.x), -Float(normal.y), -Float(normal.z), Float(normal.dot(gizmo.center))]
         }
-        let clippingPlane = connectorsClip ?? assemblyClippingPlane() ?? paintingClippingPlane()
-        let clippedIndex = cut?.editingConnectors != true && assemblyClippingPlane() == nil && paintingClippingPlane() != nil ? selectedIndex : nil
+        let clippingPlane = connectorsClip ?? (toolOwnsClipper() ? paintingClippingPlane() : canvasClippingPlane())
+        let clippedIndex = cut?.editingConnectors != true && toolOwnsClipper() && paintingClippingPlane() != nil ? selectedIndex : nil
         // GLGizmoMeshBoolean::on_render(): the source in white, the tool in Orca's green.
         let framedVolumes: [FramedVolume] = meshBoolean.map { open in
             objects.filter { $0.index == meshBooleanIndex && !$0.overlay }.compactMap { volume -> FramedVolume? in
@@ -3106,12 +3461,20 @@ internal final class PlateViewController {
                 }
             }
         } ?? []
-        let section = (assemblyClippingPlane() != nil ? sectionCut : nil) ?? (paintingClippingPlane() != nil ? paintSectionCut : nil)
         // GLCanvas3D::on_mouse(): the selection's contours over everything while a finger moves it (m_moving), or drags a
         // grabber of the move, rotate or scale gizmo on a plate printed by layer.
         let forceSinkingContours = drag.map { held in
             held.moved && (held is ObjectDrag || (!printsByObject && (held is MoveGrabberDrag || held is RotateGrabberDrag || held is ScaleGrabberDrag)))
         } == true
+        // Preview fades the finished parts' markers under those of what is printed so far.
+        let centerOfMass = drawnMasses.enumerated().flatMap { set, markers in
+            let alpha: Float = set == 0 && printing ? 0.4 : 1
+            return markers.enumerated().flatMap { kind, ofKind in
+                ofKind.map { marker in
+                    SceneMassMarker(center: marker.center, kind: CenterOfMassKind.allCases[kind], radius: CenterOfMass.markerRadii[kind] * pixel(), alpha: alpha)
+                }
+            }
+        }
         renderer.setFrame(
             SceneFrame(
                 view: camera.viewMatrix,
@@ -3132,12 +3495,18 @@ internal final class PlateViewController {
                 slopeNormalZ: slopeNormalZ,
                 overhangNormalZ: overhangNormalZ,
                 outline: options.outline,
-                phong: options.phong,
-                // _render_cast_shadows_on_plate(): the 3D view's alone.
-                shadows: options.shadows && assembly == nil,
+                realistic: options.realistic,
+                // GLCanvas3D::_render_objects(): "phong" in the realistic view with Phong shading.
+                phong: options.realistic && options.phong,
+                // _render_shadows() is the 3D view's and the preview's, not the assembly view's (SceneFrame::assembly).
+                shadows: options.shadows,
                 clearance: frameClearance,
                 layerRangeHint: layerRangeHint,
-                ssao: options.ssao,
+                // _is_ssao_enabled()
+                ssao: options.realistic && options.ssao,
+                ssaoSetting: options.ssao,
+                // _render_gcode(): set_gloss() in the realistic view with "Glossy toolpaths".
+                gloss: options.realistic && options.gloss,
                 colorClipPlane: colorClipPlane,
                 // apply_color_clip_plane_colors(): the dovetail cut shows no parts' colours on the object.
                 colorClipColors: cut?.dovetail == true ? [Self.cutPlaneDefColor, Self.cutPlaneDefColor] : [Self.upperPart, Self.lowerPart],
@@ -3148,7 +3517,7 @@ internal final class PlateViewController {
                 // GLCanvas3D::_render(): no bed and no plates under a painting tool.
                 platesHidden: painting,
                 clippedIndex: clippedIndex,
-                section: section,
+                section: clippedCut(),
                 framedVolumes: framedVolumes,
                 // set_show_sinking_contours(): not in the assembly view, nor while a tool hides the other copies (is_hiding_instances()).
                 sinkingContours: assembly == nil && !painting && cut == nil && brimEars == nil && meshBoolean == nil,
@@ -3157,7 +3526,10 @@ internal final class PlateViewController {
                 selectionBrackets: selectionBrackets(),
                 heightLimits: sequentialPrint,
                 bedType: bedType,
-                calibrationLogo: calibrationLogo
+                calibrationLogo: calibrationLogo,
+                // _is_xray_view_active(): a painting tool and the variable layer height draw the objects themselves.
+                xray: options.xray && !painting && layerEditing == nil,
+                centerOfMass: centerOfMass
             )
         )
         surface.requestRender()
@@ -3180,6 +3552,7 @@ internal final class PlateViewController {
     private func gizmoFrame() -> GizmoFrame? {
         if let open = measure { return measureFrame(open, pixel(), measureMeshes) }
         if let open = brimEars { return brimEarsFrame(open) }
+        if let view = textureAdjust { return TextureAdjustGizmo.frame(view, textureAdjustDrag?.handle, density) }
         if let gizmo = cutGizmo() {
             guard let open = cut else { return nil }
             let dragging = drag as? CutDrag
@@ -3311,6 +3684,15 @@ private func samePair(_ a: (first: Vec3, second: Double)?, _ b: (first: Vec3, se
     switch (a, b) {
     case (nil, nil): true
     case let (a?, b?): a.first == b.first && a.second == b.second
+    default: false
+    }
+}
+
+/// Kotlin's === of two lists, which tells one made anew from the one it is equal to: Swift's arrays share their storage as long as neither changes.
+private func sameList<Element>(_ a: [Element]?, _ b: [Element]?) -> Bool {
+    switch (a, b) {
+    case (nil, nil): true
+    case let (a?, b?): a.count == b.count && a.withUnsafeBufferPointer(\.baseAddress) == b.withUnsafeBufferPointer(\.baseAddress)
     default: false
     }
 }

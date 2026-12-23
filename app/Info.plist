@@ -24,9 +24,9 @@
 	</array>
 	<!-- The files Plater::load_files() takes, which another app opens with the app or
 	     shares with it, as MainActivity's VIEW, SEND and SEND_MULTIPLE filters take them:
-	     models (STL, OBJ, STEP, AMF, SVG), projects (3MF), ZIP archives and G-code.
+	     models (STL, OBJ, STEP, AMF, glTF, SVG), projects (3MF), ZIP archives and G-code.
 	     The Android filters go by MIME type; iOS goes by the file's type, which the
-	     system declares for STL, OBJ, SVG and ZIP, and the app for the others
+	     system declares for STL, OBJ, glTF, SVG and ZIP, and the app for the others
 	     (UTImportedTypeDeclarations). The ranks are OrcaSlicer's for macOS. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -88,6 +88,19 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>app.orcinus.amf</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>glTF</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.khronos.glb</string>
+				<string>org.khronos.gltf</string>
 			</array>
 		</dict>
 		<dict>

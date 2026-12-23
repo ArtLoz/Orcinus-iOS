@@ -176,7 +176,7 @@ struct ObjectTableScreen: View {
                 let volume = row.volume
                 let name =
                     if let plateObject {
-                        if let volume { plateObject.volumeName(at: volume) } else { plateObject.displayName() }
+                        if let volume { plateObject.volumeName(at: volume, catalog: catalog) } else { plateObject.displayName() }
                     } else {
                         ""
                     }

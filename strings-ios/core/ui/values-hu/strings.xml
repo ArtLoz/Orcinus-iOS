@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">A(z) %1$s a mellette lévő fájlokat használja: %2$s. Az iOS csak a kiválasztott fájlt adta át az alkalmazásnak. Válassza ki a mappáját, hogy azokat is betöltse.</string>
+</resources>

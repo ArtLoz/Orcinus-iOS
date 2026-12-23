@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="obj_folder_message">%1$s gebruikt bestanden die ernaast staan: %2$s. iOS heeft de app alleen het gekozen bestand gegeven. Kies de map waarin het staat om ze ook te laden.</string>
+</resources>

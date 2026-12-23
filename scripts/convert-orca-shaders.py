@@ -27,8 +27,8 @@ ES_PRECISIONS = ['precision highp float;', 'precision highp int;', 'precision hi
 
 # Shaders the plate view and the G-code thumbnails use, named as in OrcaSlicer.
 NAMES = [
-    'flat', 'flat_texture', 'fxaa', 'gouraud', 'gouraud_light', 'hotbed', 'phong', 'printbed', 'ssao', 'thumbnail',
-    'variable_layer_height',
+    'flat', 'flat_clip', 'flat_texture', 'fxaa', 'gouraud', 'gouraud_light', 'hotbed', 'phong', 'printbed', 'printbed_shadow', 'ssao',
+    'thumbnail', 'variable_layer_height', 'xray', 'texture_displacement_shaded', 'texture_displacement_uvcheck',
 ]
 
 

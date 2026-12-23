@@ -179,8 +179,8 @@ public final class LoadGcodeUseCase: Sendable {
         SettingsDialog(
             id: "gcode_invalid",
             icon: .warning,
-            title: [OrcaText(msgid: "%s", args: ["\(gcodeviewerAppName) - "]), OrcaText(msgid: "Error occurs while loading G-code file")],
-            text: [OrcaText(msgid: "The selected file"), OrcaText(msgid: "%s", args: [":\n\(name)\n"]), OrcaText(msgid: "does not contain valid G-code.")],
+            title: [OrcaText(msgid: "%s", args: ["\(gcodeviewerAppName) - "]), OrcaText(msgid: "An Error has occurred while loading the G-code file.")],
+            text: [OrcaText(msgid: "The selected file:\n%1%\ndoes not contain valid G-code.", args: [name])],
             question: false,
             yes: nil,
             no: nil

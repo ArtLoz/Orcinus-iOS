@@ -21,7 +21,7 @@ final class KeyboardShortcutsUITests: XCTestCase {
         // The simulator attaches its hardware keyboard with the first key typed
         // after a launch, and loses the modifiers held with that one: a key
         // without a shortcut, on any layout, comes first.
-        app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        app.typeKey(UITestRun.idleKey, modifierFlags: [])
 
         // "?" opens KBShortcutsDialog, a page of each group. Close closes it:
         // XCUITest's Esc does not reach the app as a key.
@@ -115,7 +115,7 @@ final class KeyboardShortcutsUITests: XCTestCase {
     private func snapshot(_ name: String) {
         // The sheet and the tabs animate; the screenshot waits for them to settle.
         Thread.sleep(forTimeInterval: 0.5)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

@@ -81,3 +81,6 @@
 "plate_locked" = "Plateau verrouillé";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Réduire";
+"obj_folder_title" = "Fichiers de matériaux et de textures";
+"obj_folder_message" = "%1$@ utilise des fichiers placés à côté : %2$@. iOS n'a donné à l'application que le fichier choisi. Choisissez le dossier où il se trouve pour les charger aussi.";
+"obj_folder_choose" = "Choisir le dossier";

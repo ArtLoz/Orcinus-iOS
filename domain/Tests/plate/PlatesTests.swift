@@ -228,7 +228,147 @@ import Testing
         #expect(Self.state([first], plates: 2, current: 0).allPlatesStats() == nil)
     }
 
+    @Test func thePlatesIdexModeIsTheProcessPresetsOnPrimaryAndItsIconCyclesThePrintersModes() {
+        // set_imex_mode(): Primary erases the key, so the process preset's mode reaches the slicer.
+        let copy = ModelSettings(["wipe_tower_x": "10.000"]).withImexMode("copy")
+        #expect(copy.values["imex_parallel_mode"] == "copy")
+        #expect(copy.withImexMode(Imex.primary) == ModelSettings(["wipe_tower_x": "10.000"]))
+        #expect(copy.effectiveImexMode("mirror") == "copy")
+        #expect(ModelSettings().effectiveImexMode("mirror") == "mirror")
+        #expect(ModelSettings().effectiveImexMode("") == Imex.primary)
+
+        let modes = [
+            ImexModeChoice(name: Imex.primary, kind: .primary), ImexModeChoice(name: "copy", kind: .copy), ImexModeChoice(name: "mirror", kind: .mirror),
+        ]
+        var presets = Self.presets
+        presets.imexModes = modes
+        var initial = Self.state([Self.cubeAt(175.0, 175.0)], plates: 2, current: 0)
+        initial.presets = presets
+        let repository = FakeRepository(initial)
+        let useCase = SetPlateImexModeUseCase(repository: repository)
+
+        // A plate that is not the current one is left alone.
+        useCase.cycle(1)
+        #expect(repository.state.value.plateSettings.imexMode() == Imex.primary)
+        useCase.cycle(0)
+        #expect(repository.state.value.plateSettings.imexMode() == "copy")
+        #expect(repository.state.value.history.undo.count == 1)
+        useCase.cycle(0)
+        useCase.cycle(0)
+        #expect(repository.state.value.plateSettings == ModelSettings())
+        useCase("mirror")
+        #expect(repository.state.value.plateSettings.imexMode() == "mirror")
+        // A mode the table lost cycles to the first.
+        #expect(modes.nextImexMode("gone") == Imex.primary)
+    }
+
+    @Test func theIdexModesEditorCyclesRolesNamesRowsAndReportsADeletedRowsNames() {
+        // load_from_config(): the Primary row first; a legacy bare index is Primary (roles_for_mode()).
+        let table = ImexModesTable.load(
+            ["copy", Imex.primary, "copy"],
+            ["0,1", "0:P"],
+            ["COPY"],
+            2,
+            2,
+            0
+        )
+        #expect(table.rows.map(\.name) == [Imex.primary, "copy", "copy"])
+        #expect(table.rows[1].roles == [0: .primary, 1: .copy])
+        // A row the tools array is too short for takes tool 1 as Primary.
+        #expect(table.rows[2].roles == [0: .primary])
+        #expect(table.modeData() == ([Imex.primary, "copy", "copy"], ["0:P", "0:P,1:C", "0:P"], ["", "COPY", ""]))
+
+        // The tile cycle: Copy -> Mirror -> Span (a second gantry, the primary's row) -> Inactive.
+        var cycled = table.cycleTile(1, 1)
+        #expect(cycled.rows[1].roles[1] == .mirror)
+        cycled = cycled.cycleTile(1, 1)
+        #expect(cycled.rows[1].roles[1] == .span)
+        cycled = cycled.cycleTile(1, 1)
+        #expect(cycled.rows[1].roles[1] == nil)
+        // Span is not offered off the primary's gantry, Primary not while a tile holds it.
+        #expect(table.cycleTile(1, 2).rows[1].roles[2] == .copy)
+        #expect(table.cycleTile(1, 2).cycleTile(1, 2).rows[1].roles[2] == .mirror)
+        #expect(table.cycleTile(1, 2).cycleTile(1, 2).cycleTile(1, 2).rows[1].roles[2] == nil)
+        // The Primary row and the tile that holds Primary take no tap.
+        #expect(table.cycleTile(0, 1) == table)
+        #expect(table.cycleTile(1, 0) == table)
+        // Rows are laid out rear first, tool 1 at the front left.
+        #expect(table.gridRows() == [[2, 3], [0, 1]])
+        var turned = table
+        turned.layout = 3
+        #expect(turned.gridRows() == [[1, 0], [3, 2]])
+
+        // fix_row_name(): a duplicate takes the next free number, the reserved name a generated one.
+        #expect(table.fixedRowName(2) == "copy 2")
+        #expect(table.fixedRowName(0) == nil)
+        var renamed = table
+        renamed.rows[2].name = "Primary"
+        #expect(renamed.fixedRowName(2) == "Mode 2")
+        // suggested_mode_names(): the four-tool grid's names that no other row takes.
+        #expect(table.suggestedModeNames(2) == ["mirror", "iq-copy", "iq-mirror", "mc-copy", "mc-mirror"])
+        #expect(table.withAddedRow().rows.last?.name == "Mode 2")
+
+        // remove_row(): both names the row had, less one another row still carries.
+        var edited = table
+        edited.rows[1].name = "mc-copy"
+        let (remaining, removed) = edited.withoutRow(1)
+        #expect(remaining.rows.count == 2)
+        #expect(removed == ["mc-copy"])
+        #expect(table.withoutRow(0) == (table, []))
+
+        // row_differs_from_parent() and reset_row_to_parent() against the saved table.
+        let saved = ImexSavedModes(names: [Imex.primary, "copy"], tools: ["0:P", "0:P,1:C"], gcodes: ["", "COPY"])
+        #expect(table.rowDiffersFromSaved(1, saved) == false)
+        #expect(cycled.rowDiffersFromSaved(1, saved) == true)
+        #expect(cycled.rowDiffersFromSaved(2, saved) == false)
+        let reset = cycled.withRowReset(1, saved).rows[1]
+        #expect(reset.roles == table.rows[1].roles)
+        #expect(reset.gcode == "COPY")
+        // The saved name yields to the row that carries it now (fix_row_name()).
+        #expect(reset.name == "copy 2")
+    }
+
+    @Test func aGhostsFilamentPickerRoutesThePlatesHeadErasingThePrintersOwnRouting() {
+        // parse_imex_head_filament_map() and resolve_filament_for_head(): an override outside the
+        // nozzle map falls back to the printer's routing.
+        #expect(parseImexHeadFilamentMap(" 1:3, x:2, 2:0") == [1: 3])
+        let pem = [0, 1, 1]
+        #expect(resolveFilamentForHead([:], pem, 1) == 1)
+        #expect(resolveFilamentForHead([1: 3], pem, 1) == 2)
+        #expect(resolveFilamentForHead([1: 9], pem, 1) == 1)
+        #expect(resolveFilamentForHead([:], pem, 2) == -1)
+        let tooltip = imexGhostTooltip(1, pem, [:], ["#FF0000", "#00FF00", "#0000FF"])
+        #expect(tooltip.slot == 2)
+        #expect(tooltip.lanes == [2, 3])
+        #expect(tooltip.selected == 2)
+        #expect(tooltip.picks == true)
+        #expect(imexGhostTooltip(2, pem, [:], []).slot == -1)
+
+        var presets = Self.presets
+        presets.imexPhysicalExtruderMap = pem
+        var initial = Self.state([Self.cubeAt(175.0, 175.0)], plates: 1, current: 0)
+        initial.presets = presets
+        let repository = FakeRepository(initial)
+        let useCase = SetImexHeadFilamentUseCase(repository: repository)
+        useCase(1, 3)
+        #expect(repository.state.value.plateSettings.values[Imex.headFilamentMap] == "1:3")
+        #expect(repository.state.value.history.undo.count == 1)
+        // The printer's own lane for the head leaves no override behind.
+        useCase(1, 2)
+        #expect(repository.state.value.plateSettings == ModelSettings())
+    }
+
     // The companion object.
+
+    private static let presets = Presets(
+        selection: SlicingProfileSelection(printer: ProfileId("printer"), filament: ProfileId("filament"), process: ProfileId("process")),
+        setupRequired: false,
+        printers: [],
+        filaments: [],
+        processes: [],
+        nozzleDiameters: [],
+        nozzleDiameter: ""
+    )
 
     private static let area = [Point2(x: 0.0, y: 0.0), Point2(x: 350.0, y: 0.0), Point2(x: 350.0, y: 350.0), Point2(x: 0.0, y: 350.0)]
 

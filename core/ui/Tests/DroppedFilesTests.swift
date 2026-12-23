@@ -22,7 +22,16 @@ import UniformTypeIdentifiers
             return nil
         }
         let files = await DroppedFiles.load([provider])
-        #expect(files.map(\.standardizedFileURL) == [original.standardizedFileURL])
+        try #require(files.count == 1)
+        // The system decides whether it is read in place: iOS 26 hands a test without an app a copy.
+        let mayStay = await withCheckedContinuation { continuation in
+            _ = provider.loadInPlaceFileRepresentation(forTypeIdentifier: UTType(filenameExtension: "stl")!.identifier) { _, inPlace, _ in
+                continuation.resume(returning: inPlace)
+            }
+        }
+        #expect((files[0].standardizedFileURL == original.standardizedFileURL) == mayStay)
+        #expect(files[0].lastPathComponent == "cube.stl")
+        #expect(try String(contentsOf: files[0], encoding: .utf8) == "solid cube\nendsolid cube\n")
     }
 
     @Test func aCopyHandedOverIsKeptUnderItsName() async throws {

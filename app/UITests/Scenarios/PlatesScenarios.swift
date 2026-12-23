@@ -235,6 +235,7 @@ final class PlatesScenarios: M7ScenarioCase {
 
         // "Add Primitive" puts the cube on the plate of the menu.
         steps.objectListMenu("Plate 2 (Brackets)", "Add Primitive", then: "Cube")
+        steps.app.acceptPrimitiveSize()
         XCTAssertTrue(steps.eventually(10) { steps.objectsByPlate() == ["Plate 1": 1, "Plate 2 (Brackets)": 1, "Outside": 0] }, "The cube stands on the second plate: \(steps.objectsByPlate())")
         steps.shot("167-4-primitive-added")
 
@@ -427,7 +428,14 @@ final class PlatesScenarios: M7ScenarioCase {
         let second = try XCTUnwrap(layers.last, "The second range's layer field")
         second.tap()
         second.typeText("20")
-        steps.app.staticTexts["Plate Settings"].tap()
+        // The field takes the value as the title is touched. iPadOS 26 shows the number pad
+        // in a popover, which takes the first touch outside it to close.
+        let title = steps.app.staticTexts["Plate Settings"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        title.tap()
+        if steps.app.windows.firstMatch.frame.width >= 700 {
+            Thread.sleep(forTimeInterval: 0.8)
+            title.tap()
+        }
         // OK: spiral mode asks to change the settings it needs; Yes changes them.
         steps.app.buttons.matching(NSPredicate(format: "label == 'OK'")).allElementsBoundByIndex.last?.tap()
         let yes = steps.app.alerts.buttons["Yes"]

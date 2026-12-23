@@ -6,20 +6,35 @@ import Foundation
 /// [ToolpathsLayer] of the page shares: the viewer's settings, which
 /// libvgcode::Viewer::load() leaves as they were (ViewerImpl::reset() keeps
 /// m_settings) — the view type, the feature types and options shown, the time
-/// mode —, the extruder count GCodeViewer last applied a default view type for
-/// (m_last_extruder_count_default_applied), and the layer slider's span, which
+/// mode —, what GCodeViewer last applied a default view type for
+/// (m_applied_default_view_type_key), and the layer slider's span, which
 /// Preview::update_layers_slider() keeps at its heights.
 public final class ToolpathsMemory: @unchecked Sendable {
     /// Kotlin's synchronized(memory): the layers read and write it on their GL threads.
     internal let lock = NSLock()
     internal var viewType: ToolpathsViewType?
-    internal var lastExtruderCountDefaultApplied = 0
+    internal var appliedDefaultViewTypeKey: String?
     internal var roleVisibility: [ToolpathsRole: Bool] = [:]
     internal var optionVisibility: [ToolpathsOption: Bool] = [:]
     internal var timeMode = ToolpathsTimeMode.normal
 
     /// The slider's span the last G-code showed; null before any.
     internal var span: LayerSpan?
+
+    /// iOS: what beltView and beltShowDesigned hold, under the lock, since the
+    /// layers write the first off the main thread.
+    internal var beltViewShown = false
+    private var beltDesigned = true
+
+    /// GCodeViewer::m_belt_view_enabled of the G-code loaded last: belt
+    /// G-code (is_belt_view()), whose designed view the View menu and the B key toggle.
+    public var beltView: Bool { lock.withLock { beltViewShown } }
+
+    /// GCodeViewer::m_belt_show_designed: belt G-code shows its designed (upright) view, else its raw G-code.
+    public var beltShowDesigned: Bool {
+        get { lock.withLock { beltDesigned } }
+        set { lock.withLock { beltDesigned = newValue } }
+    }
 
     public init() {}
 }

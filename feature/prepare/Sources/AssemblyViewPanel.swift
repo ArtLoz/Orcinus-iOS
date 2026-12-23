@@ -19,9 +19,7 @@ final class AssemblyViewActions: @unchecked Sendable {
     let fillColor: (Int) -> Void
     /// A gizmo placed the copy at an index of the scene in the assembly.
     let place: (_ index: Int, _ assemble: Transform3, _ manipulation: Manipulation) -> Void
-    /// "Section View", "Reset direction", and the plane the view put the section at.
-    let setSectionPosition: (Double) -> Void
-    let resetSectionDirection: () -> Void
+    /// The plane the view put its canvas's section view at.
     let sectionPlane: (_ normal: Vector3, _ offset: Double) -> Void
     /// "Selection Mode": "Part" (true) or "Object".
     let setPartSelection: (Bool) -> Void
@@ -35,8 +33,6 @@ final class AssemblyViewActions: @unchecked Sendable {
         setVisible: @escaping (Bool) -> Void,
         fillColor: @escaping (Int) -> Void,
         place: @escaping (_ index: Int, _ assemble: Transform3, _ manipulation: Manipulation) -> Void,
-        setSectionPosition: @escaping (Double) -> Void,
-        resetSectionDirection: @escaping () -> Void,
         sectionPlane: @escaping (_ normal: Vector3, _ offset: Double) -> Void,
         setPartSelection: @escaping (Bool) -> Void,
         selectVolume: @escaping (_ index: Int, _ key: String) -> Void
@@ -47,8 +43,6 @@ final class AssemblyViewActions: @unchecked Sendable {
         self.setVisible = setVisible
         self.fillColor = fillColor
         self.place = place
-        self.setSectionPosition = setSectionPosition
-        self.resetSectionDirection = resetSectionDirection
         self.sectionPlane = sectionPlane
         self.setPartSelection = setPartSelection
         self.selectVolume = selectVolume
@@ -56,7 +50,7 @@ final class AssemblyViewActions: @unchecked Sendable {
 
     static let none = AssemblyViewActions(
         open: {}, back: {}, setExplosionRatio: { _ in }, setVisible: { _ in }, fillColor: { _ in }, place: { _, _, _ in },
-        setSectionPosition: { _ in }, resetSectionDirection: {}, sectionPlane: { _, _ in }, setPartSelection: { _ in }, selectVolume: { _, _ in }
+        sectionPlane: { _, _ in }, setPartSelection: { _ in }, selectVolume: { _, _ in }
     )
 }
 
@@ -274,28 +268,6 @@ struct AssemblyViewPanel: View {
     @ViewBuilder
     private var controls: some View {
         let colors = theme.colors
-        // "Section View", which gives way to "Reset direction" once the volumes are clipped.
-        HStack(alignment: .center, spacing: 0) {
-            if mode.sectionPosition == 0.0 {
-                Text(catalog.translate("Section View"))
-                    .foregroundStyle(colors.onCanvasPanel)
-                    .font(theme.typography.body12)
-                    .padding(.trailing, 8)
-            } else {
-                OrcaButton(catalog.translate("Reset direction"), onClick: actions.resetSectionDirection, style: .regular, size: .compact)
-                    .padding(.trailing, 8)
-            }
-            Slider(value: Binding(get: { Float(mode.sectionPosition) }, set: { actions.setSectionPosition(Double($0)) }), in: 0...1)
-                // Modifier.weight(1f): the width the row leaves once its other children
-                // have theirs, as Compose measures a weighted child last, and at least
-                // the 48 points of Material's minimum interactive size.
-                .frame(minWidth: theme.dimensions.minimumTouchTarget, maxWidth: .infinity)
-                .layoutPriority(-1)
-            Text(formatFixed(mode.sectionPosition, 2))
-                .foregroundStyle(colors.onCanvasPanel)
-                .font(theme.typography.body12)
-                .padding(.leading, 8)
-        }
         PaintingSlider(
             label: catalog.translate("Explosion Ratio"),
             value: Float(mode.explosionRatio),

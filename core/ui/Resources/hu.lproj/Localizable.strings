@@ -81,3 +81,6 @@
 "plate_locked" = "Tálca zárolva";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Összecsukás";
+"obj_folder_title" = "Anyag- és textúrafájlok";
+"obj_folder_message" = "A(z) %1$@ a mellette lévő fájlokat használja: %2$@. Az iOS csak a kiválasztott fájlt adta át az alkalmazásnak. Válassza ki a mappáját, hogy azokat is betöltse.";
+"obj_folder_choose" = "Mappa kiválasztása";

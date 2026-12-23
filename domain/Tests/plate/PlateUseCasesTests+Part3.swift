@@ -1262,6 +1262,45 @@ extension PlateUseCasesTests {
         #expect(state.selectedPartGroup.count == 2)
     }
 
+    @Test func preciseSeamKeepsTheSubtypeOfItsModifiersAndTheVolumesThatJoinItSortInAfterThem() async {
+        func part(_ mesh: String, _ type: VolumeType) -> ObjectPart {
+            copy(Self.part) {
+                $0.mesh = ScenePath("/scene/objects/\(mesh).mesh")
+                $0.type = type
+            }
+        }
+        let modifier = part("modifier", .modifier)
+        let left = part("left", .preciseSeamLeft)
+        let enforced = part("enforced", .preciseSeamEnforced)
+        let cube = Self.cube.withParts([Self.part, modifier, left, enforced])
+        let inspector = FakeInspector()
+        let change = ChangeVolumeTypeUseCase(
+            inspector: inspector, sceneFiles: FakeSceneFiles(), repository: FakeRepository(readyState(cube)), applicationScope: scope
+        )
+
+        // "Change type" > "Precise Seam" of Precise Seam modifiers alone changes nothing.
+        change.all([ObjectPartId(mesh: cube.mesh, index: 3), ObjectPartId(mesh: cube.mesh, index: 4)], .preciseSeamCenter)
+        #expect(inspector.typeChanges.isEmpty)
+
+        // The part and the modifier become Seam Centers, each moved to the end
+        // of the strong group in turn; the Seam Left keeps its subtype.
+        change.all((1...3).map { ObjectPartId(mesh: cube.mesh, index: $0) }, .preciseSeamCenter)
+        #expect(inspector.typeChanges == [Triple(0, 1, VolumeType.preciseSeamCenter), Triple(0, 1, VolumeType.preciseSeamCenter)])
+
+        // "Precise Seam Type" sets the subtype as picked: the Seam Left becomes a
+        // Seam Center; the weak Seam Enforced moves to the end of the strong group.
+        let subtypes = FakeInspector()
+        ChangeVolumeTypeUseCase(
+            inspector: subtypes, sceneFiles: FakeSceneFiles(), repository: FakeRepository(readyState(cube)), applicationScope: scope
+        ).all([ObjectPartId(mesh: cube.mesh, index: 3), ObjectPartId(mesh: cube.mesh, index: 4)], .preciseSeamCenter, preserveSubtype: false)
+        #expect(subtypes.typeChanges == [Triple(0, 3, VolumeType.preciseSeamCenter), Triple(0, 4, VolumeType.preciseSeamCenter)])
+
+        // can_drop(): a Precise Seam modifier moves within its strong or weak group alone.
+        #expect(cube.withParts([Self.part, left, copy(left) { $0.type = .preciseSeamRight }]).canMoveVolume(3, 2))
+        #expect(!cube.canMoveVolume(4, 3))
+        #expect(!cube.canMoveVolume(3, 2))
+    }
+
     @Test func aVolumeChangesTypeAsOneStepOfUndoAndTheListSelectsItWhereTheSortingPutIt() async throws {
         let part = ObjectPart(shape: "Cube", type: .part, mesh: ScenePath("/scene/objects/part.mesh"), placement: Self.inspection.placement)
         let parted = Self.cube.withParts([part])
@@ -1326,7 +1365,7 @@ extension PlateUseCasesTests {
         let notice = try single(state.plateNotices)
         #expect(notice.id == "replaced_volumes")
         #expect(
-            notice.text.map(\.msgid) == ["Replaced with 3D files from directory:\n", "%s", "✖ Skipped %1%: file does not exist.\n", "✔ Replaced %1%.\n"]
+            notice.text.map(\.msgid) == ["Replaced with 3D files from directory:\n", "%s", "✖ Skipped %s: file does not exist.\n", "✔ Replaced %s.\n"]
         )
         #expect(notice.text.getOrNull(2)?.args == ["body"])
         #expect(notice.text.getOrNull(3)?.args == ["wheel"])

@@ -100,10 +100,26 @@ public final class PrepareViewModel {
     /// MenuFactory::multi_selection_menu()'s items over the selected objects.
     private let selectionMenu: SelectionMenuUseCase?
     private let exportPlateMeshes: ExportPlateMeshesUseCase?
+    private let textureDisplacement: TextureDisplacementUseCase?
+    /// _render_section_view_caps(): the cut faces of the plate's objects.
+    private let sectionViewCut: SectionViewCutUseCase?
+    /// PrimitiveSizeDialog before a shape is added.
+    private let primitiveSize: PrimitiveSizePrompt?
+    /// The IDEX/IQEX mode of the current plate (PLATE_IMEX_MODE_ID).
+    private let plateImexMode: SetPlateImexModeUseCase?
+    /// The filament picker of a ghost of the current plate (Plater::on_imex_ghost_click()).
+    private let imexHeadFilament: SetImexHeadFilamentUseCase?
 
     private let viewModelScope = AppScope()
 
     private let plate: StateFlow<PlateState>
+
+    /// The canvas section view shared with Preview, and the assembly view canvas's own.
+    private let sectionViews: SectionViewStore
+    private let assemblySectionViews = SectionViewStore()
+
+    /// Plater::priv::show_xray, shared with Preview.
+    private let xrayViews: XrayViewStore
 
     /// What the Preferences change on the canvas and the clone dialog.
     public private(set) var canvas: CanvasPreferences
@@ -307,7 +323,16 @@ public final class PrepareViewModel {
         setPreference: SetPreferenceUseCase,
         findValidationSetting: FindValidationSettingUseCase? = nil,
         selectionMenu: SelectionMenuUseCase? = nil,
-        exportPlateMeshes: ExportPlateMeshesUseCase? = nil
+        exportPlateMeshes: ExportPlateMeshesUseCase? = nil,
+        textureDisplacement: TextureDisplacementUseCase? = nil,
+        /// The canvas section view the Prepare and Preview pages share.
+        sectionView: SectionViewStore? = nil,
+        sectionViewCut: SectionViewCutUseCase? = nil,
+        primitiveSize: PrimitiveSizePrompt? = nil,
+        plateImexMode: SetPlateImexModeUseCase? = nil,
+        imexHeadFilament: SetImexHeadFilamentUseCase? = nil,
+        /// The canvas menu's "X-Ray", which the Preview page's menu shows.
+        xrayView: XrayViewStore? = nil
     ) {
         self.addModelToPlate = addModelToPlate
         self.openFiles = openFiles
@@ -393,6 +418,13 @@ public final class PrepareViewModel {
         self.findValidationSetting = findValidationSetting
         self.selectionMenu = selectionMenu
         self.exportPlateMeshes = exportPlateMeshes
+        self.textureDisplacement = textureDisplacement
+        self.sectionViewCut = sectionViewCut
+        self.primitiveSize = primitiveSize
+        self.plateImexMode = plateImexMode
+        self.imexHeadFilament = imexHeadFilament
+        sectionViews = sectionView ?? SectionViewStore()
+        xrayViews = xrayView ?? XrayViewStore()
         let plate = observePlate()
         self.plate = plate
         canvas = preferences.canvas.value
@@ -588,9 +620,40 @@ public final class PrepareViewModel {
                     $0.explosionRatio = 1.0
                     $0.assemblyHidden = []
                     $0.assemblyView = $0.assemblyView && plate.value.hasAssembleView()
-                    $0.sectionPosition = 0.0
                     $0.assemblySection = nil
                 }
+            }
+        }
+        // The section views as their stores have them, and the cut faces of the plate's
+        // objects at the plane the section view puts over them.
+        let sectionViews = self.sectionViews
+        let assemblySectionViews = self.assemblySectionViews
+        let xrayViews = self.xrayViews
+        viewModelScope.launch {
+            for await section in sectionViews.section.values() { view.update { $0.canvasSection = section } }
+        }
+        viewModelScope.launch {
+            for await section in assemblySectionViews.section.values() { view.update { $0.assemblySectionView = section } }
+        }
+        viewModelScope.launch {
+            for await shown in xrayViews.shown.values() { view.update { $0.xray = shown } }
+        }
+        viewModelScope.launch { @MainActor in
+            // Kotlin combines the plane with the plate's objects and keeps the plane alone, so the plane's changes are all that arrive.
+            let planes = uiState.changes(of: { state in state.canvasSection.flatMap { $0.assembly ? nil : $0 }?.plane })
+            await collectLatest(planes) { plane in
+                guard let sectionViewCut else { return }
+                guard let plane else {
+                    sectionViewCut.clear()
+                    view.update { $0.canvasSectionCut = nil }
+                    return
+                }
+                // A slider sends many planes: the last one is cut once it rests a moment.
+                try? await Task.sleep(for: .milliseconds(PrepareViewModel.sectionCutDelayMillis))
+                if Task.isCancelled { return }
+                let cut = await sectionViewCut.cut(plane)
+                if Task.isCancelled { return }
+                view.update { $0.canvasSectionCut = cut }
             }
         }
         // ModelObjectsClipper::render_cut(): the engine cuts the volumes at the section's plane.
@@ -598,9 +661,10 @@ public final class PrepareViewModel {
             for await plane in sectionPlaneValues {
                 let (normal, offset) = (plane.first, plane.second)
                 let shown = view.value
-                if !shown.assemblyView || shown.sectionPosition <= 0.0 { continue }
+                if !shown.assemblyView || !shown.assemblySectionView.active { continue }
+                // The volumes stand spread already, where the view placed the plane.
                 let cut = await assemblySection.section(normal, offset, shown.explosionRatio)
-                view.update { if $0.assemblyView && $0.sectionPosition > 0.0 { $0.assemblySection = cut } }
+                view.update { if $0.assemblyView && $0.assemblySectionView.active { $0.assemblySection = cut } }
             }
         }
         // Plater::priv::selection_changed(): the variable layer height closes once
@@ -749,7 +813,7 @@ public final class PrepareViewModel {
                             guard var mode = state.brimEars else { return }
                             // m_detection_radius stays as it was left; its slider and box keep to the object's maximum.
                             mode.setup = success.setup
-                            mode.headDiameter = mode.headDiameter ?? success.setup.defaultHeadDiameter
+                            mode.headRadius = mode.headRadius ?? success.setup.defaultHeadRadius
                             state.brimEars = mode
                         }
                     case .failure?: self?.closeBrimEars()
@@ -965,7 +1029,7 @@ public final class PrepareViewModel {
     }
 
     /// The documents the user picked at once (Plater::add_file()).
-    public func addModels(_ references: [String]) { addModelToPlate(references.map(ExternalDocumentReference.init)) }
+    public func addModels(_ references: [String]) { openFiles.addModels(references.map(ExternalDocumentReference.init)) }
 
     /// "Import Zip Archive": Plater::import_zip_archive() of the archive the user picked.
     public func importZip(_ reference: String) { openFiles.importZip(ExternalDocumentReference(reference)) }
@@ -1074,6 +1138,18 @@ public final class PrepareViewModel {
     /// PlateSettingsDialog closed without OK.
     public func cancelPlateSettings() { setPlateSettings.cancel() }
 
+    /// The current plate's IDEX/IQEX mode, as the plate settings sheet chose it.
+    public func setPlateImexMode(_ mode: String) { plateImexMode?(mode) }
+
+    /// A tap on the plate's IDEX/IQEX mode icon: the next mode of the plate at [index], once it is current.
+    public func cycleImexMode(_ index: Int) {
+        selectPlate(index)
+        plateImexMode?.cycle(index)
+    }
+
+    /// IMEXFilamentPickerPopover's choice for a ghost: the current plate's physical [head] prints filament [slot] (from 1).
+    public func setImexHeadFilament(_ head: Int, _ slot: Int) { imexHeadFilament?(head, slot) }
+
     /// The painting gizmos (GLGizmoPainterBase): the tool of [kind] opens on
     /// the selected object, paints while a finger moves over it, and keeps the
     /// paint when it closes; the tool of another kind closes first, as
@@ -1096,17 +1172,11 @@ public final class PrepareViewModel {
         let mesh = copy.plateObject.mesh
         // GLGizmoPainterBase paints the selected copy, in the assembly view where it stands there.
         let placement = PaintPlacement(instance: copy.id.instance, assemblyView: view.value.assemblyView, explosionRatio: view.value.explosionRatio)
-        // _render_assemble_control() of colour painting: the section goes back to 0.
-        if view.value.assemblyView {
-            view.update {
-                $0.sectionPosition = 0.0
-                $0.assemblySection = nil
-            }
-        }
         openSimplify.close()
         // GLGizmoFdmSupports::on_render_input_window() of a tool just opened (m_support_threshold_angle
         // is -1): the highlight starts from the auto supports' threshold angle; the others' stays at 0.
         let highlight = kind == .supports ? Double(plate.value.supportThresholdAngle(copy.plateObject)) : 0.0
+        let texture = kind == .textureDisplacement ? TextureToolMode() : nil
         let mode = paintingTools[kind].map { left in
             var mode = left
             mode.mesh = mesh
@@ -1114,8 +1184,9 @@ public final class PrepareViewModel {
             mode.canUndo = false
             mode.canRedo = false
             mode.highlightAngle = highlight
+            mode.texture = texture
             return mode
-        } ?? PaintingMode(mesh: mesh, kind: kind, highlightAngle: highlight)
+        } ?? PaintingMode(mesh: mesh, kind: kind, highlightAngle: highlight, texture: texture)
         view.update {
             $0.painting = mode
             $0.gizmo = nil
@@ -1124,6 +1195,7 @@ public final class PrepareViewModel {
         viewModelScope.launch { @MainActor [weak self] in
             await closing?.value
             guard let self else { return }
+            if kind == .textureDisplacement { return await openTexture(mesh, placement) }
             showStrokes(await paintObject.begin(mesh, kind, placement: placement))
             if mode.tool == .gapFill { showStrokes(await paintObject.setGapFill(mode.gapArea)) }
         }
@@ -1249,31 +1321,47 @@ public final class PrepareViewModel {
         let tool: PaintTool = open.kind == .color && open.tool == .gapFill ? .circle : open.tool
         var left = open
         left.tool = tool
-        left.sectionPosition = 0.0
-        left.sectionResets = 0
         left.sectionPlane = nil
         left.section = nil
         paintingTools[open.kind] = left
         paintingSectionJob?.cancel()
         paintingSection.clear()
         view.update { $0.painting = nil }
+        // The texture tool's view or bake stops with it.
+        if open.kind == .textureDisplacement { textureDisplacement?.cancel() }
+        let textureJob = self.textureJob
         let paintObject = self.paintObject
-        closingPainting = viewModelScope.launch { _ = await paintObject.end() }
+        closingPainting = viewModelScope.launch {
+            await textureJob?.value
+            _ = await paintObject.end()
+        }
     }
 
     @ObservationIgnored private var paintingSectionJob: Task<Void, Never>?
 
-    /// The painting tool's "Section view" (ObjectClipper::set_position_by_ratio(ratio, true)).
-    public func setPaintingSection(_ position: Double) {
-        view.update { $0.painting?.sectionPosition = min(max(position, 0.0), 1.0) }
+    /// The ratio of the section view of the canvas that shows, which the tools' clippers follow.
+    private func sectionRatio() -> Double {
+        let shown = view.value
+        return (shown.assemblyView ? shown.assemblySectionView : shown.canvasSection).ratio
     }
 
-    /// "Reset direction": the plane faces the camera anew (set_position_by_ratio(-1, false)).
-    public func resetPaintingSectionDirection() {
-        view.update { state in
-            if let resets = state.painting?.sectionResets { state.painting?.sectionResets = resets + 1 }
-        }
-    }
+    /// The section view of the canvas that shows.
+    private func shownSection() -> SectionViewStore { view.value.assemblyView ? assemblySectionViews : sectionViews }
+
+    /// set_section_view_ratio() of the canvas that shows.
+    public func setSectionRatio(_ ratio: Double) { shownSection().setRatio(ratio) }
+
+    /// toggle_section_view() of the canvas that shows.
+    public func toggleSection() { shownSection().toggle() }
+
+    /// "Set viewing angle" of the canvas that shows.
+    public func alignSectionToCamera() { shownSection().alignToCamera() }
+
+    /// The 3D view aimed the section along its camera.
+    public func sectionAimed(_ normal: Vector3) { shownSection().aimed(normal) }
+
+    /// The canvas menu's "X-Ray" (Plater::toggle_show_xray()).
+    public func toggleXray() { xrayViews.toggle() }
 
     /// The 3D view placed the section's plane: strokes keep to its near side
     /// while the section is past 0, and the engine cuts the copy there. With
@@ -1283,8 +1371,8 @@ public final class PrepareViewModel {
         if view.value.painting == nil { return setBrimEarsSectionPlane(plane) }
         view.update { $0.painting?.sectionPlane = plane }
         paintingSectionJob?.cancel()
-        guard let mode = view.value.painting else { return }
-        if mode.sectionPosition <= 0.0 {
+        if view.value.painting == nil { return }
+        if sectionRatio() <= 0.0 {
             paintingSection.clear()
             view.update { $0.painting?.section = nil }
             return
@@ -2113,6 +2201,23 @@ public final class PrepareViewModel {
         guard let mode = view.value.painting else { return }
         // The gap fill paints no strokes.
         if mode.tool == .gapFill { return }
+        // The texture tool paints its active layer's mask, while nothing else has the painting closed;
+        // a stroke puts the "Normal" view and the Fast, Checker or Distortion view away, as they no longer show
+        // the paint. While the UV editor marks seams (on_mouse_seam()), a finger marks one instead.
+        if let texture = mode.texture {
+            if texture.uvEditor?.markSeams == true && texture.unwrapLayer {
+                if starts, let ray = rays.first { markTextureSeam(ray) }
+                return
+            }
+            if texture.busy || texture.active == nil || texture.adjustPlacement { return }
+            if texture.preview != nil || texture.viewFile != nil {
+                updateTexture {
+                    $0.preview = nil
+                    $0.previewColors = []
+                    $0.viewFile = nil
+                }
+            }
+        }
         guard let touch = rays.first else { return }
         if starts {
             strokeStarts = true
@@ -2128,7 +2233,7 @@ public final class PrepareViewModel {
         let joined = Array(rays.dropFirst()) + droppedPath
         droppedPath = []
         let path = joined.enumerated().filter { index, ray in index == 0 || ray != joined[index - 1] }.map { $0.element }
-        viewModelScope.launch { @MainActor [weak self] in
+        strokeJob = viewModelScope.launch { @MainActor [weak self] in
             guard let self else { return }
             defer { painting = false }
             let stroke = PaintStroke(
@@ -2143,11 +2248,1055 @@ public final class PrepareViewModel {
                 angle: mode.tool == .bucket && !mode.edgeDetection ? -1.0 : mode.fillAngle,
                 overhangAngle: mode.overhangsOnly ? mode.highlightAngle : 0.0,
                 startsStroke: first,
-                clipping: mode.sectionPosition > 0.0 ? mode.sectionPlane : nil,
+                clipping: sectionRatio() > 0.0 ? mode.sectionPlane : nil,
                 sinkingLimit: !view.value.assemblyView
             )
             showStrokes(await paintObject.stroke(stroke))
         }
+    }
+
+    // GLGizmoTextureDisplacement ------------------------------------------------------------
+
+    /// The texture tool's edit, view or bake, which closes the mask's painting while it runs.
+    @ObservationIgnored private var textureJob: Task<Void, Never>?
+
+    /// The stroke being painted, which the end of the stroke waits for.
+    @ObservationIgnored private var strokeJob: Task<Void, Never>?
+
+    /// m_preview_generation: raised by every build of the "Normal" view, so a
+    /// view that finishes after a later one was asked for is not shown.
+    @ObservationIgnored private var textureViewGeneration = 0
+
+    /// queue_preview_job()'s one run in flight with "Auto", and whether another was asked for meanwhile.
+    @ObservationIgnored private var liveTextureJob: Task<Void, Never>?
+    @ObservationIgnored private var liveTexturePending = false
+
+    /// What runs with the mask's painting closed: on the object's mesh, answering the object's mesh afterwards when it is another.
+    private typealias TextureAction = @MainActor @Sendable (_ model: PrepareViewModel, _ mesh: ScenePath) async -> ScenePath?
+
+    private nonisolated static func updateTexture(_ view: StateFlow<PrepareViewState>, _ change: (inout TextureToolMode) -> Void) {
+        view.update { state in
+            guard var open = state.painting, open.kind == .textureDisplacement else { return }
+            var texture = open.texture ?? TextureToolMode()
+            change(&texture)
+            open.texture = texture
+            state.painting = open
+        }
+    }
+
+    private func updateTexture(_ change: (inout TextureToolMode) -> Void) { Self.updateTexture(view, change) }
+
+    /// The percentage of a view or a bake, told from the engine's thread.
+    private func textureProgress() -> @Sendable (Int) -> Void {
+        { [view] percent in Self.updateTexture(view) { $0.progress = percent } }
+    }
+
+    private func textureOpen() -> PaintingMode? {
+        view.value.painting.flatMap { $0.kind == .textureDisplacement && $0.texture != nil ? $0 : nil }
+    }
+
+    /// The stack the engine answered with; the active layer stays when it is still there, else [active], else the first.
+    private func showTexture(_ state: TextureDisplacementState, _ active: Int? = nil) {
+        updateTexture { mode in
+            let slots = state.layers.map(\.settings.slot)
+            let kept = slots.contains(mode.activeSlot) ? mode.activeSlot : nil
+            let slot = active.flatMap { slots.contains($0) ? $0 : nil } ?? kept ?? slots.first ?? -1
+            // "Adjust placement" has a handle only while the active layer has paint to anchor it on.
+            let anchored = state.layers.first { $0.settings.slot == slot }?.anchor != nil
+            mode.layers = state.layers
+            mode.activeSlot = slot
+            mode.refineMm = state.refineMm
+            mode.budgetK = state.budgetK
+            mode.recommendedRefineMm = state.recommendedRefineMm
+            mode.recommendedBudgetK = state.recommendedBudgetK
+            mode.baseTriangles = state.baseTriangles
+            mode.options = state.options
+            mode.meanEdgeMm = state.meanEdgeMm
+            mode.paintedAreaMm2 = state.paintedAreaMm2
+            mode.hasModelUv = state.hasModelUv
+            // The adjustment panel goes with its layer (render_image_adjust_window()).
+            mode.adjusting = mode.adjusting.flatMap { slots.contains($0.slot) ? $0 : nil }
+            mode.colors = state.colors
+            mode.printableColors = state.printableColors
+            mode.colorFilaments = state.colorFilaments
+            mode.maxMixes = state.maxMixes
+            mode.ownerVolume = state.ownerVolume
+            mode.handleHalf = state.handleHalf
+            mode.adjustPlacement = mode.adjustPlacement && anchored
+            mode.adjustNeedsPaint = false
+            mode = mode.seeded()
+        }
+    }
+
+    private func textureFailed(_ message: String) {
+        textureDisplacement?.report(message)
+    }
+
+    /// The tool opens: the object's stack and the library are read, and the active layer's mask painted.
+    private func openTexture(_ mesh: ScenePath, _ placement: PaintPlacement) async {
+        guard let tool = textureDisplacement else { return }
+        let library = await tool.library()
+        updateTexture { $0.library = library }
+        switch await tool.state(mesh) {
+        case .success(let success):
+            // update_from_model_object(true): the panel goes back to the mode and the layer it was left on;
+            // Standard pins the mesh preparation to its recipe.
+            let options = success.state.options
+            updateTexture { $0.mesh = options.pro ? TextureMeshControls() : TextureMeshControls.standard() }
+            showTexture(success.state, options.activeSlot)
+            // A never-textured volume starts with one layer already in place.
+            if success.state.layers.isEmpty {
+                await editTexture(mesh, .add(TextureLayerEdit.Add())) { state in state.layers.first?.settings.slot }
+            }
+        case .failure(let failure): textureFailed(failure.message)
+        }
+        // An Unwrap layer shows its seams on the model from the start (render_seam_overlay()).
+        await refreshTextureUv(mesh)
+        await reopenTexturePainting(mesh, placement)
+    }
+
+    /// store_panel_state(): where the panel was left goes with the object, without a step of Undo.
+    private func storeTexturePanel(_ mesh: ScenePath) async {
+        guard let texture = textureOpen()?.texture else { return }
+        var options = texture.options
+        options.activeSlot = texture.activeSlot
+        if options == texture.options { return }
+        await editTexture(mesh, .setOptions(TextureLayerEdit.SetOptions(options: options)), record: false)
+    }
+
+    /// The painting of the active layer's mask opens anew, while the tool is still open and has a layer.
+    private func reopenTexturePainting(_ mesh: ScenePath, _ placement: PaintPlacement? = nil) async {
+        let open = textureOpen()
+        let slot = open?.texture?.activeSlot ?? -1
+        if let open, open.mesh == mesh, slot >= 0 {
+            var at = placement ?? texturePlacement()
+            at.textureSlot = slot
+            showStrokes(await paintObject.begin(mesh, .textureDisplacement, placement: at))
+        }
+        updateTexture { $0.busy = false }
+    }
+
+    private func texturePlacement() -> PaintPlacement {
+        PaintPlacement(instance: textureInstance(), assemblyView: view.value.assemblyView, explosionRatio: view.value.explosionRatio)
+    }
+
+    /// Runs [action] with the mask's painting closed, its strokes kept with the
+    /// object first (update_model_object()), and opens it again on the active
+    /// layer after, on the object [action] answers (a bake writes it anew).
+    private func withTexturePaintingClosed(_ action: @escaping TextureAction) {
+        guard let open = textureOpen() else { return }
+        if open.texture?.busy == true { return }
+        updateTexture { $0.busy = true }
+        let closing = closingPainting
+        textureJob = viewModelScope.launch { @MainActor [weak self] in
+            await closing?.value
+            guard let self else { return }
+            _ = await paintObject.end()
+            let mesh = await action(self, open.mesh) ?? open.mesh
+            view.update { if $0.painting?.kind == .textureDisplacement { $0.painting?.mesh = mesh } }
+            await reopenTexturePainting(mesh)
+        }
+    }
+
+    /// The [edit] of the stack; with the "Normal" view shown, the view is built
+    /// anew from what it left ([refresh]: rebuild_preview(), which the panel's
+    /// own place needs not).
+    private func editTexture(
+        _ mesh: ScenePath,
+        _ edit: TextureLayerEdit,
+        record: Bool = true,
+        refresh: Bool? = nil,
+        active: (TextureDisplacementState) -> Int? = { _ in nil }
+    ) async {
+        guard let tool = textureDisplacement else { return }
+        switch await tool.edit(mesh, edit, record: record) {
+        case .success(let success):
+            showTexture(success.state, active(success.state))
+            // update_uv_editor() follows every edit: the pane its layer, the seams their layer.
+            if refresh ?? record { await buildTextureViews(mesh) } else { await refreshTextureUv(mesh) }
+        case .failure(let failure): textureFailed(failure.message)
+        }
+    }
+
+    /// The one [edit] with the mask's painting closed.
+    private func runTextureEdit(_ edit: TextureLayerEdit) {
+        withTexturePaintingClosed { model, mesh in
+            await model.editTexture(mesh, edit)
+            return nil
+        }
+    }
+
+    /// add_texture_layer() on [texture], or the library's first; the new layer is the active one.
+    public func addTextureLayer(_ texture: String? = nil) {
+        let before = (textureOpen()?.texture?.layers ?? []).map(\.settings.slot)
+        updateTexture { $0.picking = nil }
+        withTexturePaintingClosed { model, mesh in
+            await model.editTexture(mesh, .add(TextureLayerEdit.Add(texture: texture))) { state in
+                state.layers.map(\.settings.slot).first { !before.contains($0) }
+            }
+            await model.storeTexturePanel(mesh)
+            return nil
+        }
+    }
+
+    /// remove_texture_layer()
+    public func removeTextureLayer(_ slot: Int) { runTextureEdit(.remove(TextureLayerEdit.Remove(slot: slot))) }
+
+    /// "Move up" (applied earlier) and "Move down": move_to the place before its neighbour above, or after the one below.
+    public func moveTextureLayer(_ slot: Int, _ up: Bool) {
+        guard let slots = textureOpen()?.texture?.layers.map(\.settings.slot) else { return }
+        guard let at = slots.firstIndex(of: slot) else { return }
+        moveTextureLayerTo(slot, up ? at - 1 : at + 2)
+    }
+
+    /// move_texture_layer(): the layer at [slot] goes to the place [to] in the
+    /// stack's order (an insertion index, so a layer dropped on one below it
+    /// lands after it), as the arrows and a drag in the list move it; the
+    /// active layer follows its mask from slot to slot.
+    public func moveTextureLayerTo(_ slot: Int, _ to: Int) {
+        guard let texture = textureOpen()?.texture else { return }
+        let slots = texture.layers.map(\.settings.slot).sorted()
+        guard let from = slots.firstIndex(of: slot) else { return }
+        let target = min(max(to > from ? to - 1 : to, 0), slots.count - 1)
+        if target == from { return }
+        // swap_layer_slots() walked one neighbour at a time: the active slot goes where its layer goes.
+        var active = texture.activeSlot
+        let step = target > from ? 1 : -1
+        var i = from
+        while i != target {
+            let a = slots[i]
+            let b = slots[i + step]
+            if active == a { active = b } else if active == b { active = a }
+            i += step
+        }
+        let follows = active
+        withTexturePaintingClosed { model, mesh in
+            await model.editTexture(mesh, .move(TextureLayerEdit.Move(slot: slot, to: to))) { _ in follows }
+            return nil
+        }
+    }
+
+    /// The layer whose mask the finger paints.
+    public func selectTextureLayer(_ slot: Int) {
+        guard let open = textureOpen() else { return }
+        if open.texture?.activeSlot == slot || open.texture?.busy == true { return }
+        // The painting still open on the layer before keeps its strokes for it as it closes;
+        // "Adjust placement" goes on with the layer's own anchor (update_adjust_anchor()).
+        updateTexture { mode in
+            mode.activeSlot = slot
+            mode.adjustPlacement = mode.adjustPlacement && mode.layers.contains { $0.settings.slot == slot && $0.anchor != nil }
+        }
+        withTexturePaintingClosed { model, mesh in
+            await model.storeTexturePanel(mesh)
+            // The Fast, Checker and Distortion views and the UV editor show the active layer.
+            await model.buildTextureShadedView(mesh)
+            await model.refreshTextureUv(mesh)
+            return nil
+        }
+    }
+
+    /// The library sheet opens for the layer at [slot], or for a new layer (-1); null closes it.
+    public func pickTexture(_ slot: Int?) { updateTexture { $0.picking = slot } }
+
+    /// set_layer_texture() of the layer the sheet was opened for, or a new layer on it.
+    public func textureChosen(_ path: String) {
+        guard let slot = textureOpen()?.texture?.picking else { return }
+        if slot < 0 { return addTextureLayer(path) }
+        updateTexture { $0.picking = nil }
+        runTextureEdit(.setTexture(TextureLayerEdit.SetTexture(slot: slot, texture: path)))
+    }
+
+    /// "Import" of the library sheet: the picked image joins the user's own textures.
+    public func importTexture(_ document: String?) {
+        guard let tool = textureDisplacement, let document else { return }
+        viewModelScope.launch { @MainActor [weak self] in
+            switch await tool.import(ExternalDocumentReference(document)) {
+            case .success(let success):
+                let library = await tool.library()
+                self?.updateTexture { $0.library = library }
+                self?.textureChosen(success.entry.path)
+            case .failure(let failure): self?.textureFailed(failure.message)
+            }
+        }
+    }
+
+    /// "Remove from My textures"
+    public func removeUserTexture(_ path: String) {
+        guard let tool = textureDisplacement else { return }
+        viewModelScope.launch { @MainActor [weak self] in
+            if let message = await tool.remove(path) { self?.textureFailed(message) }
+            let library = await tool.library()
+            self?.updateTexture { $0.library = library }
+        }
+    }
+
+    /// A layer's settings: shown at once, and kept with the object once [commit]
+    /// (a slider let go, a switch flipped), as the gizmo applies them.
+    public func setTextureLayer(_ settings: TextureLayerSettings, _ commit: Bool = true) {
+        updateTexture { $0.show(settings) }
+        if !commit { return refreshTextureLive() }
+        runTextureEdit(.setSettings(TextureLayerEdit.SetSettings(settings: settings)))
+    }
+
+    /// A slider let go: the layer's settings as the state has them now.
+    public func commitTextureLayer(_ slot: Int) {
+        guard let settings = textureOpen()?.texture?.layers.first(where: { $0.settings.slot == slot })?.settings else { return }
+        runTextureEdit(.setSettings(TextureLayerEdit.SetSettings(settings: settings)))
+    }
+
+    /// A quality slider let go: the quality as the state has it now.
+    public func commitTextureQuality() {
+        guard let texture = textureOpen()?.texture else { return }
+        runTextureEdit(.setQuality(TextureLayerEdit.SetQuality(refineMm: texture.refineMm, budgetK: texture.budgetK)))
+    }
+
+    /// "Quality": the resolution (0 automatic) and the budget (-1 automatic).
+    public func setTextureQuality(_ refineMm: Double, _ budgetK: Int, _ commit: Bool = true) {
+        updateTexture {
+            $0.refineMm = refineMm
+            $0.budgetK = budgetK
+        }
+        if !commit { return refreshTextureLive() }
+        runTextureEdit(.setQuality(TextureLayerEdit.SetQuality(refineMm: refineMm, budgetK: budgetK)))
+    }
+
+    /// The "Normal" view, shown or put away; once shown, every change builds it anew.
+    public func toggleTexturePreview() {
+        guard let open = textureOpen() else { return }
+        if open.texture?.normalView == true { return updateTexture { $0.leaveNormalView() } }
+        // The subdivision's preview and the Normal view stand in for the same part: one at a time; so do the
+        // Fast, Checker and Distortion views. IslandViewFollow::picked(): Normal picked while islands are
+        // highlighted stays.
+        updateTexture { mode in
+            let highlighted = mode.islandsHighlighted
+            mode.normalView = true
+            mode.subdivision = nil
+            mode.shadedView = nil
+            mode.viewFile = nil
+            mode.islandSwitched = false
+            mode.keepNormal = highlighted
+        }
+        showTextureNormalView()
+    }
+
+    /// The "Normal" view built anew, the painting's strokes kept with the object first.
+    private func showTextureNormalView() {
+        withTexturePaintingClosed { model, mesh in
+            await model.buildTextureNormalView(mesh)
+            return nil
+        }
+    }
+
+    /// rebuild_preview() while the "Normal" view is on: every painted model part
+    /// displaced as Bake would, in its colours; with the image-adjustment panel
+    /// open, its layer shows the adjustment (preview_adjust).
+    private func buildTextureNormalView(_ mesh: ScenePath) async {
+        guard let tool = textureDisplacement else { return }
+        guard let texture = textureOpen()?.texture, texture.normalView else { return }
+        textureViewGeneration += 1
+        let generation = textureViewGeneration
+        let job = TextureJob.bake(texture.adjusting.map { TextureJob.Bake(adjustSlot: $0.slot, adjust: $0.adjust) } ?? TextureJob.Bake())
+        updateTexture { $0.progress = 0 }
+        switch await tool.preview(mesh, progress: textureProgress(), job: job) {
+        case .success(let success):
+            let shown = generation == textureViewGeneration
+            updateTexture { mode in
+                if shown && mode.normalView { mode.showNormalView(success) }
+                mode.progress = nil
+            }
+        case .cancelled: updateTexture { $0.progress = nil }
+        case .failure(let failure):
+            updateTexture { $0.progress = nil }
+            textureFailed(failure.message)
+        }
+    }
+
+    /// "Auto": with the "Normal" view on, a slider being dragged (or the
+    /// placement handle) rebuilds the view from the values it shows before they
+    /// are kept. One run at a time; whatever changes meanwhile collapses into
+    /// one more run once it is done (queue_preview_job()). An edit, the view or
+    /// a bake that has the painting closed builds the view itself.
+    private func refreshTextureLive() {
+        guard let texture = textureOpen()?.texture else { return }
+        if !texture.normalView || !texture.autoUpdate { return }
+        if liveTextureJob != nil {
+            liveTexturePending = true
+            return
+        }
+        guard let tool = textureDisplacement else { return }
+        liveTextureJob = viewModelScope.launch { @MainActor [weak self] in
+            defer { self?.liveTextureJob = nil }
+            repeat {
+                self?.liveTexturePending = false
+                guard let open = self?.textureOpen(), let mode = open.texture, mode.normalView && mode.autoUpdate && !mode.busy else { return }
+                self?.textureViewGeneration += 1
+                let generation = self?.textureViewGeneration
+                let job = TextureJob.Bake(
+                    adjustSlot: mode.adjusting?.slot ?? -1,
+                    adjust: mode.adjusting?.adjust ?? TextureImageAdjust(),
+                    layer: mode.active?.settings,
+                    options: mode.options,
+                    refineMm: mode.refineMm,
+                    budgetK: mode.budgetK
+                )
+                let outcome = await tool.preview(open.mesh, job: .bake(job))
+                if Task.isCancelled { return }
+                if case .success(let success) = outcome {
+                    let shown = generation == self?.textureViewGeneration
+                    self?.updateTexture { if shown && $0.normalView && !$0.busy { $0.showNormalView(success) } }
+                }
+            } while self?.liveTexturePending == true
+        }
+    }
+
+    /// The finger that painted let go: with the "Normal" view on, it is built
+    /// anew from the stroke (rebuild_preview() on a stroke's end).
+    public func endTextureStroke() {
+        if textureOpen()?.texture?.followsStrokes != true { return }
+        let stroke = strokeJob
+        viewModelScope.launch { @MainActor [weak self] in
+            await stroke?.value
+            guard let self else { return }
+            if textureOpen()?.texture?.followsStrokes == true { showTextureViews() }
+        }
+    }
+
+    /// The View row's "Auto": turned on, the view catches up on what changed while it was off.
+    public func setTextureAutoUpdate(_ on: Bool) {
+        updateTexture { $0.autoUpdate = on }
+        if on && textureOpen()?.texture?.normalView == true { showTextureNormalView() }
+    }
+
+    /// The View row's "Wireframe": the edges over the mesh on screen, whatever the view (refresh_wireframe()).
+    public func toggleTextureWireframe() { updateTexture { $0.wireframe.toggle() } }
+
+    /// m_preview_generation of the Fast, Checker and Distortion views.
+    @ObservationIgnored private var textureShadedGeneration = 0
+
+    /// The View row's "Fast", "Checker" or "Distortion" (apply_view_mode()),
+    /// or picked again, put away: they stand in for the "Normal" view and the
+    /// subdivision's preview. Checker and Distortion draw the unwrap, so they
+    /// take a layer mapped with Unwrap and open the UV editor.
+    public func setTextureView(_ kind: TextureViewKind) {
+        guard let texture = textureOpen()?.texture else { return }
+        if kind != .fast && !texture.unwrapLayer { return }
+        let next = texture.shadedView != kind ? kind : nil
+        updateTexture { mode in
+            mode.showShaded(next)
+            if next != nil && next != .fast { mode.uvEditor = mode.uvEditor ?? TextureUvEditorMode() }
+            // IslandViewFollow::picked(): the user's view is theirs.
+            mode.islandSwitched = false
+            mode.keepNormal = false
+        }
+        showTextureViews()
+    }
+
+    /// rebuild_preview(): every view the tool shows built anew, with the painting's strokes kept with the object first.
+    private func showTextureViews() {
+        withTexturePaintingClosed { model, mesh in
+            await model.buildTextureViews(mesh)
+            return nil
+        }
+    }
+
+    /// rebuild_preview(): the "Normal" view, the Fast, Checker or Distortion view, and the UV editor with the seams.
+    private func buildTextureViews(_ mesh: ScenePath) async {
+        // Either view of the unwrap over a layer that stopped being one shows nothing at all: back to none.
+        if let texture = textureOpen()?.texture, texture.shadedView != nil && texture.shadedView != .fast && !texture.unwrapLayer {
+            updateTexture {
+                $0.shadedView = nil
+                $0.viewFile = nil
+            }
+        }
+        await buildTextureNormalView(mesh)
+        await buildTextureShadedView(mesh)
+        await refreshTextureUv(mesh)
+    }
+
+    /// rebuild_shaded_preview_mesh() and rebuild_uvcheck_mesh(): the engine's
+    /// file of the Fast, Checker or Distortion view of the active layer; none
+    /// while nothing is painted with it, and the part shows as it is.
+    private func buildTextureShadedView(_ mesh: ScenePath) async {
+        guard let tool = textureDisplacement else { return }
+        guard let texture = textureOpen()?.texture, let kind = texture.shadedView else { return }
+        guard let slot = texture.active?.settings.slot else { return updateTexture { $0.viewFile = nil } }
+        textureShadedGeneration += 1
+        let generation = textureShadedGeneration
+        switch await tool.preview(mesh, job: .view(TextureJob.View(kind: kind, slot: slot))) {
+        case .success(let success):
+            let shown = generation == textureShadedGeneration
+            updateTexture { if shown && $0.shadedView == kind { $0.viewFile = success.meshes.first } }
+        case .cancelled: break
+        case .failure(let failure): textureFailed(failure.message)
+        }
+    }
+
+    /// update_uv_editor() and push_uv_pane_state(): the pane of the active
+    /// layer while it is open - its islands, their placement and the height
+    /// map under them - and the layer's seams on the model while it is mapped
+    /// with Unwrap. A finger's [pick] finds the mesh vertex under it, which
+    /// this answers (-1 for none). The highlight follows the selection, which
+    /// a new unwrap of other islands drops (set_islands()).
+    @discardableResult
+    private func refreshTextureUv(_ mesh: ScenePath, _ pick: PaintRay? = nil) async -> Int {
+        guard let tool = textureDisplacement, let texture = textureOpen()?.texture else { return -1 }
+        let editor = texture.uvEditor
+        if !texture.unwrapLayer {
+            updateTexture {
+                $0.uvSeams = nil
+                $0.uvIslands = -1
+            }
+            return -1
+        }
+        guard let slot = texture.active?.settings.slot else { return -1 }
+        let held = editor.flatMap { $0.geometry != nil ? $0 : nil }?.pane?.generation ?? 0
+        let job = TextureJob.UvEditor(
+            slot: slot,
+            pane: editor != nil,
+            generation: held,
+            pick: pick,
+            instance: textureInstance(),
+            anchor: editor?.anchor ?? -1
+        )
+        let outcome = await tool.preview(mesh, job: .uvEditor(job))
+        if case .failure(let failure) = outcome { textureFailed(failure.message) }
+        guard case .success(let success) = outcome, let path = success.meshes.first else { return -1 }
+        let read = await Task.detached { try? TextureUvFile.read(URL(filePath: path.value)) }.value
+        guard let file = read else { return -1 }
+        updateTexture { mode in
+            mode.uvSeams = file.hasLayer && !file.seams.isEmpty ? file.seams : nil
+            mode.uvInObject = file.inObject
+            mode.uvIslands = file.unwrapped ? file.islandCount : -1
+            mode.uvEditor = mode.uvEditor?.withPane(file, success.image)
+        }
+        await followTextureIslands(mesh)
+        return file.picked
+    }
+
+    /// follow_island_highlight(): the highlight lies on the undisplaced
+    /// surface, so the "Normal" view gives way to Fast while islands are
+    /// selected, and comes back once none are - unless the user picked Normal
+    /// meanwhile. [mesh] is given while the painting is closed already.
+    private func followTextureIslands(_ mesh: ScenePath?) async {
+        guard let texture = textureOpen()?.texture else { return }
+        if !texture.islandsHighlighted {
+            let restore = texture.islandSwitched && texture.shadedView == .fast
+            if texture.islandSwitched || texture.keepNormal {
+                updateTexture {
+                    $0.islandSwitched = false
+                    $0.keepNormal = false
+                }
+            }
+            if !restore { return }
+            updateTexture {
+                $0.shadedView = nil
+                $0.viewFile = nil
+                $0.normalView = true
+            }
+        } else {
+            if !texture.normalView || texture.shadedView != nil || texture.keepNormal { return }
+            updateTexture {
+                $0.islandSwitched = true
+                $0.shadedView = .fast
+                $0.leaveNormalView()
+            }
+        }
+        if let mesh {
+            await buildTextureNormalView(mesh)
+            await buildTextureShadedView(mesh)
+        } else {
+            withTexturePaintingClosed { model, closed in
+                await model.buildTextureNormalView(closed)
+                await model.buildTextureShadedView(closed)
+                return nil
+            }
+        }
+    }
+
+    /// "Open UV editor" (m_show_uv_editor): the pane over the view, the unwrap made at once when there is paint.
+    public func openTextureUvEditor() {
+        if textureOpen()?.texture == nil { return }
+        updateTexture { $0.uvEditor = $0.uvEditor ?? TextureUvEditorMode() }
+        withTexturePaintingClosed { model, mesh in
+            await model.refreshTextureUv(mesh)
+            return nil
+        }
+    }
+
+    /// The pane's close button (Command::PaneClosed): seams are no longer marked, and the highlight goes.
+    public func closeTextureUvEditor() {
+        updateTexture { $0.uvEditor = nil }
+        viewModelScope.launch { @MainActor [weak self] in await self?.followTextureIslands(nil) }
+    }
+
+    /// The pane over the lower part of the view, or over all of it.
+    public func expandTextureUvEditor() { updateTexture { $0.uvEditor?.expanded.toggle() } }
+
+    /// Command::SetSelectMode
+    public func setTextureUvSelectMode(_ mode: Int) { updateTexture { $0.uvEditor?.selectMode = min(max(mode, 0), 2) } }
+
+    /// Command::ToggleSnap
+    public func toggleTextureUvSnap() { updateTexture { $0.uvEditor?.snap.toggle() } }
+
+    /// Command::SetMarkSeams: a finger on the model marks seams instead of painting; "Adjust placement" goes, the two being exclusive.
+    public func setTextureUvMarkSeams(_ on: Bool) {
+        updateTexture { mode in
+            if on { mode.adjustPlacement = false }
+            mode.uvEditor?.markSeams = on
+            mode.uvEditor?.anchor = -1
+            mode.uvEditor?.ring = nil
+        }
+    }
+
+    /// Command::SetSeamPath: two taps mark the shortest path between them; the start is picked anew.
+    public func setTextureUvSeamPath(_ on: Bool) {
+        updateTexture { mode in
+            mode.uvEditor?.seamPath = on
+            mode.uvEditor?.anchor = -1
+            mode.uvEditor?.ring = nil
+        }
+    }
+
+    /// Command::SetBackground: the height map goes back to whichever of
+    /// Normal and Fast was showing; the checker and the distortion are views
+    /// of their own.
+    public func setTextureUvBackground(_ background: Int) {
+        guard let texture = textureOpen()?.texture else { return }
+        let kind: TextureViewKind? = switch background {
+        case 1: .checker
+        case 2: .distortion
+        default: texture.shadedView == .fast ? .fast : nil
+        }
+        if kind == texture.shadedView { return }
+        updateTexture { $0.showShaded(kind) }
+        showTextureViews()
+    }
+
+    /// Command::SelectionChanged: the selected islands, shown on the model.
+    public func selectTextureIslands(_ selection: [Int], _ primary: Int) {
+        updateTexture { mode in
+            guard var editor = mode.uvEditor else { return }
+            editor.selection = selection
+            editor.primary = primary
+            editor.highlight = islandHighlight(editor.geometry, selection)
+            mode.uvEditor = editor
+        }
+        viewModelScope.launch { @MainActor [weak self] in await self?.followTextureIslands(nil) }
+    }
+
+    /// on_island_edited(): an island gesture moves the islands in the pane
+    /// and their relief in the Fast view as it goes, and is kept once the
+    /// fingers let go (one step of Undo, "Move texture island").
+    public func dragTextureIslands(_ drag: TextureUvDrag, _ finished: Bool) {
+        guard let texture = textureOpen()?.texture, let slot = texture.active?.settings.slot else { return }
+        if finished && texture.busy { return updateTexture { $0.uvEditor?.drag = nil } }
+        updateTexture { $0.uvEditor?.drag = drag }
+        if !finished { return }
+        runTextureUvEdit(
+            TextureLayerEdit.Uv(
+                slot: slot,
+                command: .moveIslands,
+                island: drag.island,
+                selection: drag.selection,
+                offsetU: drag.offsetU,
+                offsetV: drag.offsetV,
+                rotation: drag.rotation,
+                scale: drag.scale
+            )
+        )
+    }
+
+    /// on_uv_vertex_edited(): vertices or edges moved by hand, kept as the layer's UV edits ("Edit texture UV").
+    public func editTextureUvVertices(_ vertices: [Int], _ uvs: [Double]) {
+        guard let slot = textureOpen()?.texture?.active?.settings.slot else { return }
+        runTextureUvEdit(TextureLayerEdit.Uv(slot: slot, command: .editVertices, vertices: vertices, vertexUvs: uvs))
+    }
+
+    /// run_uv_command(): Unwrap, Average scale, Cut, Join and Unjoin of the
+    /// island picked last, Clear seams, Clear UV edits, the seam angle and
+    /// "Connect islands" ([value]).
+    public func textureUvCommand(_ command: TextureUvCommand, _ value: Double = 0.0) {
+        guard let texture = textureOpen()?.texture, let slot = texture.active?.settings.slot else { return }
+        let editor = texture.uvEditor
+        runTextureUvEdit(
+            TextureLayerEdit.Uv(slot: slot, command: command, island: editor?.primary ?? -1, selection: editor?.selection ?? [], value: value)
+        )
+    }
+
+    /// A UV editor command on the object, the views and the pane built anew
+    /// after it; each is a step of Undo as the gizmo's TakeSnapshot makes it,
+    /// but Unwrap, the seam angle and "Connect islands", which take none.
+    private func runTextureUvEdit(
+        _ edit: TextureLayerEdit.Uv,
+        _ after: @escaping @MainActor @Sendable (_ model: PrepareViewModel, _ mesh: ScenePath) async -> Void = { _, _ in }
+    ) {
+        withTexturePaintingClosed { model, mesh in
+            let record = edit.command != .unwrap && edit.command != .seamAngle && edit.command != .connectIslands
+            await model.editTexture(mesh, .uv(edit), record: record, refresh: true)
+            await after(model, mesh)
+            return nil
+        }
+    }
+
+    /// on_mouse_seam(): a finger on the model while marking seams toggles the
+    /// edge under it (toggle_seam_at()); with Path, the first marks where the
+    /// path starts and each next one seams the shortest path to it and starts
+    /// the next from there (mark_seam_path()).
+    private func markTextureSeam(_ ray: PaintRay) {
+        guard let texture = textureOpen()?.texture, let editor = texture.uvEditor else { return }
+        guard let slot = texture.active?.settings.slot else { return }
+        if !editor.seamPath {
+            return runTextureUvEdit(TextureLayerEdit.Uv(slot: slot, command: .toggleSeam, ray: ray, instance: textureInstance()))
+        }
+        let pickStart: @MainActor @Sendable (PrepareViewModel, ScenePath) async -> Void = { model, mesh in
+            let picked = await model.refreshTextureUv(mesh, ray)
+            if picked >= 0 { model.updateTexture { $0.uvEditor?.anchor = picked } }
+        }
+        if editor.anchor < 0 {
+            withTexturePaintingClosed { model, mesh in
+                await pickStart(model, mesh)
+                return nil
+            }
+        } else {
+            runTextureUvEdit(
+                TextureLayerEdit.Uv(slot: slot, command: .seamPath, ray: ray, instance: textureInstance(), anchor: editor.anchor),
+                pickStart
+            )
+        }
+    }
+
+    /// "Adjust placement": turned on, the strokes are kept with the object and
+    /// the handle anchored on the active layer's paint (update_adjust_anchor());
+    /// with nothing painted with it, it stays off and says so.
+    public func toggleTextureAdjust() {
+        guard let texture = textureOpen()?.texture else { return }
+        if texture.adjustPlacement {
+            return updateTexture {
+                $0.adjustPlacement = false
+                $0.adjustNeedsPaint = false
+            }
+        }
+        guard let tool = textureDisplacement else { return }
+        withTexturePaintingClosed { model, mesh in
+            switch await tool.state(mesh) {
+            case .success(let success): model.showTexture(success.state)
+            case .failure(let failure): model.textureFailed(failure.message)
+            }
+            let anchored = model.textureOpen()?.texture?.active?.anchor != nil
+            model.updateTexture {
+                $0.adjustPlacement = anchored
+                $0.adjustNeedsPaint = !anchored
+            }
+            return nil
+        }
+    }
+
+    /// The handle dragged, pinched or twisted: the active layer takes the
+    /// placement at once, and keeps it once the fingers let go
+    /// (on_mouse_adjust_texture()'s LeftUp).
+    public func adjustTexture(_ touch: TextureAdjustTouch) {
+        guard var settings = textureOpen()?.texture?.active?.settings else { return }
+        settings.offsetU = touch.offsetU
+        settings.offsetV = touch.offsetV
+        settings.tileSize = touch.tileSize
+        settings.rotation = touch.rotation
+        setTextureLayer(settings, touch.finished)
+    }
+
+    /// Bake: the relief becomes the object's geometry, and the tool goes on on the baked object.
+    public func bakeTexture() {
+        if textureOpen()?.texture?.painted != true { return }
+        runTextureJob(.bake(TextureJob.Bake()))
+    }
+
+    /// Bake, or one of Pro mode's mesh buttons (queue_prepare(), subdivide_model(),
+    /// smooth_model()): the object takes the new meshes as one step of Undo, and
+    /// the tool goes on on it, the subdivision's preview made anew when it shows.
+    private func runTextureJob(_ job: TextureJob, _ after: @escaping @Sendable (inout TextureToolMode) -> Void = { _ in }) {
+        guard let tool = textureDisplacement else { return }
+        let subdividing = textureOpen()?.texture?.subdivision != nil
+        withTexturePaintingClosed { model, mesh in
+            model.updateTexture { mode in
+                mode.baking = if case .bake = job { true } else { false }
+                mode.progress = 0
+                mode.preview = nil
+                mode.previewColors = []
+            }
+            let changed = await tool.bake(mesh, progress: model.textureProgress(), job: job)
+            model.updateTexture { mode in
+                mode.baking = false
+                mode.progress = nil
+                after(&mode)
+            }
+            let now = changed ?? mesh
+            switch await tool.state(now) {
+            case .success(let success): model.showTexture(success.state)
+            case .failure(let failure): model.textureFailed(failure.message)
+            }
+            if subdividing { await model.previewSubdivision(now) }
+            // The post-bake refresh of the "Normal" view, the other views and the UV editor.
+            await model.buildTextureViews(now)
+            return changed
+        }
+    }
+
+    /// The header's Standard / Pro: Standard pins the mesh preparation to its recipe and closes the subdivision's preview.
+    public func setTexturePro(_ pro: Bool) {
+        guard let texture = textureOpen()?.texture else { return }
+        if texture.busy || texture.options.pro == pro { return }
+        var options = texture.options
+        options.panelMode = pro ? 1 : 0
+        options.activeSlot = texture.activeSlot
+        let chosen = options
+        updateTexture { mode in
+            mode.options = chosen
+            if !pro {
+                mode.mesh = mode.mesh.pinned()
+                mode.subdivision = nil
+            }
+            mode = mode.seeded()
+        }
+        // apply_standard_mode_presets() changes what the view shows.
+        withTexturePaintingClosed { model, mesh in
+            await model.editTexture(mesh, .setOptions(TextureLayerEdit.SetOptions(options: chosen)), record: false, refresh: true)
+            return nil
+        }
+    }
+
+    /// Pro mode's "Result" and the colour card: the stack's options, kept with the object once [commit].
+    public func setTextureOptions(_ options: TextureStackOptions, _ commit: Bool = true) {
+        updateTexture { $0.options = options }
+        if !commit { return refreshTextureLive() }
+        runTextureEdit(.setOptions(TextureLayerEdit.SetOptions(options: options)))
+    }
+
+    /// A "Result" slider let go: the options as the state has them now.
+    public func commitTextureOptions() {
+        guard let options = textureOpen()?.texture?.options else { return }
+        runTextureEdit(.setOptions(TextureLayerEdit.SetOptions(options: options)))
+    }
+
+    /// Pro mode's subdivision and remesh controls; with the subdivision's preview shown, it follows them once [commit].
+    public func setTextureMesh(_ controls: TextureMeshControls, _ commit: Bool = true) {
+        guard let texture = textureOpen()?.texture else { return }
+        updateTexture { mode in
+            mode.mesh = controls
+            mode = mode.seeded()
+        }
+        if commit && texture.subdivision != nil { rebuildSubdivisionPreview() }
+    }
+
+    /// A subdivision slider let go.
+    public func commitTextureMesh() {
+        if textureOpen()?.texture?.subdivision != nil { rebuildSubdivisionPreview() }
+    }
+
+    /// "Preview subdivision" / "Hide preview".
+    public func toggleSubdivisionPreview() {
+        guard let texture = textureOpen()?.texture else { return }
+        if texture.subdivision != nil { return updateTexture { $0.subdivision = nil } }
+        updateTexture {
+            $0.subdivision = TextureSubdivision()
+            $0.leaveNormalView()
+        }
+        rebuildSubdivisionPreview()
+    }
+
+    private func rebuildSubdivisionPreview() {
+        withTexturePaintingClosed { model, mesh in
+            await model.previewSubdivision(mesh)
+            return nil
+        }
+    }
+
+    /// rebuild_subdivide_preview(): what Subdivide would make of the first model part, drawn as a wireframe.
+    private func previewSubdivision(_ mesh: ScenePath) async {
+        guard let tool = textureDisplacement, let texture = textureOpen()?.texture else { return }
+        let outcome = await tool.preview(mesh, job: texture.mesh.subdivisionJob())
+        updateTexture { mode in
+            if mode.subdivision == nil { return }
+            mode.subdivision = if case .success(let preview) = outcome {
+                TextureSubdivision(volume: preview.volumes.first ?? -1, mesh: preview.meshes.first, triangles: preview.triangles)
+            } else {
+                TextureSubdivision()
+            }
+        }
+        if case .failure(let failure) = outcome { textureFailed(failure.message) }
+    }
+
+    /// "Subdivide": the painted area refined, or every part split [TextureMeshControls.count] times, which then goes back to 0.
+    public func subdivideTexture() {
+        guard let controls = textureOpen()?.texture?.mesh else { return }
+        if controls.adaptive {
+            runTextureJob(controls.subdivisionJob())
+        } else {
+            runTextureJob(controls.subdivisionJob()) { $0.mesh.count = 0 }
+        }
+    }
+
+    /// "Remesh"
+    public func remeshTexture() {
+        guard let controls = textureOpen()?.texture?.mesh else { return }
+        runTextureJob(.remesh(TextureJob.Remesh(edgeMm: controls.remeshEdgeMm, sharpDeg: controls.keepSharpEdges ? controls.sharpAngleDeg : 0.0)))
+    }
+
+    /// "Smooth baked mesh now"
+    public func smoothTextureMesh() { runTextureJob(.smooth) }
+
+    /// "Select whole model": every face of the model painted with the active layer.
+    public func selectWholeTextureModel() {
+        guard let slot = textureOpen()?.texture?.active?.settings.slot else { return }
+        runTextureEdit(.selectWholeModel(TextureLayerEdit.SelectWholeModel(slot: slot)))
+    }
+
+    /// The copy the tool paints, whose placement a view projection is seen from.
+    private func textureInstance() -> Int { state.selectedCopy?.id.instance ?? 0 }
+
+    /// The active layer's Mapping. Choosing "From view" captures the view the
+    /// moment it is chosen (capture_view_projection()), from [camera].
+    public func setTextureMapping(_ projection: TextureProjection, _ camera: TextureCamera?) {
+        guard var settings = textureOpen()?.texture?.active?.settings else { return }
+        settings.projection = projection
+        // Unwrap and its tools live in the UV editor's pane, so picking it opens the pane.
+        if projection == .lscm { updateTexture { $0.uvEditor = $0.uvEditor ?? TextureUvEditorMode() } }
+        guard projection == .viewProjected, let camera else { return setTextureLayer(settings) }
+        let chosen = settings
+        updateTexture {
+            $0.show(chosen)
+            $0.preview = nil
+        }
+        runTextureEdit(
+            .projectView(
+                TextureLayerEdit.ProjectView(slot: chosen.slot, camera: camera, instance: textureInstance(), settings: chosen, capture: true)
+            )
+        )
+    }
+
+    /// "Capture current view": the projector re-laid from [camera], the visible faces painted with "Project only on visible".
+    public func captureTextureView(_ camera: TextureCamera) {
+        guard let texture = textureOpen()?.texture, let slot = texture.active?.settings.slot else { return }
+        updateTexture { $0.preview = nil }
+        runTextureEdit(
+            .projectView(
+                TextureLayerEdit.ProjectView(
+                    slot: slot,
+                    camera: camera,
+                    instance: textureInstance(),
+                    capture: true,
+                    visibleOnly: texture.projectOnlyVisible
+                )
+            )
+        )
+    }
+
+    /// "Project only on visible": turned on, the faces visible from [camera] replace the layer's paint.
+    public func setTextureProjectOnlyVisible(_ on: Bool, _ camera: TextureCamera?) {
+        guard let slot = textureOpen()?.texture?.active?.settings.slot else { return }
+        updateTexture { $0.projectOnlyVisible = on }
+        guard on, let camera else { return }
+        updateTexture { $0.preview = nil }
+        runTextureEdit(
+            .projectView(TextureLayerEdit.ProjectView(slot: slot, camera: camera, instance: textureInstance(), visibleOnly: true))
+        )
+    }
+
+    /// "Projection frame": the frame shown over the 3D view, or put away.
+    public func toggleTextureFrame() { updateTexture { $0.frame = $0.frame == nil ? TextureProjectionFrame() : nil } }
+
+    /// The frame dragged, resized or made more or less solid.
+    public func setTextureFrame(_ frame: TextureProjectionFrame) { updateTexture { if $0.frame != nil { $0.frame = frame } } }
+
+    /// "Apply projection frame": the texture projected through the frame from [camera], the faces inside it painted.
+    public func applyTextureFrame(_ camera: TextureCamera) {
+        guard let texture = textureOpen()?.texture, let slot = texture.active?.settings.slot else { return }
+        guard let rect = texture.frame?.rect else { return }
+        updateTexture { $0.preview = nil }
+        runTextureEdit(
+            .projectView(TextureLayerEdit.ProjectView(slot: slot, camera: camera, instance: textureInstance(), frameRect: rect))
+        )
+    }
+
+    /// The frame's "Clear": back to the plain projection from the view's axes, tiled again.
+    public func clearTextureFrame() {
+        guard var settings = textureOpen()?.texture?.active?.settings else { return }
+        settings.viewProjective = false
+        settings.tile = true
+        setTextureLayer(settings)
+    }
+
+    /// The image-adjustment panel's picture being made, one at a time.
+    @ObservationIgnored private var textureAdjustJob: Task<Void, Never>?
+
+    /// "Adjust image" (open_image_adjust()) of the layer at [slot].
+    public func openTextureAdjust(_ slot: Int) {
+        guard let texture = textureOpen()?.texture else { return }
+        if !texture.layers.contains(where: { $0.settings.slot == slot && $0.image != nil }) { return }
+        updateTexture { $0.adjusting = TextureImageAdjusting(slot: slot) }
+        refreshTextureAdjustImage()
+    }
+
+    /// The panel's sliders: the picture follows them; once [commit], so does a shown "Normal" view.
+    public func setTextureAdjust(_ adjust: TextureImageAdjust, _ commit: Bool = true) {
+        guard let texture = textureOpen()?.texture else { return }
+        if texture.adjusting == nil { return }
+        updateTexture { $0.adjusting?.adjust = adjust }
+        refreshTextureAdjustImage()
+        if commit && texture.normalView { showTextureNormalView() } else if !commit { refreshTextureLive() }
+    }
+
+    /// A panel slider let go: the model follows when its "Normal" view shows.
+    public func commitTextureAdjust() {
+        if textureOpen()?.texture?.normalView == true { showTextureNormalView() }
+    }
+
+    /// Cancel, or the panel closed: the layer is as it was (close_image_adjust()).
+    public func closeTextureAdjust() {
+        guard let texture = textureOpen()?.texture else { return }
+        let adjusted = texture.adjusting?.adjust.identity == false
+        updateTexture { $0.adjusting = nil }
+        if adjusted && texture.normalView { showTextureNormalView() }
+    }
+
+    /// "Save as copy" (commit_image_adjust()): the adjusted image joins the user's textures and the layer takes it.
+    public func saveTextureAdjust() {
+        guard let adjusting = textureOpen()?.texture?.adjusting else { return }
+        if adjusting.adjust.identity { return closeTextureAdjust() }
+        guard let tool = textureDisplacement else { return }
+        updateTexture { $0.adjusting = nil }
+        withTexturePaintingClosed { model, mesh in
+            await model.editTexture(mesh, .adjustImage(TextureLayerEdit.AdjustImage(slot: adjusting.slot, adjust: adjusting.adjust)))
+            let library = await tool.library()
+            model.updateTexture { $0.library = library }
+            return nil
+        }
+    }
+
+    /// update_image_adjust_preview(): one picture at a time, the last sliders' values once it is done.
+    private func refreshTextureAdjustImage() {
+        if textureAdjustJob != nil { return }
+        guard let tool = textureDisplacement else { return }
+        textureAdjustJob = viewModelScope.launch { @MainActor [weak self] in
+            defer { self?.textureAdjustJob = nil }
+            while true {
+                guard let open = self?.textureOpen(), let adjusting = open.texture?.adjusting else { return }
+                let job = TextureJob.AdjustImage(slot: adjusting.slot, adjust: adjusting.adjust)
+                let outcome = await tool.preview(open.mesh, job: .adjustImage(job))
+                if Task.isCancelled { return }
+                let image: ScenePath? = if case .success(let success) = outcome { success.image } else { nil }
+                let now = self?.textureOpen()?.texture?.adjusting
+                self?.updateTexture { mode in
+                    guard var shown = mode.adjusting, shown.slot == adjusting.slot else { return }
+                    shown.image = image ?? shown.image
+                    mode.adjusting = shown
+                }
+                guard let now, now.adjust != adjusting.adjust && now.slot == adjusting.slot else { return }
+            }
+        }
+    }
+
+    /// "Stop" of the view or the bake.
+    public func stopTexture() {
+        textureDisplacement?.cancel()
     }
 
     /// What the painting tool carries and can undo and redo after [outcome].
@@ -2156,7 +3305,15 @@ public final class PrepareViewModel {
         let surface = success.surface
         view.update { state in
             guard var painting = state.painting else { return }
-            painting.painted = !surface.states.isEmpty
+            let painted = !surface.states.isEmpty
+            // The active layer's mask is the one painted: its row and Bake follow the stroke at once.
+            if var texture = painting.texture {
+                for index in texture.layers.indices where texture.layers[index].settings.slot == texture.activeSlot {
+                    texture.layers[index].painted = painted
+                }
+                painting.texture = texture
+            }
+            painting.painted = painted
             painting.canUndo = surface.canUndo
             painting.canRedo = surface.canRedo
             state.painting = painting
@@ -3291,7 +4448,6 @@ public final class PrepareViewModel {
         sectionPlane = nil
         view.update {
             $0.assemblyView = false
-            $0.sectionPosition = 0.0
             $0.assemblySection = nil
         }
     }
@@ -3300,24 +4456,9 @@ public final class PrepareViewModel {
     public func setExplosionRatio(_ ratio: Double) {
         let clamped = min(max(ratio, Self.minExplosionRatio), Self.maxExplosionRatio)
         view.update { $0.explosionRatio = clamped }
-        if view.value.sectionPosition > 0.0, let sectionPlane { sectionPlanes.yield(sectionPlane) }
     }
 
-    /// "Section View" (bbl_slider_float_style("##clp_dist", ..., 0.f, 1.f)): the volumes are clipped there.
-    public func setSectionPosition(_ position: Double) {
-        let clamped = min(max(position, 0.0), 1.0)
-        view.update {
-            $0.sectionPosition = clamped
-            $0.assemblySection = clamped > 0.0 ? $0.assemblySection : nil
-        }
-    }
-
-    /// "Reset direction": the section's plane faces the camera again.
-    public func resetSectionDirection() {
-        view.update { $0.sectionResets += 1 }
-    }
-
-    /// The plane the 3D view puts the section at, which the engine cuts the volumes at.
+    /// The plane the 3D view puts the assembly view's section at, which the engine cuts the spread volumes at.
     public func setSectionPlane(_ normal: Vector3, _ offset: Double) {
         sectionPlane = Pair(normal, offset)
         sectionPlanes.yield(Pair(normal, offset))
@@ -3563,12 +4704,12 @@ public final class PrepareViewModel {
         guard let copy = brimEarsTool.copyOf(plate.value), state.canEditBrimEars else { return }
         closeOtherTools()
         closeEmbossTools()
-        // The gizmo's head diameter, max angle and detection radius are as it was left.
+        // The gizmo's brim ear radius, max angle and detection radius are as it was left.
         let left = brimEarsLeft
         view.update {
             $0.brimEars = BrimEarsMode(
                 copy: copy,
-                headDiameter: left?.headDiameter,
+                headRadius: left?.headRadius,
                 maxAngle: left?.maxAngle ?? BrimEarsMode.maxAngle,
                 detectionRadius: left?.detectionRadius ?? BrimEarsMode.detectionRadius
             )
@@ -3587,17 +4728,12 @@ public final class PrepareViewModel {
         brimEarsTool.leave()
     }
 
-    /// "Section view" (set_position_by_ratio(clp_dist, false, true)).
-    public func setBrimEarsSection(_ position: Double) {
-        updateBrimEars { $0.sectionPosition = min(max(position, 0.0), 1.0) }
-    }
-
     /// The 3D view placed the section's level plane: presses pass by what it clips, and the engine cuts the copy there.
     private func setBrimEarsSectionPlane(_ plane: ClippingPlane) {
         updateBrimEars { $0.sectionPlane = plane }
         paintingSectionJob?.cancel()
         guard let mode = view.value.brimEars else { return }
-        if mode.sectionPosition <= 0.0 {
+        if sectionRatio() <= 0.0 {
             paintingSection.clear()
             updateBrimEars { $0.section = nil }
             return
@@ -3617,11 +4753,11 @@ public final class PrepareViewModel {
         if view.value.brimEars != nil { brimEarsTouches.trySend(touch) }
     }
 
-    /// "Head diameter" let go (apply_radius_change()): new ears take it, and
-    /// the selected ears too, after the snapshot "Change point head diameter".
-    public func setBrimEarDiameter(_ diameter: Double) {
+    /// "Brim ear radius" let go (apply_radius_change()): new ears take it, and
+    /// the selected ears too, after the snapshot "Change brim ear radius".
+    public func setBrimEarRadius(_ radius: Double) {
         guard let mode = view.value.brimEars else { return }
-        view.update { $0.brimEars?.headDiameter = diameter }
+        view.update { $0.brimEars?.headRadius = radius }
         if mode.selected.isEmpty { return }
         guard let points = Self.brimEarsOf(plate.value, mode) else { return }
         brimEarsTool.commit(
@@ -3629,15 +4765,15 @@ public final class PrepareViewModel {
             points.enumerated().map { index, point in
                 if !mode.selected.contains(index) { return point }
                 var resized = point
-                resized.radius = diameter / 2
+                resized.radius = radius
                 return resized
             }
         )
     }
 
-    /// The head diameter's box (BBLDragFloat): the diameter new ears take, the selected ones keeping theirs.
-    public func typeBrimEarDiameter(_ diameter: Double) {
-        view.update { $0.brimEars?.headDiameter = diameter }
+    /// The brim ear radius's box (BBLDragFloat): the radius new ears take, the selected ones keeping theirs.
+    public func typeBrimEarRadius(_ radius: Double) {
+        view.update { $0.brimEars?.headRadius = radius }
     }
 
     public func setBrimEarMaxAngle(_ angle: Double) {
@@ -3651,11 +4787,11 @@ public final class PrepareViewModel {
     /// "Auto-generate" (auto_generate()): ears along the first layer's corners, after the snapshot "Auto generate brim ear".
     public func generateBrimEars() {
         guard let mode = view.value.brimEars else { return }
-        guard let diameter = mode.headDiameter else { return }
+        guard let radius = mode.headRadius else { return }
         guard let points = Self.brimEarsOf(plate.value, mode) else { return }
         let brimEarsTool = self.brimEarsTool
         viewModelScope.launch {
-            brimEarsTool.commit(mode.copy.mesh, await brimEarsTool.generate(points, mode.maxAngle, mode.detectionRadius, diameter))
+            brimEarsTool.commit(mode.copy.mesh, await brimEarsTool.generate(points, mode.maxAngle, mode.detectionRadius, radius))
         }
     }
 
@@ -3699,7 +4835,7 @@ public final class PrepareViewModel {
         switch touch {
         // Moving: the ear the mouse would place, on the copy under it.
         case .explore(let explore):
-            let hit = await brimEarsTool.hit(explore.origin, explore.direction, mode.clipping)
+            let hit = await brimEarsTool.hit(explore.origin, explore.direction, mode.clipping(sectionRatio()))
             updateBrimEars { $0.hover = hit?.position }
         case .leave:
             updateBrimEars { $0.hover = nil }
@@ -3707,23 +4843,23 @@ public final class PrepareViewModel {
             updateBrimEars { $0.hover = nil }
             // If there is some selection, don't add new point and deselect everything instead.
             if !mode.selected.isEmpty { return updateBrimEars { $0.selected = [] } }
-            guard let diameter = mode.headDiameter else { return }
-            guard let hit = await brimEarsTool.hit(place.origin, place.direction, mode.clipping) else { return }
-            let ear = BrimPoint(position: hit.ear, radius: diameter / 2)
+            guard let radius = mode.headRadius else { return }
+            guard let hit = await brimEarsTool.hit(place.origin, place.direction, mode.clipping(sectionRatio())) else { return }
+            let ear = BrimPoint(position: hit.ear, radius: radius)
             // add_point_to_cache(): an ear there already is is not added again.
             if !points.contains(ear) { brimEarsTool.commit(mode.copy.mesh, points + [ear]) }
         case .select(let select):
             if let ear = points.getOrNull(select.index) {
                 updateBrimEars {
                     $0.selected = [select.index]
-                    $0.headDiameter = ear.radius * 2
+                    $0.headRadius = ear.radius
                     $0.held = nil
                 }
             }
         case .drag(let drag):
             guard let ear = points.getOrNull(drag.index) else { return }
             // on_start_dragging() selects the ear alone; on_dragging() moves it in X and Y to the copy under the finger.
-            let hit = await brimEarsTool.hit(drag.origin, drag.direction, mode.clipping)
+            let hit = await brimEarsTool.hit(drag.origin, drag.direction, mode.clipping(sectionRatio()))
             let moved = hit.map { hit in
                 var moved = ear
                 moved.position = Vector3(x: hit.position.x, y: hit.position.y, z: ear.position.z)
@@ -3732,7 +4868,7 @@ public final class PrepareViewModel {
             updateBrimEars {
                 $0.draft = points.enumerated().map { index, point in index == drag.index ? moved : point }
                 $0.selected = [drag.index]
-                $0.headDiameter = ear.radius * 2
+                $0.headRadius = ear.radius
                 $0.held = drag.index
             }
         case .dropped:
@@ -3917,8 +5053,19 @@ public final class PrepareViewModel {
         if let copy = copyAt(index) { placePlateObject(copy, manipulation) }
     }
 
+    /// ObjectList::load_generic_subobject(): the shape at the size asked for, none when the dialog is cancelled.
     public func addPartTo(_ index: Int, _ shape: String, _ type: VolumeType, _ name: String) {
-        if let copy = copyAt(index) { addObjectPart(copy.mesh, shape, type, name) }
+        guard let id = copyAt(index) else { return }
+        viewModelScope.launch { @MainActor [weak self] in
+            guard let self, let size = await sizeOf(shape) else { return }
+            addObjectPart(id.mesh, shape, type, name, size)
+        }
+    }
+
+    /// The size PrimitiveSizeDialog asks for the [shape]; empty for the shape's own, null when the dialog is cancelled.
+    private func sizeOf(_ shape: String) async -> [Double]? {
+        guard let primitiveSize else { return [] }
+        return await primitiveSize.size(shape)
     }
 
     /// ObjectList::load_subobject() of the documents the file picker gave.
@@ -4051,7 +5198,13 @@ public final class PrepareViewModel {
     }
 
     /// The canvas menu's "Add Primitive" and "Add Handy models".
-    public func addPrimitiveShape(_ shape: String, _ name: String) { addPrimitive(shape, name) }
+    /// ObjectList::load_shape_object(): the shape at the size asked for, none when the dialog is cancelled.
+    public func addPrimitiveShape(_ shape: String, _ name: String) {
+        viewModelScope.launch { @MainActor [weak self] in
+            guard let self, let size = await sizeOf(shape) else { return }
+            addPrimitive(shape, name, size)
+        }
+    }
 
     public func addHandyModel(_ model: HandyModel) { addModelToPlate.handy(model) }
 
@@ -4233,6 +5386,11 @@ public final class PrepareViewModel {
     /// ObjectList::set_volume_type() and set_extruder_for_selected_items() of the volumes selected together.
     public func setSelectedVolumesType(_ type: VolumeType) { changeVolumeType.all(plate.value.selectedParts(), type) }
 
+    /// The "Precise Seam Type" submenu of Precise Seam modifiers selected together: the subtype as picked.
+    public func setSelectedPreciseSeamType(_ type: VolumeType) {
+        changeVolumeType.all(plate.value.selectedParts(), type, preserveSubtype: false)
+    }
+
     public func setSelectedFilament(_ filament: Int) { setExtruder.selected(filament) }
 
     /// ObjectList::switch_to_object_process() of the volume: it stays selected
@@ -4260,6 +5418,9 @@ public final class PrepareViewModel {
 
     /// "Change type" of the volume (ObjectList::set_volume_type).
     public func setVolumeType(_ volume: ObjectPartId, _ type: VolumeType) { changeVolumeType(volume, type) }
+
+    /// "Precise Seam Type" of a Precise Seam modifier: the subtype as picked (set_volume_type(type, false)).
+    public func setPreciseSeamType(_ volume: ObjectPartId, _ type: VolumeType) { changeVolumeType(volume, type, preserveSubtype: false) }
 
     /// Plater::reload_from_disk() of the volume.
     public func reloadVolumeFromDisk(_ volume: ObjectPartId) { reloadFromDisk(volume.mesh, volume.index) }
@@ -4770,6 +5931,9 @@ public final class PrepareViewModel {
     /// GLGizmoSimplify's "static int reduction = 2": Medium.
     private static let defaultReduction = 2
 
+    /// How long the section view's plane rests before the engine cuts the objects there.
+    private nonisolated static let sectionCutDelayMillis = 120
+
     /// The assembly view's "Explosion Ratio" goes from 1 to 3.
     private static let minExplosionRatio = 1.0
     private static let maxExplosionRatio = 3.0
@@ -5021,4 +6185,89 @@ private final class UnlimitedChannel<Element: Sendable>: Sendable {
             if await signals.next() == nil { return nil }
         }
     }
+}
+
+extension TextureToolMode {
+    /// on_render_input_window()'s seeding of Pro mode's targets: the subdivision
+    /// at half the mesh's mean edge, the remesh at the mean edge itself.
+    fileprivate func seeded() -> TextureToolMode {
+        if meanEdgeMm <= 0.0 { return self }
+        var copy = self
+        if mesh.targetMm <= 0.0 { copy.mesh.targetMm = min(max(meanEdgeMm * 0.5, 0.001), 20.0) }
+        if mesh.remeshEdgeMm <= 0.0 { copy.mesh.remeshEdgeMm = min(max(meanEdgeMm, 0.1), 20.0) }
+        return copy
+    }
+
+    /// The layer of the [settings]' slot shows them.
+    fileprivate mutating func show(_ settings: TextureLayerSettings) {
+        for index in layers.indices where layers[index].settings.slot == settings.slot { layers[index].settings = settings }
+    }
+
+    /// The "Normal" view as the engine built it: a mesh for every volume, and its colours.
+    fileprivate mutating func showNormalView(_ built: TextureDisplacementPreviewOutcome.Success) {
+        preview = LinkedHashMap(zip(built.volumes, built.meshes).map { ($0, $1) })
+        previewColors = built.colors
+    }
+
+    /// The "Normal" view put away.
+    fileprivate mutating func leaveNormalView() {
+        normalView = false
+        preview = nil
+        previewColors = []
+    }
+
+    /// The Fast, Checker or Distortion view of [kind] in place of the "Normal"
+    /// view and the subdivision's preview; none of the three for null.
+    fileprivate mutating func showShaded(_ kind: TextureViewKind?) {
+        shadedView = kind
+        viewFile = nil
+        if kind != nil {
+            leaveNormalView()
+            subdivision = nil
+        }
+    }
+}
+
+extension TextureUvEditorMode {
+    /// set_islands() and set_pane_state(): the pane takes the engine's file, keeping the islands it holds while none come anew.
+    fileprivate func withPane(_ file: TextureUvFile, _ image: ScenePath?) -> TextureUvEditorMode {
+        let islands: TextureUvGeometry? = if !file.unwrapped {
+            nil
+        } else if let sent = file.geometry {
+            sent
+        } else if pane?.generation == file.generation {
+            geometry
+        } else {
+            nil
+        }
+        // Re-uploads that keep the island and vertex counts keep the selection; another structure renumbers the islands.
+        let same = geometry != nil && islands != nil && geometry?.vertexCount == islands?.vertexCount && pane?.islandCount == file.islandCount
+        let picked = primary < file.islandCount ? primary : -1
+        let kept = same ? selection.filter { $0 < file.islandCount } : picked >= 0 ? [picked] : []
+        var copy = self
+        copy.pane = file
+        copy.geometry = islands
+        copy.background = image ?? background
+        copy.selection = kept
+        copy.primary = picked
+        copy.ring = file.ring.isEmpty ? nil : file.ring
+        copy.highlight = islandHighlight(islands, kept)
+        copy.drag = nil
+        return copy
+    }
+}
+
+/// rebuild_island_overlay(): the selected islands' triangles where they lie on the part, nine floats each.
+private func islandHighlight(_ geometry: TextureUvGeometry?, _ selection: [Int]) -> [Float]? {
+    guard let geometry, !selection.isEmpty else { return nil }
+    let chosen = Set(selection)
+    let triangles = geometry.triangles
+    var out: [Float] = []
+    for t in 0..<triangles.count / 3 where chosen.contains(geometry.islands.getOrNull(triangles[t * 3]) ?? -1) {
+        for k in 0..<3 {
+            let v = triangles[t * 3 + k]
+            out += geometry.positions[v * 3..<v * 3 + 3]
+        }
+    }
+    return out.isEmpty ? nil : out
 }

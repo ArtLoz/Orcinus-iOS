@@ -81,3 +81,6 @@
 "plate_locked" = "Płyta zablokowana";
 "post_process_skipped" = "The post-processing scripts of the process were not run: iOS cannot run them.";
 "notification_minimize" = "Minimalizuj";
+"obj_folder_title" = "Pliki materiałów i tekstur";
+"obj_folder_message" = "%1$@ korzysta z plików leżących obok: %2$@. iOS udostępnił aplikacji tylko wybrany plik. Wybierz folder, w którym się znajduje, aby wczytać także je.";
+"obj_folder_choose" = "Wybierz folder";

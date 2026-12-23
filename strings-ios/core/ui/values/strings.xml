@@ -3,4 +3,5 @@
 <resources>
     <string name="printer_host_local_network">No access to devices on the local network, so printers on Wi-Fi cannot be reached. Allow it for the app in the iOS Settings, under Privacy &amp; Security, Local Network.</string>
     <string name="post_process_skipped">The post-processing scripts of the process were not run: iOS cannot run them.</string>
+    <string name="obj_folder_message">%1$s names files kept next to it: %2$s. iOS let the app read only the file you picked. Choose the folder it is in to load them too.</string>
 </resources>

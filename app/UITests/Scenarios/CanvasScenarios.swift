@@ -182,7 +182,8 @@ class CanvasMenuScenarioCase: XCTestCase {
             row.frame.minY <= button.frame.midY && row.frame.maxY >= button.frame.midY
         }
         if let toolbar {
-            for _ in 0..<6 {
+            // A phone's window shows six of the row's thirty tools, and a drag brings some two more.
+            for _ in 0..<14 {
                 let row = toolbar.frame.insetBy(dx: 4, dy: -1)
                 let tool = button.frame
                 if row.contains(tool) { break }
@@ -308,7 +309,7 @@ class CanvasMenuScenarioCase: XCTestCase {
     /// Attaches a screenshot of the step, kept with the result.
     @MainActor
     func snapshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.drawnScreenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -424,7 +425,7 @@ class CanvasMenuScenarioCase: XCTestCase {
     @MainActor
     func openPreferences(_ page: String) {
         // The simulator attaches its hardware keyboard with the first key typed, and loses the modifiers held with it.
-        app.typeKey(XCUIKeyboardKey.space.rawValue, modifierFlags: [])
+        app.typeKey(UITestRun.idleKey, modifierFlags: [])
         app.typeKey("p", modifierFlags: .command)
         XCTAssertTrue(app.navigationBars["Preferences"].waitForExistence(timeout: 5), "⌘P opens Preferences")
         app.buttons[page].firstMatch.tap()
@@ -457,12 +458,29 @@ class CanvasMenuScenarioCase: XCTestCase {
         }
     }
 
+    /// The combo box of a Preferences item, in the row of its title, set to `choice`.
+    @MainActor
+    func setPreferenceChoice(_ title: String, _ choice: String) {
+        let label = app.buttons[title].firstMatch
+        XCTAssertTrue(label.waitForExistence(timeout: 5), "Preferences show \(title)")
+        let row = label.frame
+        let combo = app.buttons.allElementsBoundByIndex.first { $0.frame.minY <= row.midY && $0.frame.maxY >= row.midY && $0.frame.minX >= row.maxX - 4 }
+        guard let combo else { return XCTFail("\(title) has a combo box") }
+        if combo.label.hasPrefix(choice) { return }
+        combo.tap()
+        let item = app.buttons.matching(NSPredicate(format: "label == %@", choice)).allElementsBoundByIndex.last { $0.exists && $0.isHittable }
+        guard let item else { return XCTFail("\(title) offers \(choice)") }
+        item.tap()
+        settle(0.5)
+        XCTAssertTrue(combo.label.hasPrefix(choice), "\(title) is \(choice): \(combo.label)")
+    }
+
     // MARK: The canvas's pixels
 
     /// The screen as it is now, read by window points.
     @MainActor
     func pixels() -> CanvasPixels {
-        CanvasPixels(XCUIScreen.main.screenshot(), pointWidth: app.windows.firstMatch.frame.width)
+        CanvasPixels(XCUIScreen.main.drawnScreenshot(), pointWidth: app.windows.firstMatch.frame.width)
     }
 
     /// The part of the canvas the rendering checks compare: under the toolbar
@@ -475,11 +493,12 @@ class CanvasMenuScenarioCase: XCTestCase {
         return CGRect(x: frame.width * 0.04, y: minY, width: frame.width * 0.92, height: frame.height * 0.72 - minY)
     }
 
-    /// Where the 3D navigator stands: over the View menu's button on a phone,
-    /// beside it in a wide window (NavigatorStack).
+    /// Where the 3D navigator stands: over the canvas's first button on a phone,
+    /// "Section view", beside it in a wide window (NavigatorStack).
     @MainActor
     func navigatorSquare() -> CGRect {
-        let button = app.buttons["View"].firstMatch.frame
+        let section = app.buttons["Section view"].firstMatch
+        let button = (section.exists ? section : app.buttons["View"].firstMatch).frame
         let size: CGFloat = 104
         return wide
             ? CGRect(x: button.maxX + 8, y: button.minY, width: size, height: size)
@@ -871,6 +890,7 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         snapshot("83-3-outline")
         let outlined = pixels().differing(from: before, in: region, threshold: 12)
         XCTAssertGreaterThan(outlined, 0.0005, "The outline edges the selected cube")
+        // The cube itself stays (Android bug 23, fixed on iOS).
         XCTAssertLessThan(outlined, 0.05, "The outline alone changes")
 
         // The preview's View menu: neither can be switched, Overhangs shows off.
@@ -1042,10 +1062,13 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         let shadow = pixels().darkened(from: without, in: region)
         XCTAssertGreaterThan(shadow.share, 0.0004, "A shadow darkens the plate")
         XCTAssertGreaterThan(shadow.centre.x, cube.x, "The shadow falls to the right of the cube")
-        // SSAO draws the frame off screen: the shadow is still there.
+        // SSAO draws the frame off screen: the shadow is still there. The occlusion
+        // darkens the plate around the cube too, so it is in both frames compared.
+        setRealisticPreferences(phong: true, ssao: true)
+        let withoutOffscreen = pixels()
         setRealisticPreferences(phong: true, ssao: true, shadows: true)
         snapshot("86-2-shadow-with-ssao")
-        let shadowOffscreen = pixels().darkened(from: without, in: region)
+        let shadowOffscreen = pixels().darkened(from: withoutOffscreen, in: region)
         XCTAssertGreaterThan(shadowOffscreen.share, 0.0004, "The shadow is drawn through the offscreen frame")
         XCTAssertGreaterThan(shadowOffscreen.centre.x, cube.x, "The shadow falls to the right of the cube")
         setRealisticPreferences(phong: true)
@@ -1180,7 +1203,8 @@ final class CanvasScenarios: CanvasMenuScenarioCase {
         openPreferences("Graphics")
         setPreference("Phong shading", phong)
         setPreference("SSAO ambient occlusion", ssao)
-        setPreference("Shadows", shadows)
+        // Off, Static or Orbit: Orbit's light turns with the camera, as the shadows' only one did before OrcaSlicer 2.5.3.
+        setPreferenceChoice("Shadows", shadows ? "Orbit" : "Off")
         setPreference("Smooth normals", smooth)
         closePreferences()
     }

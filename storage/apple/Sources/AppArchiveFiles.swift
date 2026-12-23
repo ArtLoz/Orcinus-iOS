@@ -6,7 +6,10 @@ import StorageAPI
 
 /// The ZIP archives of Plater::preview_zip_archive(): the document is copied
 /// into the app's cache, where its central directory is read as miniz reads it,
-/// and the files picked are unzipped into a folder of app storage.
+/// and the files picked are unzipped into a folder of app storage. An OBJ file
+/// that names MTL files goes into a folder of its own, with the files it names
+/// that the archive holds beside it, where they were beside it in the archive
+/// (ObjCompanions): the desktop app unzips the OBJ file alone.
 ///
 /// iOS: java.util.zip.ZipFile is ZipArchive, which reads archives as Android 14's does.
 public final class AppArchiveFiles: ArchiveFiles {
@@ -39,16 +42,28 @@ public final class AppArchiveFiles: ArchiveFiles {
         if !folder.mkdirs() { return failed }
         guard let zip = try? ZipArchive(file) else { return failed }
         var unzipped: [ModelPath] = []
-        for wanted in entries {
+        for (index, wanted) in entries.enumerated() {
             // The path and the size together find the file, as the desktop app finds it.
             guard let entry = zip.entries.first(where: { $0.name.replacingOccurrences(of: "\\", with: "/") == wanted.path && $0.size == wanted.size }) else {
                 continue
             }
-            let target = uniqueFile(folder, wanted.path.substringAfterLast("/"))
+            let fileName = wanted.path.substringAfterLast("/")
+            var target = uniqueFile(folder, fileName)
             do {
-                let output = try target.outputStream()
-                defer { try? output.close() }
-                try zip.copy(entry, to: output)
+                target.parentFile?.mkdirs()
+                do {
+                    let output = try target.outputStream()
+                    defer { try? output.close() }
+                    try zip.copy(entry, to: output)
+                }
+                // iOS: the MTL files are read from the unzipped OBJ file, as ZipArchive gives no stream of an entry.
+                if fileName.lowercased().hasSuffix(Self.obj), try namesMaterials(target) {
+                    let own = File(File(folder, "\(Self.objFolder)\(index)"), fileName)
+                    own.parentFile?.mkdirs()
+                    if !target.renameTo(own) { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    target = own
+                    _ = try ObjCompanions.complete(own.url, ObjCompanions.fromZip(zip, entry.name))
+                }
             } catch {
                 // TRN: First argument = path to file, second argument = error description
                 return .failure(.init(message: OrcaText(msgid: "Failed to unzip file to %1%: %2%", args: [target.path, Self.message(of: error)])))
@@ -59,6 +74,14 @@ public final class AppArchiveFiles: ArchiveFiles {
             unzipped.append(ModelPath(target.absolutePath))
         }
         return .success(.init(files: unzipped))
+    }
+
+    /// Whether the OBJ file names MTL files.
+    private func namesMaterials(_ file: File) throws -> Bool {
+        guard let stream = InputStream(url: file.url) else { return false }
+        stream.open()
+        defer { stream.close() }
+        return try !ObjCompanions.materialLibraries(stream).isEmpty
     }
 
     /// The archive in the app's cache, copied once for the listing and once more for the unzipping.
@@ -105,5 +128,7 @@ public final class AppArchiveFiles: ArchiveFiles {
     }
 
     private static let unzippedFolder = "unzipped"
+    private static let obj = ".obj"
+    private static let objFolder = "obj-"
     private static let archiveCopy = "archive.zip"
 }

@@ -6,12 +6,12 @@
 /// is "painted", without which the ears take no effect.
 public struct BrimEarsSetup: Hashable, Sendable {
     public var detectionRadiusMax: Double
-    public var defaultHeadDiameter: Double
+    public var defaultHeadRadius: Double
     public var painted: Bool
 
-    public init(detectionRadiusMax: Double, defaultHeadDiameter: Double, painted: Bool) {
+    public init(detectionRadiusMax: Double, defaultHeadRadius: Double, painted: Bool) {
         self.detectionRadiusMax = detectionRadiusMax
-        self.defaultHeadDiameter = defaultHeadDiameter
+        self.defaultHeadRadius = defaultHeadRadius
         self.painted = painted
     }
 }

@@ -31,7 +31,7 @@ public final class SelectPresetUseCase: Sendable {
     /// Tab::select_preset() of [choice], which asks about the unsaved changes
     /// of the edited preset, then of the presets that depend on it; [answers]
     /// are what the user answered so far.
-    public func callAsFunction(_ choice: PresetChoice, _ answers: [PresetChangeAction] = []) {
+    public func callAsFunction(_ choice: PresetChoice, _ answers: [PresetChangeAnswer] = []) {
         var before: SlicingProfileSelection?
         repository.update { state in
             before = nil
@@ -64,6 +64,47 @@ public final class SelectPresetUseCase: Sendable {
             let outcome = await self.presetManager.selectBedType(value: value)
             await self.platePresets.apply(before: selection, outcome: outcome)
             if case .success = outcome { self.repository.update { $0 = $0.withOtherChanges() } }
+        }
+    }
+
+    /// Sidebar::priv::switch_diameter(false): the combo box of the dual card of
+    /// [extruder] shows [diameter], the other card the one it shows; equal ones
+    /// select the printer of that variant, different ones edit the printer.
+    public func selectExtruderDiameter(_ extruder: Int, _ diameter: String) {
+        let cards = repository.state.value.presets?.extruderCards ?? []
+        if cards.count != 2 || !cards.contains(where: { $0.extruder == extruder }) { return }
+        callAsFunction(.extruderDiameters(PresetChoice.ExtruderDiameters(diameters: cards.map { $0.extruder == extruder ? diameter : $0.diameter })))
+    }
+
+    /// combo_flow of an extruder card (TabPrinter::set_extruder_volume_type()):
+    /// [extruder], -1 for a printer's single card, takes the nozzle volume type
+    /// [volumeType], which the project keeps (nozzle_volume_type).
+    public func selectNozzleVolumeType(_ extruder: Int, _ volumeType: Int) {
+        changeExtruder(projectChange: true) { await self.presetManager.selectNozzleVolumeType(extruder: extruder, volumeType: volumeType) }
+    }
+
+    /// AMSCountPopupWindow::SetAMSCount(): the AMS installed on [extruder],
+    /// which OrcaSlicer remembers for the printer, not the project.
+    public func setAmsCount(_ extruder: Int, _ ams4: Int, _ ams1: Int) {
+        changeExtruder(projectChange: false) { await self.presetManager.setExtruderAmsCount(extruder: extruder, ams4: ams4, ams1: ams1) }
+    }
+
+    private func changeExtruder(projectChange: Bool, _ action: @escaping @Sendable () async -> PresetsOutcome) {
+        var before: SlicingProfileSelection?
+        repository.update { state in
+            before = nil
+            if state.busy || state.objects.contains(where: { $0.placing }) { return }
+            guard let profiles = state.profiles else { return }
+            before = profiles
+            state.changingPresets = true
+            state.problem = nil
+            state.presetChange = nil
+        }
+        guard let selection = before else { return }
+        applicationScope.launch {
+            let outcome = await action()
+            await self.platePresets.apply(before: selection, outcome: outcome)
+            if projectChange, case .success = outcome { self.repository.update { $0 = $0.withOtherChanges() } }
         }
     }
 
@@ -121,16 +162,19 @@ public final class SelectPresetUseCase: Sendable {
 
     /// The Transfer and Discard buttons of the unsaved-changes dialog: the
     /// choice that waits runs again with what happens to the changes, which
-    /// the engine applies once every question is answered.
-    public func resolve(_ action: PresetChangeAction) {
+    /// the engine applies once every question is answered. A Transfer moves
+    /// only the changes whose box is ticked, all but [unticked].
+    public func resolve(_ action: PresetChangeAction, _ unticked: [String] = []) {
         guard let pending = repository.state.value.presetChange else { return }
-        callAsFunction(pending.choice, pending.answers + [action])
+        callAsFunction(pending.choice, pending.answers + [PresetChangeAnswer(action: action, unticked: unticked)])
     }
 
-    /// Its Save button: the changes are saved as [save] says, which leaves the
-    /// preset unmodified, so the choice that waits runs with the answers before
-    /// it (UnsavedChangesDialog::save() saves before the next question).
-    public func save(_ save: PresetSave) {
+    /// Its Save button: the changes are saved as [save] says, but for the ones
+    /// left unticked, [unticked], which go back to the saved values first
+    /// (get_unselected_options()). That leaves the preset unmodified, so the
+    /// choice that waits runs with the answers before it
+    /// (UnsavedChangesDialog::save() saves before the next question).
+    public func save(_ save: PresetSave, _ unticked: [String] = []) {
         guard let pending = repository.state.value.presetChange else { return }
         var selection: SlicingProfileSelection?
         repository.update { state in
@@ -144,7 +188,7 @@ public final class SelectPresetUseCase: Sendable {
         }
         guard let before = selection else { return }
         applicationScope.launch {
-            await self.settingsTabs.save(pending.kind, save)
+            await self.settingsTabs.save(pending.kind, save, unticked)
             // The saved preset has no changes left; the selection asks about the next one that has.
             await self.select(pending.choice, pending.answers, before)
         }
@@ -156,13 +200,13 @@ public final class SelectPresetUseCase: Sendable {
     public func cancelPresetChange() {
         guard let pending = repository.state.value.presetChange else { return }
         if pending.cancelSelects {
-            callAsFunction(pending.choice, pending.answers + [.cancel])
+            callAsFunction(pending.choice, pending.answers + [PresetChangeAnswer(action: .cancel)])
         } else {
             repository.update { $0.presetChange = nil }
         }
     }
 
-    private func select(_ choice: PresetChoice, _ answers: [PresetChangeAction], _ before: SlicingProfileSelection) async {
+    private func select(_ choice: PresetChoice, _ answers: [PresetChangeAnswer], _ before: SlicingProfileSelection) async {
         let outcome = await presetManager.selectPreset(choice: choice, answers: answers)
         switch outcome {
         // Tab::may_discard_current_dirty_preset(): the app asks the user
@@ -209,7 +253,7 @@ public final class SelectPresetUseCase: Sendable {
 
 private extension PresetsOutcome.UnsavedChanges {
     /// The question of [choice] that waits, after [answers].
-    func pending(_ choice: PresetChoice, _ answers: [PresetChangeAction]) -> PendingPresetChange {
+    func pending(_ choice: PresetChoice, _ answers: [PresetChangeAnswer]) -> PendingPresetChange {
         PendingPresetChange(
             choice: choice,
             kind: kind,
@@ -220,7 +264,7 @@ private extension PresetsOutcome.UnsavedChanges {
             saveCanOverwrite: saveCanOverwrite,
             answers: answers,
             presetName: presetName,
-            transferDropsVariants: transferDropsVariants,
+            transferDropped: transferDropped,
             cancelSelects: cancelSelects
         )
     }

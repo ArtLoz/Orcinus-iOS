@@ -151,7 +151,7 @@ public final class EditPlateObjectUseCase: Sendable {
                 informed.problem = PlateProblem(kind: .placementFailed, detail: failure.message)
                 state = informed
             // An edit reads no STEP file, and shows no progress dialog.
-            case .stepMesh, .objColors, .cancelled:
+            case .stepMesh, .texture, .cancelled:
                 informed.editing = false
                 state = informed
             case .success(let success):

@@ -90,10 +90,22 @@ public final class AppPreferences: Sendable {
                 phong: values[AppConfigKeys.openglRealisticPhong].map { AppConfigKeys.bool(value: $0) } ?? true,
                 ssao: AppConfigKeys.bool(value: values[AppConfigKeys.openglPhongSsao]),
                 smoothNormals: AppConfigKeys.bool(value: values[AppConfigKeys.openglPhongSmoothNormals]),
-                shadows: AppConfigKeys.bool(value: values[AppConfigKeys.openglPhongBasicPlateShadows]),
+                shadows: ShadowMode.of(values[AppConfigKeys.openglRealisticShadows]),
+                realisticPreview: AppConfigKeys.bool(value: values[AppConfigKeys.openglRealisticPreview]),
+                realisticGloss: values[AppConfigKeys.openglRealisticGloss].map { AppConfigKeys.bool(value: $0) } ?? true,
                 axes: values[AppConfigKeys.showAxes].map { $0 == "true" } ?? true,
                 gridlines: values[AppConfigKeys.showPlateGridlines].map { AppConfigKeys.bool(value: $0) } ?? true,
-                gcodeWindow: values[AppConfigKeys.showGcodeWindow].map { AppConfigKeys.bool(value: $0) } ?? true
+                gcodeWindow: values[AppConfigKeys.showGcodeWindow].map { AppConfigKeys.bool(value: $0) } ?? true,
+                previewDefaultViewType: (values[AppConfigKeys.previewDefaultViewType] ?? "").ifEmpty("auto"),
+                previewLastViewType: values[AppConfigKeys.previewLastViewType] ?? "",
+                dimPreviousLayers: AppConfigKeys.bool(value: values[AppConfigKeys.previewDimPreviousLayers]),
+                // AppConfig::set_defaults(): 40, a stored value kept within 0..99; toIntOrNull() reads a 32-bit Int.
+                dimPreviousLayersBrightness: min(max(values[AppConfigKeys.previewDimPreviousLayersBrightness].flatMap { Int32($0) }.map { Int($0) } ?? 40, 0), 99),
+                translucentFilaments: values[AppConfigKeys.previewTranslucentFilaments].map { AppConfigKeys.bool(value: $0) } ?? true,
+                // GCodeViewer::render_markers() and MainFrame's View menu compare with "false" alone.
+                imexToolheadBoxes: values[AppConfigKeys.showImexToolheadBoxes] != "false",
+                collisionVolumes: AppConfigKeys.bool(value: values[AppConfigKeys.showCollisionVolumes]),
+                centerOfMass: AppConfigKeys.bool(value: values[AppConfigKeys.showCenterOfMass])
             )
         }
     }

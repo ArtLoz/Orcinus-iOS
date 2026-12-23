@@ -76,8 +76,8 @@ public final class EditBrimEarsUseCase: Sendable {
     }
 
     /// auto_generate(): [points] with the ears along the first layer's corners added.
-    public func generate(_ points: [BrimPoint], _ maxAngle: Double, _ detectionRadius: Double, _ headDiameter: Double) async -> [BrimPoint] {
-        await editor.generateBrimEars(points: points, maxAngle: maxAngle, detectionRadius: detectionRadius, headDiameter: headDiameter)
+    public func generate(_ points: [BrimPoint], _ maxAngle: Double, _ detectionRadius: Double, _ headRadius: Double) async -> [BrimPoint] {
+        await editor.generateBrimEars(points: points, maxAngle: maxAngle, detectionRadius: detectionRadius, headRadius: headRadius)
     }
 
     /// find_single(): the ears that touch neither the first layer nor an ear that does.

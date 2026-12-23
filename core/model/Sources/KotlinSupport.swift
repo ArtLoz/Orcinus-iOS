@@ -3,6 +3,12 @@
 
 import Foundation
 
+/// What Kotlin's data classes compare Doubles by (Double.compare()): NaN
+/// equals NaN, and 0.0 is not -0.0.
+func kotlinBits(_ value: Double) -> UInt64 {
+    value.isNaN ? Double.nan.bitPattern : value.bitPattern
+}
+
 extension CaseIterable where Self: Equatable {
     /// The position of the case among the enum's cases, as Kotlin's `ordinal`.
     public var ordinal: Int {

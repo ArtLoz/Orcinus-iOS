@@ -7,7 +7,9 @@ import StorageAPI
 
 /// MenuFactory's "Add Primitive" over empty space (ObjectList::load_shape_object):
 /// a shape of create_mesh() joins the plate as an object named [name], in the
-/// empty cell nearest to its centre, and is selected ("Add Primitive").
+/// empty cell nearest to its centre, and is selected ("Add Primitive"). Its
+/// size is the one PrimitiveSizeDialog asks for, in primitive_size_fields()
+/// order; empty for the default size.
 public final class AddPrimitiveUseCase: Sendable {
     private let inspector: any PlateInspector
     private let sceneFiles: any SceneFiles
@@ -21,7 +23,7 @@ public final class AddPrimitiveUseCase: Sendable {
         self.applicationScope = applicationScope
     }
 
-    public func callAsFunction(_ shape: String, _ name: String) {
+    public func callAsFunction(_ shape: String, _ name: String, _ size: [Double] = []) {
         var request: ([PlateObject], SlicingProfileSelection)?
         repository.update { state in
             request = nil
@@ -34,7 +36,9 @@ public final class AddPrimitiveUseCase: Sendable {
         let (plate, profiles) = request
         applicationScope.launch {
             let prefix = self.sceneFiles.newImportPrefix()
-            let outcome = await self.inspector.addPrimitive(plate: plate.map { $0.placed() }, shape: shape, name: name, profiles: profiles, prefix: prefix)
+            let outcome = await self.inspector.addPrimitive(
+                plate: plate.map { $0.placed() }, shape: shape, name: name, profiles: profiles, prefix: prefix, size: size
+            )
             // Kotlin's catch of the CancellationException the call threw, which it rethrows.
             if Task.isCancelled {
                 self.sceneFiles.deleteImport(prefix: prefix)

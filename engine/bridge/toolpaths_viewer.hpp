@@ -18,6 +18,9 @@ namespace orcinus::bridge::toolpaths {
 using Matrix = std::array<float, 16>;
 // Minimum x, y, z, then maximum x, y, z of every move but no-ops.
 using Bounds = std::array<float, 6>;
+// A plane's a, b, c, d; a direction's or a point's x, y, z.
+using Plane = std::array<float, 4>;
+using Direction = std::array<float, 3>;
 using IntList = std::vector<std::int32_t>;
 using FloatList = std::vector<float>;
 using DoubleList = std::vector<double>;
@@ -31,7 +34,9 @@ struct ReadResult {
     std::string error;
 };
 
-ReadResult read(const std::string& path);
+// A belt G-code shows its designed (upright) view when designed, else its raw
+// machine-frame G-code.
+ReadResult read(const std::string& path, bool designed);
 void destroy_data(std::uintptr_t data);
 
 // The legend's figures of data that was read and not yet loaded: Statistics
@@ -69,6 +74,37 @@ struct DataStatistics {
 
 DataStatistics statistics(std::uintptr_t data);
 
+// The belt view of data that was read and not yet loaded, as the Android
+// version's NativeToolpathsBelt; belt is false unless it is belt G-code with a
+// tilt (GCodeViewer::is_belt_view()).
+struct BeltView {
+    bool belt{false};
+    float angle{0};
+    // Whether the designed view differs from the raw one.
+    bool designed{false};
+    // The tool marker's axis in the designed view, and the print Z of every layer.
+    FloatList nozzle_axis;
+    FloatList layer_zs;
+};
+
+BeltView belt(std::uintptr_t data);
+
+// The masses of the center of mass markers of data that was read and not yet
+// loaded (Mass in toolpaths_file.hpp), as the Android version's
+// NativeToolpathsMasses: per mass its kind, whether it is an assembly, its box
+// (six values, defined or not) and its count of layers; the sums, eleven values
+// a layer, of every mass in turn. Empty for a file of none.
+struct Masses {
+    IntList kinds;
+    FlagList assembly;
+    FlagList box_defined;
+    DoubleList boxes;
+    IntList layer_counts;
+    DoubleList sums;
+};
+
+Masses masses(std::uintptr_t data);
+
 // GCodeViewer::init(): a viewer for the current context, showing feature
 // types; 0 when the context cannot run it. Called on the GL thread.
 std::uintptr_t create_viewer();
@@ -76,6 +112,11 @@ std::uintptr_t create_viewer();
 void load(std::uintptr_t viewer, std::uintptr_t data);
 // GCodeViewer::render(): depth tested, over what the context drew before.
 void render(std::uintptr_t viewer, const Matrix& view, const Matrix& projection);
+// GCodeViewer::render_translucent_toolpaths(): the toolpaths of the translucent
+// filaments render() left out, drawn over the scene once everything opaque is.
+void render_translucent(std::uintptr_t viewer, const Matrix& view, const Matrix& projection);
+// Viewer::has_translucent_toolpaths(): the last render() left some out.
+bool has_translucent(std::uintptr_t viewer);
 void destroy_viewer(std::uintptr_t viewer);
 
 // What the viewer shows. On the GL thread: the changes upload textures.
@@ -90,6 +131,28 @@ void set_view_visible_range(std::uintptr_t viewer, std::int32_t first, std::int3
 // At most budget of the segments shown are drawn, every n-th of them
 // (Viewer::set_segments_stride()); 0 draws every one.
 void set_segment_budget(std::uintptr_t viewer, std::int32_t budget);
+// GCodeViewer::load(): "preview_translucent_filaments", "preview_dim_previous_layers" and its brightness.
+void set_display(std::uintptr_t viewer, bool translucent, bool dim, float brightness);
+// GCodeViewer::set_clipping_plane(): the section view's plane, as the shaders take it.
+void set_clipping_plane(std::uintptr_t viewer, const Plane& plane);
+// GCodeViewer::load_as_gcode()'s m_paths_bounding_box: the box of the
+// extrusions of the editor's roles; its minimum is above its maximum when there are none.
+Bounds paths_bounding_box(std::uintptr_t viewer);
+
+// The realistic view. GCodeViewer::shadow_casters_signature(): changes whenever
+// the toolpaths casting shadows do, with the paths' box and the section's
+// plane, which the app keeps, and the segments' budget (set_segment_budget()),
+// every n-th of which cast too.
+std::int64_t shadow_casters_signature(std::uintptr_t viewer, const Bounds& paths_bounds, const Plane& clipping_plane, std::int32_t budget);
+// GCodeViewer::render_shadow_casters(): the toolpaths as the light sees them,
+// depth only, into the shadow map the caller has bound, with its state.
+void render_shadow_casters(std::uintptr_t viewer, const Matrix& view, const Matrix& projection, const Direction& light_position);
+// GCodeViewer::set_shadow_map(): the shadow map the toolpaths sample, in the given texture unit.
+void set_shadow_map(std::uintptr_t viewer, std::int32_t texture_unit, const Matrix& light_view_projection, float intensity, float texel_size);
+void set_tone(std::uintptr_t viewer, float exposure, float saturation);
+void set_light_top_dir(std::uintptr_t viewer, const Direction& direction);
+void set_gloss(std::uintptr_t viewer, bool gloss);
+
 // libvgcode::EGCodeExtrusionRole.
 void toggle_extrusion_role_visibility(std::uintptr_t viewer, std::int32_t role);
 // libvgcode::EOptionType.
@@ -122,7 +185,7 @@ struct Snapshot {
     // G-code line id of every move.
     IntList moves;
     IntList move_lines;
-    // RGB per tool.
+    // ARGB per tool.
     IntList tool_colors;
     IntList used_extruders;
     // G-code line id of the current move (get_current_vertex()), 0 for none.

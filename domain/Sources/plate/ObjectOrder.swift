@@ -146,12 +146,15 @@ extension PlateObject {
     /// (ObjectPartId.index) may take the place of the volume [to]. Volumes trade
     /// places with volumes of their kind alone; a model part moves while the
     /// object has another one, onto the first volume or with a model part first;
-    /// negative parts, modifiers, blockers and enforcers move among their own.
+    /// negative parts, modifiers, blockers and enforcers move among their own, and
+    /// a Precise Seam modifier among those of its group, strong or weak.
     public func canMoveVolume(_ from: Int, _ to: Int) -> Bool {
         if from == to { return false }
         guard let dragged = volumeAt(from)?.type else { return false }
         guard let target = volumeAt(to)?.type else { return false }
         if dragged == target && dragged != .part { return true }
+        // Allow reordering only within the strong or weak modifier group.
+        if dragged.isPreciseSeam && target.isPreciseSeam { return dragged.isPreciseSeamStrong == target.isPreciseSeamStrong }
         if dragged != target { return false }
         let solids = (0...parts.count).count { volumeAt($0)?.type == .part }
         if solids < 2 { return false }

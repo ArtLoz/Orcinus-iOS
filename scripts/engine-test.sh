@@ -60,7 +60,7 @@ orca="$repo/upstream/OrcaSlicer"
 rm -rf "$device"
 mkdir -p "$device/orca/data" "$device/orca/resources/images" "$device/tmp/orca"
 ln -s "$orca/tests/data" "$device/data"
-for dir in profiles profiles_template info flush printers handy_models calib; do
+for dir in profiles profiles_template info flush printers handy_models calib textures filament_mixing; do
     ln -s "$orca/resources/$dir" "$device/orca/resources/$dir"
 done
 # The pictures PartPlate::render_logo() lays on a Bambu Lab plate.

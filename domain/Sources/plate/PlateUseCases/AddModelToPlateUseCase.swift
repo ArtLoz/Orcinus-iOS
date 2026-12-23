@@ -39,9 +39,11 @@ public final class AddModelToPlateUseCase: Sendable {
     private let stepMeshPrompt: StepMeshPrompt
     private let editPlateObject: EditPlateObjectUseCase
     private let recentProjects: RecentProjects?
-    private let objColorPrompt: ObjColorPrompt?
+    private let texturePrompt: TextureImportPrompt?
     /// Plater::load_gcode() of a G-code file Open Project picked, and the G-code of an exported file's plates.
     private let loadGcode: LoadGcodeUseCase?
+    /// The MTL files and textures of an OBJ file the user picked, which the document picker leaves out.
+    private let objCompanions: ObjCompanionsPrompt?
 
     public init(
         importModel: ImportModelUseCase,
@@ -57,8 +59,9 @@ public final class AddModelToPlateUseCase: Sendable {
         stepMeshPrompt: StepMeshPrompt,
         editPlateObject: EditPlateObjectUseCase,
         recentProjects: RecentProjects? = nil,
-        objColorPrompt: ObjColorPrompt? = nil,
-        loadGcode: LoadGcodeUseCase? = nil
+        texturePrompt: TextureImportPrompt? = nil,
+        loadGcode: LoadGcodeUseCase? = nil,
+        objCompanions: ObjCompanionsPrompt? = nil
     ) {
         self.importModel = importModel
         self.inspector = inspector
@@ -73,8 +76,9 @@ public final class AddModelToPlateUseCase: Sendable {
         self.stepMeshPrompt = stepMeshPrompt
         self.editPlateObject = editPlateObject
         self.recentProjects = recentProjects
-        self.objColorPrompt = objColorPrompt
+        self.texturePrompt = texturePrompt
         self.loadGcode = loadGcode
+        self.objCompanions = objCompanions
     }
 
     public func callAsFunction(_ reference: ExternalDocumentReference) { callAsFunction([reference]) }
@@ -102,6 +106,8 @@ public final class AddModelToPlateUseCase: Sendable {
                     picked.append((reference, success.model))
                 }
             }
+            for (reference, model) in picked { await self.objCompanions?.complete(model.path, model.displayName, reference) }
+            if Task.isCancelled { return }
             let projects = picked.filter { _, model in model.path.value.lowercased().hasSuffix(".3mf") }
             let models = picked.filter { pick in !projects.contains { $0 == pick } }
             // add_file(): with "Add STL/STEP files to recent files list" the models join the recent files once they load.
@@ -216,6 +222,10 @@ public final class AddModelToPlateUseCase: Sendable {
         guard await confirmClose(false) else {
             repository.update { $0.importing = false }
             return
+        }
+        if let document = picked.document {
+            await objCompanions?.complete(path, picked.displayName ?? path.value.components(separatedBy: "/").last ?? path.value, document)
+            if Task.isCancelled { return }
         }
         var batch = picked
         batch.loadProject = true
@@ -407,7 +417,7 @@ public final class AddModelToPlateUseCase: Sendable {
             chosen: batch.chosen,
             stepMeshes: batch.stepMeshes,
             askMulti: files.askMulti,
-            objColors: batch.objColors
+            textures: batch.textures
         ) { percent, file in
             self.repository.update { $0.loadProgress = LoadProgress(percent: percent, file: restoredName ?? file) }
         }
@@ -417,12 +427,13 @@ public final class AddModelToPlateUseCase: Sendable {
             return
         }
         switch outcome {
-        case .success: break
+        // TextureImportDialog shows the meshes the load wrote for it until it ends.
+        case .success, .texture: break
         default: sceneFiles.deleteImport(prefix: prefix)
         }
         // The progress dialog closes while a dialog of the load asks.
         switch outcome {
-        case .stepMesh, .objColors: repository.update { $0.loadProgress = nil }
+        case .stepMesh, .texture: repository.update { $0.loadProgress = nil }
         default: break
         }
         if case .stepMesh(let stepMesh) = outcome {
@@ -447,13 +458,23 @@ public final class AddModelToPlateUseCase: Sendable {
             await load(files, meshed, answers, shown)
             return
         }
-        if case .objColors(let objColors) = outcome {
-            // obj_color_fun: ObjColorDialog for the OBJ file that asked; its Cancel loads the file without colours.
-            let source = files.files.getOrNull(objColors.file) ?? files.first
-            let choice = await objColorPrompt?.ask(source, objColors.question) ?? ObjColorChoice()
-            var coloured = batch
-            coloured.objColors[objColors.file] = choice
-            await load(files, coloured, answers, shown)
+        if case .texture(let texture) = outcome {
+            // TextureImportDialog for the file that asked. Closing it cancels the
+            // load as the progress dialog's Cancel does (load_files() returns
+            // empty_result); its other answers load the file again.
+            let source = files.files.getOrNull(texture.file) ?? files.first
+            let choice = if let texturePrompt { await texturePrompt.ask(source, texture.question) } else { TextureImportChoice?.some(TextureImportChoice(answer: .skipped)) }
+            sceneFiles.deleteImport(prefix: prefix)
+            // Kotlin's ask() throws for a cancelled load, past its finally.
+            if Task.isCancelled { return }
+            guard let choice else {
+                await inspector.releaseTextures()
+                finish(.cancelled(ModelLoadOutcome.Cancelled(notices: texture.notices)), files, batch, answers, shown)
+                return
+            }
+            var textured = batch
+            textured.textures[texture.file] = choice
+            await load(files, textured, answers, shown)
             return
         }
         // The presets the load selected (a project's, or more filaments for a
@@ -629,7 +650,7 @@ public final class AddModelToPlateUseCase: Sendable {
                 )
                 state = informed
             // load() asked StepMeshDialog before.
-            case .stepMesh, .objColors:
+            case .stepMesh, .texture:
                 informed.importing = false
                 state = informed
             // load_files() returned empty_result: nothing of the load joins the
@@ -743,7 +764,7 @@ public final class AddModelToPlateUseCase: Sendable {
         id: "cannot_add_models",
         icon: .info,
         title: [OrcaText(msgid: "Add Models")],
-        text: [OrcaText(msgid: "Cannot add models when in preview mode!")],
+        text: [OrcaText(msgid: "Unable to add models in preview mode")],
         question: false,
         yes: nil,
         no: nil

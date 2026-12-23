@@ -3,6 +3,7 @@
 
 import Compression
 import Foundation
+import StorageAPI
 
 /// java.util.zip.ZipException: an archive that cannot be read, or an entry that cannot be unzipped.
 struct ZipException: Error, CustomStringConvertible {
@@ -20,9 +21,9 @@ struct ZipException: Error, CustomStringConvertible {
 /// one with a compression other than those two, one whose names are no UTF-8,
 /// and one with a name that leads out of the folder it is unzipped into, ".."
 /// among its names or a path from the root (Android 14's ZipPathValidator).
-final class ZipArchive {
+final class ZipArchive: ZipFile {
     /// An entry of the central directory.
-    struct Entry {
+    struct Entry: ZipEntry {
         let name: String
         /// The unzipped size.
         let size: Int64

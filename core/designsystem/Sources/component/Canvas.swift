@@ -277,22 +277,45 @@ public struct OrcaCanvasRoundButton: View {
     private let icon: OrcaIconName
     private let contentDescription: String
     private let onClick: () -> Void
+    private let onLongClick: (() -> Void)?
+    /// combinedClickable's press, which the long press's own gesture reports.
+    @State private var pressed = false
 
-    public init(_ icon: OrcaIconName, contentDescription: String, onClick: @escaping () -> Void) {
+    public init(
+        _ icon: OrcaIconName,
+        contentDescription: String,
+        onClick: @escaping () -> Void,
+        /// What the desktop's right click on the icon does, as a long press.
+        onLongClick: (() -> Void)? = nil
+    ) {
         self.icon = icon
         self.contentDescription = contentDescription
         self.onClick = onClick
+        self.onLongClick = onLongClick
     }
 
     public var body: some View {
-        Button(action: onClick) {
+        if let onLongClick {
             OrcaIconView(icon, size: 36)
                 .clipShape(Circle())
-                .indication(in: Circle())
+                .indication(in: Circle(), pressed: pressed)
                 .orcaMinimumTouchTarget()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClick)
+                .onLongPressGesture(perform: onLongClick, onPressingChanged: { pressed = $0 })
+                .accessibilityElement()
+                .accessibilityLabel(contentDescription)
+                .accessibilityAddTraits(.isButton)
+        } else {
+            Button(action: onClick) {
+                OrcaIconView(icon, size: 36)
+                    .clipShape(Circle())
+                    .indication(in: Circle())
+                    .orcaMinimumTouchTarget()
+            }
+            .buttonStyle(.orcaPlain)
+            .accessibilityLabel(contentDescription)
         }
-        .buttonStyle(.orcaPlain)
-        .accessibilityLabel(contentDescription)
     }
 }
 

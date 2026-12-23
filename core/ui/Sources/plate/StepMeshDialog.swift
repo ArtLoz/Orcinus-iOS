@@ -126,7 +126,7 @@ private struct StepMeshContent: View {
             }
         )
         DialogSheet(
-            catalog.translate("Step file import parameters"),
+            catalog.translate("STEP file import parameters"),
             dismiss: DialogButton(catalog.translate("Cancel")) { onAnswer(nil) },
             confirm: DialogButton(catalog.translate("OK")) {
                 // The fields leave their focus before OK takes their values.

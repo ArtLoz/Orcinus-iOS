@@ -126,9 +126,9 @@ public final class AppProjectInfoFiles: ProjectInfoFiles {
         let fileExtension = substring.isEmpty ? "" : ".\(substring)"
         let renamed = old.parentFile.map { File($0, name + fileExtension) } ?? File(name + fileExtension)
         if renamed.exists() { return invalid(OrcaText(msgid: "The name \"%1%\" already exists.", args: [name])) }
-        if name.isEmpty { return invalid(OrcaText(msgid: "The name is not allowed to be empty.")) }
-        if name.hasPrefix(" ") { return invalid(OrcaText(msgid: "The name is not allowed to start with space character.")) }
-        if name.hasSuffix(" ") { return invalid(OrcaText(msgid: "The name is not allowed to end with space character.")) }
+        if name.isEmpty { return invalid(OrcaText(msgid: "The name field is not allowed to be empty.")) }
+        if name.hasPrefix(" ") { return invalid(OrcaText(msgid: "The name is not allowed to start with a space.")) }
+        if name.hasSuffix(" ") { return invalid(OrcaText(msgid: "The name is not allowed to end with a space.")) }
         return old.renameTo(renamed) ? .renamed : invalid(OrcaText(msgid: "%s", args: [name]))
     }
 

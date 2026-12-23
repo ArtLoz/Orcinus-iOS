@@ -47,6 +47,56 @@ public enum VolumeType: Hashable, Sendable, CaseIterable {
 
     case supportBlocker
     case supportEnforcer
+
+    // Precise Seam modifiers (PreciseSeam.cpp), which decide where the seam goes
+    // on the outer walls they intersect, in ModelVolumeType's order, which the
+    // range checks below depend on: the strong ones first, then the weak ones.
+
+    /// PRECISE_SEAM_CENTER: the seam at the midpoint, by arc length, of the outer wall inside the volume.
+    case preciseSeamCenter
+
+    /// PRECISE_SEAM_LEFT: the seam at the first point of the outer wall inside the volume.
+    case preciseSeamLeft
+
+    /// PRECISE_SEAM_RIGHT: the seam at the last point of the outer wall inside the volume.
+    case preciseSeamRight
+
+    /// PRECISE_SEAM_ENFORCED: the outer wall inside the volume is marked as enforced.
+    case preciseSeamEnforced
+
+    /// PRECISE_SEAM_BLOCKED: the outer wall inside the volume is marked as blocked.
+    case preciseSeamBlocked
+
+    /// PRECISE_SEAM_NEUTRAL: the outer wall inside the volume is reset to neutral.
+    case preciseSeamNeutral
+}
+
+extension VolumeType {
+    /// is_precise_seam() of Model.hpp: one of the Precise Seam modifiers.
+    public var isPreciseSeam: Bool { (Self.preciseSeamCenter.ordinal...Self.preciseSeamNeutral.ordinal).contains(ordinal) }
+
+    /// is_precise_seam_strong(): Center, Left or Right, which place the seam themselves.
+    public var isPreciseSeamStrong: Bool { (Self.preciseSeamCenter.ordinal...Self.preciseSeamRight.ordinal).contains(ordinal) }
+
+    /// The place ModelObject::sort_volumes(true) gives a volume of this type: a
+    /// stable sort by type, except that the Precise Seam modifiers keep their own
+    /// order within the strong group and within the weak one, the strong first.
+    public var sortRank: Int {
+        if isPreciseSeamStrong { return Self.preciseSeamCenter.ordinal }
+        if isPreciseSeam { return Self.preciseSeamEnforced.ordinal }
+        return ordinal
+    }
+}
+
+/// precise_seam_group_changed() of GUI_ObjectList.cpp: a change of type that
+/// crosses into or out of the Precise Seam modifiers, or between their strong
+/// and weak groups, after which ObjectList::set_volume_type() moves the volume
+/// to the end of the object's volumes so that the sort puts it at the end of
+/// its new group.
+public func preciseSeamGroupChanged(_ old: VolumeType, _ new: VolumeType) -> Bool {
+    if old.isPreciseSeam != new.isPreciseSeam { return true }
+    if !old.isPreciseSeam { return false }
+    return old.isPreciseSeamStrong != new.isPreciseSeamStrong
 }
 
 /// A part of an object (ModelVolume): one of the shapes OrcaSlicer generates, or
@@ -83,6 +133,9 @@ public struct ObjectPart: Hashable, Sendable {
     public var origin: VolumeOrigin
     /// What the mesh's stats say of its errors, which the object list reports.
     public var meshErrors: MeshErrors
+    /// The dimensions of the generated [shape] in primitive_size_fields() order
+    /// (PrimitiveSizeDialog); empty for its default size.
+    public var shapeSize: [Double]
 
     public init(
         shape: String,
@@ -100,7 +153,8 @@ public struct ObjectPart: Hashable, Sendable {
         cutInfo: CutInfo = CutInfo(),
         emboss: EmbossData? = nil,
         origin: VolumeOrigin = VolumeOrigin(),
-        meshErrors: MeshErrors = MeshErrors()
+        meshErrors: MeshErrors = MeshErrors(),
+        shapeSize: [Double] = []
     ) {
         self.shape = shape
         self.type = type
@@ -118,6 +172,7 @@ public struct ObjectPart: Hashable, Sendable {
         self.emboss = emboss
         self.origin = origin
         self.meshErrors = meshErrors
+        self.shapeSize = shapeSize
     }
 }
 
@@ -395,12 +450,17 @@ public struct PaintedMesh: Hashable, Sendable {
     /// own mesh, in the object's coordinates; a part in its own, which the 3D
     /// view places as it places the part.
     public var volume: Int
+    /// The colour drawn, "#RRGGBB", when it is no filament's: the texture
+    /// tool's preview of a mix the plate has no slot for yet; null for the
+    /// state's own.
+    public var color: String?
 
-    public init(state: Int, mesh: ScenePath, kind: PaintKind = .color, volume: Int = 0) {
+    public init(state: Int, mesh: ScenePath, kind: PaintKind = .color, volume: Int = 0, color: String? = nil) {
         self.state = state
         self.mesh = mesh
         self.kind = kind
         self.volume = volume
+        self.color = color
     }
 }
 
@@ -1504,8 +1564,8 @@ public struct ImportBatch: Hashable, Sendable {
     public var chosen: Bool
     /// StepMeshDialog's answers for the STEP files the batch loads now, by their place among its files.
     public var stepMeshes: LinkedHashMap<Int, StepMeshOptions>
-    /// ObjColorDialog's answers for the OBJ files with colours the batch loads now, by their place among its files.
-    public var objColors: LinkedHashMap<Int, ObjColorChoice>
+    /// TextureImportDialog's answers for the files with textures the batch loads now, by their place among its files.
+    public var textures: LinkedHashMap<Int, TextureImportChoice>
     /// The document the user picked and the name it goes by: a project opened
     /// from it is saved into it again, and a plate without a name takes the
     /// name of the first model file it loads (Plater::add_file).
@@ -1531,7 +1591,7 @@ public struct ImportBatch: Hashable, Sendable {
         load: ModelLoad = .geometry,
         chosen: Bool = false,
         stepMeshes: LinkedHashMap<Int, StepMeshOptions> = [:],
-        objColors: LinkedHashMap<Int, ObjColorChoice> = [:],
+        textures: LinkedHashMap<Int, TextureImportChoice> = [:],
         document: ExternalDocumentReference? = nil,
         displayName: String? = nil,
         restore: Bool = false,
@@ -1545,7 +1605,7 @@ public struct ImportBatch: Hashable, Sendable {
         self.load = load
         self.chosen = chosen
         self.stepMeshes = stepMeshes
-        self.objColors = objColors
+        self.textures = textures
         self.document = document
         self.displayName = displayName
         self.restore = restore
@@ -1622,7 +1682,7 @@ public enum ProjectPrompt: Hashable, Sendable {
     /// "The current project has unsaved changes, save it before continue?"
     case saveChanges
 
-    /// EVT_RESTORE_PROJECT: "Previous unsaved project detected, do you want to restore it?"
+    /// EVT_RESTORE_PROJECT: "Previously unsaved items have been detected. Do you want to restore them?"
     case restoreBackup
 
     /// Save Project asks for a document, as its file dialog does.
@@ -1630,13 +1690,14 @@ public enum ProjectPrompt: Hashable, Sendable {
 
     case presetChanges(PresetChanges)
 
-    /// The presets with unsaved changes, under [caption] and [header]. The
-    /// changes can move to a new project ([transfer]), be saved ([save]),
-    /// discarded, or the project stays as it is. [remember] offers "Remember
-    /// my choice." (REMEMBER_CHOISE).
+    /// The presets with unsaved changes, under [caption] (UnsavedChangesDialog's
+    /// title, "caption: unsaved changes"; OrcaSlicer 2.5 shows none of the
+    /// header its callers pass). The changes can move to a new project
+    /// ([transfer], ActionButtons::KEEP), be saved ([save]), discarded, or the
+    /// project stays as it is. [remember] offers "Remember my choice."
+    /// (REMEMBER_CHOISE).
     public struct PresetChanges: Hashable, Sendable {
         public var caption: OrcaText
-        public var header: [OrcaText]
         public var presets: [DirtyPreset]
         public var transfer: Bool
         public var save: Bool
@@ -1644,14 +1705,12 @@ public enum ProjectPrompt: Hashable, Sendable {
 
         public init(
             caption: OrcaText,
-            header: [OrcaText],
             presets: [DirtyPreset],
             transfer: Bool,
             save: Bool,
             remember: Bool = true
         ) {
             self.caption = caption
-            self.header = header
             self.presets = presets
             self.transfer = transfer
             self.save = save
@@ -1675,7 +1734,7 @@ public enum ReloadPrompt: Hashable, Sendable {
         }
     }
 
-    /// "Do you want to replace it ?": the file picked for [name] has another name.
+    /// "Do you want to replace it?": the file picked for [name] has another name.
     public struct Replace: Hashable, Sendable {
         public var name: String
 
@@ -1685,21 +1744,35 @@ public enum ReloadPrompt: Hashable, Sendable {
     }
 }
 
-/// What the user answered to [ProjectPrompt.PresetChanges].
+/// What the user answered to [ProjectPrompt.PresetChanges], with the changes
+/// whose box was left unticked (m_option_checks) by the kind of their preset
+/// and the ids of [PresetChange].
 public enum PresetChangesAnswer: Hashable, Sendable {
-    /// Keep: the changes stay with the presets of the new project.
-    case transfer
+    case transfer(Transfer)
+
+    /// Transfer: the ticked changes stay with the presets that come next (get_selected_options(type)).
+    public struct Transfer: Hashable, Sendable {
+        public var unticked: LinkedHashMap<PresetKind, [String]>
+
+        public init(unticked: LinkedHashMap<PresetKind, [String]> = [:]) {
+            self.unticked = unticked
+        }
+    }
 
     case discard
 
     case save(Save)
 
-    /// Save: the presets that cannot be overwritten under the names given, the others under their own.
+    /// Save: the presets that cannot be overwritten under the names given, the
+    /// others under their own; the unticked changes go back to the saved values
+    /// first (get_unselected_options(type)).
     public struct Save: Hashable, Sendable {
         public var names: LinkedHashMap<PresetKind, PresetSave>
+        public var unticked: LinkedHashMap<PresetKind, [String]>
 
-        public init(names: LinkedHashMap<PresetKind, PresetSave>) {
+        public init(names: LinkedHashMap<PresetKind, PresetSave>, unticked: LinkedHashMap<PresetKind, [String]> = [:]) {
             self.names = names
+            self.unticked = unticked
         }
     }
 }
@@ -2038,7 +2111,7 @@ public struct LoadProgress: Hashable, Sendable {
 public struct PlateState: Hashable, Sendable {
     public var engine: EngineState
     /// The presets OrcaSlicer's sidebar offers and the selected ones; null until the engine reported them.
-    public var presets: Presets?
+    @Boxed public var presets: Presets?
     /// A preset choice or the Setup Wizard's result is being applied.
     public var changingPresets: Bool
     /// OrcaSlicer's settings tabs for the selected presets, by the preset they edit.
@@ -2049,21 +2122,21 @@ public struct PlateState: Hashable, Sendable {
     /// The plate is the one the app drew last, not one this engine described.
     public var plateFromCache: Bool
     /// A preset choice that waits for what happens to the unsaved changes of the edited preset.
-    public var presetChange: PendingPresetChange?
+    @Boxed public var presetChange: PendingPresetChange?
     /// The plate of the selected printer; null until the engine described it.
-    public var plate: PlateDescription?
+    @Boxed public var plate: PlateDescription?
     public var importing: Bool
     /// The ProgressDialog of the load_files() that runs; null while none does or it asks something.
     public var loadProgress: LoadProgress?
     /// The object menu is changing the meshes of an object (ObjectEdit).
     public var editing: Bool
     /// A question OrcaSlicer asked while it changed the plate; the change goes on once it is answered.
-    public var plateQuestion: PendingPlateQuestion?
+    @Boxed public var plateQuestion: PendingPlateQuestion?
     /// ProjectDropDialog: the 3MF file the user picked for a plate that has
     /// objects, which waits to be opened as a project or for its geometry only.
     public var projectDrop: ModelPath?
     /// The document of that file, which a project opened from it is saved into.
-    public var projectDropBatch: ImportBatch
+    @Boxed public var projectDropBatch: ImportBatch
     /// EVT_OPEN_PLATESETTINGSDIALOG with "only_layer_sequence": "Customize" of
     /// a filament sequence in the plate's tab opens PlateSettingsDialog for the
     /// current plate with the sequences alone, until it closes.
@@ -2087,10 +2160,12 @@ public struct PlateState: Hashable, Sendable {
     public var gizmoRestores: Int
     /// StepMeshDialog, which a load or a replacement of a STEP file waits for.
     public var stepMesh: StepMeshQuestion?
-    /// ObjColorDialog, which a load of an OBJ file with colours waits for.
-    public var objColor: ObjColorDialogState?
+    /// TextureImportDialog, which a load of a file with a texture or colours waits for.
+    @Boxed public var textureImport: TextureImportDialogState?
+    /// The folder an OBJ file's MTL files and textures are in, which a load waits for the user to grant.
+    public var objFolder: ObjFolderQuestion?
     /// The project the plate is: its name and the document it is saved into.
-    public var project: PlateProject
+    @Boxed public var project: PlateProject
     /// A question of New Project or Open Project that waits for the user.
     public var projectPrompt: ProjectPrompt?
     /// A question of "Reload from disk" that waits for the user.
@@ -2156,10 +2231,14 @@ public struct PlateState: Hashable, Sendable {
     /// "Overhangs" tint the faces whose world normal points further down;
     /// null until the engine worked it out from the edited presets.
     public var overhangNormalZ: Float?
+    /// GLCanvas3D::CenterOfMass::model_markers() of every object, by its mesh,
+    /// in its own coordinates: what the canvas's center of mass markers weigh,
+    /// worked out while "Center of mass" is on; empty otherwise.
+    public var objectMasses: LinkedHashMap<ScenePath, ObjectMass>
     /// The plate applied to its print and validated after its last change
     /// (Plater::priv::update_background_process()); null while there is
     /// nothing to validate or the engine has not answered.
-    public var validation: PlateValidation?
+    @Boxed public var validation: PlateValidation?
     /// Plater::config_change_notification(): the settings changed with the
     /// plate printing by object, and the advice to arrange it shows until it
     /// is closed or the settings change to print by layer (BBLSeqPrintInfo).
@@ -2171,7 +2250,7 @@ public struct PlateState: Hashable, Sendable {
     public var arrangeSettings: ArrangeSettings
     public var arrangeSettingsSeqPrint: ArrangeSettings
     /// What Copy and Cut took (Selection::Clipboard); null while nothing was copied.
-    public var clipboard: PlateClipboard?
+    @Boxed public var clipboard: PlateClipboard?
     /// The height ranges Copy took in the object list (ObjectList's clipboard); null while it holds none.
     public var listClipboard: ListClipboard?
     /// GLCanvas3D::m_sidebar_field of the selected height range: the field of
@@ -2204,12 +2283,12 @@ public struct PlateState: Hashable, Sendable {
     /// whose G-code the slice of every plate generates for the handles on it
     /// (Plater::_calib_pa_pattern_gen_gcode); null without one. A new or
     /// opened project leaves it.
-    public var paPattern: CalibrationParams?
+    @Boxed public var paPattern: CalibrationParams?
     /// IMSlider::SetTicksValues()'s last_spiral_vase_status: whether the last
     /// print the slider took was a spiral vase; a change clears its codes.
     public var sliderSpiralVase: Bool
     /// The states of the plate Undo and Redo return to (Plater's UndoRedo::Stack).
-    public var history: PlateHistory
+    @Boxed public var history: PlateHistory
     /// How many times Plater::priv::reset() started the project afresh (New
     /// Project, Open Project), which the canvases' own state follows, such as
     /// the assembly view's explosion ratio.
@@ -2231,7 +2310,7 @@ public struct PlateState: Hashable, Sendable {
     /// the current plate (GLCanvas3D's all plates stats item is selected).
     public var allPlatesStats: Bool
     /// The G-code of the current plate.
-    public var result: PlateSliceResult?
+    @Boxed public var result: PlateSliceResult?
     public var problem: PlateProblem?
     /// The preview-only mode of a G-code file or a .gcode.3mf the plate shows; null for a project of the user's.
     public var previewOnly: PreviewOnly?
@@ -2271,7 +2350,8 @@ public struct PlateState: Hashable, Sendable {
         meshBooleanTool: MeshBooleanPicks? = nil,
         gizmoRestores: Int = 0,
         stepMesh: StepMeshQuestion? = nil,
-        objColor: ObjColorDialogState? = nil,
+        textureImport: TextureImportDialogState? = nil,
+        objFolder: ObjFolderQuestion? = nil,
         project: PlateProject = PlateProject(),
         projectPrompt: ProjectPrompt? = nil,
         reloadPrompt: ReloadPrompt? = nil,
@@ -2294,6 +2374,7 @@ public struct PlateState: Hashable, Sendable {
         wipeTower: WipeTower? = nil,
         flushing: WipeTower = WipeTower(),
         overhangNormalZ: Float? = nil,
+        objectMasses: LinkedHashMap<ScenePath, ObjectMass> = [:],
         validation: PlateValidation? = nil,
         seqPrintInfo: Bool = false,
         arrangeSettings: ArrangeSettings = ArrangeSettings(),
@@ -2349,7 +2430,8 @@ public struct PlateState: Hashable, Sendable {
         self.meshBooleanTool = meshBooleanTool
         self.gizmoRestores = gizmoRestores
         self.stepMesh = stepMesh
-        self.objColor = objColor
+        self.textureImport = textureImport
+        self.objFolder = objFolder
         self.project = project
         self.projectPrompt = projectPrompt
         self.reloadPrompt = reloadPrompt
@@ -2372,6 +2454,7 @@ public struct PlateState: Hashable, Sendable {
         self.wipeTower = wipeTower
         self.flushing = flushing
         self.overhangNormalZ = overhangNormalZ
+        self.objectMasses = objectMasses
         self.validation = validation
         self.seqPrintInfo = seqPrintInfo
         self.arrangeSettings = arrangeSettings
@@ -2516,9 +2599,18 @@ public struct PlateState: Hashable, Sendable {
     /// when it can and its G-code no longer applies, or all plates.
     public var sliceEnabled: Bool {
         switch sliceMode {
-        case .plate: canSlice && result == nil
+        case .plate: canSlice && !gcodeApplies
         case .all: canSliceAll
         }
+    }
+
+    /// PartPlate::is_slice_result_valid(): the plate's G-code still is what it prints.
+    ///
+    /// iOS: a layer's command changed since makes it apply no longer, as Orca's does; Android asks
+    /// for a result alone, and a new pause never gets into the G-code (docs/android-bugs.md, 13).
+    public var gcodeApplies: Bool {
+        guard let result else { return false }
+        return result.layerGcodes == layerGcodes
     }
 
     /// Every copy on the plate, in the plate's order.

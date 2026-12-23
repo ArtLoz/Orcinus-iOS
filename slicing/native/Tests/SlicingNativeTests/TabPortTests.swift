@@ -45,7 +45,7 @@ struct TabPortTests {
 
     private func assertLayoutMatches(_ upstreamSignature: String, _ portFile: String, _ portSignature: String) throws {
         let expected = try layoutOf(functionBody(upstream, upstreamSignature)).filter { !Self.notPorted.contains($0) }
-        let actual = try layoutOf(functionBody(String(contentsOf: adapter.appending(path: portFile), encoding: .utf8), portSignature))
+        let actual = try layoutOf(functionBody(String(contentsOf: adapter.appending(path: portFile), encoding: .utf8), portSignature)).filter { !Self.widgetOptions.contains($0) }
         try #require(!expected.isEmpty, "\(upstreamSignature) lays out nothing")
         try #require(expected == actual, "The port of \(upstreamSignature) differs from OrcaSlicer's")
     }
@@ -152,6 +152,15 @@ struct TabPortTests {
         "option filament_plugin_config_overrides",
         "option printer_plugin_config_overrides",
         "option printer_agent",
+    ]
+
+    /// What the port adds to a line whose widget reads and writes settings
+    /// itself: TabPrinter's "Modes" (IMEXModesCtrl) has no option upstream,
+    /// while the app's editor gets the modes table as the line's options.
+    private static let widgetOptions: Set<String> = [
+        "option imex_mode_names",
+        "option imex_mode_active_tools",
+        "option imex_mode_gcodes",
     ]
 
     private static let openBrace = UInt16(UInt8(ascii: "{"))
