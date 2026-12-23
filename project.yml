@@ -151,6 +151,9 @@ targets:
         # would put the app into a library beside it.
         ENABLE_DEBUG_DYLIB: NO
         CODE_SIGN_STYLE: Automatic
+        # More memory than iOS gives an app by default, on the devices that have
+        # it: a large multicolour print takes over 2 GB to slice.
+        CODE_SIGN_ENTITLEMENTS: app/Orcinus.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Orcinus
         # Light status bar icons over OrcaSlicer's dark tab bar and page bars,

@@ -115,6 +115,9 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     /// What the viewer shows, once it has drawn.
     public let view = StateFlow<ToolpathsView?>(nil)
 
+    /// iOS: the first frame is drawn, which a large print takes a second for after [view] is told.
+    public let drawn = StateFlow<Bool>(false)
+
     private init(
         path: ScenePath,
         data: NativeToolpathsData,
@@ -303,6 +306,7 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
             guard let viewer else { return }
             viewer.render(view: view, projection: projection)
             translucentLeft = viewer.hasTranslucent
+            if !drawn.value { drawn.update { $0 = true } }
             drawnInPart.store(moving, ordering: .sequentiallyConsistent)
             // While a finger holds the view the whole print waits for it to let go;
             // a change without one, as of the layer slider or the mouse wheel, for
@@ -534,8 +538,9 @@ public final class ToolpathsLayer: PlateLayer, @unchecked Sendable {
     }
 
     /// The segments drawn while the view moves. iOS: an iPad of 2022 (A14) draws so many
-    /// in 15 ms; Android's 130 000 are about forty frames a second on a Pixel 8 Pro.
-    private static let movingSegments = 320_000
+    /// in 20 ms, and four in five of them in 15; Android's 130 000 are about forty frames a
+    /// second on a Pixel 8 Pro.
+    private static let movingSegments = 400_000
 
     /// How long the view keeps still before the whole print is drawn.
     private static let settleMillis = 250

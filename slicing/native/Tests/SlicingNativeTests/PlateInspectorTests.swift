@@ -155,6 +155,64 @@ extension NativeSlicerEngineTests {
         #expect(validation.printObjects.first?.printZMin == 0)
     }
 
+    /// iOS alone (docs/android-bugs.md, 44): the place of the prime tower reaches the print of every plate.
+    @Test func thePrimeTowerOfAnyPlateIsJudgedWhereThePlateHasIt() async throws {
+        let engine = Self.engine
+        let presets = try #require(await Self.readyPresets())
+        for plate in 0..<2 {
+            await engine.selectPlate(index: plate, count: 2)
+            let loaded = await engine.load(
+                sources: [Self.cubeFile],
+                profiles: presets.selection,
+                plate: [],
+                prefix: ScenePath(Self.work.appending(path: "tower-cube-\(plate)").path(percentEncoded: false))
+            )
+            let cube = Self.placed(try #require(Self.loadedObject(loaded)))
+            // Smooth timelapse prints a tower with a single filament too.
+            func judged(x: String) async throws -> PlateValidation {
+                let tower = ModelSettings(["enable_prime_tower": "1", "timelapse_type": "1", "wipe_tower_x": x, "wipe_tower_y": "20.000"])
+                return try #require(await engine.validatePlate(plate: [cube], profiles: presets.selection, plateSettings: tower))
+            }
+
+            #expect(try await judged(x: "20.000").error == nil, "plate \(plate + 1)")
+            #expect(try await judged(x: "-50.000").error != nil, "plate \(plate + 1)")
+        }
+        await engine.selectPlate(index: 0, count: 1)
+    }
+
+    /// iOS alone (docs/android-bugs.md, 45): a project of a printer whose vendor is not installed keeps its process.
+    @Test func aProjectOfAnAbsentPrinterKeepsItsPresets() async throws {
+        let engine = Self.engine
+        let before = try #require(await Self.readyPresets())
+        let project = Self.repository.appending(path: "slicing/native/Tests/data/cube-of-absent-printer.3mf")
+        let loaded = await engine.load(
+            sources: [ModelPath(project.path(percentEncoded: false))],
+            profiles: before.selection,
+            plate: [],
+            prefix: ScenePath(Self.work.appending(path: "absent-printer").path(percentEncoded: false)),
+            load: .project
+        )
+        #expect(Self.loadedObject(loaded) != nil)
+        let opened = try #require(Self.presets(await engine.presets()))
+        #expect(opened.selection.printer == ProfileId("Bambu Lab A1 0.4 nozzle(cube-of-absent-printer.3mf)"))
+        #expect(opened.selection.process == ProfileId("0.20mm Standard @BBL A1(cube-of-absent-printer.3mf)"))
+        #expect(opened.selection.filament == ProfileId("Bambu PLA Basic @BBL A1(cube-of-absent-printer.3mf)"))
+
+        // A request for the presets from before the project, as the app's scene still asks while it opens.
+        let directory = Self.work.appending(path: "absent-printer-plate", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _ = await engine.describePlate(profiles: before.selection, directory: ScenePath(directory.path(percentEncoded: false)))
+        let after = try #require(Self.presets(await engine.presets()))
+        #expect(after.selection == opened.selection)
+
+        // The other tests' presets again.
+        _ = await engine.resetProjectPresets()
+        _ = await engine.selectPreset(choice: .printer(.init(preset: before.selection.printer)))
+        _ = await engine.selectPreset(choice: .process(.init(preset: before.selection.process)))
+        let restored = try #require(Self.presets(await engine.selectPreset(choice: .filament(.init(preset: before.selection.filament)))))
+        #expect(restored.selection == before.selection)
+    }
+
     @Test func placesAndDescribesTheCubeOnThePlate() async throws {
         let engine = Self.engine
         let presets = try #require(await Self.readyPresets())

@@ -1,0 +1,78 @@
+Facade: the presets of an open project stay selected
+
+A request for other presets than the selected ones (a plate described with the
+printer from before the project, say) leaves the bundle with them, and the next
+one returns to the app's selection with PresetBundle::load_selections(). That
+is the desktop's start-up: it drops a process whose compatible printers do not
+name the active printer or its parent. A project's process names the system
+printer, so on a device without that printer's vendor bundle the process became
+"Default Setting": a coloured Bambu Lab project was sliced without its prime
+tower, supports and speeds.
+
+Applied by engine/CMakeLists.txt to a copy of slicing/native/src/main/cpp/
+engine_context.cpp in the build tree; upstream/android is not modified. Android
+has the same mistake: docs/android-bugs.md, 45.
+
+diff --git a/engine_context.cpp b/engine_context.cpp
+index e5a070c..17729e2 100644
+--- a/engine_context.cpp
++++ b/engine_context.cpp
+@@ -4,6 +4,8 @@
+ #include "libslic3r/PresetBundle.hpp"
+ #include "libslic3r/Thread.hpp"
+ 
++#include <cstdio>
++
+ namespace orcinus::orca::detail {
+ 
+ EngineContext& engine()
+@@ -12,10 +14,49 @@ EngineContext& engine()
+     return context;
+ }
+ 
++// Orcinus: load_selections() is the desktop's start-up, where the presets of a
++// project are gone: it takes the first compatible process instead of one the
++// printer is not listed for, or none ("Default Setting"). A project's process
++// lists the system printer, which is not there when its vendor's bundle is not
++// installed. The project is still open here, so its presets stay selected, as
++// select_profiles() keeps them.
++static void keep_project_presets(Slic3r::PresetBundle& bundle, Slic3r::AppConfig& config)
++{
++    const std::string printer = config.get("presets", PRESET_PRINTER_NAME);
++    if (bundle.printers.get_selected_preset_name() != printer) {
++        return;
++    }
++    const auto is_of_project = [](const Slic3r::Preset* preset) {
++        return preset != nullptr && (preset->is_external || preset->is_project_embedded);
++    };
++    const std::string process = config.get_printer_setting(printer, PRESET_PRINT_NAME);
++    if (bundle.prints.get_selected_preset_name() != process && is_of_project(bundle.prints.find_preset(process, false))) {
++        bundle.prints.select_preset_by_name(process, true);
++    }
++    bool filaments_changed = false;
++    for (std::size_t index = 0; index < bundle.filament_presets.size(); ++index) {
++        char key[64];
++        std::snprintf(key, sizeof(key), "filament_%02u", unsigned(index));
++        const std::string filament = config.get_printer_setting(printer, index == 0 ? PRESET_FILAMENT_NAME : key);
++        if (bundle.filament_presets[index] == filament || !is_of_project(bundle.filaments.find_preset(filament, false))) {
++            continue;
++        }
++        bundle.set_filament_preset(index, filament);
++        if (index == 0) {
++            bundle.filaments.select_preset_by_name(filament, true);
++        }
++        filaments_changed = true;
++    }
++    if (filaments_changed) {
++        bundle.update_multi_material_filament_presets();
++    }
++}
++
+ void follow_config(EngineContext& context)
+ {
+     if (!context.bundle_follows_config) {
+         context.bundle->load_selections(*context.config);
++        keep_project_presets(*context.bundle, *context.config);
+         context.bundle_follows_config = true;
+     }
+ }

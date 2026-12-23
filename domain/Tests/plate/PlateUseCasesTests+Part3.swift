@@ -586,6 +586,22 @@ extension PlateUseCasesTests {
         scope.cancelAll()
     }
 
+    /// iOS alone: WIPE_TOWER_AUTO_MARGIN (docs/android-bugs.md, 33).
+    @Test func aNewWipeTowerStandsAwayFromThePlatesEdge() async {
+        let tower = WipeTower(shown: true, x: 4.0, y: 199.0, width: 50.0, depth: 50.0, height: 20.0, brimWidth: 3.0, filaments: [1, 2])
+        var plate = Self.plate
+        plate.geometry.printableArea = [Point2(x: 0.0, y: 0.0), Point2(x: 256.0, y: 0.0), Point2(x: 256.0, y: 256.0), Point2(x: 0.0, y: 256.0)]
+        let described = plate
+        let repository = FakeRepository(copy(twoFilaments(Self.cube)) { $0.plate = described })
+
+        WipeTowerUpdates(inspector: FakeInspector(tower: tower), repository: repository, applicationScope: scope).start()
+        await waitUntil { repository.state.value.plateSettings.values["wipe_tower_x"] != nil }
+
+        #expect(repository.state.value.plateSettings.values["wipe_tower_x"] == "18.000")
+        #expect(repository.state.value.plateSettings.values["wipe_tower_y"] == "188.000")
+        scope.cancelAll()
+    }
+
     @Test func aWipeTowerTheUserPlacedKeepsItsPlace() async {
         let tower = WipeTower(shown: true, x: 165.0, y: 250.0, width: 24.0, depth: 24.0, height: 20.0, filaments: [1, 2])
         let placed = ModelSettings(["wipe_tower_x": "40.000", "wipe_tower_y": "30.000"])

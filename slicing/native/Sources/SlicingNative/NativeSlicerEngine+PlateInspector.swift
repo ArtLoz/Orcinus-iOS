@@ -1266,7 +1266,10 @@ extension NativeSlicerEngine: PlateInspector {
 
     // The plate is the engine's to remember whether or not it has loaded yet.
     public func selectPlate(index: Int, count: Int) async {
-        await thread.perform { _ = try? NativeBindings.selectPlate(index: Int32(index), count: Int32(count)) }
+        await thread.perform {
+            _ = try? NativeBindings.selectPlate(index: Int32(index), count: Int32(count))
+            self.plateIndex.withLock { $0 = max(0, min(index, count - 1)) }
+        }
     }
 
     public func validatePlate(plate: [PlacedModel], profiles: SlicingProfileSelection, plateSettings: ModelSettings) async -> PlateValidation? {
@@ -1274,7 +1277,7 @@ extension NativeSlicerEngine: PlateInspector {
             let result = try NativeBindings.validatePlate(
                 plate: nativePlate(plate),
                 profiles: nativeProfiles(profiles),
-                plateSettings: nativeSettings(plateSettings)
+                plateSettings: nativePrintSettings(plateSettings, plate: self.plateIndex.withLock { $0 })
             )
             if !result.read {
                 return nil

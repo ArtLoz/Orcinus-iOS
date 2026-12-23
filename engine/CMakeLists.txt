@@ -167,9 +167,11 @@ list(TRANSFORM libslic3r_sources PREPEND "${LIBSLIC3R_DIR}/")
 # own header, so a patch the Android version adds or drops needs no change.
 find_package(Git REQUIRED)
 set(LIBSLIC3R_PATCHED_DIR "${CMAKE_CURRENT_BINARY_DIR}/libslic3r-patched")
-function(orca_patch_libslic3r_source source patch)
-    set(upstream "${LIBSLIC3R_DIR}/${source}")
-    set(patched "${LIBSLIC3R_PATCHED_DIR}/${source}")
+# Replaces `source` of the list `sources`, a file of `directory`, by its copy in
+# `patched_directory` with the patch applied.
+function(orca_patch_source sources directory patched_directory source patch)
+    set(upstream "${directory}/${source}")
+    set(patched "${patched_directory}/${source}")
     get_filename_component(patch_name "${patch}" NAME)
     file(READ "${upstream}" content)
     string(REPLACE "\r\n" "\n" content "${content}")
@@ -184,12 +186,12 @@ function(orca_patch_libslic3r_source source patch)
     endif()
     if(NOT previous_stamp STREQUAL stamp)
         file(WRITE "${patched}" "${content}")
-        file(WRITE "${LIBSLIC3R_PATCHED_DIR}/${patch_name}" "${patch_text}")
+        file(WRITE "${patched_directory}/${patch_name}" "${patch_text}")
         # The ceiling keeps git from treating the copy as part of this repository.
         execute_process(
             COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
-                "${GIT_EXECUTABLE}" apply --verbose "${LIBSLIC3R_PATCHED_DIR}/${patch_name}"
-            WORKING_DIRECTORY "${LIBSLIC3R_PATCHED_DIR}"
+                "${GIT_EXECUTABLE}" apply --verbose "${patched_directory}/${patch_name}"
+            WORKING_DIRECTORY "${patched_directory}"
             RESULT_VARIABLE patch_result
         )
         if(NOT patch_result EQUAL 0)
@@ -197,25 +199,32 @@ function(orca_patch_libslic3r_source source patch)
         endif()
         file(WRITE "${stamp_file}" "${stamp}")
     endif()
-    list(FIND libslic3r_sources "${upstream}" index)
+    list(FIND ${sources} "${upstream}" index)
     if(index EQUAL -1)
-        message(FATAL_ERROR "${patch}: ${source} is no longer a libslic3r source")
+        message(FATAL_ERROR "${patch}: ${source} is no longer one of ${sources}")
     endif()
-    list(REMOVE_AT libslic3r_sources ${index})
-    list(INSERT libslic3r_sources ${index} "${patched}")
-    set(libslic3r_sources "${libslic3r_sources}" PARENT_SCOPE)
+    list(REMOVE_AT ${sources} ${index})
+    list(INSERT ${sources} ${index} "${patched}")
+    set(${sources} "${${sources}}" PARENT_SCOPE)
 endfunction()
 file(GLOB libslic3r_patches "${ORCINUS_ANDROID_DIR}/engine/patches/libslic3r-*.patch")
 list(SORT libslic3r_patches)
-foreach(patch IN LISTS libslic3r_patches)
-    file(STRINGS "${patch}" patch_targets REGEX "^\\+\\+\\+ b/")
-    list(LENGTH patch_targets patch_target_count)
-    if(NOT patch_target_count EQUAL 1)
-        message(FATAL_ERROR "${patch} must change exactly one libslic3r source")
-    endif()
-    string(REGEX REPLACE "^\\+\\+\\+ b/([^\t]+).*$" "\\1" patch_source "${patch_targets}")
-    orca_patch_libslic3r_source("${patch_source}" "${patch}")
-endforeach()
+# This version's own ones, for what a project cannot do without them.
+file(GLOB libslic3r_ios_patches "${CMAKE_CURRENT_LIST_DIR}/patches/libslic3r-*.patch")
+list(SORT libslic3r_ios_patches)
+list(APPEND libslic3r_patches ${libslic3r_ios_patches})
+macro(orca_apply_patches patches sources directory patched_directory)
+    foreach(patch IN LISTS ${patches})
+        file(STRINGS "${patch}" patch_targets REGEX "^\\+\\+\\+ b/")
+        list(LENGTH patch_targets patch_target_count)
+        if(NOT patch_target_count EQUAL 1)
+            message(FATAL_ERROR "${patch} must change exactly one source")
+        endif()
+        string(REGEX REPLACE "^\\+\\+\\+ b/([^\t]+).*$" "\\1" patch_source "${patch_targets}")
+        orca_patch_source(${sources} "${directory}" "${patched_directory}" "${patch_source}" "${patch}")
+    endforeach()
+endmacro()
+orca_apply_patches(libslic3r_patches libslic3r_sources "${LIBSLIC3R_DIR}" "${LIBSLIC3R_PATCHED_DIR}")
 
 orca_read_cmake_list("${LIBSLIC3R_CMAKE}" "add_library\\(libslic3r_cgal STATIC" libslic3r_cgal_sources)
 list(TRANSFORM libslic3r_cgal_sources PREPEND "${LIBSLIC3R_DIR}/")
@@ -301,15 +310,19 @@ endforeach()
 # as in the Android version, the sources are copied into the build tree and
 # patched there: first with the Android version's engine/patches/
 # libvgcode-opengl-es.patch, then with patches/libvgcode-ios-gles-loader.patch,
-# which loads OpenGL ES on iOS (see README.md), and patches/libvgcode-ios-light-
-# segments.patch, which turns a large print whole. The copy is redone whenever the
-# upstream sources or a patch change.
+# which loads OpenGL ES on iOS (see README.md), patches/libvgcode-ios-light-
+# segments.patch, which turns a large print whole, patches/libvgcode-ios-
+# memory.patch, which fits it into a tablet's memory, and patches/libvgcode-ios-
+# large-prints.patch, which shows and turns one of millions of lines. The copy is
+# redone whenever the upstream sources or a patch change.
 # ---------------------------------------------------------------------------
 set(LIBVGCODE_UPSTREAM_DIR "${LIBDIR}/libvgcode")
 set(LIBVGCODE_PATCHES
     "${ORCINUS_ANDROID_DIR}/engine/patches/libvgcode-opengl-es.patch"
     "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-gles-loader.patch"
     "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-light-segments.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-memory.patch"
+    "${CMAKE_CURRENT_LIST_DIR}/patches/libvgcode-ios-large-prints.patch"
 )
 # As the Android version's engine/CMakeLists.txt: the copy sits in a directory
 # named libvgcode, so "libvgcode/include/..." from LIBVGCODE_PATCHED_ROOT sees
@@ -373,13 +386,22 @@ set(ADAPTER_TESTS_DIR "${ORCINUS_ANDROID_DIR}/slicing/native/src/test/cpp")
 orca_read_cmake_list("${ADAPTER_DIR}/CMakeLists.txt" "add_library\\(orca_engine_adapter STATIC" adapter_sources)
 orca_exclude_sources(adapter_sources android_log_sink.cpp)
 list(TRANSFORM adapter_sources PREPEND "${ADAPTER_DIR}/" REGEX "^[^/]")
+# This version's fixes of the facade, applied to copies as libslic3r's are.
+file(GLOB adapter_patches "${CMAKE_CURRENT_LIST_DIR}/patches/adapter-*.patch")
+list(SORT adapter_patches)
+orca_apply_patches(adapter_patches adapter_sources "${ADAPTER_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/adapter-patched")
 
 # The toolpaths file format, shared by the engine, which writes it, and the viewer.
 add_library(orcinus_toolpaths_file INTERFACE)
 target_include_directories(orcinus_toolpaths_file INTERFACE "${TOOLPATHS_DIR}" "${LIBDIR}")
 
-add_library(orca_engine_adapter STATIC ${adapter_sources} "${CMAKE_CURRENT_LIST_DIR}/adapter/os_log_sink.cpp")
-target_include_directories(orca_engine_adapter PUBLIC "${ADAPTER_DIR}")
+add_library(
+    orca_engine_adapter STATIC
+    ${adapter_sources}
+    "${CMAKE_CURRENT_LIST_DIR}/adapter/os_log_sink.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/adapter/release_memory.cpp"
+)
+target_include_directories(orca_engine_adapter PUBLIC "${ADAPTER_DIR}" "${CMAKE_CURRENT_LIST_DIR}/adapter")
 # LibVGCodeWrapper.hpp includes libvgcode relative to src/slic3r, and
 # slic3r/GUI/GUI_Preview.hpp, a wxWidgets panel it does not use: its include
 # guard is defined so the header is skipped.
@@ -388,7 +410,7 @@ target_compile_definitions(orca_engine_adapter PRIVATE slic3r_GUI_Preview_hpp_)
 target_link_libraries(
     orca_engine_adapter
     PUBLIC libslic3r
-    PRIVATE boost_libs CGAL::CGAL nanosvg PNG::PNG libvgcode orcinus_toolpaths_file
+    PRIVATE boost_libs CGAL::CGAL nanosvg PNG::PNG libvgcode orcinus_toolpaths_file TBB::tbb TBB::tbbmalloc
 )
 
 # ---------------------------------------------------------------------------
@@ -423,6 +445,7 @@ set(ORCA_ENGINE_HEADERS
     "${CMAKE_CURRENT_LIST_DIR}/bridge/generated/orca_bridge_calls.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/bridge/thread_pool.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/memory.hpp"
     "${SCENE_DIR}/mesh_tree.hpp"
     "${SCENE_DIR}/convex_hull.hpp"
 )
@@ -433,6 +456,8 @@ add_library(
     "${CMAKE_CURRENT_LIST_DIR}/bridge/toolpaths_viewer.cpp"
     # Orca's rendezvous of the pool's threads, which may otherwise hang the first slice.
     "${CMAKE_CURRENT_LIST_DIR}/bridge/thread_pool.cpp"
+    # The memory a finished slice leaves in TBB's allocator.
+    "${CMAKE_CURRENT_LIST_DIR}/bridge/memory.cpp"
     ${ORCA_ENGINE_HEADERS}
 )
 find_library(OPENGLES OpenGLES REQUIRED)

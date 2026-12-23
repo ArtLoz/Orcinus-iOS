@@ -2,6 +2,7 @@ import CoreModel
 import Foundation
 import NativeBridge
 import SlicingAPI
+import Synchronization
 
 /// OrcaSlicer engine running in this process through the facade the app shares
 /// with the Android version (orca_engine_adapter): the Android version's
@@ -24,6 +25,9 @@ public actor NativeSlicerEngine: SlicerEngine {
 
     /// The Cancel of the progress dialog of the load that runs, until the next load starts.
     let loadCancelled = CancellationFlag()
+
+    /// iOS: the plate the engine knows as the current one, on whose place in the list its tower goes (nativePrintSettings).
+    let plateIndex = Mutex(0)
 
     public init(directories: EngineDirectories) {
         self.directories = directories
@@ -56,6 +60,9 @@ public actor NativeSlicerEngine: SlicerEngine {
         let cancellation = CancellationFlag()
         let result = await withTaskCancellationHandler {
             await thread.perform { () -> Result<NativeSliceResult, NativeEngineError> in
+                let plateSettings = nativePrintSettings(request.plateSettings, plate: self.plateIndex.withLock { $0 })
+                // Before the Preview loads the print's toolpaths, which takes as much again.
+                defer { NativeBindings.releaseUnusedMemory() }
                 // The facade cancels only the running job; one still queued stops here.
                 if cancellation.isSet {
                     var cancelled = NativeSliceResult()
@@ -74,7 +81,7 @@ public actor NativeSlicerEngine: SlicerEngine {
                             filaments: request.filamentProfiles,
                             process: request.processProfile
                         ),
-                        plateSettings: nativeSettings(request.plateSettings),
+                        plateSettings: plateSettings,
                         onProgress: { percent, message in
                             progressListener(Self.progress(request.jobId, Int(percent), message))
                         },

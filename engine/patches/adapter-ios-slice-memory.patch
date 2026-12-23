@@ -1,0 +1,189 @@
+Facade: a large print fits a tablet's memory
+
+An iPad with 4 GB gives an app about 2.8 GB. A coloured print of 3 million
+lines of G-code took 2.6 GB of them by the end of its export, and the
+preview's toolpaths then took 0.7 GB more: every vertex was converted at once,
+beside the print and the moves it came from, and iOS closed the app. So:
+
+- the print is cleared before the toolpaths are written, which are the last
+  thing the slice does;
+- they are converted and written part after part, into the same file;
+- the moves go to the file many at a time (engine/adapter/toolpaths_moves.hpp),
+  which takes a tenth of the time; in the app, as the vertices of the viewer,
+  which then maps the file instead of reading it into memory of its own;
+- what the allocators keep is given back before the export and before the
+  toolpaths (engine/adapter/release_memory.hpp).
+
+Applied by engine/CMakeLists.txt to a copy of slicing/native/src/main/cpp/
+orca_engine_adapter.cpp in the build tree; upstream/android is not modified.
+The Android version can take it as it is (docs/android-bugs.md, "Производительность").
+
+diff --git a/orca_engine_adapter.cpp b/orca_engine_adapter.cpp
+index a135c86..cfdc0f0 100644
+--- a/orca_engine_adapter.cpp
++++ b/orca_engine_adapter.cpp
+@@ -31,7 +31,9 @@
+ #include "android_log_sink.hpp"
+ #include "engine_context.hpp"
+ #include "project_3mf.hpp"
++#include "release_memory.hpp"
+ #include "step_mesh.hpp"
++#include "toolpaths_moves.hpp"
+ #include "texture_import.hpp"
+ #include "settings_dialogs.hpp"
+ #include "libslic3r/AppConfig.hpp"
+@@ -1418,6 +1420,80 @@ std::vector<orcinus::toolpaths::Mass> toolpaths_masses(const Slic3r::GCodeProces
+     return masses;
+ }
+ 
++// Orcinus: what the toolpaths file says besides the moves, gathered while the
++// print is still there.
++struct ToolpathsFacts {
++    orcinus::toolpaths::Statistics statistics;
++    orcinus::toolpaths::Belt belt;
++    std::vector<orcinus::toolpaths::Mass> masses;
++};
++
++ToolpathsFacts toolpaths_facts(const Slic3r::GCodeProcessorResult& gcode_result, const Slic3r::Print& print)
++{
++    ToolpathsFacts facts;
++    const detail::BeltView belt_view = detail::belt_view(gcode_result, print);
++    orcinus::toolpaths::Belt& belt = facts.belt;
++    belt.enabled = belt_view.enabled;
++    belt.angle = belt_view.angle;
++    belt.designed = belt_view.designed;
++    std::copy(belt_view.transform.data(), belt_view.transform.data() + 16, belt.transform.begin());
++    for (int axis = 0; axis < 3; ++axis) {
++        belt.nozzle_axis[std::size_t(axis)] = float(belt_view.nozzle_axis[axis]);
++    }
++    belt.layer_zs = belt_view.layer_zs;
++    facts.statistics = toolpaths_statistics(gcode_result, print.print_statistics());
++    facts.masses = toolpaths_masses(gcode_result);
++    return facts;
++}
++
++// Orcinus: orcinus::toolpaths::write_file() for the moves of gcode_result, which
++// are converted and written part after part: the vertices of a large print take
++// as much memory as its moves (80 bytes each, millions of them), and a tablet
++// does not have it. A part ends where the type of the moves changes, where
++// convert() starts a path in the whole file too, and its layers go on from the
++// part before.
++bool write_toolpaths_in_parts(
++    const std::string& path,
++    const Slic3r::GCodeProcessorResult& gcode_result,
++    const std::vector<std::string>& tool_colors,
++    const ToolpathsFacts& facts
++)
++{
++    namespace file = orcinus::toolpaths;
++    constexpr std::size_t part_moves = 1 << 16;
++
++    file::MovesFile out(path, gcode_result.spiral_vase_mode);
++    bool ok = true;
++
++    // convert() takes the viewer it converts for, but reads nothing from it.
++    const libvgcode::Viewer viewer;
++    Slic3r::GCodeProcessorResult part;
++    part.filament_densities = gcode_result.filament_densities;
++    part.spiral_vase_mode = gcode_result.spiral_vase_mode;
++    const auto& moves = gcode_result.moves;
++    libvgcode::GCodeInputData data;
++    std::uint32_t layer = 0;
++    std::size_t begin = 1;
++    do {
++        std::size_t end = std::min(begin + part_moves, moves.size());
++        while (end < moves.size() && moves[end].type == moves[end - 1].type) {
++            ++end;
++        }
++        // The move before the first one, which the first segment starts from.
++        part.moves.assign(moves.begin() + std::ptrdiff_t(std::min(begin - 1, moves.size())), moves.begin() + std::ptrdiff_t(end));
++        data = libvgcode::convert(part, tool_colors, tool_colors, viewer);
++        if (begin > 1 && begin < moves.size() && moves[begin].layer_id != moves[begin - 1].layer_id) {
++            ++layer;
++        }
++        const std::uint32_t last_layer = data.vertices.empty() ? layer : layer + data.vertices.back().layer_id;
++        ok = out.write(data.vertices, layer);
++        layer = last_layer;
++        begin = end;
++    } while (ok && begin < moves.size());
++
++    return ok && out.finish(data, facts.statistics, facts.belt, facts.masses);
++}
++
+ // GLCanvas3D::load_gcode_preview() for the plate: libvgcode's input converted
+ // from the G-code processor's moves, with the filament colours as the tool
+ // colours and as the colour print colours, which Plater::get_colors_for_color_print()
+@@ -1427,7 +1503,7 @@ std::vector<orcinus::toolpaths::Mass> toolpaths_masses(const Slic3r::GCodeProces
+ // applies unless it shows the raw G-code.
+ bool write_toolpaths(
+     const Slic3r::GCodeProcessorResult& gcode_result,
+-    const Slic3r::Print& print,
++    const ToolpathsFacts& facts,
+     const Slic3r::DynamicPrintConfig& config,
+     const std::string& path
+ )
+@@ -1436,22 +1512,8 @@ bool write_toolpaths(
+     if (const auto* colours = config.option<Slic3r::ConfigOptionStrings>("filament_colour")) {
+         tool_colors = colours->values;
+     }
+-    // convert() takes the viewer it converts for, but reads nothing from it.
+-    const libvgcode::Viewer viewer;
+-    const libvgcode::GCodeInputData data = libvgcode::convert(gcode_result, tool_colors, tool_colors, viewer);
+-    const detail::BeltView belt_view = detail::belt_view(gcode_result, print);
+-    orcinus::toolpaths::Belt belt;
+-    belt.enabled = belt_view.enabled;
+-    belt.angle = belt_view.angle;
+-    belt.designed = belt_view.designed;
+-    std::copy(belt_view.transform.data(), belt_view.transform.data() + 16, belt.transform.begin());
+-    for (int axis = 0; axis < 3; ++axis) {
+-        belt.nozzle_axis[std::size_t(axis)] = float(belt_view.nozzle_axis[axis]);
+-    }
+-    belt.layer_zs = belt_view.layer_zs;
+     const std::string temporary_path = path + ".part";
+-    if (!orcinus::toolpaths::write_file(temporary_path, data, toolpaths_statistics(gcode_result, print.print_statistics()), belt,
+-                                        toolpaths_masses(gcode_result))) {
++    if (!write_toolpaths_in_parts(temporary_path, gcode_result, tool_colors, facts)) {
+         remove_file(temporary_path);
+         return false;
+     }
+@@ -2625,6 +2687,8 @@ SliceResult slice(
+         Slic3r::GCodeProcessorResult gcode_result;
+         try {
+             print.process();
++            // Orcinus: the export needs what the steps no longer use.
++            orcinus::release_memory();
+             // The desktop app renders the thumbnails while the G-code is exported;
+             // the app rendered them before, and they are read as they are asked for.
+             print.export_gcode(temporary_path, &gcode_result,
+@@ -2683,7 +2747,6 @@ SliceResult slice(
+                 }
+             }
+         }
+-        result.toolpaths_written = !toolpaths_path.empty() && write_toolpaths(gcode_result, print, config, toolpaths_path);
+         result.slice_info_written = !slice_info_path.empty() && detail::write_slice_info(print, gcode_result, slice_info_path);
+         // GLCanvas3D::reload_scene(): once the wipe tower is built, the plate
+         // shows it as the slice made it — its ribs and its brim, in the tower's
+@@ -2696,6 +2759,14 @@ SliceResult slice(
+             // the desktop app draws from its triangles, and so is this.
+             result.wipe_tower_written = !tower.its.indices.empty() && write_mesh(tower.its, wipe_tower_mesh_path);
+         }
++        // Orcinus: the toolpaths last, once the print, which nothing needs any
++        // more, has given its memory back.
++        if (!toolpaths_path.empty()) {
++            const ToolpathsFacts facts = toolpaths_facts(gcode_result, print);
++            print.clear();
++            orcinus::release_memory();
++            result.toolpaths_written = write_toolpaths(gcode_result, facts, config, toolpaths_path);
++        }
+         return result;
+     } catch (const Slic3r::CanceledException&) {
+         remove_file(temporary_path);
+@@ -8642,7 +8713,7 @@ bool write_toolpaths(
+     const std::string& path
+ )
+ {
+-    return orcinus::orca::write_toolpaths(gcode_result, print, config, path);
++    return orcinus::orca::write_toolpaths(gcode_result, orcinus::orca::toolpaths_facts(gcode_result, print), config, path);
+ }
+ 
+ std::vector<FilamentUsage> filament_usage(const Slic3r::GCodeProcessorResult& gcode_result, const std::vector<int>& filaments, const std::size_t colors)

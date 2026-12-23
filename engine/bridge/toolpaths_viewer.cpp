@@ -1,6 +1,6 @@
 #include "toolpaths_viewer.hpp"
 
-#include "toolpaths_file.hpp"
+#include "toolpaths_moves.hpp"
 #include "toolpaths_obj.hpp"
 
 #include "libvgcode/include/ColorRange.hpp"
@@ -13,12 +13,74 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <exception>
 #include <functional>
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <sys/stat.h>
 
 namespace orcinus::bridge::toolpaths {
 namespace {
+
+// iOS: the engine and the viewer are in one process, so the engine writes the files
+// the viewer maps instead of reading them.
+[[maybe_unused]] const bool maps_files = orcinus::toolpaths::mapped_files = true;
+
+// A file of MovesFile with mapped_files, or else read_file_in_parts(). The vertices
+// are the file's own pages, unless they are too few to be worth it.
+bool map_file(
+    const std::string& path,
+    libvgcode::GCodeInputData& data,
+    orcinus::toolpaths::Statistics& statistics,
+    orcinus::toolpaths::Belt& belt,
+    std::vector<orcinus::toolpaths::Mass>& masses
+)
+{
+    namespace file_format = orcinus::toolpaths;
+    const file_format::detail::File file{std::fopen(path.c_str(), "rb")};
+    if (!file) {
+        return false;
+    }
+    std::FILE* in = file.get();
+    file_format::MappedHeader header;
+    if (!file_format::detail::get(in, header) || header.magic != file_format::MAPPED_MAGIC) {
+        return file_format::read_file_in_parts(path, data, statistics, belt, masses);
+    }
+    struct stat about {};
+    // Of another build of the app, or cut short.
+    if (header.version != file_format::MAPPED_VERSION || header.vertex_size != sizeof(libvgcode::PathVertex) ||
+        header.vertices_offset != file_format::MAPPED_VERTICES_OFFSET || header.tail_offset < header.vertices_offset ||
+        header.vertices_count != (header.tail_offset - header.vertices_offset) / sizeof(libvgcode::PathVertex) ||
+        fstat(fileno(in), &about) != 0 || static_cast<std::uint64_t>(about.st_size) < header.tail_offset) {
+        return false;
+    }
+
+    libvgcode::GCodeInputData result;
+    result.spiral_vase_mode = header.spiral_vase_mode != 0;
+    const std::size_t count = static_cast<std::size_t>(header.vertices_count);
+    const off_t offset = static_cast<off_t>(header.vertices_offset);
+    result.vertices = libvgcode::mapped_vector<libvgcode::PathVertex>(fileno(in), offset, count);
+    if (result.vertices.size() != count) {
+        result.vertices.resize(count);
+        if (fseeko(in, offset, SEEK_SET) != 0 || std::fread(result.vertices.data(), sizeof(libvgcode::PathVertex), count, in) != count) {
+            return false;
+        }
+    }
+    return fseeko(in, static_cast<off_t>(header.tail_offset), SEEK_SET) == 0 &&
+        file_format::detail::get_tail(in, std::move(result), data, statistics, belt, masses);
+}
+
+// PathVertex::layer_duration, which the viewer on OpenGL ES leaves alone: the vertices
+// are the file's pages, and to write to them would take the memory of a copy.
+float layer_duration(const libvgcode::Viewer& viewer, const libvgcode::PathVertex& vertex)
+{
+    const std::vector<float> durations = viewer.get_layers_estimated_times();
+    return vertex.layer_id < durations.size() ? durations[vertex.layer_id] : 0.0f;
+}
 
 // A file's content until the viewer takes the moves.
 struct ToolpathsData {
@@ -124,7 +186,7 @@ ReadResult read(const std::string& path, bool designed)
     ReadResult result;
     auto data = std::make_unique<ToolpathsData>();
     try {
-        if (!orcinus::toolpaths::read_file(path, data->input, data->statistics, data->belt, data->masses)) {
+        if (!map_file(path, data->input, data->statistics, data->belt, data->masses)) {
             result.error = "Unable to read " + path;
             return result;
         }
@@ -519,7 +581,7 @@ Snapshot snapshot(std::uintptr_t viewer)
         result.vertex_values = {
             vertex.position[0], vertex.position[1], vertex.position[2], vertex.width, vertex.height, vertex.feedrate,
             vertex.acceleration, vertex.jerk, vertex.volumetric_rate(), vertex.fan_speed, vertex.temperature,
-            vertex.pressure_advance, vertex.layer_duration, source.get_estimated_time_at(vertex_id),
+            vertex.pressure_advance, layer_duration(source, vertex), source.get_estimated_time_at(vertex_id),
             vertex.times[static_cast<std::size_t>(source.get_time_mode())],
         };
         result.vertex_kinds = {

@@ -3,6 +3,7 @@ framework module OrcaEngine {
     header "orca_bridge_calls.hpp"
     header "toolpaths_viewer.hpp"
     header "thread_pool.hpp"
+    header "memory.hpp"
     header "mesh_tree.hpp"
     header "convex_hull.hpp"
     requires cplusplus

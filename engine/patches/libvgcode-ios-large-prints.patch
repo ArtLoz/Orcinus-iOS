@@ -1,0 +1,701 @@
+libvgcode: a print of millions of lines turns whole, and is shown soon
+
+A large coloured print, 8.6 million vertices with tree supports and a wipe
+tower, still had 800 000 light segments (libvgcode-ios-light-segments.patch)
+where an iPad of 2022 turns 400 000 smoothly, so every third of them was drawn
+and the print turned full of holes. Of so many:
+
+- up to four layers that lie on each other are drawn as one: the walls, the
+  supports and the wipe tower of the first as high as all of them, and those
+  over them left out where they lie right above, in the same colour
+  (ViewerImpl::raise_segments()). A slope keeps its walls. The layers next to a
+  cut of the sliders are drawn as they are;
+- curves are followed to 0.2 mm, and to 0.35 mm with yet more of them, where
+  they were to 0.12 mm.
+
+The whole print is drawn once the view keeps still, as before.
+
+It was also loaded by one thread, and coloured and sorted twice: once by load()
+for the view type the app is about to change. The steps over all the vertices
+now have a thread for each part of them, and what is drawn waits for the first
+frame.
+
+The vertices themselves may be the pages of the toolpaths file (mapped_vector()
+in FileVector.hpp, MovesFile in engine/adapter/toolpaths_moves.hpp), which are
+read when they are looked at and take none of the app's memory. So nothing
+writes to them on OpenGL ES: PathVertex::layer_duration stays as it was
+converted, and the app takes it from get_layers_estimated_times().
+
+GCodeInputData, whose vertices have a vector of their own since
+libvgcode-ios-memory.patch, is in an inline namespace now: the engine is
+compiled against upstream's, and both are in one framework.
+
+Applied by engine/CMakeLists.txt over the patches before it, to the same copy
+in the build tree; upstream/OrcaSlicer is not modified.
+
+diff --git a/include/FileVector.hpp b/include/FileVector.hpp
+index 580327c..e7e2f47 100644
+--- a/include/FileVector.hpp
++++ b/include/FileVector.hpp
+@@ -8,6 +8,8 @@
+ #include <mutex>
+ #include <new>
+ #include <string>
++#include <type_traits>
++#include <utility>
+ #include <vector>
+ 
+ #include <fcntl.h>
+@@ -40,6 +42,19 @@ public:
+         return ::operator new(size);
+     }
+ 
++    // The size bytes of the file from offset on, a whole number of pages: they are read when they
++    // are needed, and what is written to them stays with the app. Null when they cannot be mapped.
++    static void* map(int file, off_t offset, size_t size) {
++        if (size < MIN_SIZE)
++            return nullptr;
++        void* memory = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE, file, offset);
++        if (memory == MAP_FAILED)
++            return nullptr;
++        const std::lock_guard<std::mutex> lock(mutex());
++        sizes()[memory] = size;
++        return memory;
++    }
++
+     static void deallocate(void* memory, size_t size) {
+         if (size >= MIN_SIZE) {
+             const std::lock_guard<std::mutex> lock(mutex());
+@@ -98,19 +113,55 @@ template<typename T>
+ struct FileAllocator
+ {
+     using value_type = T;
++    using propagate_on_container_move_assignment = std::true_type;
++    using propagate_on_container_swap = std::true_type;
+ 
+     FileAllocator() = default;
+     template<typename U> FileAllocator(const FileAllocator<U>&) {}
++    // Gives out memory of FileMemory::map() that holds count values already, see mapped_vector().
++    FileAllocator(T* values, size_t count) : m_values(values), m_end(values + count), m_given(false) {}
+ 
+-    T* allocate(size_t count) { return static_cast<T*>(FileMemory::allocate(count * sizeof(T))); }
+-    void deallocate(T* memory, size_t count) { FileMemory::deallocate(memory, count * sizeof(T)); }
++    T* allocate(size_t count) {
++        if (!m_given && count == static_cast<size_t>(m_end - m_values)) {
++            m_given = true;
++            return m_values;
++        }
++        return static_cast<T*>(FileMemory::allocate(count * sizeof(T)));
++    }
++    // A copy of such a vector is a vector like any other.
++    FileAllocator select_on_container_copy_construction() const { return {}; }
++    template<typename U> void construct(U* value) {
++        if (value < m_values || value >= m_end)
++            ::new (static_cast<void*>(value)) U();
++    }
++    template<typename U, typename... Args> void construct(U* value, Args&&... args) {
++        ::new (static_cast<void*>(value)) U(std::forward<Args>(args)...);
++    }
++    void deallocate(T* memory, size_t count) {
++        if (memory == m_values)
++            m_values = m_end = nullptr;
++        FileMemory::deallocate(memory, count * sizeof(T));
++    }
+ 
+     template<typename U> bool operator==(const FileAllocator<U>&) const { return true; }
+     template<typename U> bool operator!=(const FileAllocator<U>&) const { return false; }
++
++private:
++    T* m_values{ nullptr };
++    T* m_end{ nullptr };
++    bool m_given{ true };
+ };
+ 
+ template<typename T> using FileVector = std::vector<T, FileAllocator<T>>;
+ 
++// The count values that are in the file from offset on, without a copy of them; empty when
++// they cannot be mapped.
++template<typename T> FileVector<T> mapped_vector(int file, off_t offset, size_t count) {
++    static_assert(std::is_trivially_copyable<T>::value, "a file holds the bytes of a value");
++    T* values = static_cast<T*>(FileMemory::map(file, offset, count * sizeof(T)));
++    return values == nullptr ? FileVector<T>() : FileVector<T>(count, FileAllocator<T>(values, count));
++}
++
+ } // namespace libvgcode
+ 
+ #endif // VGCODE_FILEVECTOR_HPP
+diff --git a/include/GCodeInputData.hpp b/include/GCodeInputData.hpp
+index 3ae1a00..c80ca94 100644
+--- a/include/GCodeInputData.hpp
++++ b/include/GCodeInputData.hpp
+@@ -12,6 +12,10 @@
+ 
+ namespace libvgcode {
+ 
++// Orcinus: the engine converts toolpaths with upstream's headers, whose GCodeInputData has another
++// vector, and both are in one framework: of two destructors of one name the linker keeps one.
++inline namespace files {
++
+ struct GCodeInputData
+ {
+     //
+@@ -34,6 +38,8 @@ struct GCodeInputData
+     PaletteWithAlpha color_print_colors;
+ };
+ 
++} // inline namespace files
++
+ } // namespace libvgcode
+ 
+ #endif // VGCODE_BITSET_HPP
+diff --git a/include/Viewer.hpp b/include/Viewer.hpp
+index d3b45fc..f2bc80f 100644
+--- a/include/Viewer.hpp
++++ b/include/Viewer.hpp
+@@ -16,7 +16,7 @@
+ namespace libvgcode {
+ 
+ class ViewerImpl;
+-struct GCodeInputData;
++inline namespace files { struct GCodeInputData; }
+ struct PathVertex;
+ class ColorRange;
+ struct ColorPrint;
+diff --git a/src/ShadersES.hpp b/src/ShadersES.hpp
+index b8e9a6c..8e9948a 100644
+--- a/src/ShadersES.hpp
++++ b/src/ShadersES.hpp
+@@ -96,11 +96,12 @@ static const char* Segments_Vertex_Shader_ES =
+ "  int vertex_id = int(vertex_id_float);\n"
+ "  int sample_id = (gl_InstanceID + instance_offset) * instance_stride;\n"
+ "  int instance = first_instance + (reverse_order ? instances_count - 1 - sample_id : sample_id);\n"
+-// iOS: the pieces merged into the segment, over its vertex; see ViewerImpl::merge_segments().
++// iOS: over its vertex, the pieces merged into the segment and the layers more it is drawn high; see
++// ViewerImpl::merge_segments() and raise_segments().
+ "  uint segment_entry = texelFetch(segment_index_tex, tex_coord_u(segment_index_tex, instance), 0).r;\n"
+-"  int id_a = int(segment_entry & 0x07ffffffu);\n"
++"  int id_a = int(segment_entry & 0x03ffffffu);\n"
+ "  alpha = texelFetch(color_tex, tex_coord(color_tex, id_a), 0).a;\n"
+-"  int id_b = id_a + 1 + int(segment_entry >> 27u);\n"
++"  int id_b = id_a + 1 + int((segment_entry >> 26u) & 15u);\n"
+ "  vec3 pos_a = texelFetch(position_tex, tex_coord(position_tex, id_a), 0).xyz;\n"
+ "  vec3 pos_b = texelFetch(position_tex, tex_coord(position_tex, id_b), 0).xyz;\n"
+ "  vec3 line = pos_b - pos_a;\n"
+@@ -163,9 +164,17 @@ static const char* Segments_Vertex_Shader_ES =
+ "    vec2(-1.0, 0.0),\n"
+ "    vec2(0.0, 0.0)\n"
+ "    );\n"
++// iOS: as high as the layers it is drawn for, from the bottom of its own
++"  float raise = float(segment_entry >> 30u);\n"
++"  if (raise > 0.0) {\n"
++"    float up = 0.5 * raise * texelFetch(height_width_angle_tex, tex_coord(height_width_angle_tex, id_a), 0).x;\n"
++"    pos_a.z += up;\n"
++"    pos_b.z += up;\n"
++"  }\n"
+ "  int id = vertex_id < 4 ? id_a : id_b;\n"
+ "  vec3 endpoint_pos = vertex_id < 4 ? pos_a : pos_b;\n"
+ "  vec3 height_width_angle = texelFetch(height_width_angle_tex, tex_coord(height_width_angle_tex, id), 0).xyz;\n"
++"  height_width_angle.x *= 1.0 + raise;\n"
+ // ORCA: across the vertex repeated in place that starts a split path, a cut joint keeps no angle. The caps take
+ // it from the joint, to fill the outside of the turn as at any other joint.
+ "  vec3 joint_other = vertex_id < 4 ? joint_prev : joint_next;\n"
+@@ -179,6 +188,7 @@ static const char* Segments_Vertex_Shader_ES =
+ "  vec3 closer_pos = (closer_id == id_a) ? pos_a : pos_b;\n"
+ "  vec3 camera_view_dir = normalize(closer_pos - camera_position);\n"
+ "  vec3 closer_height_width_angle = texelFetch(height_width_angle_tex, tex_coord(height_width_angle_tex, closer_id), 0).xyz;\n"
++"  closer_height_width_angle.x *= 1.0 + raise;\n"
+ "  vec3 diagonal_dir_border = normalize(closer_height_width_angle.x * line_up_dir + closer_height_width_angle.y * line_right_dir);\n"
+ "#else\n"
+ "  vec3 camera_view_dir = normalize(endpoint_pos - camera_position);\n"
+@@ -267,12 +277,13 @@ static const char* Segments_Shadow_Caster_Vertex_Shader_ES =
+ "  int corner = CORNERS[gl_VertexID - 6 * segment];\n"
+ "  int sample_id = (segment + instance_offset) * instance_stride;\n"
+ "  int instance = reverse_order ? instances_count - 1 - sample_id : sample_id;\n"
+-// iOS: the pieces merged into the segment, over its vertex; see ViewerImpl::merge_segments().
++// iOS: over its vertex, the pieces merged into the segment and the layers more it is drawn high; see
++// ViewerImpl::merge_segments() and raise_segments().
+ "  uint segment_entry = texelFetch(segment_index_tex, tex_coord_u(segment_index_tex, instance), 0).r;\n"
+-"  int id_a = int(segment_entry & 0x07ffffffu);\n"
++"  int id_a = int(segment_entry & 0x03ffffffu);\n"
+ "  alpha = texelFetch(color_tex, tex_coord(color_tex, id_a), 0).a;\n"
+ "  segment_id = id_a;\n"
+-"  int id_b = id_a + 1 + int(segment_entry >> 27u);\n"
++"  int id_b = id_a + 1 + int((segment_entry >> 26u) & 15u);\n"
+ "  int id = corner < 2 ? id_a : id_b;\n"
+ "  vec3 pos_a = texelFetch(position_tex, tex_coord(position_tex, id_a), 0).xyz;\n"
+ "  vec3 pos_b = texelFetch(position_tex, tex_coord(position_tex, id_b), 0).xyz;\n"
+@@ -285,10 +296,13 @@ static const char* Segments_Shadow_Caster_Vertex_Shader_ES =
+ "  vec3 side_dir = cross(to_light, line_dir);\n"
+ "  side_dir = dot(side_dir, side_dir) < 1e-8 ? line_right_dir : normalize(side_dir);\n"
+ "  vec2 height_width = texelFetch(height_width_angle_tex, tex_coord(height_width_angle_tex, id), 0).xy;\n"
++"  float raise = float(segment_entry >> 30u);\n"
++"  height_width.x *= 1.0 + raise;\n"
+ "  float half_extent = 0.5 * (height_width.y * abs(dot(line_right_dir, side_dir)) + height_width.x * abs(dot(line_up_dir, side_dir)));\n"
+ "  float along = (corner < 2 ? -0.5 : 0.5) * height_width.y;\n"
+ "  float side = (corner == 0 || corner == 3) ? -1.0 : 1.0;\n"
+ "  vec3 pos = (corner < 2 ? pos_a : pos_b) + along * line_dir + side * half_extent * side_dir;\n"
++"  pos.z += 0.5 * height_width.x * raise / (1.0 + raise);\n"
+ "  world_position = pos;\n"
+ "  gl_Position = projection_matrix * (view_matrix * vec4(pos, 1.0));\n"
+ "}\n";
+diff --git a/src/ViewerImpl.cpp b/src/ViewerImpl.cpp
+index 31b1425..1b7d684 100644
+--- a/src/ViewerImpl.cpp
++++ b/src/ViewerImpl.cpp
+@@ -33,6 +33,20 @@
+ 
+ namespace libvgcode {
+ 
++// Calls what(begin, end, part) for the parts of [0, count), a thread each.
++static constexpr size_t MAX_PARTS = 6;
++template<typename What>
++static void in_parts(size_t count, const What& what)
++{
++    const size_t parts = std::clamp<size_t>(std::thread::hardware_concurrency(), 1, MAX_PARTS);
++    std::vector<std::thread> threads;
++    for (size_t part = 1; part < parts; ++part)
++        threads.emplace_back([&what, count, parts, part] { what(count * part / parts, count * (part + 1) / parts, part); });
++    what(0, count / parts, 0);
++    for (std::thread& thread : threads)
++        thread.join();
++}
++
+ template<class T, class O = T>
+ using IntegerOnly = std::enable_if_t<std::is_integral<T>::value, O>;
+ 
+@@ -541,11 +555,16 @@ void ViewerImpl::TextureData::set_colors(const std::vector<ColorWithAlpha>& colo
+     glsafe(glPixelStorei(GL_UNPACK_ALIGNMENT, curr_unpack_alignment));
+ }
+ 
+-// A segment in the lists of the enabled ones: its vertex, of which no device holds more than 2^27,
+-// and over it how many pieces of the same line follow the first (merge_segments()).
+-static constexpr uint32_t SEGMENT_ID_BITS = 27;
++// A segment in the lists of the enabled ones: its vertex, of which no device holds more than 2^26,
++// over it how many pieces of the same line follow the first (merge_segments()), and over those
++// how many layers more it is drawn high (raise_segments()).
++static constexpr uint32_t SEGMENT_ID_BITS = 26;
+ static constexpr uint32_t SEGMENT_ID_MASK = (1u << SEGMENT_ID_BITS) - 1;
+-static constexpr uint32_t MAX_MERGED_SEGMENTS = 31;
++static constexpr uint32_t MAX_MERGED_SEGMENTS = 15;
++static constexpr uint32_t SEGMENT_RAISE_SHIFT = 30;
++static constexpr size_t MAX_LAYERS_TOGETHER = 4;
++// In place of the raise: another segment is drawn for this one.
++static constexpr uint8_t SEGMENT_LEFT_OUT = 0xff;
+ 
+ void ViewerImpl::TextureData::set_enabled_segments(const std::vector<uint32_t>& enabled_segments, const std::vector<ColorWithAlpha>& colors, bool sort_by_opacity)
+ {
+@@ -1101,14 +1120,17 @@ static void extract_pos_and_or_hwa(const FileVector<PathVertex>& vertices, float
+     if (travels_radius <= 0.0f || wipes_radius <= 0.0f)
+         return;
+ 
++    // a bit of the bitset says what is_line() does, so the threads ask that, and one sets the bits
++    std::array<std::vector<size_t>, MAX_PARTS> invalid_lines;
+     if (positions != nullptr)
+-        positions->reserve(vertices.size());
++        positions->resize(vertices.size());
+     if (heights_widths_angles != nullptr)
+-        heights_widths_angles->reserve(vertices.size());
+-    for (size_t i = 0; i < vertices.size(); ++i) {
++        heights_widths_angles->resize(vertices.size());
++    in_parts(vertices.size(), [&](size_t begin, size_t end, size_t part) {
++    for (size_t i = begin; i < end; ++i) {
+         const PathVertex& v = vertices[i];
+         const EMoveType move_type = v.type;
+-        const bool prev_line_valid = i > 0 && valid_lines_bitset[i - 1];
++        const bool prev_line_valid = i > 0 && is_line(vertices, i - 1);
+         const Vec3 prev_line = prev_line_valid ? v.position - vertices[i - 1].position : ZERO;
+         const bool this_line_valid = is_line(vertices, i);
+         const Vec3 this_line = this_line_valid ? vertices[i + 1].position - v.position : ZERO;
+@@ -1119,7 +1141,7 @@ static void extract_pos_and_or_hwa(const FileVector<PathVertex>& vertices, float
+         else {
+             // the connection is invalid, there should be no line rendered, ever
+             if (update_bitset)
+-                valid_lines_bitset.reset(i);
++                invalid_lines[part].push_back(i);
+         }
+         
+         if (positions != nullptr) {
+@@ -1130,7 +1152,7 @@ static void extract_pos_and_or_hwa(const FileVector<PathVertex>& vertices, float
+             if (move_type == EMoveType::Extrude)
+                 // push down extrusion vertices by half height to render them at the right z
+                 position[2] -= 0.5f * v.height;
+-            positions->emplace_back(position);
++            (*positions)[i] = position;
+         }
+ 
+         if (heights_widths_angles != nullptr) {
+@@ -1158,10 +1180,15 @@ static void extract_pos_and_or_hwa(const FileVector<PathVertex>& vertices, float
+ 
+             // the last component is a dummy float to comply with GL_RGBA32F format
+             // ORCA: Pass bias to shader
+-            heights_widths_angles->push_back({ height, width,
+-                std::atan2(prev_line[0] * this_line[1] - prev_line[1] * this_line[0], dot(prev_line, this_line)), bias });
++            (*heights_widths_angles)[i] = { height, width,
++                std::atan2(prev_line[0] * this_line[1] - prev_line[1] * this_line[0], dot(prev_line, this_line)), bias };
+         }
+     }
++    });
++    for (const std::vector<size_t>& lines : invalid_lines) {
++        for (size_t i : lines)
++            valid_lines_bitset.reset(i);
++    }
+ }
+ 
+ void ViewerImpl::load(GCodeInputData&& gcode_data)
+@@ -1226,10 +1253,14 @@ void ViewerImpl::load(GCodeInputData&& gcode_data)
+         }
+     }
+ 
++#ifndef ENABLE_OPENGL_ES
++    // Orcinus: the vertices are pages of the toolpaths file, which take no memory while nobody
++    // writes to them; the app asks for the duration of the layer (get_layers_estimated_times())
+     // Populate layer_duration for each vertex from the accumulated layer times
+     for (PathVertex& v : m_vertices) {
+         v.layer_duration = m_layers.get_layer_time(m_settings.time_mode, static_cast<size_t>(v.layer_id));
+     }
++#endif // ENABLE_OPENGL_ES
+ 
+     // Index of the first vertex of each layer, walked back to front so that a layer with no
+     // vertex of its own inherits the next layer's index and the array stays non-decreasing.
+@@ -1348,8 +1379,15 @@ void ViewerImpl::load(GCodeInputData&& gcode_data)
+ 
+     update_view_full_range();
+     m_view_range.set_visible(m_view_range.get_enabled());
++#ifdef ENABLE_OPENGL_ES
++    // Orcinus: what is drawn waits for the first frame, as the app chooses the view type before it
++    update_color_ranges();
++    m_settings.update_colors = true;
++    m_settings.update_enabled_entities = true;
++#else
+     update_colors();
+     update_enabled_entities();
++#endif // ENABLE_OPENGL_ES
+ }
+ 
+ // The roles whose segments close a print from outside.
+@@ -1565,9 +1603,17 @@ void ViewerImpl::merge_segments(float tolerance)
+         return !m_valid_lines_bitset[i] && std::abs(a[0] - b[0]) < 1e-3f && std::abs(a[1] - b[1]) < 1e-3f && std::abs(a[2] - b[2]) < 1e-3f;
+     };
+ 
+-    m_merged_segments.clear();
++    // No line goes on into the next layer, so each thread starts at a layer of its own.
+     const uint32_t end = static_cast<uint32_t>(m_vertices.size()) - 1;
+-    for (uint32_t first = 0; first < end;) {
++    std::array<std::vector<uint32_t>, MAX_PARTS> merged;
++    const auto to_layer_start = [this, end](size_t i) {
++        while (i > 0 && i < end && m_vertices[i].layer_id == m_vertices[i - 1].layer_id)
++            ++i;
++        return static_cast<uint32_t>(i);
++    };
++    in_parts(end, [&](size_t part_begin, size_t part_end, size_t part) {
++    const uint32_t stop = to_layer_start(part_end);
++    for (uint32_t first = to_layer_start(part_begin); first < stop;) {
+         if (!is_shown(first)) {
+             ++first;
+             continue;
+@@ -1586,9 +1632,181 @@ void ViewerImpl::merge_segments(float tolerance)
+                 break;
+             next = i + 1;
+         }
+-        m_merged_segments.push_back(first | ((next - first - 1) << SEGMENT_ID_BITS));
++        merged[part].push_back(first | ((next - first - 1) << SEGMENT_ID_BITS));
+         first = next;
+     }
++    });
++    m_merged_segments.clear();
++    for (const std::vector<uint32_t>& segments : merged)
++        m_merged_segments.insert(m_merged_segments.end(), segments.begin(), segments.end());
++}
++
++// Draws several layers as one: a print of a thousand layers has more lines than a GPU turns
++// smoothly, and stands no higher on the screen than a pixel or two a layer. Of so many layers that
++// lie on each other the walls of the first are drawn as high as all of them, as are its supports
++// and its wipe tower, and those over them are left out where the first one's lie right below, in
++// the same color. A slope, whose walls step aside from layer to layer, keeps them.
++void ViewerImpl::raise_segments(size_t layers_together)
++{
++    m_merged_raises.assign(m_merged_segments.size(), 0);
++    if (m_settings.spiral_vase_mode)
++        return;
++
++    enum EGroup : size_t { Walls, Supports, Tower, GROUPS };
++    const auto group_of = [](EGCodeExtrusionRole role) {
++        switch (role) {
++        case EGCodeExtrusionRole::Perimeter:
++        case EGCodeExtrusionRole::ExternalPerimeter:
++        case EGCodeExtrusionRole::OverhangPerimeter:        return Walls;
++        case EGCodeExtrusionRole::SupportMaterial:
++        case EGCodeExtrusionRole::SupportMaterialInterface:
++        case EGCodeExtrusionRole::SupportTransition:        return Supports;
++        case EGCodeExtrusionRole::WipeTower:                return Tower;
++        default:                                            return GROUPS;
++        }
++    };
++    const auto start_of = [this](uint32_t segment) -> const PathVertex& { return m_vertices[m_merged_segments[segment] & SEGMENT_ID_MASK]; };
++    const auto end_of = [this](uint32_t segment) -> const PathVertex& {
++        return m_vertices[(m_merged_segments[segment] & SEGMENT_ID_MASK) + 1 + (m_merged_segments[segment] >> SEGMENT_ID_BITS)];
++    };
++
++    // The segments of each group layer by layer, without those that are not drawn or not level;
++    // the supports may have layers of their own between the walls'.
++    struct Layer
++    {
++        float z{ 0.0f };
++        float height{ 0.0f };
++        std::vector<uint32_t> segments;
++    };
++    std::array<std::vector<Layer>, GROUPS> groups;
++    std::array<float, 2> min = { FLT_MAX, FLT_MAX };
++    std::array<float, 2> max = { -FLT_MAX, -FLT_MAX };
++    const bool inside_hidden = is_inside_hidden();
++    for (uint32_t s = 0; s < static_cast<uint32_t>(m_merged_segments.size()); ++s) {
++        const PathVertex& a = start_of(s);
++        const size_t group = a.is_extrusion() ? group_of(a.role) : GROUPS;
++        if (group == GROUPS || (inside_hidden && m_inner_segments[m_merged_segments[s] & SEGMENT_ID_MASK]))
++            continue;
++        const PathVertex& b = end_of(s);
++        std::vector<Layer>& layers = groups[group];
++        if (layers.size() <= a.layer_id)
++            layers.resize(a.layer_id + 1);
++        Layer& layer = layers[a.layer_id];
++        if (layer.segments.empty()) {
++            layer.z = a.position[2];
++            layer.height = a.height;
++        }
++        if (std::abs(a.position[2] - layer.z) > 1e-3f || std::abs(b.position[2] - layer.z) > 1e-3f)
++            continue;
++        layer.segments.push_back(s);
++        for (const PathVertex* v : { &a, &b }) {
++            for (size_t axis = 0; axis < 2; ++axis) {
++                min[axis] = std::min(min[axis], v->position[axis]);
++                max[axis] = std::max(max[axis], v->position[axis]);
++            }
++        }
++    }
++
++    // What the lines of a layer cover, in cells of half a line at most: 0 for nothing, else their color.
++    static constexpr float MAX_CELLS = 4096.0f;
++    static constexpr float MARGIN = 2.0f;
++    const float cell = std::max(0.2f, std::max(max[0] - min[0], max[1] - min[1]) / MAX_CELLS);
++    const auto cell_of = [&min, cell](float value, size_t axis) { return static_cast<int>((value - min[axis] + MARGIN) / cell); };
++    const int columns = min[0] > max[0] ? 0 : cell_of(max[0], 0) + static_cast<int>(MARGIN / cell) + 2;
++    const int rows = min[1] > max[1] ? 0 : cell_of(max[1], 1) + static_cast<int>(MARGIN / cell) + 2;
++    using Cover = std::vector<uint8_t>;
++    const auto color_of = [this](uint32_t segment) {
++        const ColorWithAlpha& color = m_vertices_colors[m_merged_segments[segment] & SEGMENT_ID_MASK];
++        return static_cast<uint8_t>(1 + (color[0] * 65536u + color[1] * 256u + color[2]) % 255u);
++    };
++    // calls what with the cells along a segment until it returns false
++    const auto along = [&](uint32_t segment, float step, const auto& what) {
++        const Vec3& a = start_of(segment).position;
++        const Vec3& b = end_of(segment).position;
++        const int steps = 1 + static_cast<int>(std::hypot(b[0] - a[0], b[1] - a[1]) / step);
++        for (int s = 0; s <= steps; ++s) {
++            const float t = static_cast<float>(s) / static_cast<float>(steps);
++            if (!what(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
++                return false;
++        }
++        return true;
++    };
++    const auto cover_layer = [&](const Layer& layer, Cover& cover) {
++        cover.assign(static_cast<size_t>(columns) * static_cast<size_t>(rows), 0);
++        for (uint32_t segment : layer.segments) {
++            // walls may step aside by three quarters of a line, a support's by one, before a gap shows
++            const PathVertex& v = start_of(segment);
++            const float radius = std::min((group_of(v.role) == Supports ? 1.0f : 0.75f) * v.width, MARGIN);
++            const uint8_t color = color_of(segment);
++            along(segment, cell, [&](float x, float y) {
++                for (int row = cell_of(y - radius, 1); row <= cell_of(y + radius, 1); ++row) {
++                    for (int column = cell_of(x - radius, 0); column <= cell_of(x + radius, 0); ++column) {
++                        const float dx = (static_cast<float>(column) + 0.5f) * cell - MARGIN + min[0] - x;
++                        const float dy = (static_cast<float>(row) + 0.5f) * cell - MARGIN + min[1] - y;
++                        if (dx * dx + dy * dy <= radius * radius)
++                            cover[static_cast<size_t>(row) * static_cast<size_t>(columns) + static_cast<size_t>(column)] = color;
++                    }
++                }
++                return true;
++            });
++        }
++    };
++    const auto covered_by = [&](const Cover& cover, float x, float y) {
++        return cover[static_cast<size_t>(cell_of(y, 1)) * static_cast<size_t>(columns) + static_cast<size_t>(cell_of(x, 0))];
++    };
++
++    // The layers drawn as one, each lying on the one before.
++    struct Pile
++    {
++        size_t group;
++        std::vector<const Layer*> layers;
++    };
++    std::vector<Pile> piles;
++    for (size_t group = 0; group < GROUPS; ++group) {
++        const Layer* under = nullptr;
++        for (const Layer& layer : groups[group]) {
++            if (layer.segments.empty())
++                continue;
++            if (under == nullptr || piles.back().layers.size() == layers_together ||
++                std::abs(layer.z - layer.height - under->z) > 0.02f || std::abs(layer.height - under->height) > 0.02f)
++                piles.push_back({ group, {} });
++            piles.back().layers.push_back(&layer);
++            under = &layer;
++        }
++    }
++
++    in_parts(piles.size(), [&](size_t begin, size_t end, size_t) {
++        Cover first;
++        Cover over;
++        for (size_t i = begin; i < end; ++i) {
++            const auto& [group, layers] = piles[i];
++            if (layers.size() < 2)
++                continue;
++            cover_layer(*layers.front(), first);
++            // a wipe tower has a color a layer, mostly
++            const bool any_color = group == Tower;
++            for (size_t up = 1; up < layers.size(); ++up) {
++                bool left_out = false;
++                for (uint32_t segment : layers[up]->segments) {
++                    const uint8_t color = color_of(segment);
++                    if (along(segment, 2.0f * cell, [&, any_color = any_color](float x, float y) {
++                            const uint8_t below = covered_by(first, x, y);
++                            return below != 0 && (any_color || below == color);
++                        })) {
++                        m_merged_raises[segment] = SEGMENT_LEFT_OUT;
++                        left_out = true;
++                    }
++                }
++                if (!left_out)
++                    continue;
++                cover_layer(*layers[up], over);
++                for (uint32_t segment : layers.front()->segments) {
++                    if (!along(segment, 2.0f * cell, [&](float x, float y) { return covered_by(over, x, y) == 0; }))
++                        m_merged_raises[segment] = static_cast<uint8_t>(up);
++                }
++            }
++        }
++    });
+ }
+ 
+ void ViewerImpl::update_merged_segments()
+@@ -1604,13 +1822,21 @@ void ViewerImpl::update_merged_segments()
+     static constexpr std::array<float, 3> TOLERANCES = { 0.03f, 0.06f, 0.12f }; // mm
+     static constexpr size_t ENOUGH_SEGMENTS = 250000;
+     const bool inside_hidden = is_inside_hidden();
++    size_t count = 0;
+     for (float tolerance : TOLERANCES) {
+         merge_segments(tolerance);
+-        const size_t count = std::count_if(m_merged_segments.begin(), m_merged_segments.end(),
++        count = std::count_if(m_merged_segments.begin(), m_merged_segments.end(),
+             [this, inside_hidden](uint32_t segment) { return !inside_hidden || !m_inner_segments[segment & SEGMENT_ID_MASK]; });
+         if (count <= ENOUGH_SEGMENTS)
+             break;
+     }
++    // Over it, several layers are drawn as one, and with yet more segments their curves coarser.
++    m_merged_raises.clear();
++    if (count > ENOUGH_SEGMENTS) {
++        if (count > 5 * ENOUGH_SEGMENTS / 2)
++            merge_segments(count > 5 * ENOUGH_SEGMENTS ? 0.35f : 0.2f);
++        raise_segments(std::min(MAX_LAYERS_TOGETHER, 2 + count / ENOUGH_SEGMENTS));
++    }
+ }
+ 
+ // The segments drawn over the budget: the merged ones in the range shown, without those the print hides.
+@@ -1629,18 +1855,28 @@ void ViewerImpl::update_light_segments(const Interval& range, size_t enabled_seg
+         const size_t first_closed_layer = shown_layers[0] > 0 ? shown_layers[0] + OPEN_LAYERS : 1;
+         const size_t end_closed_layers = shown_layers[1] > OPEN_LAYERS ? shown_layers[1] - OPEN_LAYERS : 0;
+         const bool inside_hidden = is_inside_hidden() && !is_cut();
++        // Neither are those layers drawn several as one, nor over the last one shown.
++        const bool cut_above = shown_layers[1] + 1 < m_layers.count() || m_view_range.get_visible()[1] < m_view_range.get_full()[1];
++        const size_t first_piled_layer = shown_layers[0] > 0 ? first_closed_layer : 0;
++        const size_t end_piled_layers = cut_above ? end_closed_layers : m_layers.count();
+         const auto begin = std::lower_bound(m_merged_segments.begin(), m_merged_segments.end(), static_cast<uint32_t>(range[0]),
+             [](uint32_t segment, uint32_t id) { return (segment & SEGMENT_ID_MASK) < id; });
+         for (auto it = begin; it != m_merged_segments.end() && (*it & SEGMENT_ID_MASK) < range[1]; ++it) {
+             const uint32_t id = *it & SEGMENT_ID_MASK;
+-            if (inside_hidden && m_inner_segments[id]) {
+-                const size_t layer = m_vertices[id].layer_id;
+-                if (layer >= first_closed_layer && layer < end_closed_layers)
++            const size_t layer = m_vertices[id].layer_id;
++            if (inside_hidden && m_inner_segments[id] && layer >= first_closed_layer && layer < end_closed_layers)
++                continue;
++            uint32_t raise = m_merged_raises.empty() ? 0 : m_merged_raises[it - m_merged_segments.begin()];
++            if (raise == SEGMENT_LEFT_OUT) {
++                if (layer >= first_piled_layer && layer < end_piled_layers)
+                     continue;
++                raise = 0;
+             }
++            if (cut_above)
++                raise = std::min(raise, static_cast<uint32_t>(shown_layers[1] - layer));
+             // the last pieces may lie past the move shown last
+             const uint32_t merged = std::min(*it >> SEGMENT_ID_BITS, static_cast<uint32_t>(range[1]) - 1 - id);
+-            light_segments.push_back(id | (merged << SEGMENT_ID_BITS));
++            light_segments.push_back(id | (merged << SEGMENT_ID_BITS) | (raise << SEGMENT_RAISE_SHIFT));
+         }
+     }
+     m_texture_data.set_light_segments(light_segments);
+@@ -1828,13 +2064,18 @@ void ViewerImpl::update_colors()
+     // care of in the shaders, see set_layer_colors(). That is to avoid the need to recalculate
+     // the "normal" color on every slider move.
+     const bool had_translucent_colors = m_has_translucent_colors;
+-    m_has_translucent_colors = false;
+-    for (size_t i = 0; i < m_vertices.size(); ++i) {
+-        const Color color = get_vertex_color(m_vertices[i]);
+-        const uint8_t alpha = get_vertex_alpha(m_vertices[i]);
+-        m_vertices_colors[i] = { color[0], color[1], color[2], alpha };
+-        m_has_translucent_colors |= alpha < 255;
+-    }
++    std::array<bool, MAX_PARTS> has_translucent_colors{};
++    in_parts(m_vertices.size(), [&](size_t begin, size_t end, size_t part) {
++        bool translucent = false;
++        for (size_t i = begin; i < end; ++i) {
++            const Color color = get_vertex_color(m_vertices[i]);
++            const uint8_t alpha = get_vertex_alpha(m_vertices[i]);
++            m_vertices_colors[i] = { color[0], color[1], color[2], alpha };
++            translucent |= alpha < 255;
++        }
++        has_translucent_colors[part] = translucent;
++    });
++    m_has_translucent_colors = std::find(has_translucent_colors.begin(), has_translucent_colors.end(), true) != has_translucent_colors.end();
+ 
+     update_colors_texture();
+     m_settings.update_colors = false;
+@@ -1913,10 +2154,12 @@ void ViewerImpl::set_time_mode(ETimeMode mode)
+ {
+     m_settings.time_mode = mode;
+     m_settings.update_colors = true;
++#ifndef ENABLE_OPENGL_ES
+     // Update layer_duration for all vertices based on the new time mode
+     for (PathVertex& v : m_vertices) {
+         v.layer_duration = m_layers.get_layer_time(mode, static_cast<size_t>(v.layer_id));
+     }
++#endif // ENABLE_OPENGL_ES
+ }
+ 
+ void ViewerImpl::set_layers_view_range(Interval::value_type min, Interval::value_type max)
+diff --git a/src/ViewerImpl.hpp b/src/ViewerImpl.hpp
+index 1576ca3..3055de7 100644
+--- a/src/ViewerImpl.hpp
++++ b/src/ViewerImpl.hpp
+@@ -32,7 +32,7 @@
+ 
+ namespace libvgcode {
+ 
+-struct GCodeInputData;
++inline namespace files { struct GCodeInputData; }
+ 
+ class ViewerImpl
+ {
+@@ -369,11 +369,14 @@ private:
+     // which every step of the sliders takes its light segments from; and what they were made for.
+     //
+     std::vector<uint32_t> m_merged_segments;
++    // how many layers more each of them is drawn high; empty when none is, see raise_segments()
++    std::vector<uint8_t> m_merged_raises;
+     bool m_merged_segments_dirty{ true };
+     decltype(Settings::extrusion_roles_visibility) m_merged_roles_visibility{};
+     decltype(Settings::options_visibility) m_merged_options_visibility{};
+     void update_merged_segments();
+     void merge_segments(float tolerance);
++    void raise_segments(size_t layers_together);
+     void update_light_segments(const Interval& range, size_t enabled_segments_count);
+     //
+     // Variables used for toolpaths coloring

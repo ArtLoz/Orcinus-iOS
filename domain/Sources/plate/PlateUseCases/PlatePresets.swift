@@ -51,7 +51,13 @@ public final class PlatePresets: Sendable {
     }
 
     /// Applies [outcome] of a change that started from the selection [before].
-    public func apply(before: SlicingProfileSelection?, outcome: PresetsOutcome) async {
+    ///
+    /// iOS: [opensProject] when a project brought the presets along with its
+    /// plates. Its towers and objects stand where the file puts them, on the
+    /// plates of its own printer: Plater::load_project() selects that printer
+    /// without on_select_preset(), which moves them for another one. The Android
+    /// version moves them then too (docs/android-bugs.md, 42).
+    public func apply(before: SlicingProfileSelection?, outcome: PresetsOutcome, opensProject: Bool = false) async {
         // The plates as they stood for the printer before (Plater::priv::on_select_preset()'s old_plate_pos).
         let previousPlate = repository.state.value.plate
         let presets: Presets
@@ -117,7 +123,7 @@ public final class PlatePresets: Sendable {
             }
         }
         if let before, before.printer != profiles.printer {
-            repository.update { $0 = $0.withPrinterPlates(previousPlate) }
+            if !opensProject { repository.update { $0 = $0.withPrinterPlates(previousPlate) } }
             placePlateObjects(.updatePrintVolume)
             onPrinterChange()
         }
@@ -128,6 +134,11 @@ public final class PlatePresets: Sendable {
     /// The port.
     public var port: PresetsApplier {
         { before, outcome in await self.apply(before: before, outcome: outcome) }
+    }
+
+    /// The port of a project that opens (iOS).
+    public var projectPort: PresetsApplier {
+        { before, outcome in await self.apply(before: before, outcome: outcome, opensProject: true) }
     }
 }
 

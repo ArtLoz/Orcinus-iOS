@@ -1,0 +1,30 @@
+libslic3r: a Bambu Lab printer a project brings is one without its bundle too
+
+PresetBundle::is_bbl_vendor() looks for the printer's model among the installed
+vendor bundles. A project of a Bambu Lab printer opens on a device that has no
+BBL bundle (the user picked another vendor's printer), and its print then took
+the prime tower of the other vendors, sized by the flush volumes: 81 mm instead
+of 40 mm for a coloured A1 project, over the plate's edge, so the plate was
+not sliced at all. PartPlate's estimate (resolve_wipe_tower_type()) and
+OrcaSlicer's command line tell the printer by its model's name; so does this.
+
+Applied by engine/CMakeLists.txt to a copy of src/libslic3r/PresetBundle.cpp in
+the build tree; the submodule is not modified. Android has the same mistake:
+docs/android-bugs.md, 43.
+
+diff --git a/PresetBundle.cpp b/PresetBundle.cpp
+index c8e7ecc..250af9f 100644
+--- a/PresetBundle.cpp
++++ b/PresetBundle.cpp
+@@ -1020,6 +1020,11 @@ VendorType PresetBundle::get_current_vendor_type()
+         if(vendor_name.compare("Qidi") == 0)
+             t = VendorType::Klipper_Qidi;
+     }
++    // Orcinus: a project brings its printer along, and its vendor's bundle may not be installed.
++    // By the model's name then, as resolve_wipe_tower_type() and the command line take it: the
++    // print would get the other vendors' prime tower and G-code otherwise.
++    else if (printer_model->value.compare(0, 9, "Bambu Lab") == 0)
++        t = VendorType::Marlin_BBL;
+     return t;
+ }
+ 

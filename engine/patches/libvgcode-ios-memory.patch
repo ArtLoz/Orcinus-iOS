@@ -1,0 +1,245 @@
+libvgcode: a large print in the preview of a tablet
+
+A coloured print of 3 million lines of G-code has 8.6 million vertices of 80
+bytes. They, the arrays the textures are made of and the textures took 1.3 GB,
+more than an iPad with 4 GB had left, and iOS closed the app when the preview
+opened. So:
+
+- the vertices are in the memory of a temporary file (FileVector.hpp), which
+  the system does not count as the app's;
+- the arrays for the position and for the size textures are made one after the
+  other.
+
+Applied by engine/CMakeLists.txt after libvgcode-ios-light-segments.patch, to
+the same copy of src/libvgcode in the build tree; the submodule is not modified.
+
+diff --git a/include/FileVector.hpp b/include/FileVector.hpp
+new file mode 100644
+index 0000000..580327c
+--- /dev/null
++++ b/include/FileVector.hpp
+@@ -0,0 +1,116 @@
++///|/ Orcinus: this file is not part of OrcaSlicer's libvgcode.
++#ifndef VGCODE_FILEVECTOR_HPP
++#define VGCODE_FILEVECTOR_HPP
++
++#include <cstddef>
++#include <cstdlib>
++#include <map>
++#include <mutex>
++#include <new>
++#include <string>
++#include <vector>
++
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <unistd.h>
++
++namespace libvgcode {
++
++//
++// Memory of the large arrays of a print, in a temporary file nobody else sees.
++//
++// A tablet closes an app by the memory that is only in RAM. The pages of a
++// mapped file are not counted, as the system can write them out and read them
++// again when it needs the room; it does neither while there is enough. An array
++// the file cannot be made for, on a full disk say, is in RAM as any other.
++//
++class FileMemory
++{
++public:
++    static constexpr size_t MIN_SIZE = 32 << 20;
++
++    static void* allocate(size_t size) {
++        if (size >= MIN_SIZE) {
++            if (void* memory = map_file(size)) {
++                const std::lock_guard<std::mutex> lock(mutex());
++                sizes()[memory] = size;
++                return memory;
++            }
++        }
++        return ::operator new(size);
++    }
++
++    static void deallocate(void* memory, size_t size) {
++        if (size >= MIN_SIZE) {
++            const std::lock_guard<std::mutex> lock(mutex());
++            const auto it = sizes().find(memory);
++            if (it != sizes().end()) {
++                munmap(memory, it->second);
++                sizes().erase(it);
++                return;
++            }
++        }
++        ::operator delete(memory);
++    }
++
++private:
++    static std::mutex& mutex() {
++        static std::mutex value;
++        return value;
++    }
++
++    // the arrays in files, by their address
++    static std::map<void*, size_t>& sizes() {
++        static std::map<void*, size_t> value;
++        return value;
++    }
++
++    static void* map_file(size_t size) {
++        const char* directory = std::getenv("TMPDIR");
++        std::string path = std::string(directory != nullptr ? directory : "/tmp") + "/orcinus-XXXXXX";
++        const int file = mkstemp(path.data());
++        if (file < 0)
++            return nullptr;
++        // the file goes with the mapping
++        unlink(path.c_str());
++        void* memory = MAP_FAILED;
++        if (reserve(file, size) && ftruncate(file, static_cast<off_t>(size)) == 0)
++            memory = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
++        close(file);
++        return memory == MAP_FAILED ? nullptr : memory;
++    }
++
++    // The room on the disk first: without it a page could not be written out later.
++    static bool reserve(int file, size_t size) {
++#ifdef __APPLE__
++        fstore_t store = {};
++        store.fst_flags = F_ALLOCATEALL;
++        store.fst_posmode = F_PEOFPOSMODE;
++        store.fst_length = static_cast<off_t>(size);
++        return fcntl(file, F_PREALLOCATE, &store) == 0;
++#else
++        return posix_fallocate(file, 0, static_cast<off_t>(size)) == 0;
++#endif // __APPLE__
++    }
++};
++
++template<typename T>
++struct FileAllocator
++{
++    using value_type = T;
++
++    FileAllocator() = default;
++    template<typename U> FileAllocator(const FileAllocator<U>&) {}
++
++    T* allocate(size_t count) { return static_cast<T*>(FileMemory::allocate(count * sizeof(T))); }
++    void deallocate(T* memory, size_t count) { FileMemory::deallocate(memory, count * sizeof(T)); }
++
++    template<typename U> bool operator==(const FileAllocator<U>&) const { return true; }
++    template<typename U> bool operator!=(const FileAllocator<U>&) const { return false; }
++};
++
++template<typename T> using FileVector = std::vector<T, FileAllocator<T>>;
++
++} // namespace libvgcode
++
++#endif // VGCODE_FILEVECTOR_HPP
+diff --git a/include/GCodeInputData.hpp b/include/GCodeInputData.hpp
+index e9b0983..3ae1a00 100644
+--- a/include/GCodeInputData.hpp
++++ b/include/GCodeInputData.hpp
+@@ -6,6 +6,7 @@
+ #define VGCODE_GCODEINPUTDATA_HPP
+ 
+ #include "PathVertex.hpp"
++#include "FileVector.hpp"
+ #include <vector>
+ #include "Types.hpp"
+ 
+@@ -22,7 +23,7 @@ struct GCodeInputData
+     // List of path vertices (gcode moves)
+     // See: PathVertex
+     //
+-    std::vector<PathVertex> vertices;
++    FileVector<PathVertex> vertices;
+     //
+     // Palette for extruders colors
+     //
+diff --git a/src/ViewerImpl.cpp b/src/ViewerImpl.cpp
+index 9d54dd4..31b1425 100644
+--- a/src/ViewerImpl.cpp
++++ b/src/ViewerImpl.cpp
+@@ -1024,7 +1024,7 @@ void ViewerImpl::reset()
+     m_travels_time = { 0.0f, 0.0f };
+     // swap rather than clear: these are sized by the print, and a reset means the memory
+     // should go back, not sit reserved until the next load
+-    std::vector<PathVertex>().swap(m_vertices);
++    FileVector<PathVertex>().swap(m_vertices);
+     std::vector<ColorWithAlpha>().swap(m_vertices_colors);
+     m_has_translucent_colors = false;
+     m_enabled_translucent_segments_count = 0;
+@@ -1073,7 +1073,7 @@ void ViewerImpl::reset()
+ // to position and heights_widths_angles vectors
+ 
+ // whether a line is drawn from vertex i to vertex i + 1
+-static bool is_line(const std::vector<PathVertex>& vertices, size_t i)
++static bool is_line(const FileVector<PathVertex>& vertices, size_t i)
+ {
+     return i + 1 < vertices.size() && vertices[i + 1].position != vertices[i].position &&
+            vertices[i + 1].type == vertices[i].type && vertices[i].type != EMoveType::Seam;
+@@ -1081,7 +1081,7 @@ static bool is_line(const std::vector<PathVertex>& vertices, size_t i)
+ 
+ // ORCA: whether two lines meet at vertex i, also across the vertex repeated in place that starts a path split
+ // where a value the preview colors by changes, see starts_path() in LibVGCodeWrapper.cpp
+-static bool is_joint(const std::vector<PathVertex>& vertices, size_t i)
++static bool is_joint(const FileVector<PathVertex>& vertices, size_t i)
+ {
+     auto repeated = [&vertices](size_t j) {
+         return j + 1 < vertices.size() && vertices[j + 1].position == vertices[j].position && vertices[j + 1].type == vertices[j].type;
+@@ -1091,7 +1091,7 @@ static bool is_joint(const std::vector<PathVertex>& vertices, size_t i)
+     return before && after;
+ }
+ 
+-static void extract_pos_and_or_hwa(const std::vector<PathVertex>& vertices, float travels_radius, float wipes_radius, BitSet<>& valid_lines_bitset,
++static void extract_pos_and_or_hwa(const FileVector<PathVertex>& vertices, float travels_radius, float wipes_radius, BitSet<>& valid_lines_bitset,
+     std::vector<Vec4>* positions = nullptr, std::vector<Vec4>* heights_widths_angles = nullptr, bool update_bitset = false) {
+   static constexpr const Vec3 ZERO = { 0.0f, 0.0f, 0.0f };
+     if (positions == nullptr && heights_widths_angles == nullptr)
+@@ -1283,17 +1283,25 @@ void ViewerImpl::load(GCodeInputData&& gcode_data)
+     // the last component is a dummy float to comply with GL_RGBA32F format
+     std::vector<Vec4> positions;
+     std::vector<Vec4> heights_widths_angles;
++#ifdef ENABLE_OPENGL_ES
++    // Orcinus: one after the other, as each takes 16 bytes per vertex until the GPU has it
++    extract_pos_and_or_hwa(m_vertices, m_travels_radius, m_wipes_radius, m_valid_lines_bitset, &positions, nullptr, true);
++#else
+     positions.reserve(m_vertices.size());
+     heights_widths_angles.reserve(m_vertices.size());
+     extract_pos_and_or_hwa(m_vertices, m_travels_radius, m_wipes_radius, m_valid_lines_bitset, &positions, &heights_widths_angles, true);
++#endif // ENABLE_OPENGL_ES
+ 
+     if (!positions.empty()) {
+ #ifdef ENABLE_OPENGL_ES
+         m_texture_data.init(positions.size());
+         // create and fill position textures
+         m_texture_data.set_positions(positions);
++        std::vector<Vec4>().swap(positions);
+         // create and fill height, width and angle textures
++        extract_pos_and_or_hwa(m_vertices, m_travels_radius, m_wipes_radius, m_valid_lines_bitset, nullptr, &heights_widths_angles);
+         m_texture_data.set_heights_widths_angles(heights_widths_angles);
++        std::vector<Vec4>().swap(heights_widths_angles);
+ #else
+         m_positions_tex_size = positions.size() * sizeof(Vec3);
+         m_height_width_angle_tex_size = heights_widths_angles.size() * sizeof(Vec3);
+diff --git a/src/ViewerImpl.hpp b/src/ViewerImpl.hpp
+index ce2fb18..1576ca3 100644
+--- a/src/ViewerImpl.hpp
++++ b/src/ViewerImpl.hpp
+@@ -19,6 +19,7 @@
+ #include "ToolMarker.hpp"
+ #endif // VGCODE_ENABLE_COG_AND_TOOL_MARKERS
+ #include "../include/PathVertex.hpp"
++#include "../include/FileVector.hpp"
+ #include "../include/ColorRange.hpp"
+ #include "../include/ColorPrint.hpp"
+ #include "Bitset.hpp"
+@@ -342,7 +343,7 @@ private:
+     //
+     // cpu buffer to store vertices
+     //
+-    std::vector<PathVertex> m_vertices;
++    FileVector<PathVertex> m_vertices;
+ 
+     // Cache for the colors to reduce the need to recalculate colors of all the vertices.
+     std::vector<ColorWithAlpha> m_vertices_colors;

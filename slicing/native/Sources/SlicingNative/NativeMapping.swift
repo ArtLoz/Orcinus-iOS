@@ -101,6 +101,21 @@ func nativeSettings(_ settings: ModelSettings) -> NativeModelSettings {
     return native
 }
 
+/// The settings of the plate at index [plate] for its print.
+///
+/// iOS: wipe_tower_x and wipe_tower_y are lists by plate in OrcaSlicer, and
+/// Print::apply() compares only the value at the print's own plate. The app
+/// keeps the plate's own value alone, which a print of any plate but the first
+/// did not find: its tower stood at the options' default (15, 220) instead. The
+/// Android version hands that single value over (docs/android-bugs.md, 44).
+func nativePrintSettings(_ settings: ModelSettings, plate: Int) -> NativeModelSettings {
+    var native = nativeSettings(settings)
+    for index in native.keys.indices where native.keys[index] == "wipe_tower_x" || native.keys[index] == "wipe_tower_y" {
+        native.values[index] = Array(repeating: native.values[index], count: plate + 1).joined(separator: ",")
+    }
+    return native
+}
+
 /// The overrides of every selected object, one pair of lists each.
 func nativeSettings(_ settings: [ModelSettings]) -> [NativeModelSettings] {
     settings.map(nativeSettings)

@@ -33,6 +33,8 @@ public final class AddModelToPlateUseCase: Sendable {
     private let placePlateObjects: PlacePlateObjectsUseCase
     private let presetManager: any PresetManager
     private let platePresets: PresetsApplier
+    /// iOS: the presets of a project that opens, which leave its towers and objects where the file puts them.
+    private let projectPresets: PresetsApplier
     private let confirmClose: ProjectCloseConfirmation
     private let applicationScope: AppScope
     private let preferences: AppPreferences
@@ -61,7 +63,8 @@ public final class AddModelToPlateUseCase: Sendable {
         recentProjects: RecentProjects? = nil,
         texturePrompt: TextureImportPrompt? = nil,
         loadGcode: LoadGcodeUseCase? = nil,
-        objCompanions: ObjCompanionsPrompt? = nil
+        objCompanions: ObjCompanionsPrompt? = nil,
+        projectPresets: PresetsApplier? = nil
     ) {
         self.importModel = importModel
         self.inspector = inspector
@@ -70,6 +73,7 @@ public final class AddModelToPlateUseCase: Sendable {
         self.placePlateObjects = placePlateObjects
         self.presetManager = presetManager
         self.platePresets = platePresets
+        self.projectPresets = projectPresets ?? platePresets
         self.confirmClose = confirmClose
         self.applicationScope = applicationScope
         self.preferences = preferences
@@ -664,10 +668,11 @@ public final class AddModelToPlateUseCase: Sendable {
                 state = informed
             }
         }
+        let bringsPlates = if case .success(let success) = outcome { success.project != nil } else { false }
         // The plate follows the presets as any change of them: its description, the fit of its objects, the tabs.
         if presets != nil || opensProject {
             applicationScope.launch { [before] in
-                if let presets { await self.platePresets(before, presets) }
+                if let presets { await (bringsPlates ? self.projectPresets : self.platePresets)(before, presets) }
                 // load_project() ends with reset_project_dirty_initial_presets() and
                 // up_to_date(true, ...): the project as its load left it, the plates'
                 // plate types for the printer included, is the saved one.

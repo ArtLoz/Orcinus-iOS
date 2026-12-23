@@ -332,6 +332,8 @@ struct PreviewScreen: View {
     // The plate view owns the layer once it has it; it starts from what the G-code before left.
     @State private var layer: ToolpathsLayer?
     @State private var layerView: LayerView?
+    // iOS: the toolpaths are being read, or their layer has not drawn its first frame yet.
+    @State private var loadingToolpaths = false
     // GCodeViewer::m_belt_show_designed, which the one viewer keeps while the app runs.
     @State private var beltShowDesigned = previewToolpathsMemory.beltShowDesigned
     // set_section_view_ratio() and align_section_view_to_camera(): the aims this view's camera answered.
@@ -565,6 +567,7 @@ struct PreviewScreen: View {
         }
         .task(id: ToolpathsSource(path: state.result?.toolpaths, designed: beltShowDesigned)) {
             let toolpaths = state.result?.toolpaths
+            loadingToolpaths = !inspection && toolpaths != nil
             let loaded: ToolpathsLayer? = if inspection {
                 nil
             } else if let toolpaths {
@@ -578,11 +581,16 @@ struct PreviewScreen: View {
                 return
             }
             if let loaded { loaded.keepTimeMode(loaded.statistics.keepsTimeMode()) }
+            loadingToolpaths = loaded != nil
             layer = loaded
         }
         .task(id: layer.map(ObjectIdentifier.init)) {
             guard let layer else { return }
             for await next in layer.view.values() { layerView = LayerView(layer: layer, view: next) }
+        }
+        .task(id: layer.map(ObjectIdentifier.init)) {
+            guard let layer else { return }
+            for await drawn in layer.drawn.values() where drawn { loadingToolpaths = false }
         }
         .onChange(of: LayerValue(layer, display), initial: true) { _, shown in shown.layer?.setDisplay(shown.value) }
         .onChange(of: LayerValue(layer, sectionPlane), initial: true) { _, shown in shown.layer?.setClippingPlane(shown.value) }
@@ -885,6 +893,15 @@ struct PreviewScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         pageContent(insets: insets, shown: shown, view: view, peek: peek)
+        // iOS: the toolpaths of a large print take seconds to show after its slice, while the
+        // Android version's page stands empty; the shells of the objects are behind this one.
+        if loadingToolpaths && !allPlatesShown {
+            busy(catalog.translate("Loading") + "...")
+                .padding(20)
+                .orcaSurface(theme.colors.canvasPanel, in: theme.shapes.canvasPanel, elevation: 2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                .allowsHitTesting(false)
+        }
     }
 
     private func plateView(shown: ToolpathsLayer?, view: ToolpathsView?) -> some View {
@@ -1059,6 +1076,17 @@ struct PreviewScreen: View {
         }
     }
 
+    private func busy(_ text: String) -> some View {
+        VStack(alignment: .center, spacing: 12) {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .tint(theme.colors.accent)
+            Text(text)
+                .foregroundStyle(theme.colors.textSide)
+                .font(theme.typography.body14)
+        }
+    }
+
     @ViewBuilder
     private func pageContent(insets: EdgeInsets, shown: ToolpathsLayer?, view: ToolpathsView?, peek: CGFloat) -> some View {
         let colors = theme.colors
@@ -1068,16 +1096,9 @@ struct PreviewScreen: View {
             EmptyView()
         } else if result == nil, let loading = state.gcodeLoading {
             // Plater::load_gcode()'s wxBusyCursor while the G-code is read.
-            VStack(alignment: .center, spacing: 12) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .tint(colors.accent)
-                Text(catalog.format(OrcaText(msgid: "Loading file: %s", args: [loading])))
-                    .foregroundStyle(colors.textSide)
-                    .font(theme.typography.body14)
-            }
-            .padding(controls)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            busy(catalog.format(OrcaText(msgid: "Loading file: %s", args: [loading])))
+                .padding(controls)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
         } else if result == nil {
             VStack(alignment: .center, spacing: 12) {
                 Text(PreviewStrings.previewEmpty)

@@ -518,6 +518,28 @@ extension PlateUseCasesTests {
         #expect(try !single(state.objects).placing)
     }
 
+    /// iOS alone (docs/android-bugs.md, 42).
+    @Test func aProjectOfAnotherPrinterKeepsItsTowersWhereAnotherPrinterResetsThem() async {
+        let placed = ModelSettings(["wipe_tower_x": "31.444", "wipe_tower_y": "183.057"])
+        let opened = copy(readyState(Self.cube)) {
+            $0.plateSettings = placed
+            $0.plates = [PartPlate(settings: placed)]
+        }
+        let before = opened.profiles
+        let outcome = PresetsOutcome.success(PresetsOutcome.Success(presets: Self.otherPrinter))
+
+        let project = FakeRepository(opened)
+        await platePresets(FakeInspector(), project).projectPort(before, outcome)
+        #expect(project.state.value.profiles == Self.otherPrinter.selection)
+        #expect(project.state.value.plateSettings == placed)
+        #expect(project.state.value.plates[0].settings == placed)
+
+        let selected = FakeRepository(opened)
+        await platePresets(FakeInspector(), selected).port(before, outcome)
+        #expect(selected.state.value.plateSettings.values.isEmpty)
+        #expect(selected.state.value.plates[0].settings.values.isEmpty)
+    }
+
     @Test func anotherPlateTypeDropsTheGCodeOfThePlatesOnTheProjectsAndAPrinterWithoutAPlatesOwnTypeDropsIt() async {
         let result = PlateSliceResult(jobId: SliceJobId("old"), objects: [Self.cube], gcode: OutputPath("/gcode/old.gcode"), statistics: Self.statistics)
         let types = [BedTypeChoice(value: "Cool Plate", label: "Smooth Cool Plate"), BedTypeChoice(value: "Textured PEI Plate", label: "Textured PEI Plate")]

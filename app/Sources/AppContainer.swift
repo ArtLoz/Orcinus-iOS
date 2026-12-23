@@ -564,7 +564,8 @@ final class AppContainer: AboutViewModelFactory {
             recentProjects: recentProjects.add,
             texturePrompt: texturePrompt,
             loadGcode: loadGcode,
-            objCompanions: objCompanions
+            objCompanions: objCompanions,
+            projectPresets: platePresets.projectPort
         )
 
         openFiles = OpenFilesUseCase(
@@ -1123,6 +1124,28 @@ final class AppContainer: AboutViewModelFactory {
             }
             for await line in lines { log.notice("\(line, privacy: .public)") }
         }
+        // What iOS counts against the app and what it still leaves it, whenever it moved by 50 MB: a device closes an app at its limit.
+        applicationScope.launch {
+            var last = 0
+            while !Task.isCancelled {
+                let used = Self.memoryFootprint() >> 20
+                if abs(used - last) >= 50 {
+                    last = used
+                    log.notice("memory \(used) MB, left \(os_proc_available_memory() >> 20) MB")
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+
+    /// phys_footprint of the process, in bytes.
+    private nonisolated static func memoryFootprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint) : 0
     }
 
     /// A picked document's lasting reference (DocumentAccess), which the

@@ -75,7 +75,15 @@ public final class WipeTowerUpdates: Sendable {
             // app writes the position a new tower takes into the project, so the
             // slicer builds it where the plate shows it; without it the slicer
             // would take wipe_tower_x's own default and print it elsewhere.
-            if let tower, shown.plateSettings.values[wipeTowerX] == nil {
+            // iOS: WIPE_TOWER_AUTO_MARGIN from the plate's edge, as OrcaSlicer 2.5.3
+            // does it; the engine's facade, shared with Android, still takes 1 mm of
+            // an older estimate of the size, and the slicer refuses a tower that a
+            // newer one puts over the edge (docs/android-bugs.md, 33).
+            if var tower, shown.plateSettings.values[wipeTowerX] == nil {
+                if let area = state.plate?.geometry.printableArea, !area.isEmpty {
+                    (tower.x, tower.y) = tower.movedInside(tower.x, tower.y, area, wipeTowerAutoMargin + tower.brimWidth)
+                    shown.wipeTower = tower
+                }
                 shown.plateSettings = shown.plateSettings.withTowerAt(tower.x, tower.y)
                 shown.result = nil
             }
@@ -149,6 +157,7 @@ extension WipeTower {
 
 /// libslic3r.h
 private let wipeTowerMargin = 1.0
+private let wipeTowerAutoMargin = 15.0
 
 /// Selection::translate()'s 0.5, the line width of the wipe tower.
 private let halfTowerLine = 0.5
