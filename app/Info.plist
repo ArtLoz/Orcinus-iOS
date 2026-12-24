@@ -246,6 +246,11 @@
 			</dict>
 		</dict>
 	</array>
+	<!-- Encryption: HTTPS and hashes of the system (CryptoKit), and of OpenSSL only its MD5,
+	     which the engine writes into the G-code and 3MF files. The answer App Store
+	     Connect would otherwise ask for at every upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- A file another app hands over is read where it is, as the Android version
 	     reads the content URI it is given and OrcaSlicer the path: its reference
 	     keeps the app's access to it (AppDocumentAccess), rather than a copy in

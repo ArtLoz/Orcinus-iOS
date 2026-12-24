@@ -11,15 +11,15 @@
 
 | Что | Зачем | Где задаётся |
 | --- | --- | --- |
-| Аккаунт Apple Developer Program и его Team ID | Подпись, профили, App Store Connect, TestFlight | `DEVELOPMENT_TEAM` (сейчас пусто в `project.yml`) или `xcodebuild DEVELOPMENT_TEAM=…` |
+| Аккаунт Apple Developer Program и его Team ID | Подпись, профили, App Store Connect, TestFlight. Аккаунт есть с 2026-12-24 (Individual) | `xcodebuild DEVELOPMENT_TEAM=…`; в `project.yml` пусто, чтобы каждый собирал со своим |
 | Bundle ID | Идентификатор приложения в аккаунте. Сейчас `app.orcinus.shadow`, как у Android. Его нужно зарегистрировать в аккаунте (или выбрать другой) | `PRODUCT_BUNDLE_IDENTIFIER` в `project.yml` |
 | Канал выпуска | App Store; TestFlight (внутренние тестировщики — без проверки Apple, внешние — после Beta App Review); Ad Hoc (до 100 устройств в год, UDID в профиле); альтернативные магазины ЕС (MarketplaceKit) | Метод экспорта, см. «Выгрузка» |
-| Публичный репозиторий с исходниками iOS-версии | GNU AGPL требует предлагать исходный код каждой распространяемой сборки. Его пока нет: репозиторий только локальный. Адрес Android-версии сюда не подходит — это не исходники iOS-сборки | `ORCINUS_SOURCE_URL` (`https://…`), страница «О программе» |
+| Публичный репозиторий с исходниками iOS-версии | GNU AGPL требует предлагать исходный код каждой распространяемой сборки: перед выгрузкой её коммит должен быть в репозитории, с тегом версии. Адрес Android-версии сюда не подходит — это не исходники iOS-сборки | `ORCINUS_SOURCE_URL` в `project.yml`: <https://github.com/ArtLoz/Orcinus-iOS>, страница «О программе» |
 | `app/GoogleService-Info.plist` | Приложение iOS в проекте Firebase с тем же Bundle ID. Без файла сборка работает, Analytics и Crashlytics не запускаются, символы не отправляются | Файл вне git, как `google-services.json` у Android |
-| Политика конфиденциальности (URL) и ответы «App Privacy» | App Store Connect требует их у каждого приложения. Ответы должны совпадать с `app/PrivacyInfo.xcprivacy` (см. «Приватность») | App Store Connect |
-| Ответ про шифрование | App Store Connect спрашивает о нём при каждой выгрузке. Приложение пользуется HTTPS системы, ядро — libcrypto OpenSSL. Если ответ «только освобождённое шифрование», можно добавить `ITSAppUsesNonExemptEncryption` = `NO` в `app/Info.plist`, и вопрос исчезнет | App Store Connect или `app/Info.plist` |
-| Страница в App Store | Когда она появится, её адрес `https://apps.apple.com/app/id<номер>` включает «Оценить» и «Поделиться» на странице «О программе» (`BuildConfig.storeUrl` в `app/Sources/AppContainer.swift`). Тексты этих строк называют Google Play — для iOS нужны свои в `strings-ios` | `AppContainer.swift`, `strings-ios` |
-| Описание, снимки экрана, категория, возрастной рейтинг, адрес поддержки | Карточка в App Store | App Store Connect |
+| Политика конфиденциальности (URL) и ответы «App Privacy» | App Store Connect требует их у каждого приложения. Ответы должны совпадать с `app/PrivacyInfo.xcprivacy` (см. «Приватность») | [privacy-policy.md](privacy-policy.md), [app-store/README.md](app-store/README.md) |
+| Ответ про шифрование | App Store Connect спрашивает о нём при каждой выгрузке. Своего шифрования нет: HTTPS и хеши системы (URLSession, CryptoKit), из OpenSSL ядро берёт только MD5 (`nm` показывает `MD5_Init`, `MD5_Update`, `MD5_Final`), поэтому вопрос закрыт | `ITSAppUsesNonExemptEncryption` = `NO` в `app/Info.plist` |
+| Страница в App Store | Когда она появится, её адрес `https://apps.apple.com/app/id<номер>` включает «Оценить» и «Поделиться» на странице «О программе» (`BuildConfig.storeUrl` в `app/Sources/AppContainer.swift`). | `AppContainer.swift` |
+| Описание, снимки экрана, категория, возрастной рейтинг, адрес поддержки | Карточка в App Store | [app-store/README.md](app-store/README.md), снимки — `scripts/store-screenshots.sh` |
 
 Про AGPL и App Store: условия App Store добавляют ограничения на использование
 (например, правила использования на устройствах), а AGPL-3.0 (раздел 10) запрещает
@@ -191,6 +191,9 @@ interop, Google Ads On-Device Conversion), в список не входят. З
 
 ## Что пока не проверено
 
-- Подпись, выгрузка и установка на настоящее устройство: аккаунта Apple Developer
-  ещё нет.
-- Работа на устройстве (GPU, память, фон) — этап M10.
+- Выгрузка в App Store Connect и установка из TestFlight.
+- Настоящий iPhone: на устройстве проверен только iPad 10-го поколения (`docs/orca-2.5.3-plan.md`).
+
+Подпись: если сменился профиль, а код — нет, Xcode подменяет `embedded.mobileprovision` и не
+подписывает приложение заново. Перед установкой мимо Xcode — удалить собранное `Orcinus.app`,
+собрать и проверить `codesign --verify --deep --strict Orcinus.app`.

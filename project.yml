@@ -136,11 +136,11 @@ targets:
         # The public repository with the source code of this build, which the
         # About page shows (app/Info.plist's OrcinusSourceURL): the Android
         # version's orcinus.sourceUrl. The GNU AGPL obliges whoever distributes
-        # the app to offer its source; empty for a build of one's own. An
-        # archive needs an https:// address ("Check the source code address"):
-        # set it here or pass ORCINUS_SOURCE_URL=https://... to xcodebuild.
+        # the app to offer its source: a build of changed sources needs the
+        # address of its own. An archive needs an https:// address ("Check the
+        # source code address"): set here or with ORCINUS_SOURCE_URL=https://...
         # The Android version's address is not this build's source.
-        ORCINUS_SOURCE_URL: ""
+        ORCINUS_SOURCE_URL: "https://github.com/ArtLoz/Orcinus-iOS"
         TARGETED_DEVICE_FAMILY: "1,2"
         # OpenGL ES is deprecated on iOS; the app draws with it on purpose.
         OTHER_SWIFT_FLAGS: "$(inherited) -Xcc -DGLES_SILENCE_DEPRECATION"

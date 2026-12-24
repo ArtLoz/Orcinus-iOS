@@ -23,8 +23,13 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
       в симуляторе первый запуск ставит принтер Orca по умолчанию и режет
       встроенный кубик 20 мм с прогрессом и отменой (тесты Swift и временный
       экран проверки в приложении); приложение собирается и для iPhone
-- [ ] Перенос всех функций Android-версии на SwiftUI для iPhone и iPad — по этапам
-      M0–M10 из [рабочего плана](docs/work-plan.md)
+- [x] Функции Android-версии 0.1.5 перенесены на SwiftUI для iPhone и iPad
+      ([рабочий план](docs/work-plan.md)), проверены в симуляторах iPhone и iPad
+- [x] Проверено на настоящем iPad (10-го поколения, iPadOS 27)
+- [ ] Проверка на настоящем iPhone и печать, отправленная с iPhone или iPad
+- [ ] TestFlight и App Store: [карточка](docs/app-store/README.md), [выпуск](docs/release.md)
+
+[Политика конфиденциальности](docs/privacy-policy.md) · [Ошибки и предложения](https://github.com/ArtLoz/Orcinus-iOS/issues)
 
 ## Устройство репозитория
 
@@ -45,7 +50,7 @@ iOS-версия [Orcinus](https://github.com/ArtLoz/-Orcinus). Как и Androi
 ```sh
 brew install cmake ninja git autoconf automake libtool texinfo
 
-git clone --recurse-submodules <адрес репозитория>
+git clone --recurse-submodules https://github.com/ArtLoz/Orcinus-iOS.git
 
 # Зависимости, ядро и фасад под симулятор, тесты Orca и фасада в симуляторе
 scripts/engine.sh --stage all --platform simulator --target libslic3r_tests,fff_print_tests,orca_engine_adapter_tests

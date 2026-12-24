@@ -1,0 +1,66 @@
+# App Store: English (U.S.)
+
+## Name
+
+Orcinus: 3D printing slicer
+
+## Subtitle
+
+STL and 3MF to G-code, no PC
+
+## Promotional text
+
+Slice 3D models on your iPhone or iPad with the OrcaSlicer 2.5.3 engine: prepare a model, check its toolpaths, and send the G-code to your printer. No computer, no cloud.
+
+## Keywords
+
+gcode,stl,3mf,step,obj,fdm,slice,print,printer,filament,model,maker,calibration,toolpath,support
+
+## Description
+
+Orcinus is a complete 3D-printing slicer for iPhone and iPad. It runs the OrcaSlicer 2.5.3 slicing engine natively on your device, so you can prepare a model, slice it, check the toolpaths, and send the G-code to your printer without a computer or a cloud service.
+
+THE SAME ENGINE AS ON THE DESKTOP
+Orcinus does not reimplement slicing. It compiles OrcaSlicer's own C++ engine and the system profiles of all 71 printer vendors for iOS. With the same profiles, a model sliced on your iPad gives the G-code desktop OrcaSlicer 2.5.3 gives: the same layers, filament use, and print time.
+
+PREPARE
+• Open STL, OBJ, 3MF projects, STEP, AMF, glTF, GLB, FBX, SVG, and ZIP archives from Files or from another app
+• Turn the texture of an OBJ, glTF, or FBX model into painted filaments, and print new colors and gradients mixed from the filaments you have
+• Multiple plates, arrange, auto-orient, move, rotate, scale, lay on face, cut with connectors, mesh booleans, text and SVG embossing, measure, brim ears, simplify, precise seam modifiers, the center of mass, and X-ray and section views
+• Paint supports, seams, fuzzy skin, and multi-material colors
+• Texture displacement: paint relief textures onto a model in layers, edit their unwrap in the UV editor, and bake them into the mesh
+• Per-object settings, modifiers, height ranges, and variable layer height
+
+SLICE AND PREVIEW
+• On iOS 26 and later, slicing goes on when you leave the app, with its progress on the screen
+• G-code preview with layer and move sliders and 16 legend views: line type, speed, flow, layer time, temperature, and more
+• OrcaSlicer's warnings, each with a jump to the object or setting at fault
+• Save G-code or a sliced .gcode.3mf, share it, or open existing G-code files
+
+PRINTERS AND SETTINGS
+• OrcaSlicer's setup wizard with the profiles of 71 vendors, and online profile updates
+• IDEX and IQEX, belt, and dual-nozzle printers such as the Bambu Lab H2D, and toolchangers with collision volumes
+• Every page and option of the printer, filament, and process settings, with search and preset comparison
+• Calibration: temperature, flow ratio, pressure advance, retraction, max flow rate, VFA, input shaping, and cornering
+
+PRINT
+• Send to OctoPrint, Klipper (Moonraker), PrusaLink, PrusaConnect, Duet, Repetier, CrealityPrint, Flashforge, Elegoo Link, and other print hosts
+• Find printers on the local network
+
+MADE FOR BOTH SCREENS
+• On iPhone, touch-first controls
+• On iPad, OrcaSlicer's desktop layout: the sidebar beside the canvas, keyboard shortcuts, and mouse or trackpad control, in Split View and resizable windows too
+• Speed Dial finds any command or setting by its name
+• Translated into OrcaSlicer's 22 languages, with light and dark themes
+
+PRIVACY
+No accounts and no ads. Anonymous usage statistics and crash reports (Firebase) help improve the app; Stealth mode in Preferences turns them off together with every other online request. Otherwise Orcinus goes online only to check for profile updates, to reach the printers you add, and to run the network test when you start it.
+
+FREE AND OPEN SOURCE
+Orcinus is free software under the GNU AGPL v3.0. The source code is linked from the app's About page.
+
+Orcinus is an independent project and is not affiliated with or endorsed by the developers of OrcaSlicer, Bambu Studio, or PrusaSlicer.
+
+## What to test (TestFlight)
+
+This is the first beta of Orcinus for iPhone and iPad. Please open your own models, slice them with your printer's profile, look at the preview, and try sending the G-code to your printer. Watch the first print. Tell us your device, the printer, and what went wrong.
