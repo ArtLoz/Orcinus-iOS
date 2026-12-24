@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">De knop “Inpakken” verzamelt het projectbestand, de logbestanden van de huidige sessie en de rapporten die iOS van eerdere crashes bewaart in een zip-bestand.</string>
+    <string name="rate_app">Beoordelen in de App Store</string>
+    <string name="share_app_text">Orcinus, een slicer voor 3D-printen op iPhone en iPad met de OrcaSlicer-engine:</string>
 </resources>

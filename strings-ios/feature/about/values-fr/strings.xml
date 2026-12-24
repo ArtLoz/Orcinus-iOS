@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Le bouton « Empaqueter » rassemble le fichier de projet, les journaux de la session en cours et les rapports qu\'iOS conserve sur les plantages précédents dans un fichier ZIP.</string>
+    <string name="rate_app">Noter sur l\'App Store</string>
+    <string name="share_app_text">Orcinus, un slicer d\'impression 3D pour iPhone et iPad avec le moteur OrcaSlicer :</string>
 </resources>

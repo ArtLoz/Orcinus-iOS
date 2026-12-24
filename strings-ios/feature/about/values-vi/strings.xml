@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Nút Đóng gói thu thập file dự án, log của phiên hiện tại và các báo cáo iOS lưu về những lần gặp sự cố trước đó vào một file zip.</string>
+    <string name="rate_app">Đánh giá trên App Store</string>
+    <string name="share_app_text">Orcinus, phần mềm slicer in 3D cho iPhone và iPad với engine OrcaSlicer:</string>
 </resources>

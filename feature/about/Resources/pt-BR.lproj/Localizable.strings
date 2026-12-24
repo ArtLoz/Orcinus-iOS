@@ -10,10 +10,10 @@
 "license_notice" = "O Orcinus é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da GNU Affero General Public License versão 3, conforme publicada pela Free Software Foundation.\n\nEste programa é distribuído na esperança de que seja útil, mas SEM NENHUMA GARANTIA; sem mesmo a garantia implícita de COMERCIABILIDADE ou ADEQUAÇÃO A UM PROPÓSITO ESPECÍFICO. Veja o texto da licença para mais detalhes.";
 "license_text" = "Texto da licença GNU AGPL v3";
 "source_code" = "Código-fonte";
-"rate_app" = "Avaliar no Google Play";
+"rate_app" = "Avaliar na App Store";
 "rate_app_summary" = "Uma avaliação e um comentário ajudam outras pessoas a encontrar o app";
 "share_app" = "Compartilhar o app";
-"share_app_text" = "Orcinus, um fatiador de impressão 3D para Android com o motor do OrcaSlicer:";
+"share_app_text" = "Orcinus, um fatiador de impressão 3D para iPhone e iPad com o motor do OrcaSlicer:";
 "section_credits" = "Créditos";
 "credits" = "O Orcinus usa o motor do OrcaSlicer. O OrcaSlicer é baseado no Bambu Studio, da Bambu Lab; o Bambu Studio, no PrusaSlicer, da Prusa Research; e o PrusaSlicer, no Slic3r, de Alessandro Ranellucci e da comunidade RepRap.";
 "third_party_title" = "Componentes de terceiros";

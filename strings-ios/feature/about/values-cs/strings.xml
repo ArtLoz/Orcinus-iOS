@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Tlačítko „Zabalit“ shromáždí soubor projektu, logy aktuální relace a hlášení o dřívějších pádech, která uchovává iOS, do souboru ZIP.</string>
+    <string name="rate_app">Ohodnotit v App Storu</string>
+    <string name="share_app_text">Orcinus, slicer pro 3D tisk na iPhonu a iPadu s jádrem OrcaSlicer:</string>
 </resources>

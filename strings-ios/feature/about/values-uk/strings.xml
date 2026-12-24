@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Кнопка «Упакувати» збирає файл проєкту, журнали поточного сеансу та звіти iOS про попередні збої в ZIP-архів.</string>
+    <string name="rate_app">Оцінити в App Store</string>
+    <string name="share_app_text">Orcinus — слайсер для 3D-друку на iPhone та iPad з рушієм OrcaSlicer:</string>
 </resources>

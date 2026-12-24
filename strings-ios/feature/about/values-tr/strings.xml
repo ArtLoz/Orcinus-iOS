@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Paketle düğmesi, proje dosyasını, geçerli oturumun günlüklerini ve iOS\'un önceki çökmeler hakkında sakladığı raporları bir zip dosyasında toplar.</string>
+    <string name="rate_app">App Store\'da puan ver</string>
+    <string name="share_app_text">Orcinus, OrcaSlicer motorunu kullanan iPhone ve iPad için bir 3D baskı dilimleyicisi:</string>
 </resources>

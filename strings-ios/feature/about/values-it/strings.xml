@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Il pulsante «Impacchetta» raccoglie il file di progetto, i registri della sessione corrente e i rapporti che iOS conserva sugli arresti anomali precedenti in un file ZIP.</string>
+    <string name="rate_app">Valuta sull\'App Store</string>
+    <string name="share_app_text">Orcinus, uno slicer per la stampa 3D su iPhone e iPad con il motore di OrcaSlicer:</string>
 </resources>

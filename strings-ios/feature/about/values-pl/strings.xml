@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Przycisk „Spakuj” zbiera plik projektu, logi bieżącej sesji i raporty o wcześniejszych awariach, które przechowuje iOS, w pliku ZIP.</string>
+    <string name="rate_app">Oceń w App Store</string>
+    <string name="share_app_text">Orcinus – slicer do druku 3D na iPhone\'a i iPada z silnikiem OrcaSlicer:</string>
 </resources>

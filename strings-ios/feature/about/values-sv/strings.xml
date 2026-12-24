@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Knappen ”Packa” samlar projektfilen, loggarna från den aktuella sessionen och de rapporter som iOS sparar om tidigare krascher i en zip-fil.</string>
+    <string name="rate_app">Betygsätt i App Store</string>
+    <string name="share_app_text">Orcinus, en slicer för 3D-utskrift på iPhone och iPad med OrcaSlicer-motorn:</string>
 </resources>

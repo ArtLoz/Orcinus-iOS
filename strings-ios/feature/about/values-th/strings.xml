@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">ปุ่ม “แพ็ก” จะรวบรวมไฟล์โครงการ บันทึกของเซสชันปัจจุบัน และรายงานของ iOS เกี่ยวกับการขัดข้องครั้งก่อนไว้ในไฟล์ zip</string>
+    <string name="rate_app">ให้คะแนนบน App Store</string>
+    <string name="share_app_text">Orcinus สไลเซอร์สำหรับการพิมพ์ 3 มิติบน iPhone และ iPad ที่ใช้เอนจิน OrcaSlicer:</string>
 </resources>

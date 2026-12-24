@@ -10,10 +10,10 @@
 "license_notice" = "Orcinus özgür bir yazılımdır: Free Software Foundation tarafından yayımlanan GNU Affero General Public License sürüm 3 koşulları altında yeniden dağıtabilir ve/veya değiştirebilirsiniz.\n\nBu program faydalı olacağı umuduyla dağıtılmaktadır, ancak HİÇBİR GARANTİ VERİLMEMEKTEDİR; SATILABİLİRLİK veya BELİRLİ BİR AMACA UYGUNLUK için zımni garanti dahi yoktur. Ayrıntılar için lisans metnine bakın.";
 "license_text" = "GNU AGPL v3 lisans metni";
 "source_code" = "Kaynak kodu";
-"rate_app" = "Google Play'de puan ver";
+"rate_app" = "App Store'da puan ver";
 "rate_app_summary" = "Puan ve yorum, başkalarının uygulamayı bulmasına yardımcı olur";
 "share_app" = "Uygulamayı paylaş";
-"share_app_text" = "Orcinus, OrcaSlicer motorunu kullanan Android için bir 3D baskı dilimleyicisi:";
+"share_app_text" = "Orcinus, OrcaSlicer motorunu kullanan iPhone ve iPad için bir 3D baskı dilimleyicisi:";
 "section_credits" = "Emeği geçenler";
 "credits" = "Orcinus, OrcaSlicer motorunu kullanır. OrcaSlicer, Bambu Lab tarafından geliştirilen Bambu Studio'ya; Bambu Studio, Prusa Research tarafından geliştirilen PrusaSlicer'a; PrusaSlicer ise Alessandro Ranellucci ve RepRap topluluğu tarafından geliştirilen Slic3r'a dayanır.";
 "third_party_title" = "Üçüncü taraf bileşenler";

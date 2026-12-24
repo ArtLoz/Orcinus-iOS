@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Die Schaltfläche „Packen“ fasst die Projektdatei, die Protokolle der aktuellen Sitzung und die Berichte, die iOS über frühere Abstürze aufbewahrt, in einer ZIP-Datei zusammen.</string>
+    <string name="rate_app">Im App Store bewerten</string>
+    <string name="share_app_text">Orcinus, ein Slicer für den 3D-Druck auf iPhone und iPad mit der OrcaSlicer-Engine:</string>
 </resources>

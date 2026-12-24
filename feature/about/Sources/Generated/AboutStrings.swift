@@ -35,7 +35,7 @@ public enum AboutStrings {
     /// Source code
     public static var sourceCode: String { text("source_code") }
 
-    /// Rate on Google Play
+    /// Rate on the App Store
     public static var rateApp: String { text("rate_app") }
 
     /// A rating and a review help other makers find the app
@@ -44,7 +44,7 @@ public enum AboutStrings {
     /// Share the app
     public static var shareApp: String { text("share_app") }
 
-    /// Orcinus, a 3D printing slicer for Android with the OrcaSlicer engine:
+    /// Orcinus, a 3D printing slicer for iPhone and iPad with the OrcaSlicer engine:
     public static var shareAppText: String { text("share_app_text") }
 
     /// Credits

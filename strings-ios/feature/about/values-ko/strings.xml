@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">“압축” 버튼은 현재 세션의 프로젝트 파일과 로그, 그리고 iOS가 보관하는 이전 충돌 보고서를 zip 파일로 모읍니다.</string>
+    <string name="rate_app">App Store에서 평가하기</string>
+    <string name="share_app_text">Orcinus - OrcaSlicer 엔진을 사용하는 iPhone 및 iPad용 3D 프린팅 슬라이서:</string>
 </resources>

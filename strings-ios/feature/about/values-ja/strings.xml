@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">「パック」ボタンを押すと、現在のセッションのプロジェクトファイルとログ、および iOS が保存している以前のクラッシュのレポートをzipファイルにまとめます。</string>
+    <string name="rate_app">App Store で評価</string>
+    <string name="share_app_text">Orcinus - OrcaSlicer エンジンを搭載した iPhone・iPad 向け 3D プリント用スライサー:</string>
 </resources>

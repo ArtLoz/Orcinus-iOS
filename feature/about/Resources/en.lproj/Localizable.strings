@@ -10,10 +10,10 @@
 "license_notice" = "Orcinus is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License version 3 as published by the Free Software Foundation.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the license text for more details.";
 "license_text" = "GNU AGPL v3 license text";
 "source_code" = "Source code";
-"rate_app" = "Rate on Google Play";
+"rate_app" = "Rate on the App Store";
 "rate_app_summary" = "A rating and a review help other makers find the app";
 "share_app" = "Share the app";
-"share_app_text" = "Orcinus, a 3D printing slicer for Android with the OrcaSlicer engine:";
+"share_app_text" = "Orcinus, a 3D printing slicer for iPhone and iPad with the OrcaSlicer engine:";
 "section_credits" = "Credits";
 "credits" = "Orcinus uses the OrcaSlicer engine. OrcaSlicer is based on Bambu Studio by Bambu Lab, Bambu Studio on PrusaSlicer by Prusa Research, and PrusaSlicer on Slic3r by Alessandro Ranellucci and the RepRap community.";
 "third_party_title" = "Third-party components";

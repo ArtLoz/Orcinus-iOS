@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">Mygtukas „Supakuoti“ surenka projekto failą, dabartinės sesijos žurnalus ir iOS saugomas ankstesnių strigčių ataskaitas į ZIP failą.</string>
+    <string name="rate_app">Įvertinti „App Store“</string>
+    <string name="share_app_text">Orcinus – 3D spausdinimo sluoksniavimo programa „iPhone“ ir „iPad“ su OrcaSlicer varikliu:</string>
 </resources>

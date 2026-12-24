@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">「打包」按鈕會將目前工作階段的專案檔案和日誌，以及 iOS 保存的先前當機報告收集到一個 zip 檔案中。</string>
+    <string name="rate_app">在 App Store 上評分</string>
+    <string name="share_app_text">Orcinus：適用於 iPhone 和 iPad 的 3D 列印切片軟體，採用 OrcaSlicer 引擎：</string>
 </resources>

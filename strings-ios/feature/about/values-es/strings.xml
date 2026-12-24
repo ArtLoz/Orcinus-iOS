@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="troubleshoot_info_pack">El botón «Empaquetar» reúne el archivo del proyecto, los registros de la sesión actual y los informes que iOS guarda de fallos anteriores en un archivo ZIP.</string>
+    <string name="rate_app">Valorar en el App Store</string>
+    <string name="share_app_text">Orcinus, un laminador para impresión 3D en iPhone y iPad con el motor de OrcaSlicer:</string>
 </resources>

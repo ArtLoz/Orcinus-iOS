@@ -10,10 +10,10 @@
 "license_notice" = "Orcinus je svobodný software: můžete jej šířit a/nebo upravovat podle podmínek licence GNU Affero General Public License verze 3, jak ji zveřejnila Free Software Foundation.\n\nTento program je šířen v naději, že bude užitečný, avšak BEZ JAKÉKOLI ZÁRUKY, a to i bez předpokládané záruky PRODEJNOSTI nebo VHODNOSTI PRO URČITÝ ÚČEL. Podrobnosti najdete v textu licence.";
 "license_text" = "Text licence GNU AGPL v3";
 "source_code" = "Zdrojový kód";
-"rate_app" = "Ohodnotit na Google Play";
+"rate_app" = "Ohodnotit v App Storu";
 "rate_app_summary" = "Hodnocení a recenze pomohou ostatním aplikaci najít";
 "share_app" = "Sdílet aplikaci";
-"share_app_text" = "Orcinus, slicer pro 3D tisk na Androidu s jádrem OrcaSlicer:";
+"share_app_text" = "Orcinus, slicer pro 3D tisk na iPhonu a iPadu s jádrem OrcaSlicer:";
 "section_credits" = "Poděkování";
 "credits" = "Orcinus používá jádro OrcaSlicer. OrcaSlicer vychází z programu Bambu Studio od společnosti Bambu Lab, Bambu Studio z programu PrusaSlicer od společnosti Prusa Research a PrusaSlicer z programu Slic3r, jehož autory jsou Alessandro Ranellucci a komunita RepRap.";
 "third_party_title" = "Komponenty třetích stran";
